@@ -302,7 +302,8 @@ function buildBeatDescriptor(
 
   if (params.rhythmId === 'avb_2_mobitz1') {
     const cyclePos = ((beatIdx % 4) + 4) % 4;
-    prMs = params.prIntervalMs + cyclePos * 55;
+    const wenckebachDelta = [0, 65, 100, 100][cyclePos] ?? 0;
+    prMs = params.prIntervalMs + wenckebachDelta;
     if (cyclePos === 3) {
       isDroppedQrs = true;
     }
@@ -485,9 +486,15 @@ interface DipoleSample {
   tWellensV23Mv: number;
   osbornJMv: number;
   normalJTakeoffMv: number;
+  rvhLatSMv: number;
+  epsilonNotchMv: number;
   wanderNoise: number;
   isChaoticOrFlat: boolean;
   isConcordantVentricular: boolean;
+  isLbbbPrecordial: boolean;
+  isPosteriorMirror: boolean;
+  isRvh: boolean;
+  isOldQ: boolean;
   isDextrocardia: boolean;
 }
 
@@ -521,7 +528,10 @@ interface BeatContribution {
   tWellensV23Mv: number;
   osbornJMv: number;
   normalJTakeoffMv: number;
+  rvhLatSMv: number;
+  epsilonNotchMv: number;
   s1IExtraMv: number;
+  q3R1ExtraMv: number;
   q3ExtraMv: number;
   t3InvExtraMv: number;
   axisBeatShiftDeg: number;
@@ -627,17 +637,17 @@ function accumulateBeatContribution(
       (rId === 'hyperkalemia' ? Math.min(params.pWaveMv, 0.028) : params.pWaveMv) * beatPJitter;
 
     if (rId === 'lae') {
-      const pFirst = 0.85 * pAmp * gaussian(localT, pCenter - 0.018, 0.017);
-      const pSecond = 0.92 * pAmp * gaussian(localT, pCenter + 0.020, 0.018);
+      const pFirst = 0.86 * pAmp * gaussian(localT, pCenter - 0.025, 0.013);
+      const pSecond = 0.94 * pAmp * gaussian(localT, pCenter + 0.025, 0.014);
       acc.pWaveVal += pFirst + pSecond;
       acc.pWaveV1Val +=
         pAmp *
-        (0.45 * gaussian(localT, pCenter - 0.020, 0.014) -
-          0.95 * gaussian(localT, pCenter + 0.020, 0.020));
+        (0.45 * gaussian(localT, pCenter - 0.022, 0.014) -
+          0.95 * gaussian(localT, pCenter + 0.022, 0.020));
     } else if (rId === 'rae') {
-      const pPeak = Math.max(0.28, pAmp * 1.9);
-      acc.pWaveVal += pPeak * peakedTWave(localT, pCenter, 0.018);
-      acc.pWaveV1Val += pPeak * 0.78 * peakedTWave(localT, pCenter - 0.006, 0.015);
+      const pPeak = Math.max(0.26, Math.min(0.34, pAmp * 1.15));
+      acc.pWaveVal += pPeak * peakedTWave(localT, pCenter, 0.017);
+      acc.pWaveV1Val += pPeak * 0.64 * peakedTWave(localT, pCenter - 0.005, 0.014);
     } else {
       // Natural rounded-asymmetric P wave + subtle atrial repolarization (Ta wave) dipping PR segment
       const pWave = pAmp * pShape * skewWave(localT, pCenter + pShift, 0.024, 0.020);
@@ -681,9 +691,9 @@ function accumulateBeatContribution(
     acc.pWaveVal += retroP;
     acc.pWaveV1Val += -retroP * 0.95;
   } else if (rId === 'avrt') {
-    const retroP = -0.098 * beatPJitter * skewWave(localT, qrsCenter + 0.095, 0.018, 0.018);
+    const retroP = -0.125 * beatPJitter * skewWave(localT, qrsCenter + 0.076, 0.014, 0.014);
     acc.pWaveVal += retroP;
-    acc.pWaveV1Val += -retroP * 0.72;
+    acc.pWaveV1Val += -retroP * 0.78;
   }
 
   const wpwFbiFusion =
@@ -865,8 +875,8 @@ function accumulateBeatContribution(
     const notch2 = 0.82 * skewWave(localT, qrsCenter + w * 0.16, w * 0.16, w * 0.20);
     acc.rVal += (notch1 + notch2) * ampScale;
     acc.antR += 0.10 * (notch1 + notch2) * ampScale;
-    // Deep broad QS/rS in V1-V3
-    acc.postS += -1.12 * skewWave(localT, qrsCenter + w * 0.02, w * 0.15, w * 0.22) * ampScale;
+    // Deep broad QS/rS in V1-V3; slightly earlier S peak creates crisp rS transition in V4
+    acc.postS += -1.12 * skewWave(localT, qrsCenter - w * 0.08, w * 0.15, w * 0.22) * ampScale;
     acc.precordialBias += -0.24 * gaussian(localT, qrsCenter, w * 0.21) * ampScale;
 
     const qtSec = params.qtIntervalMs / 1000;
@@ -877,7 +887,7 @@ function accumulateBeatContribution(
       const inSgarb = smoothstep(qrsCenter + w * 0.14, jLbbb + 0.016, localT);
       const dome = skewWave(localT, jLbbb + 0.062, 0.056, 0.068);
       acc.stLateralMv += 0.28 * respAmp * inSgarb * dome;
-      acc.stAnteriorMv += 0.54 * respAmp * inSgarb * dome;
+      acc.stAnteriorMv += 0.38 * respAmp * inSgarb * dome;
       acc.stTVal += 0.24 * beatTJitter * skewWave(localT, tCenter, 0.058, 0.038);
       acc.stDiscordantV1Mv += 0.62 * beatTJitter * skewWave(localT, tCenter - 0.015, 0.062, 0.040);
     } else {
@@ -927,7 +937,9 @@ function accumulateBeatContribution(
   const qCenter = qrsCenter - halfQrs * 0.50;
   const sCenter = qrsCenter + halfQrs * 0.46;
   const isHyperK = rId === 'hyperkalemia';
-  const isHypoK = rId === 'hypokalemia' || rId === 'hypomagnesemia';
+  const isHypokalemia = rId === 'hypokalemia';
+  const isHypomagnesemia = rId === 'hypomagnesemia';
+  const isHypoK = isHypokalemia || isHypomagnesemia;
   const isStemiAnt = rId === 'stemi_anterior';
   const isStemiInf = rId === 'stemi_inferior' || rId === 'rv_infarction';
   const isStemiLat = rId === 'stemi_lateral';
@@ -997,12 +1009,12 @@ function accumulateBeatContribution(
     acc.postS +=
       -0.84 * crispQrsDeflection(localT, qrsCenter + halfQrs * 0.14, sRise, sFall) * ampScale;
   } else if (isOldQ) {
-    // Pathological broad deep Q wave (>=40 ms, >25% R)
-    acc.qVal += -0.54 * skewWave(localT, qCenter - 0.004, 0.015, 0.014) * ampScale;
-    acc.rVal += 0.86 * crispQrsDeflection(localT, qrsCenter + 0.006, rRise, rFall) * ampScale;
+    // Pathological broad deep anterior/anteroapical Q waves (>=40 ms, >25% R) + QS in V1-V2, Qr in V3
+    acc.qVal += -0.28 * skewWave(localT, qCenter - 0.005, 0.015, 0.014) * ampScale;
+    acc.rVal += 0.88 * crispQrsDeflection(localT, qrsCenter + 0.006, rRise, rFall) * ampScale;
     acc.sVal += -0.18 * crispQrsDeflection(localT, sCenter, sRise, sFall) * ampScale;
-    acc.antR += 0.18 * crispQrsDeflection(localT, qrsCenter, rRise, rFall) * ampScale;
-    acc.postS += -0.60 * skewWave(localT, qrsCenter - 0.004, 0.018, 0.018) * ampScale;
+    acc.antR += 0.08 * crispQrsDeflection(localT, qrsCenter, rRise, rFall) * ampScale;
+    acc.postS += -0.78 * skewWave(localT, qrsCenter - 0.004, 0.018, 0.018) * ampScale;
   } else {
     const qScale = isLafB ? -0.15 : isStemiInf ? -0.22 : isStemiLat ? -0.16 : -0.10;
     acc.qVal +=
@@ -1015,13 +1027,18 @@ function accumulateBeatContribution(
 
     if (isStemiPost) {
       // Posterior STEMI mirror in V1-V3: tall broad R wave instead of deep S
-      acc.antR += 1.95 * skewWave(localT, qrsCenter - halfQrs * 0.12, 0.016, 0.018) * ampScale;
-      acc.postS += -0.20 * crispQrsDeflection(localT, qrsCenter + halfQrs * 0.16, sRise, sFall) * ampScale;
+      acc.antR += 2.15 * skewWave(localT, qrsCenter - halfQrs * 0.12, 0.016, 0.018) * ampScale;
+      acc.postS += -0.18 * crispQrsDeflection(localT, qrsCenter + halfQrs * 0.16, sRise, sFall) * ampScale;
     } else if (isRvh) {
-      // Right ventricular hypertrophy: dominant R in V1, deep S in V5-V6
-      acc.antR += 2.25 * crispQrsDeflection(localT, qrsCenter - halfQrs * 0.20, rRise, rFall) * ampScale;
-      acc.postS += -0.24 * crispQrsDeflection(localT, qrsCenter + halfQrs * 0.12, sRise, sFall) * ampScale;
-      acc.precordialBias += -0.60 * crispQrsDeflection(localT, sCenter, sRise, sFall) * ampScale;
+      // Right ventricular hypertrophy: tall dominant R in V1 (R/S > 1), progressive S across V5-V6
+      acc.antR += 3.60 * crispQrsDeflection(localT, qrsCenter - halfQrs * 0.16, rRise, rFall) * ampScale;
+      acc.postS += -0.16 * crispQrsDeflection(localT, qrsCenter + halfQrs * 0.18, sRise, sFall) * ampScale;
+      acc.rvhLatSMv += -0.78 * crispQrsDeflection(localT, sCenter, sRise, sFall) * ampScale;
+    } else if (isBrugada || isBrugada2) {
+      // Brugada V1-V2: small r, shallow s, and high-takeoff r' ascending cleanly into J-point
+      acc.antR += 0.65 * crispQrsDeflection(localT, qrsCenter - halfQrs * 0.34, rRise, rFall) * ampScale;
+      acc.postS += -0.34 * crispQrsDeflection(localT, qrsCenter + halfQrs * 0.02, sRise, sFall) * ampScale;
+      acc.precordialBias += 0.38 * gaussian(localT, qrsCenter + halfQrs * 0.45, 0.015) * ampScale;
     } else {
       // Real horizontal plane: crisp small septal/RV r in V1-V2 (antR), deep sharp S in V1-V2 (postS)
       acc.antR +=
@@ -1034,40 +1051,49 @@ function accumulateBeatContribution(
         ) *
         ampScale;
       acc.postS +=
-        -(isStemiAnt ? 0.18 : 1.06) *
+        -(isStemiAnt ? 0.18 : isEpsilon ? 0.82 : 1.06) *
         crispQrsDeflection(
           localT,
           qrsCenter + halfQrs * 0.06,
           Math.max(0.0095, halfQrs * 0.22),
-          Math.max(0.0115, halfQrs * 0.28)
+          Math.max(0.0115, halfQrs * (isEpsilon ? 0.42 : 0.28))
         ) *
         ampScale;
     }
 
-    if (isBrugada || isBrugada2) {
-      acc.precordialBias += 0.34 * gaussian(localT, qrsCenter + halfQrs * 0.42, 0.016) * ampScale;
-    }
     if (isEarlyRepol) {
       // Characteristic J-point notch / fishhook slur
-      acc.rVal += 0.26 * gaussian(localT, sCenter + halfQrs * 0.16, 0.011) * ampScale;
-      acc.precordialBias += -0.18 * gaussian(localT, sCenter + halfQrs * 0.16, 0.011) * ampScale;
+      acc.rVal += 0.24 * gaussian(localT, sCenter + halfQrs * 0.16, 0.011) * ampScale;
+      acc.precordialBias += -0.14 * gaussian(localT, sCenter + halfQrs * 0.16, 0.011) * ampScale;
     }
     if (isS1Q3T3) {
-      acc.s1IExtraMv += -0.46 * crispQrsDeflection(localT, sCenter, sRise, sFall) * ampScale;
-      acc.q3ExtraMv += -0.26 * gaussian(localT, qCenter, 0.011) * ampScale;
+      acc.s1IExtraMv += -0.52 * crispQrsDeflection(localT, sCenter, sRise, sFall) * ampScale;
+      acc.q3R1ExtraMv += 0.26 * gaussian(localT, qCenter, 0.011) * ampScale;
+      acc.q3ExtraMv += -0.05 * gaussian(localT, qCenter, 0.011) * ampScale;
     }
   }
 
   const jPoint = sCenter + halfQrs * 0.34;
   const qtSec = Math.min(params.qtIntervalMs / 1000, Math.max(0.22, beat.durationSec * 0.85));
-  const tFraction = isHyperK ? 0.56 : isHypocalcemia ? 0.80 : isShortQt ? 0.50 : 0.67;
+  const tFraction = isHyperK
+    ? 0.56
+    : isHypokalemia
+    ? 0.56
+    : rId === 'avrt'
+    ? 0.72
+    : isHypocalcemia
+    ? 0.80
+    : isShortQt
+    ? 0.50
+    : 0.67;
   const tPeakCenter = qrsCenter - halfQrs * 0.45 + qtSec * tFraction + beatTShift;
 
   if (isHypothermia) {
     acc.osbornJMv += 0.35 * respAmp * gaussian(localT, jPoint - 0.002, 0.014);
   }
   if (isEpsilon) {
-    acc.stDiscordantV1Mv += 0.12 * respAmp * gaussian(localT, jPoint + 0.014, 0.011);
+    // Reproducible terminal positive Epsilon notch at QRS end / early ST in V1-V2
+    acc.epsilonNotchMv += 0.16 * respAmp * gaussian(localT, jPoint + 0.018, 0.0085);
   }
 
   // Subtle physiological concave ST take-off seen in real normal V2-V3 tracings
@@ -1079,6 +1105,16 @@ function accumulateBeatContribution(
     !isDeWinter &&
     !isSubendoIschemia &&
     !isLvh &&
+    !isHypoK &&
+    !isWellens &&
+    !isWellensB &&
+    !isTakotsubo &&
+    !isRvh &&
+    !isEpsilon &&
+    !isS1Q3T3 &&
+    !isPericarditis &&
+    !isEarlyRepol &&
+    params.stDeviationMv >= -0.02 &&
     params.tWaveMv > 0.08
   ) {
     const jIn = smoothstep(jPoint - 0.012, jPoint + 0.022, localT);
@@ -1100,7 +1136,14 @@ function accumulateBeatContribution(
     Math.abs(params.stDeviationMv) > 0.002
   ) {
     const inBlend = smoothstep(jPoint - 0.016, jPoint + 0.016, localT);
-    const outBlend = 1 - smoothstep(tPeakCenter - 0.025, tPeakCenter + 0.055, localT);
+    let outBlend: number;
+    if (isHypoK) {
+      const fadeStart = Math.min(jPoint + 0.058, tPeakCenter - 0.045);
+      const fadeEnd = Math.max(fadeStart + 0.025, tPeakCenter - 0.010);
+      outBlend = 1 - smoothstep(fadeStart, fadeEnd, localT);
+    } else {
+      outBlend = 1 - smoothstep(tPeakCenter - 0.025, tPeakCenter + 0.055, localT);
+    }
     stSeg = params.stDeviationMv * inBlend * outBlend;
   }
 
@@ -1114,7 +1157,7 @@ function accumulateBeatContribution(
   let tWave = 0;
   if (isHyperK) {
     // Narrow-based, symmetric, sharply peaked ("tented") T wave emerging straight off the S wave
-    const tPeak = Math.max(0.82, params.tWaveMv * 2.2) * beatTJitter * respAmp;
+    const tPeak = Math.min(1.25, Math.max(0.75, params.tWaveMv * 1.15)) * beatTJitter * respAmp;
     tWave = tPeak * peakedTWave(localT, tPeakCenter, 0.027);
   } else if (isHyperacuteT) {
     const tPeak = Math.max(0.75, params.tWaveMv) * beatTJitter * respAmp;
@@ -1149,29 +1192,45 @@ function accumulateBeatContribution(
       -0.64 * beatTJitter * respAmp * skewWave(localT, tPeakCenter, 0.052, 0.044);
   } else {
     // Real asymmetric T wave: gentle upsloping ST takeoff -> smooth summit -> steeper downslope
-    const tLeft = isHypocalcemia ? 0.034 : Math.max(0.040, qtSec * 0.21);
-    const tRight = isHypocalcemia ? 0.024 : Math.max(0.024, qtSec * 0.11);
+    const tLeft = isHypocalcemia
+      ? 0.034
+      : isHypokalemia
+      ? Math.max(0.030, qtSec * 0.085)
+      : isHypomagnesemia
+      ? Math.max(0.038, qtSec * 0.12)
+      : isEarlyRepol
+      ? Math.max(0.036, qtSec * 0.16)
+      : Math.max(0.040, qtSec * 0.21);
+    const tRight = isHypocalcemia
+      ? 0.024
+      : isHypokalemia
+      ? Math.max(0.020, qtSec * 0.052)
+      : isHypomagnesemia
+      ? Math.max(0.024, qtSec * 0.07)
+      : Math.max(0.024, qtSec * 0.11);
     const tAmp = params.tWaveMv * beatTJitter * respAmp;
     tWave = tAmp * skewWave(localT, tPeakCenter, tLeft, tRight);
   }
 
   if (isRvh || isEpsilon || isS1Q3T3) {
-    acc.tAnteriorInvMv += -0.32 * beatTJitter * respAmp * skewWave(localT, tPeakCenter, 0.038, 0.030);
+    const tInvLeft = Math.max(0.040, qtSec * 0.20);
+    const tInvRight = Math.max(0.026, qtSec * 0.12);
+    acc.tAnteriorInvMv += -0.34 * beatTJitter * respAmp * skewWave(localT, tPeakCenter, tInvLeft, tInvRight);
     if (isS1Q3T3) {
-      acc.t3InvExtraMv += -0.28 * beatTJitter * respAmp * skewWave(localT, tPeakCenter, 0.038, 0.030);
+      acc.t3InvExtraMv += -0.28 * beatTJitter * respAmp * skewWave(localT, tPeakCenter, tInvLeft, tInvRight);
     }
   }
 
   acc.stTVal += stSeg + tWave;
 
-  // Hypokalemia: ST sagging + blunted T merging continuously into broad U wave ("camel hump")
+  // Hypokalemia: ST depression + blunted T wave + T-U notch + prominent U wave ("camel hump")
   if (isHypoK) {
-    const uCenter = tPeakCenter + 0.108;
+    const uCenter = tPeakCenter + (isHypomagnesemia ? 0.124 : 0.142);
     acc.uWaveVal +=
-      (rId === 'hypomagnesemia' ? 0.13 : 0.21) *
+      (isHypomagnesemia ? 0.13 : 0.21) *
       beatTJitter *
       respAmp *
-      skewWave(localT, uCenter, 0.044, 0.048);
+      skewWave(localT, uCenter, 0.042, 0.050);
   }
 
   if (isStemiAnt) {
@@ -1221,22 +1280,23 @@ function accumulateBeatContribution(
   } else if (isPericarditis || isEarlyRepol) {
     const inBlend = smoothstep(jPoint - 0.012, jPoint + 0.018, localT);
     const outBlend = 1 - smoothstep(tPeakCenter - 0.015, tPeakCenter + 0.05, localT);
-    acc.stPericarditisMv += (isEarlyRepol ? 0.19 : 0.23) * respAmp * inBlend * outBlend;
+    acc.stPericarditisMv += (isEarlyRepol ? 0.085 : 0.135) * respAmp * inBlend * outBlend;
   } else if (isBrugada) {
-    const jElev = smoothstep(qrsCenter - 0.004, qrsCenter + halfQrs * 0.45, localT);
-    const covedSlope = skewWave(localT, jPoint + 0.032, 0.028, 0.068);
-    const negT = -0.32 * beatTJitter * skewWave(localT, tPeakCenter + 0.015, 0.036, 0.032);
-    acc.stBrugadaV1Mv += 0.35 * respAmp * jElev * covedSlope + negT;
+    // Type 1 Coved ("shark-fin"): high J-point take-off >= 2mm descending monotonically into symmetric negative T
+    const jElev = smoothstep(qrsCenter + halfQrs * 0.12, jPoint + 0.004, localT);
+    const covedRamp = 1 - smoothstep(jPoint + 0.006, tPeakCenter - 0.012, localT);
+    const negT = -0.30 * beatTJitter * respAmp * skewWave(localT, tPeakCenter + 0.012, 0.038, 0.030);
+    acc.stBrugadaV1Mv += 0.28 * respAmp * jElev * covedRamp + negT;
   } else if (isBrugada2) {
-    // Type 2 Saddleback: high r'/J >= 2mm -> concave saddleback >= 1mm -> positive terminal T
-    const jElev = smoothstep(qrsCenter - 0.004, qrsCenter + halfQrs * 0.42, localT);
-    const saddleHump = 0.26 * respAmp * jElev * gaussian(localT, jPoint + 0.006, 0.018);
+    // Type 2 Saddleback: high r'/J >= 2mm -> concave saddleback trough >= 1mm -> upright positive terminal T
+    const jElev = smoothstep(qrsCenter + halfQrs * 0.12, jPoint + 0.004, localT);
+    const saddleHump = 0.16 * respAmp * jElev * gaussian(localT, jPoint + 0.005, 0.016);
     const saddleDip =
       0.13 *
       respAmp *
-      smoothstep(jPoint + 0.01, jPoint + 0.035, localT) *
-      (1 - smoothstep(tPeakCenter - 0.01, tPeakCenter + 0.02, localT));
-    const posT = 0.24 * beatTJitter * respAmp * skewWave(localT, tPeakCenter + 0.01, 0.034, 0.028);
+      smoothstep(jPoint + 0.008, jPoint + 0.032, localT) *
+      (1 - smoothstep(tPeakCenter - 0.015, tPeakCenter + 0.018, localT));
+    const posT = 0.26 * beatTJitter * respAmp * skewWave(localT, tPeakCenter + 0.01, 0.034, 0.028);
     acc.stBrugadaV1Mv += saddleHump + saddleDip + posT;
   }
 }
@@ -1279,9 +1339,15 @@ function sampleDipoleAtTime(tSec: number, params: EcgParameters): DipoleSample {
       tWellensV23Mv: 0,
       osbornJMv: 0,
       normalJTakeoffMv: 0,
+      rvhLatSMv: 0,
+      epsilonNotchMv: 0,
       wanderNoise: drift + microNoise,
       isChaoticOrFlat: true,
       isConcordantVentricular: false,
+      isLbbbPrecordial: false,
+      isPosteriorMirror: false,
+      isRvh: false,
+      isOldQ: false,
       isDextrocardia: false,
     };
   }
@@ -1328,9 +1394,15 @@ function sampleDipoleAtTime(tSec: number, params: EcgParameters): DipoleSample {
       tWellensV23Mv: 0,
       osbornJMv: 0,
       normalJTakeoffMv: 0,
+      rvhLatSMv: 0,
+      epsilonNotchMv: 0,
       wanderNoise: 0,
       isChaoticOrFlat: true,
       isConcordantVentricular: false,
+      isLbbbPrecordial: false,
+      isPosteriorMirror: false,
+      isRvh: false,
+      isOldQ: false,
       isDextrocardia: false,
     };
   }
@@ -1367,7 +1439,10 @@ function sampleDipoleAtTime(tSec: number, params: EcgParameters): DipoleSample {
     tWellensV23Mv: 0,
     osbornJMv: 0,
     normalJTakeoffMv: 0,
+    rvhLatSMv: 0,
+    epsilonNotchMv: 0,
     s1IExtraMv: 0,
+    q3R1ExtraMv: 0,
     q3ExtraMv: 0,
     t3InvExtraMv: 0,
     axisBeatShiftDeg: 0,
@@ -1547,7 +1622,8 @@ function sampleDipoleAtTime(tSec: number, params: EcgParameters): DipoleSample {
       Math.abs(acc.sVal) * termI * 0.92 +
       acc.rbbbLatSExtraMv +
       acc.spikeVal * 0.65 +
-      acc.s1IExtraMv;
+      acc.s1IExtraMv +
+      acc.q3R1ExtraMv;
 
   const qrsII = isPureSingleVector
     ? qrsTotal * projII * 1.12 + acc.spikeVal + acc.q3ExtraMv
@@ -1558,8 +1634,8 @@ function sampleDipoleAtTime(tSec: number, params: EcgParameters): DipoleSample {
       acc.spikeVal +
       acc.q3ExtraMv;
 
-  const infStI = -0.34 * acc.stInferiorMv;
-  const infStII = 0.90 * acc.stInferiorMv;
+  const infStI = (rId === 'rv_infarction' ? -0.44 : -0.34) * acc.stInferiorMv;
+  const infStII = (rId === 'rv_infarction' ? 0.84 : 0.90) * acc.stInferiorMv;
   const latStI = 0.85 * acc.stLateralMv;
   const latStII = -0.25 * acc.stLateralMv;
 
@@ -1623,6 +1699,8 @@ function sampleDipoleAtTime(tSec: number, params: EcgParameters): DipoleSample {
     tWellensV23Mv: acc.tWellensV23Mv,
     osbornJMv: acc.osbornJMv,
     normalJTakeoffMv: acc.normalJTakeoffMv,
+    rvhLatSMv: acc.rvhLatSMv,
+    epsilonNotchMv: acc.epsilonNotchMv,
     wanderNoise,
     isChaoticOrFlat: false,
     isConcordantVentricular:
@@ -1635,6 +1713,16 @@ function sampleDipoleAtTime(tSec: number, params: EcgParameters): DipoleSample {
         rId === 'idioventricular' ||
         rId === 'riva' ||
         rId === 'agonal_rhythm'),
+    isLbbbPrecordial:
+      rId === 'lbbb' ||
+      rId === 'sgarbossa_lbbb' ||
+      rId === 'pacemaker' ||
+      rId === 'pacemaker_ddd' ||
+      rId === 'pacemaker_failure_capture' ||
+      rId === 'pacemaker_oversensing',
+    isPosteriorMirror: rId === 'stemi_posterior',
+    isRvh: rId === 'rvh',
+    isOldQ: rId === 'old_q_infarct',
     isDextrocardia: rId === 'dextrocardia',
   };
 }
@@ -1685,9 +1773,15 @@ function projectToLead(lead: LeadName, d: DipoleSample): number {
     tWellensV23Mv,
     osbornJMv,
     normalJTakeoffMv,
+    rvhLatSMv,
+    epsilonNotchMv,
     wanderNoise,
     isChaoticOrFlat,
     isConcordantVentricular,
+    isLbbbPrecordial,
+    isPosteriorMirror,
+    isRvh,
+    isOldQ,
     isDextrocardia,
   } = d;
 
@@ -1764,20 +1858,26 @@ function projectToLead(lead: LeadName, d: DipoleSample): number {
       return (
         pWaveV1Val -
         0.15 * prSegShiftMv +
-        (rbbbV1ExtraMv !== 0 ? rbbbV1ExtraMv : 0.20 * antR + 0.86 * postS) +
+        (rbbbV1ExtraMv !== 0
+          ? rbbbV1ExtraMv
+          : isRvh
+          ? 0.28 * antR + 0.86 * postS
+          : 0.20 * antR + 0.86 * postS) +
         (stDiscordantV1Mv !== 0
           ? stDiscordantV1Mv
           : stBrugadaV1Mv !== 0
           ? stBrugadaV1Mv
           : stPosteriorMirrorMv !== 0
           ? stPosteriorMirrorMv * 0.85
+          : tAnteriorInvMv !== 0
+          ? tAnteriorInvMv * 0.95
           : 0.12 * stTVal) +
+        epsilonNotchMv +
         0.35 * uWaveVal +
         0.70 * spikeVal +
         precordialBias +
         stAnteriorMv * 0.52 +
         stRvV1Mv +
-        tAnteriorInvMv * 0.9 +
         osbornJMv * 0.2 -
         stStrainLatMv * 0.35 +
         wanderNoise * 0.8
@@ -1786,25 +1886,31 @@ function projectToLead(lead: LeadName, d: DipoleSample): number {
       return (
         0.48 * pWaveVal +
         0.45 * prSegShiftMv +
-        (rbbbV1ExtraMv !== 0 ? rbbbV1ExtraMv * 0.68 + 0.22 * rVal : 0.42 * antR + 0.98 * postS) +
+        (rbbbV1ExtraMv !== 0
+          ? rbbbV1ExtraMv * 0.68 + 0.22 * rVal
+          : isRvh
+          ? 0.24 * antR + 2.2 * postS
+          : 0.42 * antR + 0.98 * postS) +
         normalJTakeoffMv * 1.15 +
         (stDiscordantV1Mv !== 0
-          ? stDiscordantV1Mv * 0.85
+          ? stDiscordantV1Mv * 0.88
           : stBrugadaV1Mv !== 0
-          ? stBrugadaV1Mv * 0.9
+          ? stBrugadaV1Mv * 0.92
           : stPosteriorMirrorMv !== 0
           ? stPosteriorMirrorMv
           : tWellensV23Mv !== 0
           ? tWellensV23Mv
           : stDeWinterMv !== 0
           ? stDeWinterMv * 0.95
+          : tAnteriorInvMv !== 0
+          ? tAnteriorInvMv * 0.90
           : 0.96 * stTVal) +
+        epsilonNotchMv * 0.72 +
         1.05 * uWaveVal +
         0.85 * spikeVal +
         precordialBias * 0.65 +
-        stAnteriorMv * 1.16 +
-        stRvV1Mv * 0.4 +
-        tAnteriorInvMv * 1.0 +
+        stAnteriorMv * 1.16 -
+        stRvV1Mv * 0.10 +
         osbornJMv * 0.45 +
         stPericarditisMv * 0.85 -
         stStrainLatMv * 0.25 +
@@ -1814,23 +1920,30 @@ function projectToLead(lead: LeadName, d: DipoleSample): number {
       return (
         0.60 * pWaveVal +
         0.75 * prSegShiftMv +
-        0.72 * rVal +
-        2.55 * sVal +
+        (isLbbbPrecordial
+          ? 0.20 * antR + 0.82 * postS
+          : isPosteriorMirror
+          ? 0.36 * antR + 0.70 * postS
+          : isOldQ
+          ? 0.20 * antR + 1.55 * qVal + 0.65 * rVal + 1.15 * sVal
+          : 0.72 * rVal + 2.55 * sVal) +
         normalJTakeoffMv * 1.0 +
         (stDiscordantV1Mv > 0
-          ? stDiscordantV1Mv * 0.35 + 0.3 * stTVal
+          ? stDiscordantV1Mv * 0.62 + 0.15 * stTVal
           : stPosteriorMirrorMv !== 0
           ? stPosteriorMirrorMv * 0.78
           : tWellensV23Mv !== 0
           ? tWellensV23Mv * 0.92
           : stDeWinterMv !== 0
           ? stDeWinterMv * 1.05
+          : tAnteriorInvMv !== 0
+          ? tAnteriorInvMv * 0.75
           : 1.08 * stTVal) +
+        epsilonNotchMv * 0.38 +
         1.15 * uWaveVal +
         0.90 * spikeVal +
         precordialBias * 0.20 +
         stAnteriorMv * 1.12 +
-        tAnteriorInvMv * 0.9 +
         osbornJMv * 0.75 +
         stPericarditisMv * 0.95 +
         stStrainLatMv * 0.25 +
@@ -1840,16 +1953,20 @@ function projectToLead(lead: LeadName, d: DipoleSample): number {
       return (
         0.72 * pWaveVal +
         0.90 * prSegShiftMv +
-        0.48 * qVal +
-        1.14 * rVal +
-        1.05 * sVal +
+        (isLbbbPrecordial
+          ? 0.48 * rVal + 0.62 * postS
+          : (isOldQ ? 0.95 : 0.48) * qVal + 1.14 * rVal + 1.05 * sVal) +
         normalJTakeoffMv * 0.55 +
-        (stDeWinterMv !== 0 ? stDeWinterMv * 0.85 : 1.04 * stTVal) +
+        (isLbbbPrecordial
+          ? 0.35 * stTVal + 0.24 * stDiscordantV1Mv
+          : stDeWinterMv !== 0
+          ? stDeWinterMv * 0.85
+          : 1.04 * stTVal) +
         1.0 * uWaveVal +
         0.90 * spikeVal -
         precordialBias * 0.25 +
         stAnteriorMv * 0.85 +
-        tAnteriorInvMv * 0.55 +
+        tAnteriorInvMv * 0.30 +
         osbornJMv * 1.0 +
         stPericarditisMv * 1.05 +
         stStrainLatMv * 0.55 +
@@ -1860,8 +1977,9 @@ function projectToLead(lead: LeadName, d: DipoleSample): number {
         0.82 * pWaveVal +
         0.95 * prSegShiftMv +
         0.95 * qVal +
-        1.10 * rVal +
+        (rvhLatSMv !== 0 ? 0.62 * rVal : 1.10 * rVal) +
         0.42 * sVal +
+        rvhLatSMv * 0.95 +
         rbbbLatSExtraMv * 0.92 +
         0.92 * stTVal +
         0.75 * uWaveVal +
@@ -1879,8 +1997,9 @@ function projectToLead(lead: LeadName, d: DipoleSample): number {
         0.78 * pWaveVal +
         0.90 * prSegShiftMv +
         0.90 * qVal +
-        0.92 * rVal +
+        (rvhLatSMv !== 0 ? 0.52 * rVal : 0.92 * rVal) +
         0.20 * sVal +
+        rvhLatSMv * 1.02 +
         rbbbLatSExtraMv * 0.88 +
         0.82 * stTVal +
         0.60 * uWaveVal +
@@ -2048,4 +2167,28 @@ export function getRhythmDisplayLabel(id: RhythmId): string {
     artifact_loose_lead: 'Artefacto por Electrodo Suelto / Mal Contacto',
   };
   return labels[id] ?? id;
+}
+
+export function getDisplayedHeartRate(
+  params: Pick<EcgParameters, 'rhythmId' | 'heartRate'>
+): number | null {
+  if (params.rhythmId === 'asystole' || params.rhythmId === 'vfib' || params.heartRate <= 0) {
+    return null;
+  }
+  switch (params.rhythmId) {
+    case 'avb_2_2to1':
+      return Math.max(1, Math.round(params.heartRate * 0.5));
+    case 'avb_2_advanced':
+      return Math.max(1, Math.round(params.heartRate / 3));
+    case 'avb_2_mobitz2':
+    case 'atach_variable':
+    case 'pacemaker_failure_capture':
+      return Math.max(1, Math.round(params.heartRate * (2 / 3)));
+    case 'avb_2_mobitz1':
+    case 'blocked_pac':
+    case 'pacemaker_oversensing':
+      return Math.max(1, Math.round(params.heartRate * 0.75));
+    default:
+      return Math.round(params.heartRate);
+  }
 }

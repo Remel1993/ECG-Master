@@ -1,5 +1,5 @@
 import React, { useEffect, useRef } from 'react';
-import { DEFAULT_ECG_PARAMS, generateLeadSeries } from '../../engine/ecgMath';
+import { DEFAULT_ECG_PARAMS, generateLeadSeries, getDisplayedHeartRate } from '../../engine/ecgMath';
 import { EcgParameters, LeadName } from '../../types/ecg';
 
 interface MiniEcgStripProps {
@@ -9,15 +9,20 @@ interface MiniEcgStripProps {
   height?: number;
   animate?: boolean;
   label?: string;
+  hideHeartRate?: boolean;
+  alignFirstRToGrid?: boolean;
+  sixSecondMode?: boolean;
 }
 
 export const MiniEcgStrip: React.FC<MiniEcgStripProps> = ({
   params,
   lead = 'II',
-  durationSec = 3.5,
   height = 116,
   animate = false,
   label,
+  hideHeartRate = false,
+  alignFirstRToGrid = false,
+  sixSecondMode = false,
 }) => {
   const containerRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -32,6 +37,20 @@ export const MiniEcgStrip: React.FC<MiniEcgStripProps> = ({
     let rafId = 0;
     let tOffset = 0;
     let lastPerf = performance.now();
+
+    const getStaticStartOffset = (): number => {
+      if (animate || !alignFirstRToGrid) return 0;
+      const hr = Math.max(20, mergedParams.heartRate);
+      const baseRr = 60 / hr;
+      const noPrecedingP = mergedParams.pWaveMv <= 0.01;
+      if (noPrecedingP) {
+        return Math.max(0, 0.11 + baseRr - 0.2);
+      }
+      const pOnset = 0.045;
+      const prSec = Math.min(mergedParams.prIntervalMs / 1000, Math.max(0.085, baseRr * 0.48));
+      const qrsCenter = pOnset + prSec + 0.024;
+      return qrsCenter >= 0.2 ? qrsCenter - 0.2 : Math.max(0, qrsCenter + baseRr - 0.2);
+    };
 
     const draw = (now: number) => {
       const dt = Math.min(0.05, Math.max(0, (now - lastPerf) / 1000));
@@ -58,31 +77,78 @@ export const MiniEcgStrip: React.FC<MiniEcgStripProps> = ({
       ctx.fillStyle = '#03080C';
       ctx.fillRect(0, 0, w, h);
 
-      // Calibrated subtle clinical graticule
-      const big = 20;
+      // Standard calibrated ECG paper proportions: 25 mm/s & 10 mm/mV
+      // 1 small square (1 mm) = 40 ms horizontal, 0.1 mV vertical
+      // 1 large square (5 mm) = 200 ms horizontal, 0.5 mV vertical
+      const basePxPerMm = w < 420 ? 2.8 : 3.5;
+      const pxPerMm = sixSecondMode
+        ? Math.min(basePxPerMm, Math.max(1.85, (w - 30) / 156))
+        : basePxPerMm;
+      const pxPerSec = 25 * pxPerMm;
+      const pxPerMv = 10 * pxPerMm;
+
+      const pulseW = 5 * pxPerMm; // 200 ms standard calibration pulse
+      const pulseH = 1.0 * pxPerMv; // 1.0 mV standard calibration pulse
+      const pulseStartX = 10;
+      const traceStartX = pulseStartX + pulseW + 4;
+      const availableTraceW = Math.max(60, w - traceStartX);
+      const traceWidth = sixSecondMode
+        ? Math.min(availableTraceW, 150 * pxPerMm)
+        : availableTraceW;
+      const baseline = h * 0.58;
+
+      const drawAlignedGrid = (step: number, strokeStyle: string, lineWidth: number) => {
+        ctx.beginPath();
+        ctx.strokeStyle = strokeStyle;
+        ctx.lineWidth = lineWidth;
+        for (let x = traceStartX; x < w; x += step) {
+          ctx.moveTo(x, 0);
+          ctx.lineTo(x, h);
+        }
+        for (let x = traceStartX - step; x >= 0; x -= step) {
+          ctx.moveTo(x, 0);
+          ctx.lineTo(x, h);
+        }
+        for (let y = baseline; y < h; y += step) {
+          ctx.moveTo(0, y);
+          ctx.lineTo(w, y);
+        }
+        for (let y = baseline - step; y >= 0; y -= step) {
+          ctx.moveTo(0, y);
+          ctx.lineTo(w, y);
+        }
+        ctx.stroke();
+      };
+
+      if (pxPerMm >= 2.2) {
+        drawAlignedGrid(pxPerMm, 'rgba(38, 72, 92, 0.16)', 0.5);
+      }
+      drawAlignedGrid(pxPerMm * 5, 'rgba(46, 92, 115, 0.34)', 0.85);
+
+      // Standard 1.0 mV × 200 ms rectangular calibration pulse
       ctx.beginPath();
-      ctx.strokeStyle = 'rgba(46, 92, 115, 0.28)';
-      ctx.lineWidth = 0.75;
-      for (let x = 0; x < w; x += big) {
-        ctx.moveTo(x, 0);
-        ctx.lineTo(x, h);
-      }
-      for (let y = 0; y < h; y += big) {
-        ctx.moveTo(0, y);
-        ctx.lineTo(w, y);
-      }
+      ctx.strokeStyle = '#00F068';
+      ctx.lineWidth = 1.45;
+      ctx.moveTo(6, baseline);
+      ctx.lineTo(pulseStartX, baseline);
+      ctx.lineTo(pulseStartX, baseline - pulseH);
+      ctx.lineTo(pulseStartX + pulseW, baseline - pulseH);
+      ctx.lineTo(pulseStartX + pulseW, baseline);
+      ctx.lineTo(traceStartX, baseline);
       ctx.stroke();
 
-      // 500 Hz sampling preserves razor-sharp R-peaks without starving software canvas
+      // Exact duration matched to traceWidth at 25 mm/s (500 Hz sampling)
       const hz = 500;
-      const samples = generateLeadSeries(lead, mergedParams, durationSec, hz, tOffset);
-      const baseline = h * 0.58;
-      const pxPerMv = h * 0.28;
+      const calibratedDurationSec = sixSecondMode ? 6.0 : traceWidth / pxPerSec;
+      const startSec = animate ? tOffset : getStaticStartOffset();
+      const samples = generateLeadSeries(lead, mergedParams, calibratedDurationSec, hz, startSec);
+      const denom = Math.max(1, samples.length - 1);
 
       ctx.beginPath();
       ctx.lineJoin = 'round';
+      ctx.lineCap = 'round';
       for (let i = 0; i < samples.length; i++) {
-        const x = (i / samples.length) * w;
+        const x = traceStartX + (i / denom) * traceWidth;
         const y = baseline - samples[i] * pxPerMv;
         if (i === 0) ctx.moveTo(x, y);
         else ctx.lineTo(x, y);
@@ -96,10 +162,49 @@ export const MiniEcgStrip: React.FC<MiniEcgStripProps> = ({
       ctx.lineWidth = 1.45;
       ctx.stroke();
 
+      // In 6-second irregular counting mode, draw clear 0s / 3s / 6s (30 big squares) markers
+      if (sixSecondMode) {
+        const x0 = traceStartX;
+        const x3 = traceStartX + 75 * pxPerMm;
+        const x6 = traceStartX + traceWidth;
+        const markerY = h - 7;
+        ctx.strokeStyle = 'rgba(56, 189, 248, 0.72)';
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(x0, markerY - 5);
+        ctx.lineTo(x0, markerY);
+        ctx.lineTo(x6, markerY);
+        ctx.lineTo(x6, markerY - 5);
+        ctx.moveTo(x3, markerY - 4);
+        ctx.lineTo(x3, markerY);
+        ctx.stroke();
+
+        ctx.font = '600 9.5px "IBM Plex Mono", monospace';
+        ctx.fillStyle = '#38BDF8';
+        ctx.fillText('0 s', x0 + 3, markerY - 4);
+        ctx.fillText('3 s', x3 + 3, markerY - 4);
+        ctx.textAlign = 'right';
+        ctx.fillText('6 s (30 cuadros grandes)', x6 - 3, markerY - 4);
+        ctx.textAlign = 'left';
+      }
+
+      let hrWidth = 0;
+      if (!hideHeartRate) {
+        // Top-right corner heart rate monitor readout
+        const displayedHr = getDisplayedHeartRate(mergedParams);
+        const hrText = displayedHr !== null ? `FC ${displayedHr} lpm` : 'FC —';
+        ctx.font = '700 11px "IBM Plex Mono", monospace';
+        hrWidth = ctx.measureText(hrText).width;
+        ctx.fillStyle = displayedHr !== null ? '#00F068' : '#EF4444';
+        ctx.textAlign = 'right';
+        ctx.fillText(hrText, w - 8, 15);
+        ctx.textAlign = 'left';
+      }
+
       if (label) {
         ctx.font = '600 10.5px "IBM Plex Mono", monospace';
         ctx.fillStyle = '#839BA8';
-        const maxW = w - 16;
+        const maxW = Math.max(80, w - (hideHeartRate ? 16 : hrWidth + 26));
         if (ctx.measureText(label).width <= maxW) {
           ctx.fillText(label, 8, 15);
         } else {
@@ -123,10 +228,29 @@ export const MiniEcgStrip: React.FC<MiniEcgStripProps> = ({
     };
 
     rafId = requestAnimationFrame(draw);
+
+    const observer =
+      !animate && typeof ResizeObserver !== 'undefined'
+        ? new ResizeObserver(() => {
+            requestAnimationFrame(draw);
+          })
+        : null;
+    observer?.observe(container);
+
     return () => {
       if (rafId) cancelAnimationFrame(rafId);
+      observer?.disconnect();
     };
-  }, [JSON.stringify(mergedParams), lead, durationSec, height, animate, label]);
+  }, [
+    JSON.stringify(mergedParams),
+    lead,
+    height,
+    animate,
+    label,
+    hideHeartRate,
+    alignFirstRToGrid,
+    sixSecondMode,
+  ]);
 
   return (
     <div ref={containerRef} className="w-full overflow-hidden border border-[#192A37] bg-[#03080C]">

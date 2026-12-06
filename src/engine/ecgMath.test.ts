@@ -139,9 +139,23 @@ test('Brugada type 1 and Hypokalemia exhibit characteristic textbook precordial 
   assert.ok(v1Min < -0.25, `Expected terminal inverted T/S in V1, got ${v1Min}`);
 
   const hypok = RHYTHM_CATALOG.find((r) => r.id === 'hypokalemia')!.defaultParams;
-  const v3 = generateLeadSeries('V3', { ...hypok, noiseLevel: 0, baselineWander: 0 }, 1.2, 500, 0);
-  const v3Max = Math.max(...Array.from(v3));
+  const v3 = generateLeadSeries('V3', { ...hypok, noiseLevel: 0, baselineWander: 0 }, 0.85, 500, 0);
+  const avr = generateLeadSeries('aVR', { ...hypok, noiseLevel: 0, baselineWander: 0 }, 0.85, 500, 0);
+  const v3Arr = Array.from(v3);
+  const v3Max = Math.max(...v3Arr);
   assert.ok(v3Max > 0.4, `Expected clear positive QRS/U deflection in V3 for hypokalemia, got ${v3Max}`);
+
+  const stMin = Math.min(...v3Arr.slice(145, 170)); // 290-340ms
+  const tPeak = Math.max(...v3Arr.slice(215, 236)); // 430-472ms
+  const tuNotch = Math.min(...v3Arr.slice(240, 260)); // 480-520ms
+  const uPeak = Math.max(...v3Arr.slice(280, 315)); // 560-630ms
+  const avrU = Math.min(...Array.from(avr).slice(280, 315));
+
+  assert.ok(stMin < -0.06, `Expected depressed ST segment (< -0.06 mV) in V3, got ${stMin}`);
+  assert.ok(tPeak > 0.05 && tPeak < 0.14, `Expected flattened T peak (0.05-0.14 mV) in V3, got ${tPeak}`);
+  assert.ok(tuNotch < tPeak - 0.03, `Expected visible T-U notch between T (${tPeak}) and U (${uPeak}), got ${tuNotch}`);
+  assert.ok(uPeak > 0.18 && uPeak > tPeak * 1.8, `Expected prominent U wave (>0.18 mV and >T) in V3, got ${uPeak}`);
+  assert.ok(avrU < -0.10, `Expected inverted U wave in aVR, got ${avrU}`);
 });
 
 test('Pacemaker rhythms (AAI, DDD, failure to capture, undersensing) synthesize distinct spikes and capture behavior', () => {
@@ -228,5 +242,53 @@ test('Expanded A-J patterns exhibit distinct textbook electrophysiological signa
   }
   assert.ok(Math.max(...beatPeaks) - Math.min(...beatPeaks) > 0.15, 'Expected beat-to-beat amplitude alternation');
 });
+
+test('Electrophysiology audit invariants: LBBB V3 QS, RVH R>S in V1, S1Q3T3 isolated Q3, RV infarct V1>V2 STE, and Hyperkalemia T calibration', () => {
+  // LBBB displays deep QS/rS across V1-V3 with discordant ST-T and broad positive R in V5
+  const lbbb = RHYTHM_CATALOG.find((r) => r.id === 'lbbb')!.defaultParams;
+  const lbbbV3 = generateLeadSeries('V3', { ...lbbb, noiseLevel: 0, baselineWander: 0 }, 1.0, 500, 0);
+  const lbbbV5 = generateLeadSeries('V5', { ...lbbb, noiseLevel: 0, baselineWander: 0 }, 1.0, 500, 0);
+  assert.ok(Math.min(...Array.from(lbbbV3)) < -0.75, 'Expected deep QS/rS in V3 for LBBB');
+  assert.ok(Math.max(...Array.from(lbbbV5)) > 1.0, 'Expected broad tall monophasic R in V5 for LBBB');
+
+  // RVH displays dominant R in V1 (R/S > 2), realistic V2, and deep S in V5/V6
+  const rvh = RHYTHM_CATALOG.find((r) => r.id === 'rvh')!.defaultParams;
+  const rvhV1 = Array.from(generateLeadSeries('V1', { ...rvh, noiseLevel: 0, baselineWander: 0 }, 0.9, 500, 0));
+  const rvhV2 = Array.from(generateLeadSeries('V2', { ...rvh, noiseLevel: 0, baselineWander: 0 }, 0.9, 500, 0));
+  const rvhV5 = Array.from(generateLeadSeries('V5', { ...rvh, noiseLevel: 0, baselineWander: 0 }, 0.9, 500, 0));
+  const rvhV1Max = Math.max(...rvhV1);
+  const rvhV2Max = Math.max(...rvhV2);
+  assert.ok(rvhV1Max > 0.65 && rvhV1Max >= rvhV2Max * 0.95, `Expected dominant R in V1 (>= V2), got V1=${rvhV1Max}, V2=${rvhV2Max}`);
+  assert.ok(Math.min(...rvhV5) < -0.55, 'Expected deep S wave in V5 for RVH');
+
+  // S1Q3T3 displays rS in I, isolated Q in III (not II), and inverted T in III & V1-V2
+  const s1q3 = RHYTHM_CATALOG.find((r) => r.id === 's1q3t3')!.defaultParams;
+  const s1 = Array.from(generateLeadSeries('I', { ...s1q3, noiseLevel: 0, baselineWander: 0 }, 0.6, 500, 0));
+  const q2 = Array.from(generateLeadSeries('II', { ...s1q3, noiseLevel: 0, baselineWander: 0 }, 0.6, 500, 0));
+  const q3 = Array.from(generateLeadSeries('III', { ...s1q3, noiseLevel: 0, baselineWander: 0 }, 0.6, 500, 0));
+  assert.ok(Math.min(...s1.slice(100, 150)) < -0.45, 'Expected deep S in Lead I for S1Q3T3');
+  assert.ok(Math.min(...q2.slice(85, 110)) > -0.10, 'Expected absence of pathological Q in Lead II for S1Q3T3');
+  assert.ok(Math.min(...q3.slice(85, 110)) < -0.18, 'Expected prominent Q in Lead III for S1Q3T3');
+  assert.ok(Math.min(...q3.slice(200, 260)) < -0.15, 'Expected inverted T in Lead III for S1Q3T3');
+
+  // RV infarction: ST elevation in V1 (not V2) and ST elevation III > II
+  const rvi = RHYTHM_CATALOG.find((r) => r.id === 'rv_infarction')!.defaultParams;
+  const rviV1 = Array.from(generateLeadSeries('V1', { ...rvi, noiseLevel: 0, baselineWander: 0 }, 0.9, 500, 0));
+  const rviII = Array.from(generateLeadSeries('II', { ...rvi, noiseLevel: 0, baselineWander: 0 }, 0.9, 500, 0));
+  const rviIII = Array.from(generateLeadSeries('III', { ...rvi, noiseLevel: 0, baselineWander: 0 }, 0.9, 500, 0));
+  assert.ok(Math.max(...rviV1.slice(140, 200)) > 0.22, 'Expected right-ventricular ST elevation in V1');
+  assert.ok(Math.max(...rviIII.slice(140, 200)) > Math.max(...rviII.slice(140, 200)), 'Expected ST elevation III > II in RCA/RV infarction');
+
+  // Epsilon waves show anterior T-wave inversion in V1-V3 and realistic Hyperkalemia peaked T (< 1.35 mV)
+  const eps = RHYTHM_CATALOG.find((r) => r.id === 'epsilon_waves')!.defaultParams;
+  const epsV2 = Array.from(generateLeadSeries('V2', { ...eps, noiseLevel: 0, baselineWander: 0 }, 0.9, 500, 0));
+  assert.ok(Math.min(...epsV2.slice(200, 270)) < -0.20, 'Expected anterior T-wave inversion in V2 for ARVC/Epsilon waves');
+
+  const hk = RHYTHM_CATALOG.find((r) => r.id === 'hyperkalemia')!.defaultParams;
+  const hkV3 = Array.from(generateLeadSeries('V3', { ...hk, noiseLevel: 0, baselineWander: 0 }, 1.1, 500, 0));
+  const hkTPeak = Math.max(...hkV3.slice(200, 280));
+  assert.ok(hkTPeak > 0.75 && hkTPeak < 1.35, `Expected realistic tented T amplitude (0.75-1.35 mV) in V3, got ${hkTPeak}`);
+});
+
 
 

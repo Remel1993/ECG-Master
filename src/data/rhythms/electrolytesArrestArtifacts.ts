@@ -27,7 +27,7 @@ export const ELECTROLYTE_ARREST_ARTIFACT_RHYTHMS: RhythmDefinition[] = [
       clinicalRelevance:
         'Emergencia metabólica potencialmente letal; exige estabilización inmediata de membrana (calcio IV) y desplazamiento/eliminación de potasio.',
       guidelineReference: 'AHA ACLS Electrolyte Emergencies · Vélez · Castellano',
-      defaultParams: makeParams({ rhythmId: 'hyperkalemia', heartRate: 54, pWaveMv: 0.03, qrsDurationMs: 138, tWaveMv: 0.85, qtIntervalMs: 360 }),
+      defaultParams: makeParams({ rhythmId: 'hyperkalemia', heartRate: 54, pWaveMv: 0.03, prIntervalMs: 215, qrsDurationMs: 138, tWaveMv: 0.85, qtIntervalMs: 360 }),
       exercise: {
         question: '¿Cuál es la secuencia evolutiva clásica del ECG conforme progresa la hiperpotasemia?',
         options: [
@@ -82,7 +82,7 @@ export const ELECTROLYTE_ARREST_ARTIFACT_RHYTHMS: RhythmDefinition[] = [
       qrsComplex: 'Normal (< 120 ms)',
       characteristics: [
         'Aplanamiento o inversión de la onda T.',
-        'Descenso del segmento ST ("en cubeta" o depresión difusa).',
+        'Descenso del segmento ST (depresión difusa o ligeramente cóncava, sin acortamiento del QT).',
         'Aparición de onda U prominente (> 1 mm o mayor que la onda T en V2–V4), prolongando el intervalo QU (Dubin / Vélez / Castellano).',
       ],
       differentialDiagnosis: ['Síndrome de QT largo congénito', 'Hipomagnesemia', 'Efecto digitálico'],

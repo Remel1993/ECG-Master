@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { AlertTriangle, CheckCircle2, FlaskConical, Pause, Play, Save, Trash2 } from 'lucide-react';
+import { AlertTriangle, ArrowUpDown, CheckCircle2, FlaskConical, Pause, Play, Save, Trash2 } from 'lucide-react';
 import { EcgMonitorCanvas } from '../components/canvas/EcgMonitorCanvas';
 import { ClinicalLeadSelector } from '../components/ui/ClinicalLeadSelector';
 import { ClinicalRhythmSelector } from '../components/ui/ClinicalRhythmSelector';
@@ -27,6 +27,7 @@ export const LabView: React.FC = () => {
   const deleteLabPreset = useAppStore((s) => s.deleteLabPreset);
 
   const [running, setRunning] = useState(true);
+  const [heightRulerActive, setHeightRulerActive] = useState(false);
   const [presetName, setPresetName] = useState('');
   const [presetNotes, setPresetNotes] = useState('');
   const [saveMessage, setSaveMessage] = useState<string | null>(null);
@@ -87,6 +88,19 @@ export const LabView: React.FC = () => {
               {labCompareEnabled ? 'Comparando A + B' : 'Comparar B'}
             </button>
 
+            <button
+              type="button"
+              onClick={() => setHeightRulerActive((v) => !v)}
+              className={`min-h-[38px] px-3 py-1.5 border text-xs font-medium inline-flex items-center gap-1.5 transition-colors rounded-sm ${
+                heightRulerActive
+                  ? 'bg-[#F59E0B]/15 border-[#F59E0B] text-[#F59E0B]'
+                  : 'bg-[#050A0E] border-[#192A37] text-[#839BA8] hover:text-[#E6EFF4]'
+              }`}
+            >
+              <ArrowUpDown className="w-3.5 h-3.5" aria-hidden="true" />
+              <span>Regla altura</span>
+            </button>
+
             <ClinicalLeadSelector
               value={labLead}
               accentColor="green"
@@ -112,6 +126,7 @@ export const LabView: React.FC = () => {
             showGrid: true,
             showCalibration: true,
             caliperActive: false,
+            heightRulerActive,
           }}
           running={running}
           resetToken={0}

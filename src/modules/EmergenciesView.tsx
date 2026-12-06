@@ -254,7 +254,7 @@ export const EmergenciesView: React.FC = () => {
               animate
               height={isMobile ? 125 : 165}
               durationSec={4.0}
-              label={`MONITOR PACIENTE · FC ${vitals.hr} LPM`}
+              label="MONITOR PACIENTE · DERIVACIÓN II · 25 mm/s"
             />
           </div>
 

@@ -3,13 +3,18 @@ import {
   Activity,
   BookMarked,
   BookOpen,
+  Calculator,
   FileText,
   FolderOpen,
   Search,
   Trash2,
   Upload,
 } from 'lucide-react';
-import { BIBLIOGRAPHY_SOURCES } from '../data/bibliography';
+import {
+  BIBLIOGRAPHY_CLINICAL_RULES,
+  BIBLIOGRAPHY_SOURCES,
+  getBibliographySourceById,
+} from '../data/bibliography';
 import { RHYTHM_CATALOG } from '../data/rhythms';
 import {
   deleteUploadedBibDoc,
@@ -24,7 +29,7 @@ import {
   searchBibliographyDocuments,
 } from '../utils/docExtractor';
 
-type BibTab = 'fuentes' | 'documentos';
+type BibTab = 'fuentes' | 'reglas' | 'documentos';
 
 const SOURCE_TYPES: BibliographySourceType[] = [
   'Libro de ECG',
@@ -92,6 +97,11 @@ export const BibliographyView: React.FC = () => {
       RHYTHM_CATALOG.filter((r) =>
         r.citations?.some((cite) => cite.sourceId === activeSource.id)
       ),
+    [activeSource.id]
+  );
+
+  const rulesForSource = useMemo(
+    () => BIBLIOGRAPHY_CLINICAL_RULES.filter((rule) => rule.sourceId === activeSource.id),
     [activeSource.id]
   );
 
@@ -185,6 +195,18 @@ export const BibliographyView: React.FC = () => {
             >
               <BookMarked className="w-3.5 h-3.5" aria-hidden="true" />
               <span>Fuentes Verificadas ({BIBLIOGRAPHY_SOURCES.length})</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setActiveTab('reglas')}
+              className={`px-3 py-2 text-xs font-medium inline-flex items-center gap-1.5 transition-colors ${
+                activeTab === 'reglas'
+                  ? 'bg-[#0F1B24] text-[#00F068]'
+                  : 'text-[#839BA8] hover:text-[#E6EFF4]'
+              }`}
+            >
+              <Calculator className="w-3.5 h-3.5" aria-hidden="true" />
+              <span>Reglas de Cálculo ECG ({BIBLIOGRAPHY_CLINICAL_RULES.length})</span>
             </button>
             <button
               type="button"
@@ -285,6 +307,21 @@ export const BibliographyView: React.FC = () => {
                   </li>
                 ))}
               </ul>
+              {rulesForSource.length > 0 && (
+                <div className="pt-2 flex flex-wrap items-center gap-2">
+                  {rulesForSource.map((rule) => (
+                    <button
+                      key={rule.id}
+                      type="button"
+                      onClick={() => setActiveTab('reglas')}
+                      className="px-3 py-1.5 bg-[#070E14] border border-[#192A37] hover:border-[#00F068] text-[11px] font-medium text-[#00F068] inline-flex items-center gap-1.5 rounded-sm transition-colors"
+                    >
+                      <Calculator className="w-3.5 h-3.5" aria-hidden="true" />
+                      <span>Ver regla documentada: {rule.title}</span>
+                    </button>
+                  ))}
+                </div>
+              )}
             </div>
 
             <div className="p-4 sm:p-5 space-y-3">
@@ -335,6 +372,83 @@ export const BibliographyView: React.FC = () => {
               </div>
             </div>
           </div>
+        </div>
+      ) : activeTab === 'reglas' ? (
+        <div className="space-y-3">
+          {BIBLIOGRAPHY_CLINICAL_RULES.map((rule) => {
+            const src = getBibliographySourceById(rule.sourceId);
+            return (
+              <section
+                key={rule.id}
+                className="border border-[#192A37] bg-[#0A131A] divide-y divide-[#192A37]"
+              >
+                <div className="p-4 sm:p-5 space-y-2">
+                  <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono-tabular">
+                    <span className="text-[#00F068] uppercase tracking-wider">{rule.category}</span>
+                    {src && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setSelectedSourceId(src.id);
+                          setActiveTab('fuentes');
+                        }}
+                        className="text-[#38BDF8] hover:underline"
+                      >
+                        {src.author} · {src.title}
+                      </button>
+                    )}
+                  </div>
+                  <h3 className="text-base sm:text-lg font-bold text-[#E6EFF4]">{rule.title}</h3>
+                  <div className="text-[11px] text-[#839BA8]">Sección: {rule.chapterRef}</div>
+                  <p className="text-xs text-[#D4E2EA] leading-relaxed pt-1">{rule.summary}</p>
+                </div>
+
+                <div className="p-4 sm:p-5 grid grid-cols-1 lg:grid-cols-12 gap-4 bg-[#070E14]">
+                  <div className="lg:col-span-6 space-y-2">
+                    <h4 className="text-xs font-semibold uppercase tracking-wider text-[#E6EFF4]">
+                      Procedimiento paso a paso
+                    </h4>
+                    <ul className="space-y-1.5 text-xs text-[#D4E2EA] leading-relaxed">
+                      {rule.steps.map((step) => (
+                        <li
+                          key={step}
+                          className="border border-[#192A37] bg-[#050A0E] px-3 py-2"
+                        >
+                          {step}
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+
+                  <div className="lg:col-span-6 space-y-2">
+                    <h4 className="text-xs font-semibold uppercase tracking-wider text-[#E6EFF4]">
+                      Tabla de referencia rápida (25 mm/s)
+                    </h4>
+                    <div className="border border-[#192A37] bg-[#050A0E] divide-y divide-[#192A37]">
+                      {rule.table.map((row) => (
+                        <div
+                          key={row.marker}
+                          className="px-3 py-2 flex flex-wrap items-center justify-between gap-2 text-xs font-mono-tabular"
+                        >
+                          <span className="text-[#D4E2EA]">{row.marker}</span>
+                          <div className="flex items-center gap-3">
+                            {row.detail && (
+                              <span className="text-[11px] text-[#839BA8]">{row.detail}</span>
+                            )}
+                            <span className="text-[#00F068] font-bold">{row.value}</span>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+
+                <div className="px-4 sm:px-5 py-3 bg-[#050A0E] text-xs text-[#FBBF24] leading-relaxed">
+                  <strong>Nota clínica y calibración:</strong> {rule.clinicalCaveat}
+                </div>
+              </section>
+            );
+          })}
         </div>
       ) : (
         <div className="space-y-4">

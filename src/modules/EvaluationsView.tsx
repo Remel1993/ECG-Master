@@ -106,7 +106,7 @@ export const EvaluationsView: React.FC = () => {
           </p>
         </section>
 
-        <div className="border border-[#192A37] bg-[#192A37] grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-px">
+        <div className="border border-[#192A37] bg-[#192A37] grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-px">
           {EXAM_MODE_INFO.map((m) => (
             <div
               key={m.id}
@@ -318,6 +318,7 @@ export const EvaluationsView: React.FC = () => {
               {currentQ.twelveLead ? (
                 <Ecg12LeadView
                   params={{ ...DEFAULT_ECG_PARAMS, ...currentQ.ecgParams }}
+                  hideSummaryCards
                   settings={{
                     speedMmPerSec: 25,
                     gainMmPerMv: 10,
@@ -335,10 +336,12 @@ export const EvaluationsView: React.FC = () => {
                 <MiniEcgStrip
                   params={currentQ.ecgParams}
                   lead={currentQ.lead ?? 'II'}
-                  animate
-                  height={isMobile ? 120 : 150}
-                  durationSec={4.2}
-                  label={`DERIVACIÓN ${currentQ.lead ?? 'II'} · 25 mm/s`}
+                  animate={!currentQ.staticStrip}
+                  hideHeartRate={Boolean(currentQ.hideHeartRate)}
+                  alignFirstRToGrid={Boolean(currentQ.alignFirstRToGrid)}
+                  sixSecondMode={Boolean(currentQ.sixSecondMode)}
+                  height={isMobile ? 128 : 156}
+                  label={`DERIVACIÓN ${currentQ.lead ?? 'II'} · 25 mm/s · 10 mm/mV${currentQ.staticStrip ? ' · ESTÁTICO' : ''}`}
                 />
               )}
             </div>

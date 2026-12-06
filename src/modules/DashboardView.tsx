@@ -92,7 +92,7 @@ export const DashboardView: React.FC = () => {
         <div className="xl:col-span-5 border-t xl:border-t-0 xl:border-l border-[#192A37] bg-[#050A0E] p-3 sm:p-4 flex flex-col justify-between gap-2">
           <div className="flex items-center justify-between text-[11px] font-mono-tabular text-[#839BA8]">
             <span>DERIVACIÓN II · BASAL</span>
-            <span className="text-[#00F068]">72 lpm · 25 mm/s</span>
+            <span className="text-[#00F068]">25 mm/s · 10 mm/mV</span>
           </div>
           <MiniEcgStrip animate height={isMobile ? 110 : 148} lead="II" durationSec={4.0} />
         </div>

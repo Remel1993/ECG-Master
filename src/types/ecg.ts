@@ -198,6 +198,7 @@ export interface MonitorSettings {
   showGrid: boolean;
   showCalibration: boolean;
   caliperActive: boolean;
+  heightRulerActive?: boolean;
 }
 
 export interface RhythmExercise {
@@ -227,6 +228,24 @@ export interface BibliographySource {
   chapters: string[];
   topics: string[];
   notes: string;
+}
+
+export interface BibliographyRuleStep {
+  marker: string;
+  value: string;
+  detail?: string;
+}
+
+export interface BibliographyRule {
+  id: string;
+  title: string;
+  category: string;
+  sourceId: string;
+  chapterRef: string;
+  summary: string;
+  steps: string[];
+  table: BibliographyRuleStep[];
+  clinicalCaveat: string;
 }
 
 export interface RhythmCitation {
@@ -305,6 +324,11 @@ export interface AcademyQuestion {
   correctIndex: number;
   explanation: string;
   rhythmPreview?: Partial<EcgParameters>;
+  lead?: LeadName;
+  staticStrip?: boolean;
+  hideHeartRate?: boolean;
+  alignFirstRToGrid?: boolean;
+  sixSecondMode?: boolean;
 }
 
 export interface AcademyTraceExample {
@@ -392,6 +416,7 @@ export type ExamModeId =
   | 'basico'
   | 'intermedio'
   | 'avanzado'
+  | 'calculo_fc'
   | 'rapido'
   | 'arritmias'
   | 'doce_derivaciones'
@@ -409,6 +434,10 @@ export interface ExamQuestion {
   ecgParams?: Partial<EcgParameters>;
   lead?: LeadName;
   twelveLead?: boolean;
+  staticStrip?: boolean;
+  hideHeartRate?: boolean;
+  alignFirstRToGrid?: boolean;
+  sixSecondMode?: boolean;
   options: string[];
   correctIndex: number;
   explanation: string;

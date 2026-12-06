@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   generateTwelveLeadChunk,
+  getDisplayedHeartRate,
   sampleAllLeadsAtTime,
   validateEcgCoherence,
 } from '../../engine/ecgMath';
@@ -17,6 +18,86 @@ interface Ecg6LeadViewProps {
 
 const FRONTAL_LEADS: LeadName[] = ['I', 'II', 'III', 'aVR', 'aVL', 'aVF'];
 const SAMPLE_HZ = 500;
+
+function get6LeadGeometry(
+  cssWidth: number,
+  cssHeight: number,
+  isPortrait: boolean,
+  isCompactLandscape: boolean,
+  curSettings: MonitorSettings
+) {
+  const cols = isPortrait ? 2 : 3;
+  const rows = isPortrait ? 3 : 2;
+  const rhythmStripHeight = isCompactLandscape ? 72 : 84;
+  const pxPerMm = (isPortrait ? 2.15 : isCompactLandscape ? 2.2 : 2.55) * curSettings.zoom;
+  const pxPerSec = curSettings.speedMmPerSec * pxPerMm;
+  const gainPxPerMv = curSettings.gainMmPerMv * pxPerMm;
+  const pulseW = (curSettings.speedMmPerSec === 50 ? 10 : 5) * pxPerMm;
+  const calMargin = curSettings.showCalibration ? Math.ceil(10 + pulseW + 6) : 6;
+  const gridHeight = cssHeight - rhythmStripHeight;
+  const traceAreaW = Math.max(80, cssWidth - calMargin - 6);
+  const colW = traceAreaW / cols;
+  const rowH = gridHeight / rows;
+  return {
+    cols,
+    rows,
+    rhythmStripHeight,
+    pxPerMm,
+    pxPerSec,
+    gainPxPerMv,
+    pulseW,
+    calMargin,
+    gridHeight,
+    traceAreaW,
+    colW,
+    rowH,
+  };
+}
+
+function drawCellAlignedGrid(
+  bctx: CanvasRenderingContext2D,
+  clipX: number,
+  clipY: number,
+  clipW: number,
+  clipH: number,
+  anchorX: number,
+  anchorY: number,
+  pxPerMm: number
+) {
+  bctx.save();
+  bctx.beginPath();
+  bctx.rect(clipX, clipY, clipW, clipH);
+  bctx.clip();
+
+  const drawPass = (step: number, strokeStyle: string, lineWidth: number) => {
+    bctx.beginPath();
+    bctx.strokeStyle = strokeStyle;
+    bctx.lineWidth = lineWidth;
+    for (let x = anchorX; x < clipX + clipW; x += step) {
+      bctx.moveTo(x, clipY);
+      bctx.lineTo(x, clipY + clipH);
+    }
+    for (let x = anchorX - step; x >= clipX; x -= step) {
+      bctx.moveTo(x, clipY);
+      bctx.lineTo(x, clipY + clipH);
+    }
+    for (let y = anchorY; y < clipY + clipH; y += step) {
+      bctx.moveTo(clipX, y);
+      bctx.lineTo(clipX + clipW, y);
+    }
+    for (let y = anchorY - step; y >= clipY; y -= step) {
+      bctx.moveTo(clipX, y);
+      bctx.lineTo(clipX + clipW, y);
+    }
+    bctx.stroke();
+  };
+
+  if (pxPerMm >= 2.2) {
+    drawPass(pxPerMm, 'rgba(38, 72, 92, 0.14)', 0.5);
+  }
+  drawPass(pxPerMm * 5, 'rgba(46, 92, 115, 0.28)', 0.75);
+  bctx.restore();
+}
 
 interface CycleCache {
   cycleIndex: number;
@@ -267,7 +348,7 @@ export const Ecg6LeadView: React.FC<Ecg6LeadViewProps> = ({
       isCompactLandscape: boolean,
       curSettings: MonitorSettings
     ): HTMLCanvasElement | null => {
-      const key = `${cssWidth}|${cssHeight}|${dpr}|${isPortrait}|${isCompactLandscape}|${curSettings.showGrid}|${curSettings.showCalibration}|${curSettings.zoom}|${curSettings.gainMmPerMv}|${curSettings.activeLead}`;
+      const key = `${cssWidth}|${cssHeight}|${dpr}|${isPortrait}|${isCompactLandscape}|${curSettings.showGrid}|${curSettings.showCalibration}|${curSettings.zoom}|${curSettings.speedMmPerSec}|${curSettings.gainMmPerMv}|${curSettings.activeLead}`;
       if (bgCanvasRef.current && bgKeyRef.current === key) {
         return bgCanvasRef.current;
       }
@@ -285,49 +366,46 @@ export const Ecg6LeadView: React.FC<Ecg6LeadViewProps> = ({
       bctx.fillStyle = '#03080C';
       bctx.fillRect(0, 0, cssWidth, cssHeight);
 
-      const cols = isPortrait ? 2 : 3;
-      const rows = isPortrait ? 3 : 2;
-      const rhythmStripHeight = isCompactLandscape ? 72 : 84;
-      const pxPerMm = (isPortrait ? 2.15 : isCompactLandscape ? 2.2 : 2.55) * curSettings.zoom;
-      const gainPxPerMv = curSettings.gainMmPerMv * pxPerMm;
+      const {
+        cols,
+        rows,
+        rhythmStripHeight,
+        pxPerMm,
+        gainPxPerMv,
+        pulseW,
+        calMargin,
+        gridHeight,
+        colW,
+        rowH,
+      } = get6LeadGeometry(cssWidth, cssHeight, isPortrait, isCompactLandscape, curSettings);
+
+      const ry0 = gridHeight;
+      const rBaseline = ry0 + rhythmStripHeight * 0.58;
 
       if (curSettings.showGrid) {
-        const small = pxPerMm;
-        const big = pxPerMm * 5;
-        if (small >= 2.2) {
-          bctx.beginPath();
-          bctx.strokeStyle = 'rgba(38, 72, 92, 0.14)';
-          bctx.lineWidth = 0.5;
-          for (let x = 0; x < cssWidth; x += small) {
-            bctx.moveTo(x, 0);
-            bctx.lineTo(x, cssHeight);
+        for (let r = 0; r < rows; r++) {
+          const y0 = r * rowH;
+          const baseline = y0 + rowH * 0.58;
+          // Calibration left gutter aligned to row baseline
+          if (calMargin > 0) {
+            drawCellAlignedGrid(bctx, 0, y0, calMargin, rowH, calMargin, baseline, pxPerMm);
           }
-          for (let y = 0; y < cssHeight; y += small) {
-            bctx.moveTo(0, y);
-            bctx.lineTo(cssWidth, y);
+          for (let c = 0; c < cols; c++) {
+            const x0 = calMargin + c * colW;
+            drawCellAlignedGrid(bctx, x0, y0, colW, rowH, x0 + 3, baseline, pxPerMm);
           }
-          bctx.stroke();
         }
-
-        bctx.beginPath();
-        bctx.strokeStyle = 'rgba(46, 92, 115, 0.28)';
-        bctx.lineWidth = 0.75;
-        for (let x = 0; x < cssWidth; x += big) {
-          bctx.moveTo(x, 0);
-          bctx.lineTo(x, cssHeight);
-        }
-        for (let y = 0; y < cssHeight; y += big) {
-          bctx.moveTo(0, y);
-          bctx.lineTo(cssWidth, y);
-        }
-        bctx.stroke();
+        drawCellAlignedGrid(
+          bctx,
+          0,
+          ry0,
+          cssWidth,
+          rhythmStripHeight,
+          calMargin,
+          rBaseline,
+          pxPerMm
+        );
       }
-
-      const gridHeight = cssHeight - rhythmStripHeight;
-      const calMargin = curSettings.showCalibration ? 20 : 6;
-      const traceAreaW = Math.max(80, cssWidth - calMargin - 6);
-      const colW = traceAreaW / cols;
-      const rowH = gridHeight / rows;
 
       bctx.strokeStyle = 'rgba(25, 42, 55, 0.85)';
       bctx.lineWidth = 1;
@@ -363,23 +441,22 @@ export const Ecg6LeadView: React.FC<Ecg6LeadViewProps> = ({
 
       if (curSettings.showCalibration) {
         const calH = 1.0 * gainPxPerMv;
+        const pulseStartX = 6;
         bctx.strokeStyle = '#00F068';
         bctx.lineWidth = 1.3;
         for (let r = 0; r < rows; r++) {
           const baseline = r * rowH + rowH * 0.58;
           bctx.beginPath();
           bctx.moveTo(3, baseline);
-          bctx.lineTo(7, baseline);
-          bctx.lineTo(7, baseline - calH);
-          bctx.lineTo(13, baseline - calH);
-          bctx.lineTo(13, baseline);
-          bctx.lineTo(17, baseline);
+          bctx.lineTo(pulseStartX, baseline);
+          bctx.lineTo(pulseStartX, baseline - calH);
+          bctx.lineTo(pulseStartX + pulseW, baseline - calH);
+          bctx.lineTo(pulseStartX + pulseW, baseline);
+          bctx.lineTo(pulseStartX + pulseW + 3, baseline);
           bctx.stroke();
         }
       }
 
-      const ry0 = gridHeight;
-      const rBaseline = ry0 + rhythmStripHeight * 0.58;
       bctx.strokeStyle = 'rgba(25, 42, 55, 0.95)';
       bctx.lineWidth = 1;
       bctx.beginPath();
@@ -389,15 +466,16 @@ export const Ecg6LeadView: React.FC<Ecg6LeadViewProps> = ({
 
       if (curSettings.showCalibration) {
         const calH = 1.0 * gainPxPerMv;
+        const pulseStartX = 6;
         bctx.beginPath();
         bctx.strokeStyle = '#00F068';
         bctx.lineWidth = 1.3;
         bctx.moveTo(3, rBaseline);
-        bctx.lineTo(7, rBaseline);
-        bctx.lineTo(7, rBaseline - calH);
-        bctx.lineTo(13, rBaseline - calH);
-        bctx.lineTo(13, rBaseline);
-        bctx.lineTo(17, rBaseline);
+        bctx.lineTo(pulseStartX, rBaseline);
+        bctx.lineTo(pulseStartX, rBaseline - calH);
+        bctx.lineTo(pulseStartX + pulseW, rBaseline - calH);
+        bctx.lineTo(pulseStartX + pulseW, rBaseline);
+        bctx.lineTo(pulseStartX + pulseW + 3, rBaseline);
         bctx.stroke();
       }
 
@@ -471,16 +549,20 @@ export const Ecg6LeadView: React.FC<Ecg6LeadViewProps> = ({
         ctx.fillRect(0, 0, cssWidth, cssHeight);
       }
 
-      const pxPerMm = (isPortrait ? 2.15 : isCompactLandscape ? 2.2 : 2.55) * curSettings.zoom;
-      const gainPxPerMv = curSettings.gainMmPerMv * pxPerMm;
-      const gridHeight = cssHeight - rhythmStripHeight;
-      const calMargin = curSettings.showCalibration ? 20 : 6;
-      const traceAreaW = Math.max(80, cssWidth - calMargin - 6);
-      const colW = traceAreaW / cols;
-      const rowH = gridHeight / rows;
+      const {
+        pxPerSec,
+        gainPxPerMv,
+        calMargin,
+        gridHeight,
+        traceAreaW,
+        colW,
+        rowH,
+      } = get6LeadGeometry(cssWidth, cssHeight, isPortrait, isCompactLandscape, curSettings);
 
-      const channelSec = curSettings.speedMmPerSec === 50 ? 1.5 : 3.0;
-      const stripSec = channelSec * 2.5;
+      const cellTraceW = Math.max(24, colW - 6);
+      const stripInnerW = Math.max(60, traceAreaW - 4);
+      const channelSec = Number((cellTraceW / pxPerSec).toFixed(4));
+      const stripSec = Number((stripInnerW / pxPerSec).toFixed(4));
       const paramsKey = JSON.stringify(curParams);
       const simT = simTimeRef.current;
 
@@ -587,7 +669,6 @@ export const Ecg6LeadView: React.FC<Ecg6LeadViewProps> = ({
           ? getStripBuffer(stripCycleIdx - 1, stripSec, curParams, paramsKey)
           : null;
       const stripSweepRatio = (simT % stripSec) / stripSec;
-      const stripInnerW = Math.max(60, traceAreaW - 4);
 
       ctx.save();
       ctx.beginPath();
@@ -646,17 +727,26 @@ export const Ecg6LeadView: React.FC<Ecg6LeadViewProps> = ({
       }
       ctx.restore();
 
-      ctx.fillStyle = 'rgba(3, 8, 12, 0.82)';
-      ctx.fillRect(calMargin + 2, ry0 + 3, isPortrait ? 236 : 330, 14);
+      const stripLabel = isPortrait
+        ? `II · Tira (${stripSec.toFixed(1)}s · ${curSettings.speedMmPerSec} mm/s)`
+        : `II · Tira continua frontal (${stripSec.toFixed(1)} s · ${curSettings.speedMmPerSec} mm/s · ${curSettings.gainMmPerMv} mm/mV)`;
       ctx.font = '600 10px "IBM Plex Mono", monospace';
+      const labelW = ctx.measureText(stripLabel).width + 8;
+      ctx.fillStyle = 'rgba(3, 8, 12, 0.82)';
+      ctx.fillRect(calMargin + 2, ry0 + 3, labelW, 14);
       ctx.fillStyle = '#38BDF8';
-      ctx.fillText(
-        isPortrait
-          ? `II · Tira (${stripSec.toFixed(1)}s · ${curSettings.speedMmPerSec} mm/s)`
-          : `II · Tira continua frontal (${stripSec.toFixed(1)} s · ${curSettings.speedMmPerSec} mm/s · ${curSettings.gainMmPerMv} mm/mV)`,
-        calMargin + 5,
-        ry0 + 13
-      );
+      ctx.fillText(stripLabel, calMargin + 5, ry0 + 13);
+
+      const displayedHr = getDisplayedHeartRate(curParams);
+      const hrText = displayedHr !== null ? `FC ${displayedHr} lpm` : 'FC —';
+      ctx.font = '700 10.5px "IBM Plex Mono", monospace';
+      const hrW = ctx.measureText(hrText).width + 10;
+      ctx.fillStyle = 'rgba(3, 8, 12, 0.84)';
+      ctx.fillRect(cssWidth - hrW - 6, ry0 + 3, hrW, 14);
+      ctx.fillStyle = displayedHr !== null ? '#00F068' : '#EF4444';
+      ctx.textAlign = 'right';
+      ctx.fillText(hrText, cssWidth - 10, ry0 + 13);
+      ctx.textAlign = 'left';
 
       ctx.restore();
       if (runningRef.current) {

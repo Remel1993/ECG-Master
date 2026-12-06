@@ -9,12 +9,142 @@ import {
   searchBibliographyDocuments,
 } from './docExtractor';
 import { UploadedBibliographyDoc } from '../types/ecg';
+import { ACADEMY_LESSONS } from '../data/academy';
+import { BIBLIOGRAPHY_CLINICAL_RULES, getBibliographySourceById } from '../data/bibliography';
+import { EXAM_QUESTION_BANK } from '../data/evaluations';
+import { DEFAULT_ECG_PARAMS, generateLeadSeries } from '../engine/ecgMath';
+
+function countRPeaks(series: Float32Array, sampleRate: number, thresholdMv = 0.45): number[] {
+  const minDistanceSamples = Math.round(0.24 * sampleRate);
+  const peaks: number[] = [];
+  for (let i = 1; i < series.length - 1; i++) {
+    if (series[i] > thresholdMv && series[i] >= series[i - 1] && series[i] >= series[i + 1]) {
+      if (peaks.length === 0 || i - peaks[peaks.length - 1] >= minDistanceSamples) {
+        peaks.push(i);
+      }
+    }
+  }
+  return peaks;
+}
 
 test('Automated rhythm catalog quality audit passes with zero errors across all 103 patterns', () => {
   const report = auditRhythmCatalog(RHYTHM_CATALOG);
   assert.equal(report.totalCount, 103, `Expected 103 rhythms, got ${report.totalCount}`);
   assert.deepEqual(report.errors, [], `Quality audit found errors: ${report.errors.join(' | ')}`);
   assert.equal(report.valid, true);
+});
+
+test('Academy curriculum contains 25 modules across 5 levels with 100+ questions and valid rhythm references', () => {
+  assert.equal(ACADEMY_LESSONS.length, 25);
+  const validRhythmIds = new Set(RHYTHM_CATALOG.map((r) => r.id));
+  const lessonIds = new Set<string>();
+  const questionIds = new Set<string>();
+  let totalQuestions = 0;
+
+  for (const lvl of [1, 2, 3, 4, 5] as const) {
+    const count = ACADEMY_LESSONS.filter((l) => l.level === lvl).length;
+    assert.equal(count, 5, `Expected 5 lessons in level ${lvl}, got ${count}`);
+  }
+
+  for (const lesson of ACADEMY_LESSONS) {
+    assert.ok(!lessonIds.has(lesson.id), `Duplicate lesson id: ${lesson.id}`);
+    lessonIds.add(lesson.id);
+    assert.ok(lesson.explanation.length >= 5, `Expected >= 5 theory paragraphs in ${lesson.id}`);
+    assert.ok(lesson.questions.length >= 4, `Expected >= 4 questions in ${lesson.id}`);
+    if (lesson.rhythmExample.rhythmId) {
+      assert.ok(validRhythmIds.has(lesson.rhythmExample.rhythmId), `Invalid rhythmId in ${lesson.id}`);
+    }
+    for (const ex of lesson.examples ?? []) {
+      if (ex.params.rhythmId) {
+        assert.ok(validRhythmIds.has(ex.params.rhythmId), `Invalid example rhythmId in ${lesson.id}/${ex.id}`);
+      }
+    }
+    for (const q of lesson.questions) {
+      assert.ok(!questionIds.has(q.id), `Duplicate question id: ${q.id}`);
+      questionIds.add(q.id);
+      assert.ok(q.options.length >= 4, `Expected >= 4 options in ${q.id}`);
+      assert.ok(q.correctIndex >= 0 && q.correctIndex < q.options.length, `Invalid correctIndex in ${q.id}`);
+      totalQuestions++;
+    }
+  }
+  assert.ok(totalQuestions >= 100, `Expected >= 100 academy questions, got ${totalQuestions}`);
+});
+
+test('No duplicate prompts exist in Academy lessons or Evaluation question bank', () => {
+  const academyPrompts = new Set<string>();
+  for (const lesson of ACADEMY_LESSONS) {
+    for (const q of lesson.questions) {
+      const normalized = q.prompt.trim().toLowerCase();
+      assert.ok(!academyPrompts.has(normalized), `Duplicate Academy prompt in ${q.id}`);
+      academyPrompts.add(normalized);
+    }
+  }
+
+  const examPrompts = new Set<string>();
+  for (const q of EXAM_QUESTION_BANK) {
+    const normalized = q.prompt.trim().toLowerCase();
+    assert.ok(!examPrompts.has(normalized), `Duplicate Exam prompt in ${q.id}`);
+    examPrompts.add(normalized);
+    assert.equal(q.options.length, 4, `Expected 4 options in ${q.id}`);
+    assert.ok(q.correctIndex >= 0 && q.correctIndex < q.options.length, `Invalid correctIndex in ${q.id}`);
+    const uniqueOpts = new Set(q.options.map((o) => o.trim().toLowerCase()));
+    assert.equal(uniqueOpts.size, 4, `Duplicate option found in ${q.id}`);
+  }
+});
+
+test('Square-counting heart rate exercises enforce static strip, hidden FC, and exact grid/QRS math', () => {
+  const fcExamQuestions = EXAM_QUESTION_BANK.filter((q) => q.modes.includes('calculo_fc'));
+  assert.equal(fcExamQuestions.length, 12, 'Expected 12 square-counting HR exam questions');
+
+  const n2Lesson = ACADEMY_LESSONS.find((l) => l.id === 'n2_fc_regularidad');
+  assert.ok(n2Lesson, 'Expected n2_fc_regularidad lesson');
+  const academyFcQuestions = n2Lesson.questions.filter((q) => Boolean(q.rhythmPreview));
+  assert.equal(academyFcQuestions.length, 4, 'Expected 4 static square-counting HR questions in Academy n2_fc_regularidad');
+
+  const allFcExercises = [
+    ...fcExamQuestions.map((q) => ({ id: q.id, params: q.ecgParams, staticStrip: q.staticStrip, hideHeartRate: q.hideHeartRate, alignFirstRToGrid: q.alignFirstRToGrid, sixSecondMode: q.sixSecondMode })),
+    ...academyFcQuestions.map((q) => ({ id: q.id, params: q.rhythmPreview!, staticStrip: q.staticStrip, hideHeartRate: q.hideHeartRate, alignFirstRToGrid: q.alignFirstRToGrid, sixSecondMode: q.sixSecondMode })),
+  ];
+
+  const sampleRate = 500;
+  for (const item of allFcExercises) {
+    assert.equal(item.staticStrip, true, `${item.id} must use a static ECG strip`);
+    assert.equal(item.hideHeartRate, true, `${item.id} must hide heart rate`);
+    const fullParams = { ...DEFAULT_ECG_PARAMS, ...item.params };
+
+    if (item.sixSecondMode) {
+      const series = generateLeadSeries('II', fullParams, 6.0, sampleRate, 0);
+      const peaks = countRPeaks(series, sampleRate, 0.45);
+      const expectedCount = Math.round(fullParams.heartRate / 10);
+      assert.equal(peaks.length, expectedCount, `${item.id}: expected ${expectedCount} QRS in 6.0 s, got ${peaks.length}`);
+    } else if (item.alignFirstRToGrid) {
+      const prMs = fullParams.prIntervalMs ?? 160;
+      const startOffsetSec = (0.045 + prMs / 1000 + 0.024) - 0.2;
+      const series = generateLeadSeries('II', fullParams, 3.6, sampleRate, startOffsetSec);
+      const peaks = countRPeaks(series, sampleRate, 0.45);
+      assert.ok(peaks.length >= 2, `${item.id}: expected at least 2 R peaks`);
+      const firstRSec = peaks[0] / sampleRate;
+      const rrSec = (peaks[1] - peaks[0]) / sampleRate;
+      const expectedRrSec = 60 / fullParams.heartRate;
+      assert.ok(
+        Math.abs(firstRSec - 0.2) <= 0.012,
+        `${item.id}: first R peak at ${firstRSec.toFixed(3)}s, expected 0.200s (1st 5mm grid line)`
+      );
+      assert.ok(
+        Math.abs(rrSec - expectedRrSec) <= 0.012,
+        `${item.id}: measured R-R ${rrSec.toFixed(3)}s vs expected ${expectedRrSec.toFixed(3)}s`
+      );
+    }
+  }
+});
+
+test('Bibliography clinical rules include the countdown HR calculation rule with valid source citation', () => {
+  const countdownRule = BIBLIOGRAPHY_CLINICAL_RULES.find((r) => r.id === 'rule_hr_countdown');
+  assert.ok(countdownRule, 'Expected rule_hr_countdown in BIBLIOGRAPHY_CLINICAL_RULES');
+  assert.ok(countdownRule.table.length >= 6);
+  for (const rule of BIBLIOGRAPHY_CLINICAL_RULES) {
+    assert.ok(getBibliographySourceById(rule.sourceId), `Invalid sourceId ${rule.sourceId} in ${rule.id}`);
+  }
 });
 
 test('Smart clinical search resolves natural-language morphology queries accurately', () => {

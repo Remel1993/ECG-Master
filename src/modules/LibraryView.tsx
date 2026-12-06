@@ -331,7 +331,7 @@ export const LibraryView: React.FC = () => {
               animate
               height={isMobile ? 125 : 150}
               durationSec={4.2}
-              label={`TRAZADO SINTÉTICO EDUCATIVO · DERIV. ${stripLead} · ${selectedRhythm.name.toUpperCase()}`}
+              label={`DERIVACIÓN ${stripLead} · 25 mm/s · 10 mm/mV`}
             />
 
             {activeHit && searchQuery.trim() && (

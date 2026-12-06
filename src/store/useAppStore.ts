@@ -98,6 +98,7 @@ export const useAppStore = create<AppState>((set, get) => ({
     showGrid: true,
     showCalibration: true,
     caliperActive: false,
+    heightRulerActive: false,
   },
 
   librarySelectedRhythmId: 'nsr',

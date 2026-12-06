@@ -1,5 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import {
+  ArrowUpDown,
   ChevronLeft,
   ChevronRight,
   Grid,
@@ -92,9 +93,6 @@ export const SimulatorView: React.FC = () => {
                 </div>
               </div>
             </div>
-            <div className="text-xs font-medium text-[#E6EFF4] leading-snug">
-              {activeRhythm.name}
-            </div>
           </div>
 
           {/* Primary Instrument Control Bar (single clean row on mobile, full bar on desktop) */}
@@ -173,18 +171,42 @@ export const SimulatorView: React.FC = () => {
               {/* Mobile collapsible settings toggle */}
               <div className="flex items-center gap-1.5 md:hidden">
                 {monitorSettings.viewMode === 'single' && (
-                  <button
-                    type="button"
-                    onClick={() => updateMonitorSettings({ caliperActive: !monitorSettings.caliperActive })}
-                    aria-label="Calibrador"
-                    className={`px-2.5 min-h-[36px] border text-xs font-medium inline-flex items-center gap-1 rounded-sm ${
-                      monitorSettings.caliperActive
-                        ? 'bg-[#38BDF8]/15 border-[#38BDF8] text-[#38BDF8]'
-                        : 'bg-[#050A0E] border-[#192A37] text-[#839BA8]'
-                    }`}
-                  >
-                    <Ruler className="w-3.5 h-3.5" />
-                  </button>
+                  <>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        updateMonitorSettings({
+                          caliperActive: !monitorSettings.caliperActive,
+                          heightRulerActive: false,
+                        })
+                      }
+                      aria-label="Calibrador de tiempo"
+                      className={`px-2.5 min-h-[36px] border text-xs font-medium inline-flex items-center gap-1 rounded-sm ${
+                        monitorSettings.caliperActive
+                          ? 'bg-[#38BDF8]/15 border-[#38BDF8] text-[#38BDF8]'
+                          : 'bg-[#050A0E] border-[#192A37] text-[#839BA8]'
+                      }`}
+                    >
+                      <Ruler className="w-3.5 h-3.5" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        updateMonitorSettings({
+                          heightRulerActive: !monitorSettings.heightRulerActive,
+                          caliperActive: false,
+                        })
+                      }
+                      aria-label="Regla de altura desde línea basal"
+                      className={`px-2.5 min-h-[36px] border text-xs font-medium inline-flex items-center gap-1 rounded-sm ${
+                        monitorSettings.heightRulerActive
+                          ? 'bg-[#F59E0B]/15 border-[#F59E0B] text-[#F59E0B]'
+                          : 'bg-[#050A0E] border-[#192A37] text-[#839BA8]'
+                      }`}
+                    >
+                      <ArrowUpDown className="w-3.5 h-3.5" />
+                    </button>
+                  </>
                 )}
                 <button
                   type="button"
@@ -288,18 +310,42 @@ export const SimulatorView: React.FC = () => {
                 </button>
 
                 {monitorSettings.viewMode === 'single' && (
-                  <button
-                    type="button"
-                    onClick={() => updateMonitorSettings({ caliperActive: !monitorSettings.caliperActive })}
-                    className={`px-2.5 py-1.5 border text-xs font-medium inline-flex items-center gap-1 transition-colors whitespace-nowrap ${
-                      monitorSettings.caliperActive
-                        ? 'bg-[#38BDF8]/15 border-[#38BDF8] text-[#38BDF8]'
-                        : 'bg-[#050A0E] border-[#192A37] text-[#839BA8] hover:text-[#E6EFF4]'
-                    }`}
-                  >
-                    <Ruler className="w-3.5 h-3.5" aria-hidden="true" />
-                    <span>Calibrador</span>
-                  </button>
+                  <>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        updateMonitorSettings({
+                          caliperActive: !monitorSettings.caliperActive,
+                          heightRulerActive: false,
+                        })
+                      }
+                      className={`px-2.5 py-1.5 border text-xs font-medium inline-flex items-center gap-1 transition-colors whitespace-nowrap ${
+                        monitorSettings.caliperActive
+                          ? 'bg-[#38BDF8]/15 border-[#38BDF8] text-[#38BDF8]'
+                          : 'bg-[#050A0E] border-[#192A37] text-[#839BA8] hover:text-[#E6EFF4]'
+                      }`}
+                    >
+                      <Ruler className="w-3.5 h-3.5" aria-hidden="true" />
+                      <span>Calibrador</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        updateMonitorSettings({
+                          heightRulerActive: !monitorSettings.heightRulerActive,
+                          caliperActive: false,
+                        })
+                      }
+                      className={`px-2.5 py-1.5 border text-xs font-medium inline-flex items-center gap-1 transition-colors whitespace-nowrap ${
+                        monitorSettings.heightRulerActive
+                          ? 'bg-[#F59E0B]/15 border-[#F59E0B] text-[#F59E0B]'
+                          : 'bg-[#050A0E] border-[#192A37] text-[#839BA8] hover:text-[#E6EFF4]'
+                      }`}
+                    >
+                      <ArrowUpDown className="w-3.5 h-3.5" aria-hidden="true" />
+                      <span>Regla altura</span>
+                    </button>
+                  </>
                 )}
               </div>
             </div>
@@ -429,8 +475,8 @@ export const SimulatorView: React.FC = () => {
                     <div className="text-4xl font-bold font-mono-tabular text-[#00F068] tracking-tight my-1">
                       {displayedHr}
                     </div>
-                    <div className="text-[11px] text-[#E6EFF4] font-medium leading-tight">
-                      {activeRhythm.name}
+                    <div className="text-[11px] font-mono-tabular text-[#839BA8]">
+                      R-R {coherence.rrIntervalMs} ms
                     </div>
                   </div>
 
@@ -506,15 +552,11 @@ export const SimulatorView: React.FC = () => {
             </>
           ) : monitorSettings.viewMode === 'six' ? (
             <div className="p-2.5 sm:p-3 space-y-2.5 bg-[#050A0E]">
-              <div className="hidden md:flex flex-wrap items-center justify-between gap-2 px-1 text-xs">
-                <span className="font-semibold text-[#E6EFF4]">{activeRhythm.name}</span>
-                <div className="font-mono-tabular text-[#839BA8] flex flex-wrap gap-3">
-                  <span>FC: <strong className="text-[#00F068]">{displayedHr} lpm</strong></span>
-                  <span>PR: <strong className="text-[#E6EFF4]">{ecgParams.pWaveMv <= 0.01 ? '—' : `${ecgParams.prIntervalMs} ms`}</strong></span>
-                  <span>QRS: <strong className="text-[#E6EFF4]">{ecgParams.qrsDurationMs} ms</strong></span>
-                  <span>QTc: <strong className="text-[#38BDF8]">{coherence.qtcBazettMs || '—'} ms</strong></span>
-                  <span>Eje: <strong className="text-[#E6EFF4]">{ecgParams.axisDegrees}°</strong></span>
-                </div>
+              <div className="hidden md:flex flex-wrap items-center justify-end gap-3 px-1 text-xs font-mono-tabular text-[#839BA8]">
+                <span>PR: <strong className="text-[#E6EFF4]">{ecgParams.pWaveMv <= 0.01 ? '—' : `${ecgParams.prIntervalMs} ms`}</strong></span>
+                <span>QRS: <strong className="text-[#E6EFF4]">{ecgParams.qrsDurationMs} ms</strong></span>
+                <span>QTc: <strong className="text-[#38BDF8]">{coherence.qtcBazettMs || '—'} ms</strong></span>
+                <span>Eje: <strong className="text-[#E6EFF4]">{ecgParams.axisDegrees}°</strong></span>
               </div>
               <Ecg6LeadView
                 params={ecgParams}
@@ -529,15 +571,11 @@ export const SimulatorView: React.FC = () => {
             </div>
           ) : (
             <div className="p-2.5 sm:p-3 space-y-2.5 bg-[#050A0E]">
-              <div className="hidden md:flex flex-wrap items-center justify-between gap-2 px-1 text-xs">
-                <span className="font-semibold text-[#E6EFF4]">{activeRhythm.name}</span>
-                <div className="font-mono-tabular text-[#839BA8] flex flex-wrap gap-3">
-                  <span>FC: <strong className="text-[#00F068]">{displayedHr} lpm</strong></span>
-                  <span>PR: <strong className="text-[#E6EFF4]">{ecgParams.pWaveMv <= 0.01 ? '—' : `${ecgParams.prIntervalMs} ms`}</strong></span>
-                  <span>QRS: <strong className="text-[#E6EFF4]">{ecgParams.qrsDurationMs} ms</strong></span>
-                  <span>QTc: <strong className="text-[#38BDF8]">{coherence.qtcBazettMs || '—'} ms</strong></span>
-                  <span>Eje: <strong className="text-[#E6EFF4]">{ecgParams.axisDegrees}°</strong></span>
-                </div>
+              <div className="hidden md:flex flex-wrap items-center justify-end gap-3 px-1 text-xs font-mono-tabular text-[#839BA8]">
+                <span>PR: <strong className="text-[#E6EFF4]">{ecgParams.pWaveMv <= 0.01 ? '—' : `${ecgParams.prIntervalMs} ms`}</strong></span>
+                <span>QRS: <strong className="text-[#E6EFF4]">{ecgParams.qrsDurationMs} ms</strong></span>
+                <span>QTc: <strong className="text-[#38BDF8]">{coherence.qtcBazettMs || '—'} ms</strong></span>
+                <span>Eje: <strong className="text-[#E6EFF4]">{ecgParams.axisDegrees}°</strong></span>
               </div>
               <Ecg12LeadView
                 params={ecgParams}

@@ -1084,7 +1084,7 @@ export const SINUS_AND_SVT_RHYTHMS: RhythmDefinition[] = [
       clinicalRelevance:
         'Conocer si hay preexcitación en el ECG sinusal basal es fundamental para el manejo seguro y la derivación a ablación de la vía accesoria.',
       guidelineReference: 'ESC 2019 SVT Guidelines · Vélez · Castellano',
-      defaultParams: makeParams({ rhythmId: 'avrt', heartRate: 188, rrRegularity: 0.005, qrsDurationMs: 86, qtIntervalMs: 275 }),
+      defaultParams: makeParams({ rhythmId: 'avrt', heartRate: 188, rrRegularity: 0.005, qrsDurationMs: 86, qtIntervalMs: 295 }),
       exercise: {
         question: 'En una TRAV ortodrómica, ¿por qué el complejo QRS es estrecho durante la taquicardia incluso en pacientes con patrón WPW?',
         options: [

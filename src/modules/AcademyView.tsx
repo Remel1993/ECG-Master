@@ -73,6 +73,11 @@ export const AcademyView: React.FC = () => {
     await completeLesson(activeLesson.id, score);
   };
 
+  const totalQuestions = useMemo(
+    () => ACADEMY_LESSONS.reduce((sum, l) => sum + l.questions.length, 0),
+    []
+  );
+
   const isCompleted = completedLessons.includes(activeLesson.id);
   const allAnswered = activeLesson.questions.every((q) => answers[q.id] !== undefined);
 
@@ -89,14 +94,14 @@ export const AcademyView: React.FC = () => {
               Elige tu ruta (Principiante, Intermedio o Avanzado), analiza los trazados sintéticos y aprueba cada módulo.
             </p>
           </div>
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2.5">
             <div className="flex items-center border border-[#192A37] bg-[#050A0E] divide-x divide-[#192A37]">
               {(
                 [
                   { id: 'all', label: 'Todos', targetLvl: 1 },
                   { id: 'principiante', label: 'Principiante', targetLvl: 1 },
                   { id: 'intermedio', label: 'Intermedio', targetLvl: 3 },
-                  { id: 'avanzado', label: 'Avanzado', targetLvl: 5 },
+                  { id: 'avanzado', label: 'Avanzado', targetLvl: 4 },
                 ] as const
               ).map((track) => (
                 <button
@@ -117,7 +122,7 @@ export const AcademyView: React.FC = () => {
               ))}
             </div>
             <div className="text-xs font-mono-tabular text-[#00F068]">
-              {completedLessons.length} / {ACADEMY_LESSONS.length} completadas
+              {completedLessons.length} / {ACADEMY_LESSONS.length} módulos · {totalQuestions} preguntas
             </div>
           </div>
         </div>
@@ -131,19 +136,24 @@ export const AcademyView: React.FC = () => {
               4: 'Nivel 4 · Avanzado',
               5: 'Nivel 5 · Experto',
             };
+            const lvlLessons = ACADEMY_LESSONS.filter((l) => l.level === lvl);
+            const lvlDone = lvlLessons.filter((l) => completedLessons.includes(l.id)).length;
             const active = activeLevel === lvl;
             return (
               <button
                 key={lvl}
                 type="button"
                 onClick={() => handleSelectLevel(lvl)}
-                className={`min-h-[42px] px-3.5 py-2.5 text-xs font-medium text-left transition-colors whitespace-nowrap shrink-0 ${
+                className={`min-h-[42px] px-3.5 py-2.5 text-xs font-medium text-left transition-colors whitespace-nowrap shrink-0 flex items-center justify-between gap-2 ${
                   active
                     ? 'bg-[#0F1B24] text-[#00F068] border-b-2 border-b-[#00F068]'
                     : 'text-[#839BA8] hover:text-[#E6EFF4] hover:bg-[#0A131A]'
                 }`}
               >
-                {labelMap[lvl]}
+                <span>{labelMap[lvl]}</span>
+                <span className="text-[10px] font-mono-tabular opacity-80">
+                  {lvlDone}/{lvlLessons.length}
+                </span>
               </button>
             );
           })}
@@ -176,7 +186,7 @@ export const AcademyView: React.FC = () => {
                 <div className="min-w-0 space-y-1">
                   <div className="flex items-center gap-2">
                     <span className="text-[11px] font-mono-tabular text-[#38BDF8]">
-                      {lesson.durationMin} min
+                      {lesson.durationMin} min · {lesson.questions.length} preg.
                     </span>
                     {done && (
                       <span className="inline-flex items-center gap-1 text-[11px] font-mono-tabular text-[#00F068]">
@@ -321,6 +331,18 @@ export const AcademyView: React.FC = () => {
                   <div className="text-xs sm:text-sm font-medium text-[#E6EFF4]">
                     {qIdx + 1}. {q.prompt}
                   </div>
+                  {q.rhythmPreview && (
+                    <MiniEcgStrip
+                      params={q.rhythmPreview}
+                      lead={q.lead ?? 'II'}
+                      animate={!q.staticStrip}
+                      hideHeartRate={Boolean(q.hideHeartRate)}
+                      alignFirstRToGrid={Boolean(q.alignFirstRToGrid)}
+                      sixSecondMode={Boolean(q.sixSecondMode)}
+                      height={isMobile ? 118 : 144}
+                      label={`DERIVACIÓN ${q.lead ?? 'II'} · 25 mm/s · 10 mm/mV${q.staticStrip ? ' · ESTÁTICO' : ''}`}
+                    />
+                  )}
                   <div className="border border-[#192A37] divide-y divide-[#192A37]">
                     {q.options.map((opt, oIdx) => {
                       let btnClass = 'bg-[#050A0E] text-[#E6EFF4] hover:bg-[#0F1B24]';
@@ -354,7 +376,7 @@ export const AcademyView: React.FC = () => {
               );
             })}
 
-            {submittedLesson !== activeLesson.id && (
+            {submittedLesson !== activeLesson.id ? (
               <button
                 type="button"
                 disabled={!allAnswered}
@@ -362,6 +384,17 @@ export const AcademyView: React.FC = () => {
                 className="w-full sm:w-auto min-h-[44px] px-5 py-2.5 bg-[#00F068] text-[#041008] disabled:opacity-45 disabled:cursor-not-allowed hover:bg-[#19F87C] text-xs font-semibold transition-colors rounded-sm"
               >
                 Calificar y registrar lección
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={() => {
+                  setSubmittedLesson(null);
+                  setAnswers({});
+                }}
+                className="w-full sm:w-auto min-h-[44px] px-4 py-2 bg-[#0F1B24] hover:bg-[#162734] border border-[#192A37] text-xs font-medium text-[#38BDF8] transition-colors rounded-sm"
+              >
+                Reintentar evaluación ({activeLesson.questions.length} preguntas)
               </button>
             )}
           </div>

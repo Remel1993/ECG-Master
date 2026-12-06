@@ -1,4 +1,4 @@
-import { BibliographySource, MegaCategoryId } from '../types/ecg';
+import { BibliographyRule, BibliographySource, MegaCategoryId } from '../types/ecg';
 
 export interface MegaCategoryMeta {
   id: MegaCategoryId;
@@ -120,14 +120,14 @@ export const BIBLIOGRAPHY_SOURCES: BibliographySource[] = [
     year: '2000',
     chapters: [
       'Principios básicos, vectores y derivaciones',
-      'Frecuencia y ritmo',
+      'Frecuencia y ritmo (Regla del conteo regresivo 300–150–100–75–60–50)',
       'Eje eléctrico',
       'Hipertrofias auriculares y ventriculares',
       'Bloqueos AV y de rama',
       'Isquemia, infarto y miscelánea',
     ],
-    topics: ['frecuencia', 'eje', 'hipertrofia', 'bloqueos', 'marcapasos', 'qt', 'ondas u'],
-    notes: 'Enfoque didáctico escalonado para cálculo rápido de frecuencia, eje, regla del QT > 50% R-R, onda U y lectura sistemática.',
+    topics: ['frecuencia', 'conteo regresivo', 'regla 300', 'regla 1500', 'eje', 'hipertrofia', 'bloqueos', 'marcapasos', 'qt', 'ondas u'],
+    notes: 'Enfoque didáctico escalonado para cálculo rápido de frecuencia por conteo regresivo (300–150–100–75–60–50 lpm), eje, regla del QT > 50% R-R, onda U y lectura sistemática.',
   },
   {
     id: 'castellano',
@@ -259,3 +259,76 @@ export const BIBLIOGRAPHY_SOURCES: BibliographySource[] = [
 export function getBibliographySourceById(id: string): BibliographySource | undefined {
   return BIBLIOGRAPHY_SOURCES.find((s) => s.id === id);
 }
+
+export const BIBLIOGRAPHY_CLINICAL_RULES: BibliographyRule[] = [
+  {
+    id: 'rule_hr_countdown',
+    title: 'Regla del Conteo Regresivo para FC (300 – 150 – 100 – 75 – 60 – 50)',
+    category: 'Cálculo de Frecuencia Cardíaca',
+    sourceId: 'dubin',
+    chapterRef: 'Frecuencia y ritmo (Interpretación rápida de la FC a 25 mm/s)',
+    summary:
+      'Método clásico descrito por Dale Dubin para estimar al instante la frecuencia cardíaca en ritmos regulares mediante una secuencia decreciente asignada a cada línea vertical gruesa (cuadro grande de 5 mm = 200 ms) a partir de una onda R de referencia.',
+    steps: [
+      '1. Localiza una onda R cuyo pico coincida sobre una línea vertical gruesa del papel milimetrado (punto de partida "0").',
+      '2. Avanza hacia la derecha por cada línea gruesa sucesiva contando de forma regresiva la secuencia: "300 – 150 – 100 – 75 – 60 – 50" hasta alcanzar la siguiente onda R.',
+      '3. Si la segunda onda R cae entre dos líneas gruesas, realiza ajuste fino interpolando por cuadros pequeños (1 mm): cada milímetro resta una fracción proporcional entre ambos valores (ej. entre 100 y 75 lpm cada mm equivale a 5 lpm; entre 75 y 60 lpm cada mm equivale a 3 lpm).',
+    ],
+    table: [
+      { marker: '1.ª línea gruesa (1 CG)', value: '300 lpm', detail: '5 mm · R-R = 200 ms' },
+      { marker: '2.ª línea gruesa (2 CG)', value: '150 lpm', detail: '10 mm · R-R = 400 ms' },
+      { marker: '3.ª línea gruesa (3 CG)', value: '100 lpm', detail: '15 mm · R-R = 600 ms' },
+      { marker: '4.ª línea gruesa (4 CG)', value: '75 lpm', detail: '20 mm · R-R = 800 ms' },
+      { marker: '5.ª línea gruesa (5 CG)', value: '60 lpm', detail: '25 mm · R-R = 1000 ms' },
+      { marker: '6.ª línea gruesa (6 CG)', value: '50 lpm', detail: '30 mm · R-R = 1200 ms' },
+      { marker: '7.ª línea gruesa (7 CG)', value: '~43 lpm', detail: '35 mm · R-R = 1400 ms' },
+    ],
+    clinicalCaveat:
+      'Válida únicamente en ritmos regulares a velocidad estándar de 25 mm/s. Si el trazado se registra a 50 mm/s, la secuencia regresiva por cuadro grande se duplica (600 – 300 – 200 – 150 – 120 – 100 lpm). En ritmos irregulares no debe usarse sobre un único R-R.',
+  },
+  {
+    id: 'rule_hr_1500',
+    title: 'Regla Exacta de los 1500 (Cuadros Pequeños / Milímetros)',
+    category: 'Cálculo de Frecuencia Cardíaca',
+    sourceId: 'velez',
+    chapterRef: 'Fundamentos electrofisiológicos y cálculo preciso de intervalos',
+    summary:
+      'Calcula la frecuencia cardíaca exacta en ritmos regulares cuando la segunda onda R no coincide con una línea gruesa, aprovechando que a 25 mm/s transcurren 1500 mm (cuadros pequeños) en un minuto.',
+    steps: [
+      '1. Cuenta el número exacto de cuadros pequeños (1 mm = 0.04 s) entre los picos de dos ondas R consecutivas.',
+      '2. Divide 1500 entre ese número de milímetros (FC = 1500 / mm).',
+      '3. Para mayor rapidez, multiplica los cuadros grandes completos por 5 y suma los milímetros residuales.',
+    ],
+    table: [
+      { marker: '12 mm (2.4 CG)', value: '125 lpm', detail: '1500 / 12 · R-R = 480 ms' },
+      { marker: '16 mm (3.2 CG)', value: '~94 lpm', detail: '1500 / 16 · R-R = 640 ms' },
+      { marker: '18 mm (3.6 CG)', value: '~83 lpm', detail: '1500 / 18 · R-R = 720 ms' },
+      { marker: '22 mm (4.4 CG)', value: '~68 lpm', detail: '1500 / 22 · R-R = 880 ms' },
+    ],
+    clinicalCaveat:
+      'Requiere regularidad R-R. A 50 mm/s la constante pasa de 1500 a 3000 mm/min (FC = 3000 / cuadros pequeños).',
+  },
+  {
+    id: 'rule_hr_6sec',
+    title: 'Regla de los 6 Segundos (30 Cuadros Grandes × 10)',
+    category: 'Cálculo de Frecuencia Cardíaca',
+    sourceId: 'castellano',
+    chapterRef: 'Electrocardiograma normal y arritmias irregulares',
+    summary:
+      'Método estándar de referencia para estimar la frecuencia ventricular promedio en ritmos irregulares (fibrilación auricular, taquicardia auricular multifocal o extrasistolia frecuente).',
+    steps: [
+      '1. Delimita un segmento continuo de 30 cuadros grandes (150 mm = 6.0 segundos a 25 mm/s).',
+      '2. Cuenta todos los complejos QRS completos contenidos dentro de ese tramo de 6 segundos.',
+      '3. Multiplica el total de QRS por 10 para obtener la frecuencia ventricular promedio en latidos por minuto.',
+    ],
+    table: [
+      { marker: '6 QRS en 30 CG', value: '60 lpm', detail: '6 × 10 · ritmo lento/normal' },
+      { marker: '8 QRS en 30 CG', value: '80 lpm', detail: '8 × 10 · respuesta controlada' },
+      { marker: '11 QRS en 30 CG', value: '110 lpm', detail: '11 × 10 · respuesta rápida' },
+      { marker: '14 QRS en 30 CG', value: '140 lpm', detail: '14 × 10 · taquiarritmia' },
+    ],
+    clinicalCaveat:
+      'Para mayor exactitud en tiras de 10 segundos completos (50 cuadros grandes) se multiplica el total de QRS por 6.',
+  },
+];
+
