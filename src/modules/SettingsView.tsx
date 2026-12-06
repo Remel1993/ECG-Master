@@ -1,0 +1,239 @@
+import React, { useState } from 'react';
+import { Database, Download, RotateCcw, Save, Upload } from 'lucide-react';
+import { PWAInstallButton } from '../components/pwa/PWAInstallButton';
+import { useAppStore } from '../store/useAppStore';
+
+export const SettingsView: React.FC = () => {
+  const persisted = useAppStore((s) => s.persisted);
+  const storageMode = useAppStore((s) => s.storageMode);
+  const updateProfile = useAppStore((s) => s.updateProfile);
+  const updateAppSettings = useAppStore((s) => s.updateAppSettings);
+  const importBackupData = useAppStore((s) => s.importBackupData);
+  const resetAllProgress = useAppStore((s) => s.resetAllProgress);
+
+  const [name, setName] = useState(persisted.profile.name);
+  const [role, setRole] = useState(persisted.profile.role);
+  const [statusMsg, setStatusMsg] = useState<string | null>(null);
+  const [confirmReset, setConfirmReset] = useState(false);
+
+  const handleSaveProfile = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!name.trim()) {
+      setStatusMsg('El nombre no puede quedar vacío.');
+      return;
+    }
+    await updateProfile({ name: name.trim(), role: role.trim() || 'Estudiante Clínico' });
+    setStatusMsg('Perfil guardado correctamente.');
+    setTimeout(() => setStatusMsg(null), 2500);
+  };
+
+  const handleExportJson = () => {
+    const blob = new Blob([JSON.stringify(persisted, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `ecg-master-respaldo-${new Date().toISOString().slice(0, 10)}.json`;
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
+  const handleImportJson = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const text = await file.text();
+    const res = await importBackupData(text);
+    setStatusMsg(res.ok ? 'Respaldo importado correctamente.' : res.error ?? 'Error al importar.');
+    e.target.value = '';
+  };
+
+  return (
+    <div className="max-w-4xl border border-[#192A37] bg-[#0A131A] divide-y divide-[#192A37]">
+      {/* Native PWA Installation */}
+      <section className="p-5 space-y-3">
+        <h2 className="text-sm font-semibold uppercase tracking-wider text-[#839BA8]">
+          Instalación como App Nativa
+        </h2>
+        <PWAInstallButton variant="card" />
+      </section>
+
+      {/* User Profile */}
+      <section className="p-5 space-y-4">
+        <h2 className="text-sm font-semibold uppercase tracking-wider text-[#839BA8]">
+          Perfil del usuario
+        </h2>
+        <form onSubmit={handleSaveProfile} className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
+          <div>
+            <label htmlFor="profile-name" className="block text-[#839BA8] mb-1">
+              Nombre completo o alias
+            </label>
+            <input
+              id="profile-name"
+              type="text"
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              className="w-full bg-[#050A0E] border border-[#192A37] px-3 py-2 text-[#E6EFF4] focus:outline-none focus:border-[#38BDF8] rounded-sm"
+            />
+          </div>
+          <div>
+            <label htmlFor="profile-role" className="block text-[#839BA8] mb-1">
+              Rol / Área formativa
+            </label>
+            <input
+              id="profile-role"
+              type="text"
+              value={role}
+              onChange={(e) => setRole(e.target.value)}
+              className="w-full bg-[#050A0E] border border-[#192A37] px-3 py-2 text-[#E6EFF4] focus:outline-none focus:border-[#38BDF8] rounded-sm"
+            />
+          </div>
+          <div className="sm:col-span-2 flex items-center gap-3">
+            <button
+              type="submit"
+              className="px-4 py-2 bg-[#00F068] text-[#041008] hover:bg-[#19F87C] font-semibold inline-flex items-center gap-1.5 rounded-sm"
+            >
+              <Save className="w-3.5 h-3.5" aria-hidden="true" />
+              <span>Guardar perfil</span>
+            </button>
+            {statusMsg && <span className="text-[#38BDF8]">{statusMsg}</span>}
+          </div>
+        </form>
+      </section>
+
+      {/* Default Simulator Calibration */}
+      <section className="p-5 space-y-4 text-xs">
+        <h3 className="text-sm font-semibold uppercase tracking-wider text-[#839BA8]">
+          Preferencias del Monitor ECG
+        </h3>
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+          <label className="block space-y-1">
+            <span className="text-[#839BA8]">Velocidad predeterminada</span>
+            <select
+              value={persisted.settings.defaultSpeed}
+              onChange={(e) => updateAppSettings({ defaultSpeed: Number(e.target.value) as 25 | 50 })}
+              className="w-full bg-[#050A0E] border border-[#192A37] px-3 py-2 text-[#E6EFF4] font-mono-tabular rounded-sm"
+            >
+              <option value={25}>25 mm/s (Estándar)</option>
+              <option value={50}>50 mm/s (Alta resolución)</option>
+            </select>
+          </label>
+
+          <label className="block space-y-1">
+            <span className="text-[#839BA8]">Ganancia predeterminada</span>
+            <select
+              value={persisted.settings.defaultGain}
+              onChange={(e) => updateAppSettings({ defaultGain: Number(e.target.value) as 5 | 10 | 20 })}
+              className="w-full bg-[#050A0E] border border-[#192A37] px-3 py-2 text-[#E6EFF4] font-mono-tabular rounded-sm"
+            >
+              <option value={5}>5 mm/mV</option>
+              <option value={10}>10 mm/mV (Estándar)</option>
+              <option value={20}>20 mm/mV</option>
+            </select>
+          </label>
+
+          <label className="block space-y-1">
+            <span className="text-[#839BA8]">Frecuencia de muestreo</span>
+            <select
+              value={persisted.settings.defaultSamplingHz}
+              onChange={(e) =>
+                updateAppSettings({ defaultSamplingHz: Number(e.target.value) as 500 | 750 | 1000 })
+              }
+              className="w-full bg-[#050A0E] border border-[#192A37] px-3 py-2 text-[#E6EFF4] font-mono-tabular rounded-sm"
+            >
+              <option value={500}>500 Hz</option>
+              <option value={750}>750 Hz</option>
+              <option value={1000}>1000 Hz</option>
+            </select>
+          </label>
+        </div>
+
+        <div className="flex flex-wrap gap-5 pt-2">
+          <label className="inline-flex items-center gap-2 text-[#E6EFF4] cursor-pointer">
+            <input
+              type="checkbox"
+              checked={persisted.settings.showGridByDefault}
+              onChange={(e) => updateAppSettings({ showGridByDefault: e.target.checked })}
+              className="accent-[#00F068]"
+            />
+            <span>Mostrar cuadrícula milimétrica por defecto</span>
+          </label>
+
+          <label className="inline-flex items-center gap-2 text-[#E6EFF4] cursor-pointer">
+            <input
+              type="checkbox"
+              checked={persisted.settings.sweepEffect}
+              onChange={(e) => updateAppSettings({ sweepEffect: e.target.checked })}
+              className="accent-[#00F068]"
+            />
+            <span>Modo barrido hospitalario en monitor en vivo</span>
+          </label>
+        </div>
+      </section>
+
+      {/* Persistence & Local vs External Sync Info */}
+      <section className="p-5 space-y-4 text-xs">
+        <div className="flex items-center gap-2">
+          <Database className="w-4 h-4 text-[#38BDF8]" aria-hidden="true" />
+          <h3 className="text-sm font-semibold uppercase tracking-wider text-[#839BA8]">
+            Almacenamiento y Sincronización
+          </h3>
+        </div>
+        <p className="text-[#839BA8] leading-relaxed">
+          Modo activo:{' '}
+          <strong className="text-[#00F068]">
+            {storageMode === 'indexeddb' ? 'Modo Local Persistente (IndexedDB)' : 'Modo Local'}
+          </strong>
+          . Tu progreso de Academia, estadísticas de ritmos, historial de evaluaciones y configuraciones del Laboratorio se guardan localmente en este dispositivo. No hay un servidor externo Supabase/PostgreSQL configurado en esta sesión, por lo que puedes exportar e importar tus datos en JSON cuando cambies de dispositivo.
+        </p>
+
+        <div className="flex flex-wrap items-center gap-3">
+          <button
+            type="button"
+            onClick={handleExportJson}
+            className="px-3.5 py-2 bg-[#0F1B24] hover:bg-[#162734] border border-[#192A37] text-[#E6EFF4] font-medium inline-flex items-center gap-1.5 rounded-sm"
+          >
+            <Download className="w-3.5 h-3.5 text-[#38BDF8]" aria-hidden="true" />
+            <span>Exportar respaldo JSON</span>
+          </button>
+
+          <label className="px-3.5 py-2 bg-[#0F1B24] hover:bg-[#162734] border border-[#192A37] text-[#E6EFF4] font-medium inline-flex items-center gap-1.5 cursor-pointer rounded-sm">
+            <Upload className="w-3.5 h-3.5 text-[#00F068]" aria-hidden="true" />
+            <span>Importar respaldo JSON</span>
+            <input type="file" accept="application/json" onChange={handleImportJson} className="sr-only" />
+          </label>
+
+          {!confirmReset ? (
+            <button
+              type="button"
+              onClick={() => setConfirmReset(true)}
+              className="px-3.5 py-2 bg-[#EF4444]/12 border border-[#EF4444]/40 text-[#EF4444] font-medium inline-flex items-center gap-1.5 rounded-sm"
+            >
+              <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
+              <span>Restablecer progreso</span>
+            </button>
+          ) : (
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={async () => {
+                  await resetAllProgress();
+                  setConfirmReset(false);
+                  setStatusMsg('Progreso local restablecido.');
+                }}
+                className="px-3 py-2 bg-[#EF4444] text-white font-semibold rounded-sm"
+              >
+                Confirmar borrado
+              </button>
+              <button
+                type="button"
+                onClick={() => setConfirmReset(false)}
+                className="px-3 py-2 bg-[#0F1B24] border border-[#192A37] text-[#E6EFF4] rounded-sm"
+              >
+                Cancelar
+              </button>
+            </div>
+          )}
+        </div>
+      </section>
+    </div>
+  );
+};

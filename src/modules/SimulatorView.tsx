@@ -1,0 +1,799 @@
+import React, { useMemo, useState } from 'react';
+import {
+  Grid,
+  Maximize2,
+  Minimize2,
+  Pause,
+  Play,
+  RotateCcw,
+  Ruler,
+  Sliders,
+  SlidersHorizontal,
+} from 'lucide-react';
+import { Ecg12LeadView } from '../components/canvas/Ecg12LeadView';
+import { EcgMonitorCanvas } from '../components/canvas/EcgMonitorCanvas';
+import { RHYTHM_CATALOG, getRhythmById } from '../data/rhythms';
+import { validateEcgCoherence } from '../engine/ecgMath';
+import { useIsMobile } from '../hooks/useIsMobile';
+import { useAppStore } from '../store/useAppStore';
+import { ALL_LEADS, LeadName, RhythmId } from '../types/ecg';
+import {
+  pointerXToSteppedValue,
+  stepValueByDelta,
+  valueToPercent,
+} from '../utils/sliderMath';
+
+type MobileParamTab = 'rhythm' | 'waves' | 'noise' | 'all';
+
+export const SimulatorView: React.FC = () => {
+  const isMobile = useIsMobile(768);
+  const [mobileToolsOpen, setMobileToolsOpen] = useState(false);
+  const [mobileParamTab, setMobileParamTab] = useState<MobileParamTab>('rhythm');
+
+  const simRunning = useAppStore((s) => s.simRunning);
+  const simResetToken = useAppStore((s) => s.simResetToken);
+  const ecgParams = useAppStore((s) => s.ecgParams);
+  const monitorSettings = useAppStore((s) => s.monitorSettings);
+  const sweepEffect = useAppStore((s) => s.persisted.settings.sweepEffect);
+
+  const setSimRunning = useAppStore((s) => s.setSimRunning);
+  const triggerSimReset = useAppStore((s) => s.triggerSimReset);
+  const updateEcgParams = useAppStore((s) => s.updateEcgParams);
+  const loadRhythmInSimulator = useAppStore((s) => s.loadRhythmInSimulator);
+  const updateMonitorSettings = useAppStore((s) => s.updateMonitorSettings);
+
+  const activeRhythm = useMemo(() => getRhythmById(ecgParams.rhythmId), [ecgParams.rhythmId]);
+  const coherence = useMemo(() => validateEcgCoherence(ecgParams), [ecgParams]);
+
+  const displayedHr =
+    ecgParams.rhythmId === 'asystole' || ecgParams.rhythmId === 'vfib'
+      ? '—'
+      : String(ecgParams.heartRate);
+
+  return (
+    <div className="space-y-3 sm:space-y-4">
+      <div className="grid grid-cols-1 xl:grid-cols-12 gap-3 sm:gap-4 items-start">
+        {/* Bedside / Handheld Monitor Console */}
+        <div className="xl:col-span-8 border border-[#192A37] bg-[#070E14]">
+          {/* Mobile Compact Vital Telemetry Strip (above trace for instant scan) */}
+          <div className="md:hidden px-3 py-2 border-b border-[#192A37] bg-[#060C11] flex items-center justify-between gap-3">
+            <div className="flex items-baseline gap-2 min-w-0">
+              <span className="text-3xl font-bold font-mono-tabular text-[#00F068] leading-none">
+                {displayedHr}
+              </span>
+              <div className="min-w-0">
+                <span className="text-[10px] font-mono-tabular text-[#839BA8] block leading-none">
+                  FC (lpm)
+                </span>
+                <span className="text-xs font-medium text-[#E6EFF4] truncate block mt-0.5">
+                  {activeRhythm.name}
+                </span>
+              </div>
+            </div>
+
+            <div className="text-right font-mono-tabular text-[11px] shrink-0 space-y-0.5">
+              <div className="text-[#E6EFF4]">
+                PR {ecgParams.pWaveMv <= 0.01 ? '—' : ecgParams.prIntervalMs} · QRS {ecgParams.qrsDurationMs}
+              </div>
+              <div className="text-[#38BDF8]">
+                QTc {coherence.qtcBazettMs || '—'} · ST{' '}
+                {ecgParams.stDeviationMv >= 0
+                  ? `+${ecgParams.stDeviationMv.toFixed(2)}`
+                  : ecgParams.stDeviationMv.toFixed(2)}
+              </div>
+            </div>
+          </div>
+
+          {/* Primary Instrument Control Bar (single clean row on mobile, full bar on desktop) */}
+          <div className="px-2.5 sm:px-3 py-2 border-b border-[#192A37] bg-[#0A131A] space-y-2">
+            <div className="flex flex-wrap items-center justify-between gap-1.5">
+              <div className="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => setSimRunning(!simRunning)}
+                  className={`px-2.5 sm:px-3 min-h-[36px] text-xs font-semibold inline-flex items-center gap-1.5 transition-colors whitespace-nowrap rounded-sm border ${
+                    simRunning
+                      ? 'bg-[#F59E0B]/12 border-[#F59E0B]/50 text-[#F59E0B]'
+                      : 'bg-[#00F068] border-[#00F068] text-[#041008]'
+                  }`}
+                >
+                  {simRunning ? (
+                    <>
+                      <Pause className="w-3.5 h-3.5" aria-hidden="true" />
+                      <span>Pausar</span>
+                    </>
+                  ) : (
+                    <>
+                      <Play className="w-3.5 h-3.5" aria-hidden="true" />
+                      <span>Reanudar</span>
+                    </>
+                  )}
+                </button>
+
+                <button
+                  type="button"
+                  onClick={triggerSimReset}
+                  aria-label="Reiniciar trazado"
+                  className="px-2.5 min-h-[36px] bg-[#0F1B24] hover:bg-[#162734] border border-[#192A37] text-xs font-medium text-[#E6EFF4] inline-flex items-center gap-1.5 transition-colors whitespace-nowrap rounded-sm"
+                >
+                  <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
+                  <span className="hidden sm:inline">Reiniciar</span>
+                </button>
+
+                <div className="flex items-center border border-[#192A37] bg-[#050A0E] divide-x divide-[#192A37] min-h-[36px]">
+                  <button
+                    type="button"
+                    onClick={() => updateMonitorSettings({ viewMode: 'single' })}
+                    className={`px-2.5 h-9 text-xs font-medium transition-colors whitespace-nowrap ${
+                      monitorSettings.viewMode === 'single'
+                        ? 'bg-[#0F1B24] text-[#00F068]'
+                        : 'text-[#839BA8] hover:text-[#E6EFF4]'
+                    }`}
+                  >
+                    1 Deriv.
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => updateMonitorSettings({ viewMode: 'twelve' })}
+                    className={`px-2.5 h-9 text-xs font-medium transition-colors whitespace-nowrap ${
+                      monitorSettings.viewMode === 'twelve'
+                        ? 'bg-[#0F1B24] text-[#00F068]'
+                        : 'text-[#839BA8] hover:text-[#E6EFF4]'
+                    }`}
+                  >
+                    12 Derivaciones
+                  </button>
+                </div>
+              </div>
+
+              {/* Mobile collapsible settings toggle */}
+              <div className="flex items-center gap-1.5 md:hidden">
+                {monitorSettings.viewMode === 'single' && (
+                  <button
+                    type="button"
+                    onClick={() => updateMonitorSettings({ caliperActive: !monitorSettings.caliperActive })}
+                    aria-label="Calibrador"
+                    className={`px-2.5 min-h-[36px] border text-xs font-medium inline-flex items-center gap-1 rounded-sm ${
+                      monitorSettings.caliperActive
+                        ? 'bg-[#38BDF8]/15 border-[#38BDF8] text-[#38BDF8]'
+                        : 'bg-[#050A0E] border-[#192A37] text-[#839BA8]'
+                    }`}
+                  >
+                    <Ruler className="w-3.5 h-3.5" />
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => setMobileToolsOpen((v) => !v)}
+                  aria-expanded={mobileToolsOpen}
+                  className={`px-2.5 min-h-[36px] border text-xs font-mono-tabular inline-flex items-center gap-1.5 rounded-sm ${
+                    mobileToolsOpen
+                      ? 'bg-[#38BDF8]/15 border-[#38BDF8] text-[#38BDF8]'
+                      : 'bg-[#050A0E] border-[#192A37] text-[#E6EFF4]'
+                  }`}
+                >
+                  <SlidersHorizontal className="w-3.5 h-3.5" />
+                  <span>{monitorSettings.speedMmPerSec}·{monitorSettings.gainMmPerMv}</span>
+                </button>
+              </div>
+
+              {/* Desktop inline calibration controls */}
+              <div className="hidden md:flex flex-wrap items-center gap-1.5">
+                <div className="flex items-center border border-[#192A37] bg-[#050A0E] divide-x divide-[#192A37] text-xs">
+                  {([25, 50] as const).map((spd) => (
+                    <button
+                      key={spd}
+                      type="button"
+                      onClick={() => updateMonitorSettings({ speedMmPerSec: spd })}
+                      className={`px-2 py-1.5 font-mono-tabular transition-colors whitespace-nowrap ${
+                        monitorSettings.speedMmPerSec === spd
+                          ? 'bg-[#00F068]/15 text-[#00F068] font-semibold'
+                          : 'text-[#839BA8] hover:text-[#E6EFF4]'
+                      }`}
+                    >
+                      {spd} mm/s
+                    </button>
+                  ))}
+                </div>
+
+                <div className="flex items-center border border-[#192A37] bg-[#050A0E] divide-x divide-[#192A37] text-xs">
+                  {([5, 10, 20] as const).map((g) => (
+                    <button
+                      key={g}
+                      type="button"
+                      onClick={() => updateMonitorSettings({ gainMmPerMv: g })}
+                      className={`px-2 py-1.5 font-mono-tabular transition-colors whitespace-nowrap ${
+                        monitorSettings.gainMmPerMv === g
+                          ? 'bg-[#00F068]/15 text-[#00F068] font-semibold'
+                          : 'text-[#839BA8] hover:text-[#E6EFF4]'
+                      }`}
+                    >
+                      {g} mm/mV
+                    </button>
+                  ))}
+                </div>
+
+                <label className="flex items-center gap-1 text-xs bg-[#050A0E] border border-[#192A37] px-2 py-1.5">
+                  <span className="text-[#839BA8] sr-only">Muestreo</span>
+                  <select
+                    aria-label="Frecuencia de muestreo en Hz"
+                    value={monitorSettings.samplingRateHz}
+                    onChange={(e) =>
+                      updateMonitorSettings({ samplingRateHz: Number(e.target.value) as 500 | 750 | 1000 })
+                    }
+                    className="bg-transparent text-[#E6EFF4] font-mono-tabular focus:outline-none"
+                  >
+                    <option value={500} className="bg-[#0A131A]">500 Hz</option>
+                    <option value={750} className="bg-[#0A131A]">750 Hz</option>
+                    <option value={1000} className="bg-[#0A131A]">1000 Hz</option>
+                  </select>
+                </label>
+
+                <button
+                  type="button"
+                  onClick={() =>
+                    updateMonitorSettings({ zoom: Math.max(0.75, Number((monitorSettings.zoom - 0.15).toFixed(2))) })
+                  }
+                  aria-label="Reducir zoom del trazado"
+                  className="p-1.5 bg-[#050A0E] border border-[#192A37] text-[#E6EFF4] hover:border-[#38BDF8]"
+                >
+                  <Minimize2 className="w-3.5 h-3.5" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() =>
+                    updateMonitorSettings({ zoom: Math.min(1.8, Number((monitorSettings.zoom + 0.15).toFixed(2))) })
+                  }
+                  aria-label="Ampliar zoom del trazado"
+                  className="p-1.5 bg-[#050A0E] border border-[#192A37] text-[#E6EFF4] hover:border-[#38BDF8]"
+                >
+                  <Maximize2 className="w-3.5 h-3.5" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => updateMonitorSettings({ showGrid: !monitorSettings.showGrid })}
+                  aria-label="Alternar cuadrícula milimétrica"
+                  className={`p-1.5 border text-xs transition-colors ${
+                    monitorSettings.showGrid
+                      ? 'bg-[#38BDF8]/15 border-[#38BDF8]/60 text-[#38BDF8]'
+                      : 'bg-[#050A0E] border-[#192A37] text-[#839BA8]'
+                  }`}
+                >
+                  <Grid className="w-3.5 h-3.5" />
+                </button>
+
+                {monitorSettings.viewMode === 'single' && (
+                  <button
+                    type="button"
+                    onClick={() => updateMonitorSettings({ caliperActive: !monitorSettings.caliperActive })}
+                    className={`px-2.5 py-1.5 border text-xs font-medium inline-flex items-center gap-1 transition-colors whitespace-nowrap ${
+                      monitorSettings.caliperActive
+                        ? 'bg-[#38BDF8]/15 border-[#38BDF8] text-[#38BDF8]'
+                        : 'bg-[#050A0E] border-[#192A37] text-[#839BA8] hover:text-[#E6EFF4]'
+                    }`}
+                  >
+                    <Ruler className="w-3.5 h-3.5" aria-hidden="true" />
+                    <span>Calibrador</span>
+                  </button>
+                )}
+              </div>
+            </div>
+
+            {/* Mobile Expanded Paper / Gain / Sampling Drawer */}
+            {mobileToolsOpen && (
+              <div className="md:hidden pt-2 border-t border-[#192A37] flex flex-wrap items-center gap-2 text-xs">
+                <div className="flex items-center border border-[#192A37] bg-[#050A0E] divide-x divide-[#192A37]">
+                  {([25, 50] as const).map((spd) => (
+                    <button
+                      key={spd}
+                      type="button"
+                      onClick={() => updateMonitorSettings({ speedMmPerSec: spd })}
+                      className={`px-2.5 py-1.5 font-mono-tabular ${
+                        monitorSettings.speedMmPerSec === spd
+                          ? 'bg-[#00F068]/15 text-[#00F068] font-semibold'
+                          : 'text-[#839BA8]'
+                      }`}
+                    >
+                      {spd} mm/s
+                    </button>
+                  ))}
+                </div>
+
+                <div className="flex items-center border border-[#192A37] bg-[#050A0E] divide-x divide-[#192A37]">
+                  {([5, 10, 20] as const).map((g) => (
+                    <button
+                      key={g}
+                      type="button"
+                      onClick={() => updateMonitorSettings({ gainMmPerMv: g })}
+                      className={`px-2.5 py-1.5 font-mono-tabular ${
+                        monitorSettings.gainMmPerMv === g
+                          ? 'bg-[#00F068]/15 text-[#00F068] font-semibold'
+                          : 'text-[#839BA8]'
+                      }`}
+                    >
+                      {g} mm/mV
+                    </button>
+                  ))}
+                </div>
+
+                <select
+                  aria-label="Frecuencia de muestreo móvil"
+                  value={monitorSettings.samplingRateHz}
+                  onChange={(e) =>
+                    updateMonitorSettings({ samplingRateHz: Number(e.target.value) as 500 | 750 | 1000 })
+                  }
+                  className="bg-[#050A0E] border border-[#192A37] px-2.5 py-1.5 text-[#E6EFF4] font-mono-tabular"
+                >
+                  <option value={500}>500 Hz</option>
+                  <option value={750}>750 Hz</option>
+                  <option value={1000}>1000 Hz</option>
+                </select>
+
+                <button
+                  type="button"
+                  onClick={() => updateMonitorSettings({ showGrid: !monitorSettings.showGrid })}
+                  className={`px-2.5 py-1.5 border ${
+                    monitorSettings.showGrid
+                      ? 'bg-[#38BDF8]/15 border-[#38BDF8] text-[#38BDF8]'
+                      : 'bg-[#050A0E] border-[#192A37] text-[#839BA8]'
+                  }`}
+                >
+                  Cuadrícula
+                </button>
+              </div>
+            )}
+          </div>
+
+          {monitorSettings.viewMode === 'single' ? (
+            <>
+              <div className="grid grid-cols-1 md:grid-cols-12">
+                <div className="md:col-span-9">
+                  <EcgMonitorCanvas
+                    params={ecgParams}
+                    settings={monitorSettings}
+                    running={simRunning}
+                    resetToken={simResetToken}
+                    sweepEffect={sweepEffect}
+                    height={isMobile ? 225 : 390}
+                  />
+                </div>
+
+                {/* Desktop Integrated Multiparameter Telemetry Column */}
+                <div className="hidden md:grid md:col-span-3 md:border-l border-[#192A37] bg-[#060C11] divide-y divide-[#192A37] grid-cols-1">
+                  <div className="p-3.5 flex flex-col justify-between">
+                    <div className="flex items-center justify-between text-[11px] font-mono-tabular text-[#839BA8]">
+                      <span>FC</span>
+                      <span>lpm</span>
+                    </div>
+                    <div className="text-4xl font-bold font-mono-tabular text-[#00F068] tracking-tight my-1">
+                      {displayedHr}
+                    </div>
+                    <div className="text-[11px] text-[#E6EFF4] font-medium leading-tight">
+                      {activeRhythm.name}
+                    </div>
+                  </div>
+
+                  <div className="p-3.5 space-y-2">
+                    <div>
+                      <div className="text-[11px] font-mono-tabular text-[#839BA8]">PR / QRS</div>
+                      <div className="text-base font-semibold font-mono-tabular text-[#E6EFF4]">
+                        {ecgParams.pWaveMv <= 0.01 ? '—' : `${ecgParams.prIntervalMs}`} / {ecgParams.qrsDurationMs}{' '}
+                        <span className="text-[11px] text-[#839BA8] font-normal">ms</span>
+                      </div>
+                    </div>
+                    <div>
+                      <div className="text-[11px] font-mono-tabular text-[#839BA8]">QT / QTc (Bazett)</div>
+                      <div className="text-base font-semibold font-mono-tabular text-[#38BDF8]">
+                        {ecgParams.qtIntervalMs} / {coherence.qtcBazettMs || '—'}{' '}
+                        <span className="text-[11px] text-[#839BA8] font-normal">ms</span>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="p-3.5 flex flex-col justify-between gap-2 text-xs">
+                    <div>
+                      <span className="text-[11px] font-mono-tabular text-[#839BA8] block">Segmento ST</span>
+                      <span className="font-mono-tabular font-semibold text-[#E6EFF4]">
+                        {ecgParams.stDeviationMv >= 0
+                          ? `+${ecgParams.stDeviationMv.toFixed(2)}`
+                          : ecgParams.stDeviationMv.toFixed(2)}{' '}
+                        mV
+                      </span>
+                    </div>
+                    <div>
+                      <span className="text-[11px] font-mono-tabular text-[#839BA8] block">Eje frontal</span>
+                      <span className="font-mono-tabular font-semibold text-[#E6EFF4]">
+                        {ecgParams.axisDegrees}°
+                      </span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              {/* Single-Row Scrollable Lead Strip on Mobile, Wrapped on Desktop */}
+              <div className="px-2.5 sm:px-3 py-2 border-t border-[#192A37] bg-[#0A131A] flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                <div className="flex items-center gap-1 overflow-x-auto no-scrollbar pb-0.5 sm:pb-0 sm:flex-wrap">
+                  <span className="text-[10px] font-mono-tabular text-[#839BA8] mr-1 shrink-0">
+                    DERIV.
+                  </span>
+                  {ALL_LEADS.map((lead) => (
+                    <button
+                      key={lead}
+                      type="button"
+                      onClick={() => updateMonitorSettings({ activeLead: lead })}
+                      className={`min-w-[38px] h-9 sm:h-auto sm:px-2 sm:py-1 text-xs font-mono-tabular font-medium border transition-colors shrink-0 rounded-sm ${
+                        monitorSettings.activeLead === lead
+                          ? 'bg-[#00F068]/15 border-[#00F068] text-[#00F068]'
+                          : 'bg-[#050A0E] border-[#192A37] text-[#E6EFF4] hover:border-[#38BDF8]'
+                      }`}
+                    >
+                      {lead}
+                    </button>
+                  ))}
+                </div>
+
+                <label className="flex items-center justify-between sm:justify-start gap-2 text-xs text-[#839BA8] shrink-0">
+                  <span>Comparar:</span>
+                  <select
+                    aria-label="Derivación superpuesta para comparar"
+                    value={monitorSettings.compareLead ?? ''}
+                    onChange={(e) =>
+                      updateMonitorSettings({
+                        compareLead: e.target.value ? (e.target.value as LeadName) : null,
+                      })
+                    }
+                    className="bg-[#050A0E] border border-[#192A37] px-2 py-1.5 text-xs text-[#E6EFF4] rounded-sm"
+                  >
+                    <option value="">Ninguna</option>
+                    {ALL_LEADS.filter((l) => l !== monitorSettings.activeLead).map((l) => (
+                      <option key={l} value={l}>Deriv. {l}</option>
+                    ))}
+                  </select>
+                </label>
+              </div>
+            </>
+          ) : (
+            <div className="p-2.5 sm:p-3 space-y-2.5 bg-[#050A0E]">
+              <div className="hidden md:flex flex-wrap items-center justify-between gap-2 px-1 text-xs">
+                <span className="font-semibold text-[#E6EFF4]">{activeRhythm.name}</span>
+                <div className="font-mono-tabular text-[#839BA8] flex flex-wrap gap-3">
+                  <span>FC: <strong className="text-[#00F068]">{displayedHr} lpm</strong></span>
+                  <span>PR: <strong className="text-[#E6EFF4]">{ecgParams.pWaveMv <= 0.01 ? '—' : `${ecgParams.prIntervalMs} ms`}</strong></span>
+                  <span>QRS: <strong className="text-[#E6EFF4]">{ecgParams.qrsDurationMs} ms</strong></span>
+                  <span>QTc: <strong className="text-[#38BDF8]">{coherence.qtcBazettMs || '—'} ms</strong></span>
+                  <span>Eje: <strong className="text-[#E6EFF4]">{ecgParams.axisDegrees}°</strong></span>
+                </div>
+              </div>
+              <Ecg12LeadView
+                params={ecgParams}
+                settings={monitorSettings}
+                hideSummaryCards
+                onSelectLead={(lead) =>
+                  updateMonitorSettings({ activeLead: lead, viewMode: 'single' })
+                }
+              />
+            </div>
+          )}
+
+          {!coherence.isPhysiological && (
+            <div className="border-t border-[#F59E0B]/40 bg-[#F59E0B]/10 p-3 text-xs text-[#F59E0B] space-y-1">
+              <div className="font-semibold">Advertencia de coherencia electrofisiológica</div>
+              {coherence.warnings.map((w) => (
+                <p key={w}>{w}</p>
+              ))}
+            </div>
+          )}
+        </div>
+
+        {/* Clinical Instrument Parameter Rack (Tabbed on Mobile, Full Stack on Desktop) */}
+        <aside className="xl:col-span-4 border border-[#192A37] bg-[#0A131A] divide-y divide-[#192A37]">
+          <div className="px-3.5 sm:px-4 py-3 flex items-center justify-between">
+            <div className="flex items-center gap-2">
+              <Sliders className="w-4 h-4 text-[#00F068]" aria-hidden="true" />
+              <h3 className="text-xs font-semibold uppercase tracking-wider text-[#E6EFF4]">
+                Parámetros Eléctricos
+              </h3>
+            </div>
+            <button
+              type="button"
+              onClick={() => loadRhythmInSimulator(ecgParams.rhythmId, false)}
+              className="text-xs text-[#38BDF8] hover:underline"
+            >
+              Restaurar patrón
+            </button>
+          </div>
+
+          <div className="p-3.5 sm:p-4 space-y-3">
+            <div>
+              <label className="block text-xs text-[#839BA8] mb-1.5" htmlFor="sim-rhythm-select">
+                Modelo de Ritmo Cardíaco
+              </label>
+              <select
+                id="sim-rhythm-select"
+                value={ecgParams.rhythmId}
+                onChange={(e) => loadRhythmInSimulator(e.target.value as RhythmId, false)}
+                className="w-full min-h-[42px] bg-[#050A0E] border border-[#192A37] px-3 py-2 text-xs text-[#E6EFF4] rounded-sm"
+              >
+                {RHYTHM_CATALOG.map((r) => (
+                  <option key={r.id} value={r.id}>
+                    {r.category} — {r.name}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            {/* Mobile Categorized Parameter Switcher */}
+            <div className="xl:hidden grid grid-cols-4 border border-[#192A37] bg-[#050A0E] divide-x divide-[#192A37]">
+              {([
+                { id: 'rhythm', label: 'Ritmo' },
+                { id: 'waves', label: 'Ondas' },
+                { id: 'noise', label: 'Ruido' },
+                { id: 'all', label: 'Todo' },
+              ] as const).map((tab) => (
+                <button
+                  key={tab.id}
+                  type="button"
+                  onClick={() => setMobileParamTab(tab.id)}
+                  className={`py-2 text-xs font-medium transition-colors ${
+                    mobileParamTab === tab.id
+                      ? 'bg-[#0F1B24] text-[#00F068]'
+                      : 'text-[#839BA8]'
+                  }`}
+                >
+                  {tab.label}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div className="p-3.5 sm:p-4 space-y-3.5 text-xs">
+            {(mobileParamTab === 'rhythm' || mobileParamTab === 'all' || !isMobile) && (
+              <div className={`space-y-3.5 ${!isMobile ? 'xl:block' : ''} ${isMobile && mobileParamTab !== 'rhythm' && mobileParamTab !== 'all' ? 'hidden' : ''}`}>
+                <SliderControl
+                  label="Frecuencia cardíaca"
+                  value={ecgParams.heartRate}
+                  min={20}
+                  max={240}
+                  step={1}
+                  unit="lpm"
+                  onChange={(v) => updateEcgParams({ heartRate: v })}
+                />
+                <SliderControl
+                  label="Amplitud global QRS"
+                  value={ecgParams.amplitudeMv}
+                  min={0.2}
+                  max={2.2}
+                  step={0.05}
+                  unit="mV"
+                  onChange={(v) => updateEcgParams({ amplitudeMv: v })}
+                />
+                <SliderControl
+                  label="Irregularidad R-R"
+                  value={ecgParams.rrRegularity}
+                  min={0}
+                  max={0.6}
+                  step={0.02}
+                  unit="idx"
+                  onChange={(v) => updateEcgParams({ rrRegularity: v })}
+                />
+                <SliderControl
+                  label="Variabilidad autonómica"
+                  value={ecgParams.variability}
+                  min={0}
+                  max={0.5}
+                  step={0.02}
+                  unit="idx"
+                  onChange={(v) => updateEcgParams({ variability: v })}
+                />
+              </div>
+            )}
+
+            <div className={`space-y-3.5 ${mobileParamTab === 'waves' || mobileParamTab === 'all' ? 'block' : 'hidden xl:block'}`}>
+              <SliderControl
+                label="Amplitud Onda P"
+                value={ecgParams.pWaveMv}
+                min={0}
+                max={0.35}
+                step={0.01}
+                unit="mV"
+                onChange={(v) => updateEcgParams({ pWaveMv: v })}
+              />
+              <SliderControl
+                label="Intervalo PR"
+                value={ecgParams.prIntervalMs}
+                min={80}
+                max={360}
+                step={5}
+                unit="ms"
+                onChange={(v) => updateEcgParams({ prIntervalMs: v })}
+              />
+              <SliderControl
+                label="Duración QRS"
+                value={ecgParams.qrsDurationMs}
+                min={60}
+                max={220}
+                step={2}
+                unit="ms"
+                onChange={(v) => updateEcgParams({ qrsDurationMs: v })}
+              />
+              <SliderControl
+                label="Desviación Segmento ST"
+                value={ecgParams.stDeviationMv}
+                min={-0.4}
+                max={0.6}
+                step={0.02}
+                unit="mV"
+                onChange={(v) => updateEcgParams({ stDeviationMv: v })}
+              />
+              <SliderControl
+                label="Amplitud Onda T"
+                value={ecgParams.tWaveMv}
+                min={-0.5}
+                max={1.0}
+                step={0.02}
+                unit="mV"
+                onChange={(v) => updateEcgParams({ tWaveMv: v })}
+              />
+              <SliderControl
+                label="Intervalo QT"
+                value={ecgParams.qtIntervalMs}
+                min={260}
+                max={600}
+                step={5}
+                unit="ms"
+                onChange={(v) => updateEcgParams({ qtIntervalMs: v })}
+              />
+            </div>
+
+            <div className={`space-y-3.5 ${mobileParamTab === 'noise' || mobileParamTab === 'all' ? 'block' : 'hidden xl:block'}`}>
+              <SliderControl
+                label="Ruido muscular / 60 Hz"
+                value={ecgParams.noiseLevel}
+                min={0}
+                max={0.18}
+                step={0.005}
+                unit="mV"
+                onChange={(v) => updateEcgParams({ noiseLevel: v })}
+              />
+              <SliderControl
+                label="Oscilación línea base"
+                value={ecgParams.baselineWander}
+                min={0}
+                max={0.25}
+                step={0.01}
+                unit="mV"
+                onChange={(v) => updateEcgParams({ baselineWander: v })}
+              />
+            </div>
+          </div>
+        </aside>
+      </div>
+    </div>
+  );
+};
+
+interface SliderControlProps {
+  label: string;
+  value: number;
+  min: number;
+  max: number;
+  step: number;
+  unit: string;
+  onChange: (value: number) => void;
+}
+
+export const SliderControl: React.FC<SliderControlProps> = ({
+  label,
+  value,
+  min,
+  max,
+  step,
+  unit,
+  onChange,
+}) => {
+  const trackRef = React.useRef<HTMLDivElement>(null);
+  const [isDragging, setIsDragging] = React.useState(false);
+
+  const percent = valueToPercent(value, min, max);
+  const formattedValue = Number.isInteger(step) ? String(value) : value.toFixed(2);
+
+  const handleThumbPointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (e.button !== 0 && e.pointerType === 'mouse') return;
+    e.preventDefault();
+    e.stopPropagation();
+    e.currentTarget.setPointerCapture(e.pointerId);
+    setIsDragging(true);
+  };
+
+  const handleThumbPointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (!isDragging || !trackRef.current) return;
+    e.preventDefault();
+    const rect = trackRef.current.getBoundingClientRect();
+    const nextValue = pointerXToSteppedValue(e.clientX, rect, min, max, step);
+    if (nextValue !== value) {
+      onChange(nextValue);
+    }
+  };
+
+  const handleThumbPointerEnd = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (!isDragging) return;
+    if (e.currentTarget.hasPointerCapture(e.pointerId)) {
+      e.currentTarget.releasePointerCapture(e.pointerId);
+    }
+    setIsDragging(false);
+  };
+
+  const handleKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
+    let next: number | null = null;
+    if (e.key === 'ArrowRight' || e.key === 'ArrowUp') {
+      next = stepValueByDelta(value, 1, min, max, step);
+    } else if (e.key === 'ArrowLeft' || e.key === 'ArrowDown') {
+      next = stepValueByDelta(value, -1, min, max, step);
+    } else if (e.key === 'PageUp') {
+      next = stepValueByDelta(value, 5, min, max, step);
+    } else if (e.key === 'PageDown') {
+      next = stepValueByDelta(value, -5, min, max, step);
+    } else if (e.key === 'Home') {
+      next = min;
+    } else if (e.key === 'End') {
+      next = max;
+    }
+    if (next !== null) {
+      e.preventDefault();
+      if (next !== value) onChange(next);
+    }
+  };
+
+  return (
+    <div className="space-y-1.5 select-none" data-slider-control={label}>
+      <div className="flex items-center justify-between gap-2">
+        <span className="text-[#839BA8]">{label}</span>
+        <span className="font-mono-tabular font-semibold text-[#E6EFF4]">
+          {formattedValue} {unit}
+        </span>
+      </div>
+
+      {/* Track container intentionally has NO pointer/click value-jump handler:
+          only dragging the circular thumb dot moves the parameter. */}
+      <div className="relative h-8 flex items-center px-2.5">
+        <div
+          ref={trackRef}
+          aria-hidden="true"
+          className="relative w-full h-1.5 rounded-full bg-[#1C2E3C]"
+        >
+          <div
+            className="absolute inset-y-0 left-0 rounded-full bg-[#00F068]/55 pointer-events-none"
+            style={{ width: `${percent}%` }}
+          />
+          <div
+            role="slider"
+            tabIndex={0}
+            aria-label={label}
+            aria-valuemin={min}
+            aria-valuemax={max}
+            aria-valuenow={value}
+            aria-valuetext={`${formattedValue} ${unit}`}
+            data-slider-thumb={label}
+            onPointerDown={handleThumbPointerDown}
+            onPointerMove={handleThumbPointerMove}
+            onPointerUp={handleThumbPointerEnd}
+            onPointerCancel={handleThumbPointerEnd}
+            onKeyDown={handleKeyDown}
+            style={{ left: `${percent}%` }}
+            className="absolute top-1/2 -translate-x-1/2 -translate-y-1/2 w-9 h-9 flex items-center justify-center touch-none cursor-grab active:cursor-grabbing focus:outline-none group"
+          >
+            <span
+              className={`w-5 h-5 rounded-full bg-[#00F068] border-2 border-[#050A0E] flex items-center justify-center transition-transform ${
+                isDragging
+                  ? 'scale-125 shadow-[0_0_12px_rgba(0,240,104,0.65)]'
+                  : 'shadow-[0_0_0_1px_rgba(0,240,104,0.45)] group-focus-visible:ring-2 group-focus-visible:ring-[#38BDF8]'
+              }`}
+            >
+              <span className="w-1.5 h-1.5 rounded-full bg-[#041008]" />
+            </span>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+};

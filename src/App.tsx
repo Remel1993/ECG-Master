@@ -1,0 +1,46 @@
+import { useEffect } from 'react';
+import { AppShell } from './components/layout/AppShell';
+import { AcademyView } from './modules/AcademyView';
+import { DashboardView } from './modules/DashboardView';
+import { EmergenciesView } from './modules/EmergenciesView';
+import { EvaluationsView } from './modules/EvaluationsView';
+import { LabView } from './modules/LabView';
+import { LibraryView } from './modules/LibraryView';
+import { ProgressView } from './modules/ProgressView';
+import { SettingsView } from './modules/SettingsView';
+import { SimulatorView } from './modules/SimulatorView';
+import { useAppStore } from './store/useAppStore';
+
+export default function App() {
+  const activeModule = useAppStore((s) => s.activeModule);
+  const initPersistence = useAppStore((s) => s.initPersistence);
+
+  useEffect(() => {
+    void initPersistence();
+  }, [initPersistence]);
+
+  const renderModule = () => {
+    switch (activeModule) {
+      case 'inicio':
+        return <DashboardView />;
+      case 'academia':
+        return <AcademyView />;
+      case 'simulador':
+        return <SimulatorView />;
+      case 'biblioteca':
+        return <LibraryView />;
+      case 'emergencias':
+        return <EmergenciesView />;
+      case 'evaluaciones':
+        return <EvaluationsView />;
+      case 'laboratorio':
+        return <LabView />;
+      case 'progreso':
+        return <ProgressView />;
+      case 'configuracion':
+        return <SettingsView />;
+    }
+  };
+
+  return <AppShell>{renderModule()}</AppShell>;
+}

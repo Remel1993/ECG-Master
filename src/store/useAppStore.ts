@@ -1,0 +1,358 @@
+import { create } from 'zustand';
+import { DEFAULT_ECG_PARAMS } from '../engine/ecgMath';
+import { getRhythmById } from '../data/rhythms';
+import {
+  INITIAL_PERSISTED_DATA,
+  loadPersistedData,
+  mergeWithDefaults,
+  resetPersistedData,
+  savePersistedData,
+} from '../persistence/db';
+import {
+  AppSettings,
+  EcgParameters,
+  ExamResultRecord,
+  LabPreset,
+  LeadName,
+  ModuleId,
+  MonitorSettings,
+  PersistedUserData,
+  RhythmId,
+  ScenarioAttemptRecord,
+  UserProfile,
+} from '../types/ecg';
+
+interface AppState {
+  activeModule: ModuleId;
+  isHydrated: boolean;
+  storageMode: 'indexeddb' | 'localstorage' | 'memory';
+  persisted: PersistedUserData;
+
+  // Simulator state (preserved across module navigation)
+  simRunning: boolean;
+  simResetToken: number;
+  ecgParams: EcgParameters;
+  monitorSettings: MonitorSettings;
+
+  // Lab comparison state
+  labParamsA: EcgParameters;
+  labParamsB: EcgParameters;
+  labCompareEnabled: boolean;
+  labLead: LeadName;
+
+  // Navigation & actions
+  initPersistence: () => Promise<void>;
+  setActiveModule: (module: ModuleId) => void;
+  setSimRunning: (running: boolean) => void;
+  triggerSimReset: () => void;
+  updateEcgParams: (partial: Partial<EcgParameters>) => void;
+  loadRhythmInSimulator: (rhythmId: RhythmId, navigateToSim?: boolean) => void;
+  updateMonitorSettings: (partial: Partial<MonitorSettings>) => void;
+
+  // Lab actions
+  updateLabParamsA: (partial: Partial<EcgParameters>) => void;
+  updateLabParamsB: (partial: Partial<EcgParameters>) => void;
+  setLabCompareEnabled: (enabled: boolean) => void;
+  setLabLead: (lead: LeadName) => void;
+  saveLabPreset: (name: string, notes: string) => Promise<void>;
+  loadLabPreset: (preset: LabPreset) => void;
+  deleteLabPreset: (id: string) => Promise<void>;
+
+  // Progress & persistence actions
+  completeLesson: (lessonId: string, scorePercent: number) => Promise<void>;
+  recordRhythmPractice: (rhythmId: RhythmId, isCorrect: boolean, responseTimeSec: number) => Promise<void>;
+  recordExamResult: (result: ExamResultRecord) => Promise<void>;
+  recordScenarioAttempt: (attempt: ScenarioAttemptRecord) => Promise<void>;
+  completeDailyChallenge: (isCorrect: boolean) => Promise<void>;
+  updateProfile: (partial: Partial<UserProfile>) => Promise<void>;
+  updateAppSettings: (partial: Partial<AppSettings>) => Promise<void>;
+  importBackupData: (rawJson: string) => Promise<{ ok: boolean; error?: string }>;
+  resetAllProgress: () => Promise<void>;
+}
+
+function persistHelper(next: PersistedUserData) {
+  void savePersistedData(next);
+}
+
+export const useAppStore = create<AppState>((set, get) => ({
+  activeModule: 'inicio',
+  isHydrated: false,
+  storageMode: 'indexeddb',
+  persisted: INITIAL_PERSISTED_DATA,
+
+  simRunning: true,
+  simResetToken: 0,
+  ecgParams: { ...DEFAULT_ECG_PARAMS },
+  monitorSettings: {
+    speedMmPerSec: 25,
+    gainMmPerMv: 10,
+    samplingRateHz: 500,
+    activeLead: 'II',
+    compareLead: null,
+    viewMode: 'single',
+    zoom: 1,
+    showGrid: true,
+    showCalibration: true,
+    caliperActive: false,
+  },
+
+  labParamsA: { ...DEFAULT_ECG_PARAMS },
+  labParamsB: { ...getRhythmById('rbbb').defaultParams },
+  labCompareEnabled: true,
+  labLead: 'II',
+
+  initPersistence: async () => {
+    const { data, storageMode } = await loadPersistedData();
+    set((state) => ({
+      isHydrated: true,
+      storageMode,
+      persisted: data,
+      monitorSettings: {
+        ...state.monitorSettings,
+        speedMmPerSec: data.settings.defaultSpeed,
+        gainMmPerMv: data.settings.defaultGain,
+        samplingRateHz: data.settings.defaultSamplingHz,
+        showGrid: data.settings.showGridByDefault,
+      },
+    }));
+  },
+
+  setActiveModule: (module) => {
+    set((state) => {
+      const nextPersisted: PersistedUserData = {
+        ...state.persisted,
+        lastModule: module,
+      };
+      persistHelper(nextPersisted);
+      return { activeModule: module, persisted: nextPersisted };
+    });
+  },
+
+  setSimRunning: (running) => set({ simRunning: running }),
+
+  triggerSimReset: () =>
+    set((state) => ({
+      simResetToken: state.simResetToken + 1,
+      simRunning: true,
+    })),
+
+  updateEcgParams: (partial) =>
+    set((state) => ({
+      ecgParams: { ...state.ecgParams, ...partial },
+    })),
+
+  loadRhythmInSimulator: (rhythmId, navigateToSim = true) => {
+    const def = getRhythmById(rhythmId);
+    set((state) => {
+      const nextPersisted: PersistedUserData = {
+        ...state.persisted,
+        lastActivityLabel: `Simulación de ${def.name}`,
+      };
+      persistHelper(nextPersisted);
+      return {
+        ecgParams: { ...def.defaultParams },
+        simRunning: true,
+        activeModule: navigateToSim ? 'simulador' : state.activeModule,
+        persisted: nextPersisted,
+      };
+    });
+  },
+
+  updateMonitorSettings: (partial) =>
+    set((state) => ({
+      monitorSettings: { ...state.monitorSettings, ...partial },
+    })),
+
+  updateLabParamsA: (partial) =>
+    set((state) => ({ labParamsA: { ...state.labParamsA, ...partial } })),
+
+  updateLabParamsB: (partial) =>
+    set((state) => ({ labParamsB: { ...state.labParamsB, ...partial } })),
+
+  setLabCompareEnabled: (enabled) => set({ labCompareEnabled: enabled }),
+
+  setLabLead: (lead) => set({ labLead: lead }),
+
+  saveLabPreset: async (name, notes) => {
+    const state = get();
+    const preset: LabPreset = {
+      id: `lab_${Date.now()}`,
+      name: name.trim(),
+      createdAt: Date.now(),
+      notes: notes.trim(),
+      paramsA: { ...state.labParamsA },
+      paramsB: state.labCompareEnabled ? { ...state.labParamsB } : undefined,
+    };
+    const nextPersisted: PersistedUserData = {
+      ...state.persisted,
+      labPresets: [preset, ...state.persisted.labPresets],
+      lastActivityLabel: `Configuración guardada en Laboratorio: ${preset.name}`,
+    };
+    set({ persisted: nextPersisted });
+    await savePersistedData(nextPersisted);
+  },
+
+  loadLabPreset: (preset) => {
+    set({
+      labParamsA: { ...preset.paramsA },
+      labParamsB: preset.paramsB ? { ...preset.paramsB } : get().labParamsB,
+      labCompareEnabled: Boolean(preset.paramsB),
+    });
+  },
+
+  deleteLabPreset: async (id) => {
+    const state = get();
+    const nextPersisted: PersistedUserData = {
+      ...state.persisted,
+      labPresets: state.persisted.labPresets.filter((p) => p.id !== id),
+    };
+    set({ persisted: nextPersisted });
+    await savePersistedData(nextPersisted);
+  },
+
+  completeLesson: async (lessonId, scorePercent) => {
+    const state = get();
+    const completedLessons = state.persisted.completedLessons.includes(lessonId)
+      ? state.persisted.completedLessons
+      : [...state.persisted.completedLessons, lessonId];
+    const nextPersisted: PersistedUserData = {
+      ...state.persisted,
+      completedLessons,
+      lessonScores: {
+        ...state.persisted.lessonScores,
+        [lessonId]: Math.max(state.persisted.lessonScores[lessonId] ?? 0, scorePercent),
+      },
+      lastActivityLabel: `Lección completada (${scorePercent}%)`,
+    };
+    set({ persisted: nextPersisted });
+    await savePersistedData(nextPersisted);
+  },
+
+  recordRhythmPractice: async (rhythmId, isCorrect, responseTimeSec) => {
+    const state = get();
+    const prev = state.persisted.rhythmPractice[rhythmId];
+    const attempts = (prev?.attempts ?? 0) + 1;
+    const correct = (prev?.correct ?? 0) + (isCorrect ? 1 : 0);
+    const prevAvg = prev?.avgResponseTimeSec ?? responseTimeSec;
+    const avgResponseTimeSec = Number(
+      (((prevAvg * (attempts - 1)) + responseTimeSec) / attempts).toFixed(1)
+    );
+    const rhythmName = getRhythmById(rhythmId).name;
+
+    const nextPersisted: PersistedUserData = {
+      ...state.persisted,
+      rhythmPractice: {
+        ...state.persisted.rhythmPractice,
+        [rhythmId]: {
+          rhythmId,
+          attempts,
+          correct,
+          lastPracticedAt: Date.now(),
+          avgResponseTimeSec,
+        },
+      },
+      lastActivityLabel: `Práctica de reconocimiento: ${rhythmName}`,
+    };
+    set({ persisted: nextPersisted });
+    await savePersistedData(nextPersisted);
+  },
+
+  recordExamResult: async (result) => {
+    const state = get();
+    const nextPersisted: PersistedUserData = {
+      ...state.persisted,
+      examHistory: [result, ...state.persisted.examHistory].slice(0, 50),
+      lastActivityLabel: `Evaluación (${result.modeLabel}): ${result.percentage}%`,
+    };
+    set({ persisted: nextPersisted });
+    await savePersistedData(nextPersisted);
+  },
+
+  recordScenarioAttempt: async (attempt) => {
+    const state = get();
+    const nextPersisted: PersistedUserData = {
+      ...state.persisted,
+      scenarioHistory: [attempt, ...state.persisted.scenarioHistory].slice(0, 50),
+      lastActivityLabel: `Escenario clínico: ${attempt.scenarioTitle} (${attempt.scorePercent}%)`,
+    };
+    set({ persisted: nextPersisted });
+    await savePersistedData(nextPersisted);
+  },
+
+  completeDailyChallenge: async (isCorrect) => {
+    const state = get();
+    const today = new Date().toISOString().slice(0, 10);
+    const alreadyToday = state.persisted.profile.lastDailyChallengeDate === today;
+    const nextStreak = alreadyToday
+      ? state.persisted.profile.dailyStreak
+      : isCorrect
+      ? state.persisted.profile.dailyStreak + 1
+      : state.persisted.profile.dailyStreak;
+
+    const nextPersisted: PersistedUserData = {
+      ...state.persisted,
+      profile: {
+        ...state.persisted.profile,
+        lastDailyChallengeDate: today,
+        dailyChallengeCompleted: true,
+        dailyStreak: nextStreak,
+      },
+      lastActivityLabel: isCorrect ? 'Reto diario superado' : 'Reto diario completado',
+    };
+    set({ persisted: nextPersisted });
+    await savePersistedData(nextPersisted);
+  },
+
+  updateProfile: async (partial) => {
+    const state = get();
+    const nextPersisted: PersistedUserData = {
+      ...state.persisted,
+      profile: { ...state.persisted.profile, ...partial },
+    };
+    set({ persisted: nextPersisted });
+    await savePersistedData(nextPersisted);
+  },
+
+  updateAppSettings: async (partial) => {
+    const state = get();
+    const nextSettings = { ...state.persisted.settings, ...partial };
+    const nextPersisted: PersistedUserData = {
+      ...state.persisted,
+      settings: nextSettings,
+    };
+    set({
+      persisted: nextPersisted,
+      monitorSettings: {
+        ...state.monitorSettings,
+        speedMmPerSec: nextSettings.defaultSpeed,
+        gainMmPerMv: nextSettings.defaultGain,
+        samplingRateHz: nextSettings.defaultSamplingHz,
+        showGrid: nextSettings.showGridByDefault,
+      },
+    });
+    await savePersistedData(nextPersisted);
+  },
+
+  importBackupData: async (rawJson) => {
+    try {
+      const parsed = JSON.parse(rawJson) as Partial<PersistedUserData>;
+      if (!parsed || typeof parsed !== 'object' || !parsed.profile) {
+        return { ok: false, error: 'El archivo JSON no contiene un respaldo válido de ECG MASTER.' };
+      }
+      const merged = mergeWithDefaults(parsed);
+      set({ persisted: merged });
+      await savePersistedData(merged);
+      return { ok: true };
+    } catch {
+      return { ok: false, error: 'Error al leer el formato JSON.' };
+    }
+  },
+
+  resetAllProgress: async () => {
+    const fresh = await resetPersistedData();
+    set({
+      persisted: fresh,
+      ecgParams: { ...DEFAULT_ECG_PARAMS },
+    });
+  },
+}));
