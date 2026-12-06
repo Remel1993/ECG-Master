@@ -443,7 +443,7 @@ export const Ecg6LeadView: React.FC<Ecg6LeadViewProps> = ({
         const calH = 1.0 * gainPxPerMv;
         const pulseStartX = 6;
         bctx.strokeStyle = '#00F068';
-        bctx.lineWidth = 1.3;
+        bctx.lineWidth = 0.95;
         for (let r = 0; r < rows; r++) {
           const baseline = r * rowH + rowH * 0.58;
           bctx.beginPath();
@@ -469,7 +469,7 @@ export const Ecg6LeadView: React.FC<Ecg6LeadViewProps> = ({
         const pulseStartX = 6;
         bctx.beginPath();
         bctx.strokeStyle = '#00F068';
-        bctx.lineWidth = 1.3;
+        bctx.lineWidth = 0.95;
         bctx.moveTo(3, rBaseline);
         bctx.lineTo(pulseStartX, rBaseline);
         bctx.lineTo(pulseStartX, rBaseline - calH);
@@ -611,7 +611,7 @@ export const Ecg6LeadView: React.FC<Ecg6LeadViewProps> = ({
             cellTraceW,
             baseline,
             gainPxPerMv,
-            1.35,
+            0.9,
             1.0
           );
           if (prevSamples && sweepPx + gapPx < cellTraceW) {
@@ -624,7 +624,7 @@ export const Ecg6LeadView: React.FC<Ecg6LeadViewProps> = ({
               cellTraceW,
               baseline,
               gainPxPerMv,
-              1.35,
+              0.9,
               0.48
             );
           }
@@ -632,7 +632,7 @@ export const Ecg6LeadView: React.FC<Ecg6LeadViewProps> = ({
             const tipMv = sampleBufferLinear(currSamples, sweepRatio);
             ctx.fillStyle = '#E6FFF0';
             ctx.beginPath();
-            ctx.arc(cellInnerX + sweepPx, baseline - tipMv * gainPxPerMv, 1.7, 0, Math.PI * 2);
+            ctx.arc(cellInnerX + sweepPx, baseline - tipMv * gainPxPerMv, 1.3, 0, Math.PI * 2);
             ctx.fill();
           }
         } else {
@@ -645,7 +645,7 @@ export const Ecg6LeadView: React.FC<Ecg6LeadViewProps> = ({
             cellTraceW,
             baseline,
             gainPxPerMv,
-            1.35,
+            0.9,
             1.0
           );
         }
@@ -687,7 +687,7 @@ export const Ecg6LeadView: React.FC<Ecg6LeadViewProps> = ({
           stripInnerW,
           rBaseline,
           gainPxPerMv,
-          1.4,
+          0.95,
           1.0
         );
         if (prevStrip && sweepPx + gapPx < stripInnerW) {
@@ -700,7 +700,7 @@ export const Ecg6LeadView: React.FC<Ecg6LeadViewProps> = ({
             stripInnerW,
             rBaseline,
             gainPxPerMv,
-            1.4,
+            0.95,
             0.48
           );
         }
@@ -708,7 +708,7 @@ export const Ecg6LeadView: React.FC<Ecg6LeadViewProps> = ({
           const tipMv = sampleBufferLinear(currStrip.samples, stripSweepRatio);
           ctx.fillStyle = '#E6FFF0';
           ctx.beginPath();
-          ctx.arc(calMargin + sweepPx, rBaseline - tipMv * gainPxPerMv, 1.8, 0, Math.PI * 2);
+          ctx.arc(calMargin + sweepPx, rBaseline - tipMv * gainPxPerMv, 1.4, 0, Math.PI * 2);
           ctx.fill();
         }
       } else {
@@ -721,7 +721,7 @@ export const Ecg6LeadView: React.FC<Ecg6LeadViewProps> = ({
           stripInnerW,
           rBaseline,
           gainPxPerMv,
-          1.4,
+          0.95,
           1.0
         );
       }

@@ -246,7 +246,7 @@ export const EcgMonitorCanvas: React.FC<EcgMonitorCanvasProps> = ({
         const pulseH = 1.0 * pxPerMv;
         ctx.beginPath();
         ctx.strokeStyle = '#00F068';
-        ctx.lineWidth = 1.8;
+        ctx.lineWidth = 1.05;
         ctx.moveTo(6, baselineY);
         ctx.lineTo(pulseStartX, baselineY);
         ctx.lineTo(pulseStartX, baselineY - pulseH);
@@ -329,9 +329,9 @@ export const EcgMonitorCanvas: React.FC<EcgMonitorCanvasProps> = ({
           ctx.lineTo(xTo, baselineY - evalSample(endT, lead, p, allowCache) * pxPerMv);
         }
 
-        // Subtle clinical phosphor bloom + crisp analog-sampled trace
-        ctx.globalAlpha = alpha * 0.13;
-        ctx.lineWidth = lineWidth + 1.6;
+        // Subtle tight phosphor glow + razor-sharp clinical monitor trace
+        ctx.globalAlpha = alpha * 0.08;
+        ctx.lineWidth = lineWidth + 0.7;
         ctx.strokeStyle = color;
         ctx.stroke();
 
@@ -375,7 +375,7 @@ export const EcgMonitorCanvas: React.FC<EcgMonitorCanvasProps> = ({
           const headY = baselineY - headMv * pxPerMv;
           ctx.fillStyle = '#E6FFF0';
           ctx.beginPath();
-          ctx.arc(sweepX, headY, 2.2, 0, Math.PI * 2);
+          ctx.arc(sweepX, headY, 1.55, 0, Math.PI * 2);
           ctx.fill();
         } else {
           const windowStart = Math.max(0, effectiveEndTime - visibleDurationSec);
@@ -384,12 +384,12 @@ export const EcgMonitorCanvas: React.FC<EcgMonitorCanvasProps> = ({
       };
 
       if (secParams) {
-        renderTrace(curSettings.activeLead, secParams, '#38BDF8', 1.45, false);
+        renderTrace(curSettings.activeLead, secParams, '#38BDF8', 0.95, false);
       } else if (curSettings.compareLead && curSettings.compareLead !== curSettings.activeLead) {
-        renderTrace(curSettings.compareLead, curParams, '#38BDF8', 1.4, false);
+        renderTrace(curSettings.compareLead, curParams, '#38BDF8', 0.95, false);
       }
 
-      renderTrace(curSettings.activeLead, curParams, '#00F068', 1.65, true);
+      renderTrace(curSettings.activeLead, curParams, '#00F068', 1.05, true);
 
       // Monitor channel stamp (top-left, subtle technical monospace)
       ctx.font = '600 12px "IBM Plex Mono", monospace';

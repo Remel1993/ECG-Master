@@ -22,6 +22,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   showGridByDefault: true,
   sweepEffect: true,
   audioBeepEnabled: false,
+  noisePreset: 'hospital',
 };
 
 export const INITIAL_PERSISTED_DATA: PersistedUserData = {

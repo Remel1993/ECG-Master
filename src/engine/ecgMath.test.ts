@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { RHYTHM_CATALOG } from '../data/rhythms';
 import {
   DEFAULT_ECG_PARAMS,
+  applyNoisePreset,
   generateLeadSeries,
   sampleAllLeadsAtTime,
   validateEcgCoherence,
@@ -290,5 +291,26 @@ test('Electrophysiology audit invariants: LBBB V3 QS, RVH R>S in V1, S1Q3T3 isol
   assert.ok(hkTPeak > 0.75 && hkTPeak < 1.35, `Expected realistic tented T amplitude (0.75-1.35 mV) in V3, got ${hkTPeak}`);
 });
 
+test('Hospital noise presets apply realistic noise and precordial leads carry independent micro-artifact', () => {
+  const clean = applyNoisePreset(DEFAULT_ECG_PARAMS, 'clean');
+  assert.equal(clean.noiseLevel, 0);
+  assert.equal(clean.baselineWander, 0);
 
+  const hospital = applyNoisePreset({ ...DEFAULT_ECG_PARAMS, noiseLevel: 0, baselineWander: 0 }, 'hospital');
+  assert.ok(hospital.noiseLevel >= 0.038 && hospital.baselineWander >= 0.055);
 
+  const intense = applyNoisePreset(DEFAULT_ECG_PARAMS, 'intense');
+  assert.ok(intense.noiseLevel >= 0.085 && intense.baselineWander >= 0.13);
+
+  // Artifact rhythms keep their signature artifact levels even in clean preset
+  const ac60 = RHYTHM_CATALOG.find((r) => r.id === 'artifact_ac_60hz')!.defaultParams;
+  const ac60Clean = applyNoisePreset(ac60, 'clean');
+  assert.equal(ac60Clean.noiseLevel, ac60.noiseLevel);
+
+  // Precordial leads V1 and V2 receive independent noise components compared to clean signal
+  const v1Clean = sampleAllLeadsAtTime(0.55, clean).V1;
+  const v2Clean = sampleAllLeadsAtTime(0.55, clean).V2;
+  const v1Hosp = sampleAllLeadsAtTime(0.55, hospital).V1;
+  const v2Hosp = sampleAllLeadsAtTime(0.55, hospital).V2;
+  assert.notEqual(v1Hosp - v1Clean, v2Hosp - v2Clean);
+});

@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import { DEFAULT_ECG_PARAMS } from '../engine/ecgMath';
+import { DEFAULT_ECG_PARAMS, applyNoisePreset } from '../engine/ecgMath';
 import { getRhythmById } from '../data/rhythms';
 import {
   INITIAL_PERSISTED_DATA,
@@ -110,18 +110,39 @@ export const useAppStore = create<AppState>((set, get) => ({
 
   initPersistence: async () => {
     const { data, storageMode } = await loadPersistedData();
-    set((state) => ({
-      isHydrated: true,
-      storageMode,
-      persisted: data,
-      monitorSettings: {
-        ...state.monitorSettings,
-        speedMmPerSec: data.settings.defaultSpeed,
-        gainMmPerMv: data.settings.defaultGain,
-        samplingRateHz: data.settings.defaultSamplingHz,
-        showGrid: data.settings.showGridByDefault,
-      },
-    }));
+    const preset = data.settings.noisePreset;
+    set((state) => {
+      const simNoise = applyNoisePreset(getRhythmById(state.ecgParams.rhythmId).defaultParams, preset);
+      const labANoise = applyNoisePreset(getRhythmById(state.labParamsA.rhythmId).defaultParams, preset);
+      const labBNoise = applyNoisePreset(getRhythmById(state.labParamsB.rhythmId).defaultParams, preset);
+      return {
+        isHydrated: true,
+        storageMode,
+        persisted: data,
+        ecgParams: {
+          ...state.ecgParams,
+          noiseLevel: simNoise.noiseLevel,
+          baselineWander: simNoise.baselineWander,
+        },
+        labParamsA: {
+          ...state.labParamsA,
+          noiseLevel: labANoise.noiseLevel,
+          baselineWander: labANoise.baselineWander,
+        },
+        labParamsB: {
+          ...state.labParamsB,
+          noiseLevel: labBNoise.noiseLevel,
+          baselineWander: labBNoise.baselineWander,
+        },
+        monitorSettings: {
+          ...state.monitorSettings,
+          speedMmPerSec: data.settings.defaultSpeed,
+          gainMmPerMv: data.settings.defaultGain,
+          samplingRateHz: data.settings.defaultSamplingHz,
+          showGrid: data.settings.showGridByDefault,
+        },
+      };
+    });
   },
 
   setActiveModule: (module) => {
@@ -174,7 +195,7 @@ export const useAppStore = create<AppState>((set, get) => ({
       };
       persistHelper(nextPersisted);
       return {
-        ecgParams: { ...def.defaultParams },
+        ecgParams: applyNoisePreset(def.defaultParams, state.persisted.settings.noisePreset),
         simRunning: true,
         activeModule: navigateToSim ? 'simulador' : state.activeModule,
         persisted: nextPersisted,
@@ -344,16 +365,57 @@ export const useAppStore = create<AppState>((set, get) => ({
       ...state.persisted,
       settings: nextSettings,
     };
-    set({
-      persisted: nextPersisted,
-      monitorSettings: {
-        ...state.monitorSettings,
-        speedMmPerSec: nextSettings.defaultSpeed,
-        gainMmPerMv: nextSettings.defaultGain,
-        samplingRateHz: nextSettings.defaultSamplingHz,
-        showGrid: nextSettings.showGridByDefault,
-      },
-    });
+
+    if (partial.noisePreset !== undefined) {
+      const simNoise = applyNoisePreset(
+        getRhythmById(state.ecgParams.rhythmId).defaultParams,
+        nextSettings.noisePreset
+      );
+      const labANoise = applyNoisePreset(
+        getRhythmById(state.labParamsA.rhythmId).defaultParams,
+        nextSettings.noisePreset
+      );
+      const labBNoise = applyNoisePreset(
+        getRhythmById(state.labParamsB.rhythmId).defaultParams,
+        nextSettings.noisePreset
+      );
+      set({
+        persisted: nextPersisted,
+        ecgParams: {
+          ...state.ecgParams,
+          noiseLevel: simNoise.noiseLevel,
+          baselineWander: simNoise.baselineWander,
+        },
+        labParamsA: {
+          ...state.labParamsA,
+          noiseLevel: labANoise.noiseLevel,
+          baselineWander: labANoise.baselineWander,
+        },
+        labParamsB: {
+          ...state.labParamsB,
+          noiseLevel: labBNoise.noiseLevel,
+          baselineWander: labBNoise.baselineWander,
+        },
+        monitorSettings: {
+          ...state.monitorSettings,
+          speedMmPerSec: nextSettings.defaultSpeed,
+          gainMmPerMv: nextSettings.defaultGain,
+          samplingRateHz: nextSettings.defaultSamplingHz,
+          showGrid: nextSettings.showGridByDefault,
+        },
+      });
+    } else {
+      set({
+        persisted: nextPersisted,
+        monitorSettings: {
+          ...state.monitorSettings,
+          speedMmPerSec: nextSettings.defaultSpeed,
+          gainMmPerMv: nextSettings.defaultGain,
+          samplingRateHz: nextSettings.defaultSamplingHz,
+          showGrid: nextSettings.showGridByDefault,
+        },
+      });
+    }
     await savePersistedData(nextPersisted);
   },
 

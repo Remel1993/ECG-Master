@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { Database, Download, RotateCcw, Save, Upload } from 'lucide-react';
 import { PWAInstallButton } from '../components/pwa/PWAInstallButton';
 import { useAppStore } from '../store/useAppStore';
+import { NoisePreset } from '../types/ecg';
 
 export const SettingsView: React.FC = () => {
   const persisted = useAppStore((s) => s.persisted);
@@ -160,6 +161,29 @@ export const SettingsView: React.FC = () => {
                   }`}
                 >
                   {hz} Hz
+                </button>
+              ))}
+            </div>
+          </div>
+          <div className="space-y-1.5 sm:col-span-3">
+            <span className="text-[#839BA8] block">Ruido hospitalario en ritmos (miopotenciales, 60 Hz y deriva basal)</span>
+            <div className="grid grid-cols-3 border border-[#192A37] bg-[#050A0E] divide-x divide-[#192A37] max-w-md">
+              {([
+                { id: 'clean', label: 'Limpio (0%)' },
+                { id: 'hospital', label: 'Hospital (Realista)' },
+                { id: 'intense', label: 'Intenso (Artefacto)' },
+              ] as { id: NoisePreset; label: string }[]).map((opt) => (
+                <button
+                  key={opt.id}
+                  type="button"
+                  onClick={() => updateAppSettings({ noisePreset: opt.id })}
+                  className={`py-2 px-2 font-mono-tabular transition-colors ${
+                    persisted.settings.noisePreset === opt.id
+                      ? 'bg-[#00F068]/15 text-[#00F068] font-semibold'
+                      : 'text-[#839BA8] hover:text-[#E6EFF4]'
+                  }`}
+                >
+                  {opt.label}
                 </button>
               ))}
             </div>

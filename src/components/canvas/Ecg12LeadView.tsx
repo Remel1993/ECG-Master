@@ -469,7 +469,7 @@ export const Ecg12LeadView: React.FC<Ecg12LeadViewProps> = ({
         const calH = 1.0 * gainPxPerMv;
         const pulseStartX = 6;
         bctx.strokeStyle = '#00F068';
-        bctx.lineWidth = 1.25;
+        bctx.lineWidth = 0.9;
         for (let r = 0; r < rows; r++) {
           const baseline = r * rowH + rowH * 0.58;
           bctx.beginPath();
@@ -496,7 +496,7 @@ export const Ecg12LeadView: React.FC<Ecg12LeadViewProps> = ({
         const pulseStartX = 6;
         bctx.beginPath();
         bctx.strokeStyle = '#00F068';
-        bctx.lineWidth = 1.25;
+        bctx.lineWidth = 0.9;
         bctx.moveTo(3, rBaseline);
         bctx.lineTo(pulseStartX, rBaseline);
         bctx.lineTo(pulseStartX, rBaseline - calH);
@@ -639,7 +639,7 @@ export const Ecg12LeadView: React.FC<Ecg12LeadViewProps> = ({
             cellTraceW,
             baseline,
             gainPxPerMv,
-            1.25,
+            0.85,
             1.0
           );
           if (prevSamples && sweepPx + gapPx < cellTraceW) {
@@ -652,7 +652,7 @@ export const Ecg12LeadView: React.FC<Ecg12LeadViewProps> = ({
               cellTraceW,
               baseline,
               gainPxPerMv,
-              1.25,
+              0.85,
               0.48
             );
           }
@@ -661,7 +661,7 @@ export const Ecg12LeadView: React.FC<Ecg12LeadViewProps> = ({
             const tipMv = sampleBufferLinear(currSamples, sweepRatio);
             ctx.fillStyle = '#E6FFF0';
             ctx.beginPath();
-            ctx.arc(cellInnerX + sweepPx, baseline - tipMv * gainPxPerMv, 1.55, 0, Math.PI * 2);
+            ctx.arc(cellInnerX + sweepPx, baseline - tipMv * gainPxPerMv, 1.25, 0, Math.PI * 2);
             ctx.fill();
           }
         } else {
@@ -674,7 +674,7 @@ export const Ecg12LeadView: React.FC<Ecg12LeadViewProps> = ({
             cellTraceW,
             baseline,
             gainPxPerMv,
-            1.25,
+            0.85,
             1.0
           );
         }
@@ -719,7 +719,7 @@ export const Ecg12LeadView: React.FC<Ecg12LeadViewProps> = ({
           stripInnerW,
           rBaseline,
           gainPxPerMv,
-          1.35,
+          0.95,
           1.0
         );
         if (prevStrip && sweepPx + gapPx < stripInnerW) {
@@ -732,7 +732,7 @@ export const Ecg12LeadView: React.FC<Ecg12LeadViewProps> = ({
             stripInnerW,
             rBaseline,
             gainPxPerMv,
-            1.35,
+            0.95,
             0.48
           );
         }
@@ -740,7 +740,7 @@ export const Ecg12LeadView: React.FC<Ecg12LeadViewProps> = ({
           const tipMv = sampleBufferLinear(currStrip.samples, stripSweepRatio);
           ctx.fillStyle = '#E6FFF0';
           ctx.beginPath();
-          ctx.arc(calMargin + sweepPx, rBaseline - tipMv * gainPxPerMv, 1.8, 0, Math.PI * 2);
+          ctx.arc(calMargin + sweepPx, rBaseline - tipMv * gainPxPerMv, 1.4, 0, Math.PI * 2);
           ctx.fill();
         }
       } else {
@@ -753,7 +753,7 @@ export const Ecg12LeadView: React.FC<Ecg12LeadViewProps> = ({
           stripInnerW,
           rBaseline,
           gainPxPerMv,
-          1.35,
+          0.95,
           1.0
         );
       }
@@ -835,7 +835,9 @@ export const Ecg12LeadView: React.FC<Ecg12LeadViewProps> = ({
       const denom = Math.max(1, arr.length - 1);
       ctx.beginPath();
       ctx.strokeStyle = color;
-      ctx.lineWidth = 1.5;
+      ctx.lineWidth = 1.0;
+      ctx.lineJoin = 'round';
+      ctx.lineCap = 'round';
       for (let i = 0; i < arr.length; i++) {
         const x = (i / denom) * width;
         const y = baseline - arr[i] * gainPxPerMv;

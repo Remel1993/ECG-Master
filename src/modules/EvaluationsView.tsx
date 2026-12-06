@@ -7,7 +7,7 @@ import {
   buildRandomizedExam,
   generateStudyRecommendations,
 } from '../data/evaluations';
-import { DEFAULT_ECG_PARAMS } from '../engine/ecgMath';
+import { DEFAULT_ECG_PARAMS, applyNoisePreset } from '../engine/ecgMath';
 import { useIsMobile } from '../hooks/useIsMobile';
 import { useAppStore } from '../store/useAppStore';
 import { ExamModeId, ExamQuestion, ExamResultRecord } from '../types/ecg';
@@ -16,6 +16,7 @@ export const EvaluationsView: React.FC = () => {
   const isMobile = useIsMobile(768);
   const recordExamResult = useAppStore((s) => s.recordExamResult);
   const examHistory = useAppStore((s) => s.persisted.examHistory);
+  const noisePreset = useAppStore((s) => s.persisted.settings.noisePreset);
 
   const [activeMode, setActiveMode] = useState<ExamModeId | null>(null);
   const [questions, setQuestions] = useState<ExamQuestion[]>([]);
@@ -317,7 +318,7 @@ export const EvaluationsView: React.FC = () => {
             <div className="p-3 sm:p-4 bg-[#050A0E]">
               {currentQ.twelveLead ? (
                 <Ecg12LeadView
-                  params={{ ...DEFAULT_ECG_PARAMS, ...currentQ.ecgParams }}
+                  params={applyNoisePreset({ ...DEFAULT_ECG_PARAMS, ...currentQ.ecgParams }, noisePreset)}
                   hideSummaryCards
                   settings={{
                     speedMmPerSec: 25,

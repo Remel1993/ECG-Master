@@ -187,6 +187,8 @@ export interface EcgParameters {
   axisDegrees: number; // -90 to +180 mean frontal QRS axis
 }
 
+export type NoisePreset = 'clean' | 'hospital' | 'intense';
+
 export interface MonitorSettings {
   speedMmPerSec: 25 | 50;
   gainMmPerMv: 5 | 10 | 20;
@@ -501,6 +503,7 @@ export interface AppSettings {
   showGridByDefault: boolean;
   sweepEffect: boolean;
   audioBeepEnabled: boolean;
+  noisePreset: NoisePreset;
 }
 
 export interface PersistedUserData {

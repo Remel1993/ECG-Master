@@ -15,7 +15,7 @@ import { MEGA_CATEGORY_META, getBibliographySourceById } from '../data/bibliogra
 import { RHYTHM_CATALOG, getRhythmById } from '../data/rhythms';
 import { useIsMobile } from '../hooks/useIsMobile';
 import { useAppStore } from '../store/useAppStore';
-import { LeadName, MegaCategoryId, RhythmId } from '../types/ecg';
+import { LeadName, MegaCategoryId, NoisePreset, RhythmId } from '../types/ecg';
 import { searchRhythmsSmart } from '../utils/rhythmSearch';
 
 const QUICK_CLINICAL_QUERIES = [
@@ -34,6 +34,8 @@ export const LibraryView: React.FC = () => {
   const loadRhythmInSimulator = useAppStore((s) => s.loadRhythmInSimulator);
   const recordRhythmPractice = useAppStore((s) => s.recordRhythmPractice);
   const rhythmPractice = useAppStore((s) => s.persisted.rhythmPractice);
+  const noisePreset = useAppStore((s) => s.persisted.settings.noisePreset);
+  const updateAppSettings = useAppStore((s) => s.updateAppSettings);
 
   const [selectedMegaCategory, setSelectedMegaCategory] = useState<'all' | MegaCategoryId>('all');
   const [searchQuery, setSearchQuery] = useState('');
@@ -315,14 +317,39 @@ export const LibraryView: React.FC = () => {
                   </button>
                 ))}
               </div>
-              <ClinicalLeadSelector
-                label="Derivación:"
-                value={stripLead}
-                accentColor="green"
-                onChange={(lead) => {
-                  if (lead) setStripLead(lead);
-                }}
-              />
+              <div className="flex flex-wrap items-center gap-2">
+                <div className="flex items-center gap-1.5">
+                  <span className="text-[11px] font-mono-tabular text-[#839BA8]">Ruido:</span>
+                  <div className="flex items-center border border-[#192A37] bg-[#0A131A] divide-x divide-[#192A37] rounded-sm overflow-hidden">
+                    {([
+                      { id: 'clean', label: 'Limpio' },
+                      { id: 'hospital', label: 'Hospital' },
+                      { id: 'intense', label: 'Intenso' },
+                    ] as { id: NoisePreset; label: string }[]).map((opt) => (
+                      <button
+                        key={opt.id}
+                        type="button"
+                        onClick={() => updateAppSettings({ noisePreset: opt.id })}
+                        className={`px-2 py-1 text-[11px] font-mono-tabular transition-colors ${
+                          noisePreset === opt.id
+                            ? 'bg-[#00F068]/15 text-[#00F068] font-semibold'
+                            : 'text-[#839BA8] hover:text-[#E6EFF4]'
+                        }`}
+                      >
+                        {opt.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+                <ClinicalLeadSelector
+                  label="Derivación:"
+                  value={stripLead}
+                  accentColor="green"
+                  onChange={(lead) => {
+                    if (lead) setStripLead(lead);
+                  }}
+                />
+              </div>
             </div>
 
             <MiniEcgStrip

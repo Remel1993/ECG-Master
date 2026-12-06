@@ -1,4 +1,4 @@
-import { ALL_LEADS, EcgParameters, LeadName, RhythmId } from '../types/ecg';
+import { ALL_LEADS, EcgParameters, LeadName, NoisePreset, RhythmId } from '../types/ecg';
 
 /**
  * ECG MASTER High-Fidelity Clinical Electrophysiology Engine
@@ -25,12 +25,42 @@ export const DEFAULT_ECG_PARAMS: EcgParameters = {
   tWaveMv: 0.30,
   qtIntervalMs: 380,
   variability: 0.07,
-  noiseLevel: 0.018,
-  baselineWander: 0.026,
+  noiseLevel: 0.038,
+  baselineWander: 0.055,
   ectopicRate: 0,
   ectopicType: 'none',
   axisDegrees: 60,
 };
+
+export function applyNoisePreset(params: EcgParameters, preset: NoisePreset): EcgParameters {
+  const isArtifactRhythm =
+    params.rhythmId === 'artifact_motion' ||
+    params.rhythmId === 'artifact_ac_60hz' ||
+    params.rhythmId === 'artifact_loose_lead';
+
+  if (preset === 'clean') {
+    if (isArtifactRhythm) return params;
+    return {
+      ...params,
+      noiseLevel: 0,
+      baselineWander: 0,
+    };
+  }
+
+  if (preset === 'intense') {
+    return {
+      ...params,
+      noiseLevel: Math.max(params.noiseLevel, 0.085),
+      baselineWander: Math.max(params.baselineWander, 0.13),
+    };
+  }
+
+  return {
+    ...params,
+    noiseLevel: Math.max(params.noiseLevel, DEFAULT_ECG_PARAMS.noiseLevel),
+    baselineWander: Math.max(params.baselineWander, DEFAULT_ECG_PARAMS.baselineWander),
+  };
+}
 
 export interface CoherenceAssessment {
   isPhysiological: boolean;
@@ -489,6 +519,7 @@ interface DipoleSample {
   rvhLatSMv: number;
   epsilonNotchMv: number;
   wanderNoise: number;
+  precordialNoise: [number, number, number, number, number, number];
   isChaoticOrFlat: boolean;
   isConcordantVentricular: boolean;
   isLbbbPrecordial: boolean;
@@ -1301,15 +1332,86 @@ function accumulateBeatContribution(
   }
 }
 
-function sampleDipoleAtTime(tSec: number, params: EcgParameters): DipoleSample {
+function computeHospitalNoise(
+  tSec: number,
+  noiseLevel: number,
+  baselineWander: number,
+  seedOffset: number
+): { wander: number; emg: number } {
+  const wander =
+    baselineWander <= 0
+      ? 0
+      : baselineWander *
+        (0.54 * Math.sin(2 * Math.PI * 0.21 * tSec + seedOffset * 0.03) +
+          0.16 * Math.sin(2 * Math.PI * 0.42 * tSec + 0.6 + seedOffset * 0.05) +
+          0.26 * Math.cos(2 * Math.PI * 0.075 * tSec + seedOffset * 0.07) +
+          0.32 * chaoticSpline(tSec + seedOffset * 0.013, 0.62, 1103 + seedOffset));
+
+  const emgEnv =
+    noiseLevel <= 0
+      ? 0
+      : 0.64 + 0.56 * Math.max(0, chaoticSpline(tSec, 0.92, 1321 + seedOffset));
+  const emg =
+    noiseLevel <= 0
+      ? 0
+      : noiseLevel *
+        emgEnv *
+        (0.40 * chaoticSpline(tSec, 22, 1777 + seedOffset) +
+          0.44 * chaoticSpline(tSec + 0.019, 43, 1201 + seedOffset) +
+          0.36 * chaoticSpline(tSec + 0.031, 82, 1451 + seedOffset) +
+          0.25 * chaoticSpline(tSec + 0.011, 132, 1889 + seedOffset) +
+          0.16 * Math.sin(2 * Math.PI * 60 * tSec + seedOffset * 0.17));
+
+  return { wander, emg };
+}
+
+function buildPrecordialNoiseTuple(
+  tSec: number,
+  noiseLevel: number,
+  baselineWander: number,
+  sharedWander: number,
+  sharedEmg: number,
+  precordialOnlyIdx?: number
+): [number, number, number, number, number, number] {
+  const out: [number, number, number, number, number, number] = [0, 0, 0, 0, 0, 0];
+  if (noiseLevel <= 0 && baselineWander <= 0) return out;
+  if (precordialOnlyIdx === -1) return out;
+
+  const scales = [0.80, 0.85, 0.90, 0.90, 0.90, 0.85];
+  const start = precordialOnlyIdx !== undefined ? precordialOnlyIdx : 0;
+  const end = precordialOnlyIdx !== undefined ? precordialOnlyIdx + 1 : 6;
+  for (let idx = start; idx < end; idx++) {
+    const unique = computeHospitalNoise(tSec, noiseLevel, baselineWander, 3100 + idx * 173);
+    const s = scales[idx];
+    out[idx] =
+      (sharedWander * 0.68 + unique.wander * 0.32) * s +
+      (sharedEmg * 0.45 + unique.emg * 0.55) * s;
+  }
+  return out;
+}
+
+function sampleDipoleAtTime(
+  tSec: number,
+  params: EcgParameters,
+  precordialOnlyIdx?: number
+): DipoleSample {
   const rId = params.rhythmId;
 
   if (rId === 'asystole') {
-    const drift = params.baselineWander * (0.35 * Math.sin(2 * Math.PI * 0.18 * tSec) + 0.2 * chaoticSpline(tSec, 0.7, 17));
-    const microNoise = params.noiseLevel * (0.45 * chaoticSpline(tSec, 22, 41) + 0.25 * hashNoise(Math.floor(tSec * 1000)));
+    const chII = computeHospitalNoise(tSec, params.noiseLevel, params.baselineWander, 41);
+    const chI = computeHospitalNoise(tSec, params.noiseLevel, params.baselineWander, 97);
+    const wanderNoise = chII.wander + chII.emg;
+    const precordialNoise = buildPrecordialNoiseTuple(
+      tSec,
+      params.noiseLevel,
+      params.baselineWander,
+      chII.wander,
+      chII.emg,
+      precordialOnlyIdx
+    );
     return {
-      leadI: drift + microNoise,
-      leadII: drift * 0.88 + microNoise * 0.9,
+      leadI: chI.wander * 0.85 + chI.emg * 0.9,
+      leadII: wanderNoise,
       pWaveVal: 0,
       pWaveV1Val: 0,
       prSegShiftMv: 0,
@@ -1341,7 +1443,8 @@ function sampleDipoleAtTime(tSec: number, params: EcgParameters): DipoleSample {
       normalJTakeoffMv: 0,
       rvhLatSMv: 0,
       epsilonNotchMv: 0,
-      wanderNoise: drift + microNoise,
+      wanderNoise,
+      precordialNoise,
       isChaoticOrFlat: true,
       isConcordantVentricular: false,
       isLbbbPrecordial: false,
@@ -1358,10 +1461,22 @@ function sampleDipoleAtTime(tSec: number, params: EcgParameters): DipoleSample {
     const c3 = 0.24 * chaoticSpline(tSec + 0.05, 16.2, 613);
     const env = 0.42 + 0.58 * (0.5 + 0.5 * chaoticSpline(tSec, 0.9, 881));
     const amp = params.amplitudeMv * 0.56 * env;
-    const emg = params.noiseLevel * 0.8 * chaoticSpline(tSec, 32, 1201);
-    const baseII = (c1 + c2 + c3) * amp + emg;
-    const baseI = (0.65 * chaoticSpline(tSec + 0.04, 5.9, 509) + 0.35 * c2 + 0.2 * c3) * amp * 0.85 + emg * 0.7;
+    const chII = computeHospitalNoise(tSec, params.noiseLevel, params.baselineWander, 151);
+    const chI = computeHospitalNoise(tSec, params.noiseLevel, params.baselineWander, 223);
+    const baseII = (c1 + c2 + c3) * amp + chII.wander * 0.65 + chII.emg;
+    const baseI =
+      (0.65 * chaoticSpline(tSec + 0.04, 5.9, 509) + 0.35 * c2 + 0.2 * c3) * amp * 0.85 +
+      chI.wander * 0.6 +
+      chI.emg * 0.9;
     const prec = (chaoticSpline(tSec + 0.09, 6.4, 701) + 0.35 * c3) * amp * 0.55;
+    const precordialNoise = buildPrecordialNoiseTuple(
+      tSec,
+      params.noiseLevel,
+      params.baselineWander,
+      chII.wander * 0.65,
+      chII.emg,
+      precordialOnlyIdx
+    );
     return {
       leadI: baseI,
       leadII: baseII,
@@ -1397,6 +1512,7 @@ function sampleDipoleAtTime(tSec: number, params: EcgParameters): DipoleSample {
       rvhLatSMv: 0,
       epsilonNotchMv: 0,
       wanderNoise: 0,
+      precordialNoise,
       isChaoticOrFlat: true,
       isConcordantVentricular: false,
       isLbbbPrecordial: false,
@@ -1565,14 +1681,12 @@ function sampleDipoleAtTime(tSec: number, params: EcgParameters): DipoleSample {
 
   const qrsTotal = acc.qVal + acc.rVal + acc.sVal;
 
-  // Multi-band organic respiratory & electrode baseline wander
-  let wanderBase =
-    params.baselineWander *
-    (0.55 * Math.sin(2 * Math.PI * 0.21 * tSec) +
-      0.28 * Math.cos(2 * Math.PI * 0.08 * tSec) +
-      0.22 * chaoticSpline(tSec, 0.55, 1103));
-  let wanderI =
-    wanderBase * 0.82 + params.baselineWander * 0.20 * chaoticSpline(tSec + 0.4, 0.42, 1151);
+  // Multi-band organic respiratory & electrode baseline wander + realistic hospital EMG/60Hz
+  const mainNoise = computeHospitalNoise(tSec, params.noiseLevel, params.baselineWander, 0);
+  const sideNoise = computeHospitalNoise(tSec, params.noiseLevel, params.baselineWander, 107);
+
+  let wanderBase = mainNoise.wander;
+  let wanderI = mainNoise.wander * 0.78 + sideNoise.wander * 0.24;
 
   if (rId === 'artifact_motion') {
     const burst = 0.45 + 0.55 * Math.sin(2 * Math.PI * 0.35 * tSec);
@@ -1586,25 +1700,19 @@ function sampleDipoleAtTime(tSec: number, params: EcgParameters): DipoleSample {
     wanderI += 0.12 * chaoticSpline(tSec + 0.2, 1.15, 2251);
   }
 
-  const emgEnv = 0.68 + 0.32 * Math.sin(2 * Math.PI * 0.43 * tSec);
   const ac60Mv = rId === 'artifact_ac_60hz' ? 0.095 * Math.sin(2 * Math.PI * 60 * tSec) : 0;
-  const emgMain =
-    ac60Mv +
-    params.noiseLevel *
-      emgEnv *
-      (0.48 * chaoticSpline(tSec, 34, 1201) +
-        0.34 * chaoticSpline(tSec + 0.02, 56, 1451) +
-        0.22 * chaoticSpline(tSec, 18, 1777) +
-        0.14 * Math.sin(2 * Math.PI * 60 * tSec));
-  const emgI =
-    ac60Mv * 0.85 +
-    params.noiseLevel *
-      emgEnv *
-      (0.42 * chaoticSpline(tSec + 0.05, 36, 1307) +
-        0.30 * chaoticSpline(tSec, 52, 1601) +
-        0.14 * Math.sin(2 * Math.PI * 60 * tSec));
+  const emgMain = ac60Mv + mainNoise.emg;
+  const emgI = ac60Mv * 0.85 + sideNoise.emg * 0.92;
 
   const wanderNoise = wanderBase + emgMain;
+  const precordialNoise = buildPrecordialNoiseTuple(
+    tSec,
+    params.noiseLevel,
+    params.baselineWander,
+    wanderBase,
+    emgMain,
+    precordialOnlyIdx
+  );
 
   const isPureSingleVector =
     acc.isVentricularBeat ||
@@ -1702,6 +1810,7 @@ function sampleDipoleAtTime(tSec: number, params: EcgParameters): DipoleSample {
     rvhLatSMv: acc.rvhLatSMv,
     epsilonNotchMv: acc.epsilonNotchMv,
     wanderNoise,
+    precordialNoise,
     isChaoticOrFlat: false,
     isConcordantVentricular:
       acc.isVentricularBeat &&
@@ -1727,8 +1836,18 @@ function sampleDipoleAtTime(tSec: number, params: EcgParameters): DipoleSample {
   };
 }
 
+const PRECORDIAL_INDEX: Partial<Record<LeadName, number>> = {
+  V1: 0,
+  V2: 1,
+  V3: 2,
+  V4: 3,
+  V5: 4,
+  V6: 5,
+};
+
 export function sampleLeadAtTime(tSec: number, lead: LeadName, params: EcgParameters): number {
-  const d = sampleDipoleAtTime(tSec, params);
+  const pIdx = PRECORDIAL_INDEX[lead] ?? -1;
+  const d = sampleDipoleAtTime(tSec, params, pIdx);
   return projectToLead(lead, d);
 }
 
@@ -1775,7 +1894,7 @@ function projectToLead(lead: LeadName, d: DipoleSample): number {
     normalJTakeoffMv,
     rvhLatSMv,
     epsilonNotchMv,
-    wanderNoise,
+    precordialNoise,
     isChaoticOrFlat,
     isConcordantVentricular,
     isLbbbPrecordial,
@@ -1818,37 +1937,39 @@ function projectToLead(lead: LeadName, d: DipoleSample): number {
     targetLead = mirrorMap[lead];
   }
 
+  const pNoise = precordialNoise[PRECORDIAL_INDEX[lead] ?? 0];
+
   if (isChaoticOrFlat) {
     switch (targetLead) {
       case 'V1':
-        return -0.7 * leadII + precordialBias;
+        return -0.7 * leadII + precordialBias + pNoise * 0.45;
       case 'V2':
-        return -0.5 * leadII + 0.35 * leadI + precordialBias * 0.7;
+        return -0.5 * leadII + 0.35 * leadI + precordialBias * 0.7 + pNoise * 0.45;
       case 'V3':
-        return 0.45 * leadI + 0.55 * leadII + precordialBias * 0.3;
+        return 0.45 * leadI + 0.55 * leadII + precordialBias * 0.3 + pNoise * 0.45;
       case 'V4':
-        return 0.75 * leadI + 0.50 * leadII;
+        return 0.75 * leadI + 0.50 * leadII + pNoise * 0.45;
       case 'V5':
-        return 0.90 * leadI + 0.35 * leadII;
+        return 0.90 * leadI + 0.35 * leadII + pNoise * 0.45;
       case 'V6':
-        return 0.85 * leadI + 0.20 * leadII;
+        return 0.85 * leadI + 0.20 * leadII + pNoise * 0.45;
     }
   }
 
   if (isConcordantVentricular) {
     switch (targetLead) {
       case 'V1':
-        return 0.65 * qrsTotal + 0.65 * stTVal + precordialBias + wanderNoise * 0.8;
+        return 0.65 * qrsTotal + 0.65 * stTVal + precordialBias + precordialNoise[0];
       case 'V2':
-        return 0.82 * qrsTotal + 0.80 * stTVal + precordialBias * 0.7 + wanderNoise * 0.85;
+        return 0.82 * qrsTotal + 0.80 * stTVal + precordialBias * 0.7 + precordialNoise[1];
       case 'V3':
-        return 0.96 * qrsTotal + 0.92 * stTVal + precordialBias * 0.35 + wanderNoise * 0.9;
+        return 0.96 * qrsTotal + 0.92 * stTVal + precordialBias * 0.35 + precordialNoise[2];
       case 'V4':
-        return 1.05 * qrsTotal + 0.98 * stTVal - precordialBias * 0.15 + wanderNoise * 0.9;
+        return 1.05 * qrsTotal + 0.98 * stTVal - precordialBias * 0.15 + precordialNoise[3];
       case 'V5':
-        return 0.95 * qrsTotal + 0.88 * stTVal - precordialBias * 0.45 + wanderNoise * 0.9;
+        return 0.95 * qrsTotal + 0.88 * stTVal - precordialBias * 0.45 + precordialNoise[4];
       case 'V6':
-        return 0.82 * qrsTotal + 0.78 * stTVal - precordialBias * 0.6 + wanderNoise * 0.85;
+        return 0.82 * qrsTotal + 0.78 * stTVal - precordialBias * 0.6 + precordialNoise[5];
     }
   }
 
@@ -1880,7 +2001,7 @@ function projectToLead(lead: LeadName, d: DipoleSample): number {
         stRvV1Mv +
         osbornJMv * 0.2 -
         stStrainLatMv * 0.35 +
-        wanderNoise * 0.8
+        pNoise
       );
     case 'V2':
       return (
@@ -1914,7 +2035,7 @@ function projectToLead(lead: LeadName, d: DipoleSample): number {
         osbornJMv * 0.45 +
         stPericarditisMv * 0.85 -
         stStrainLatMv * 0.25 +
-        wanderNoise * 0.85
+        pNoise
       );
     case 'V3':
       return (
@@ -1947,7 +2068,7 @@ function projectToLead(lead: LeadName, d: DipoleSample): number {
         osbornJMv * 0.75 +
         stPericarditisMv * 0.95 +
         stStrainLatMv * 0.25 +
-        wanderNoise * 0.9
+        pNoise
       );
     case 'V4':
       return (
@@ -1970,7 +2091,7 @@ function projectToLead(lead: LeadName, d: DipoleSample): number {
         osbornJMv * 1.0 +
         stPericarditisMv * 1.05 +
         stStrainLatMv * 0.55 +
-        wanderNoise * 0.9
+        pNoise
       );
     case 'V5':
       return (
@@ -1990,7 +2111,7 @@ function projectToLead(lead: LeadName, d: DipoleSample): number {
         osbornJMv * 0.95 +
         stPericarditisMv * 1.0 +
         stStrainLatMv * 1.0 +
-        wanderNoise * 0.9
+        pNoise
       );
     case 'V6':
       return (
@@ -2009,7 +2130,7 @@ function projectToLead(lead: LeadName, d: DipoleSample): number {
         osbornJMv * 0.80 +
         stPericarditisMv * 0.95 +
         stStrainLatMv * 1.05 +
-        wanderNoise * 0.85
+        pNoise
       );
   }
 }

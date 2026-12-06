@@ -22,7 +22,7 @@ import { RHYTHM_CATALOG, getRhythmById } from '../data/rhythms';
 import { validateEcgCoherence } from '../engine/ecgMath';
 import { useIsMobile } from '../hooks/useIsMobile';
 import { useAppStore } from '../store/useAppStore';
-import { ALL_LEADS, RhythmId } from '../types/ecg';
+import { ALL_LEADS, NoisePreset, RhythmId } from '../types/ecg';
 import {
   pointerXToSteppedValue,
   stepValueByDelta,
@@ -41,12 +41,14 @@ export const SimulatorView: React.FC = () => {
   const ecgParams = useAppStore((s) => s.ecgParams);
   const monitorSettings = useAppStore((s) => s.monitorSettings);
   const sweepEffect = useAppStore((s) => s.persisted.settings.sweepEffect);
+  const noisePreset = useAppStore((s) => s.persisted.settings.noisePreset);
 
   const setSimRunning = useAppStore((s) => s.setSimRunning);
   const triggerSimReset = useAppStore((s) => s.triggerSimReset);
   const updateEcgParams = useAppStore((s) => s.updateEcgParams);
   const loadRhythmInSimulator = useAppStore((s) => s.loadRhythmInSimulator);
   const updateMonitorSettings = useAppStore((s) => s.updateMonitorSettings);
+  const updateAppSettings = useAppStore((s) => s.updateAppSettings);
 
   const activeRhythm = useMemo(() => getRhythmById(ecgParams.rhythmId), [ecgParams.rhythmId]);
   const activeRhythmIdx = useMemo(
@@ -806,6 +808,34 @@ export const SimulatorView: React.FC = () => {
             </div>
 
             <div className={`space-y-3.5 ${mobileParamTab === 'noise' || mobileParamTab === 'all' ? 'block' : 'hidden xl:block'}`}>
+              <div className="space-y-1.5">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-[#839BA8]">Ruido clínico de monitor</span>
+                  <span className="font-mono-tabular text-[#38BDF8]">
+                    {noisePreset === 'clean' ? 'Limpio' : noisePreset === 'hospital' ? 'Hospitalario' : 'Intenso'}
+                  </span>
+                </div>
+                <div className="grid grid-cols-3 border border-[#192A37] bg-[#050A0E] divide-x divide-[#192A37]">
+                  {([
+                    { id: 'clean', label: 'Limpio' },
+                    { id: 'hospital', label: 'Hospital' },
+                    { id: 'intense', label: 'Intenso' },
+                  ] as { id: NoisePreset; label: string }[]).map((opt) => (
+                    <button
+                      key={opt.id}
+                      type="button"
+                      onClick={() => updateAppSettings({ noisePreset: opt.id })}
+                      className={`py-1.5 text-[11px] font-medium transition-colors ${
+                        noisePreset === opt.id
+                          ? 'bg-[#00F068]/15 text-[#00F068]'
+                          : 'text-[#839BA8] hover:text-[#E6EFF4]'
+                      }`}
+                    >
+                      {opt.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
               <SliderControl
                 label="Ruido muscular / 60 Hz"
                 value={ecgParams.noiseLevel}

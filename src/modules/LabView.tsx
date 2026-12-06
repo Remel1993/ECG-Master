@@ -4,10 +4,10 @@ import { EcgMonitorCanvas } from '../components/canvas/EcgMonitorCanvas';
 import { ClinicalLeadSelector } from '../components/ui/ClinicalLeadSelector';
 import { ClinicalRhythmSelector } from '../components/ui/ClinicalRhythmSelector';
 import { getRhythmById } from '../data/rhythms';
-import { validateEcgCoherence } from '../engine/ecgMath';
+import { applyNoisePreset, validateEcgCoherence } from '../engine/ecgMath';
 import { useIsMobile } from '../hooks/useIsMobile';
 import { useAppStore } from '../store/useAppStore';
-import { RhythmId } from '../types/ecg';
+import { NoisePreset, RhythmId } from '../types/ecg';
 import { SliderControl } from './SimulatorView';
 
 export const LabView: React.FC = () => {
@@ -17,11 +17,13 @@ export const LabView: React.FC = () => {
   const labCompareEnabled = useAppStore((s) => s.labCompareEnabled);
   const labLead = useAppStore((s) => s.labLead);
   const presets = useAppStore((s) => s.persisted.labPresets);
+  const noisePreset = useAppStore((s) => s.persisted.settings.noisePreset);
 
   const updateLabParamsA = useAppStore((s) => s.updateLabParamsA);
   const updateLabParamsB = useAppStore((s) => s.updateLabParamsB);
   const setLabCompareEnabled = useAppStore((s) => s.setLabCompareEnabled);
   const setLabLead = useAppStore((s) => s.setLabLead);
+  const updateAppSettings = useAppStore((s) => s.updateAppSettings);
   const saveLabPreset = useAppStore((s) => s.saveLabPreset);
   const loadLabPreset = useAppStore((s) => s.loadLabPreset);
   const deleteLabPreset = useAppStore((s) => s.deleteLabPreset);
@@ -189,7 +191,7 @@ export const LabView: React.FC = () => {
                 value={activeParams.rhythmId}
                 onChange={(rId: RhythmId) => {
                   const def = getRhythmById(rId);
-                  updateActive({ ...def.defaultParams });
+                  updateActive(applyNoisePreset(def.defaultParams, noisePreset));
                 }}
               />
             </div>
@@ -270,31 +272,57 @@ export const LabView: React.FC = () => {
             />
           </div>
 
-          <div className="px-3.5 sm:px-4 py-3 flex flex-wrap items-center gap-2 text-xs bg-[#070E14]">
-            <span className="text-[#839BA8]">Eventos ectópicos:</span>
-            {([
-              { id: 'none', label: 'Ninguno' },
-              { id: 'pvc', label: 'Inyectar EV (QRS ancho)' },
-              { id: 'pac', label: 'Inyectar EA (Auricular)' },
-            ] as const).map((item) => (
-              <button
-                key={item.id}
-                type="button"
-                onClick={() =>
-                  updateActive({
-                    ectopicType: item.id,
-                    ectopicRate: item.id === 'none' ? 0 : Math.max(0.2, activeParams.ectopicRate),
-                  })
-                }
-                className={`min-h-[38px] px-3 py-1.5 border transition-colors rounded-sm ${
-                  activeParams.ectopicType === item.id
-                    ? 'bg-[#00F068]/15 border-[#00F068] text-[#00F068]'
-                    : 'bg-[#050A0E] border-[#192A37] text-[#E6EFF4]'
-                }`}
-              >
-                {item.label}
-              </button>
-            ))}
+          <div className="px-3.5 sm:px-4 py-3 flex flex-wrap items-center justify-between gap-2 text-xs bg-[#070E14]">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="text-[#839BA8]">Eventos ectópicos:</span>
+              {([
+                { id: 'none', label: 'Ninguno' },
+                { id: 'pvc', label: 'Inyectar EV (QRS ancho)' },
+                { id: 'pac', label: 'Inyectar EA (Auricular)' },
+              ] as const).map((item) => (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() =>
+                    updateActive({
+                      ectopicType: item.id,
+                      ectopicRate: item.id === 'none' ? 0 : Math.max(0.2, activeParams.ectopicRate),
+                    })
+                  }
+                  className={`min-h-[38px] px-3 py-1.5 border transition-colors rounded-sm ${
+                    activeParams.ectopicType === item.id
+                      ? 'bg-[#00F068]/15 border-[#00F068] text-[#00F068]'
+                      : 'bg-[#050A0E] border-[#192A37] text-[#E6EFF4]'
+                  }`}
+                >
+                  {item.label}
+                </button>
+              ))}
+            </div>
+
+            <div className="flex items-center gap-1.5">
+              <span className="text-[#839BA8]">Ruido:</span>
+              <div className="flex items-center border border-[#192A37] bg-[#050A0E] divide-x divide-[#192A37]">
+                {([
+                  { id: 'clean', label: 'Limpio' },
+                  { id: 'hospital', label: 'Hospital' },
+                  { id: 'intense', label: 'Intenso' },
+                ] as { id: NoisePreset; label: string }[]).map((opt) => (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    onClick={() => updateAppSettings({ noisePreset: opt.id })}
+                    className={`min-h-[34px] px-2.5 py-1 text-[11px] font-medium transition-colors ${
+                      noisePreset === opt.id
+                        ? 'bg-[#00F068]/15 text-[#00F068]'
+                        : 'text-[#839BA8] hover:text-[#E6EFF4]'
+                    }`}
+                  >
+                    {opt.label}
+                  </button>
+                ))}
+              </div>
+            </div>
           </div>
         </section>
 

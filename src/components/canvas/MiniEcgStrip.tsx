@@ -1,5 +1,11 @@
 import React, { useEffect, useRef } from 'react';
-import { DEFAULT_ECG_PARAMS, generateLeadSeries, getDisplayedHeartRate } from '../../engine/ecgMath';
+import {
+  DEFAULT_ECG_PARAMS,
+  applyNoisePreset,
+  generateLeadSeries,
+  getDisplayedHeartRate,
+} from '../../engine/ecgMath';
+import { useAppStore } from '../../store/useAppStore';
 import { EcgParameters, LeadName } from '../../types/ecg';
 
 interface MiniEcgStripProps {
@@ -26,8 +32,12 @@ export const MiniEcgStrip: React.FC<MiniEcgStripProps> = ({
 }) => {
   const containerRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const noisePreset = useAppStore((s) => s.persisted.settings.noisePreset);
 
-  const mergedParams: EcgParameters = { ...DEFAULT_ECG_PARAMS, ...params };
+  const mergedParams: EcgParameters = applyNoisePreset(
+    { ...DEFAULT_ECG_PARAMS, ...params },
+    noisePreset
+  );
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -128,7 +138,7 @@ export const MiniEcgStrip: React.FC<MiniEcgStripProps> = ({
       // Standard 1.0 mV × 200 ms rectangular calibration pulse
       ctx.beginPath();
       ctx.strokeStyle = '#00F068';
-      ctx.lineWidth = 1.45;
+      ctx.lineWidth = 1.0;
       ctx.moveTo(6, baseline);
       ctx.lineTo(pulseStartX, baseline);
       ctx.lineTo(pulseStartX, baseline - pulseH);
@@ -153,13 +163,13 @@ export const MiniEcgStrip: React.FC<MiniEcgStripProps> = ({
         if (i === 0) ctx.moveTo(x, y);
         else ctx.lineTo(x, y);
       }
-      // Subtle phosphor halo + crisp clinical trace
-      ctx.strokeStyle = 'rgba(0, 240, 104, 0.13)';
-      ctx.lineWidth = 3.0;
+      // Subtle tight phosphor glow + razor-sharp clinical trace
+      ctx.strokeStyle = 'rgba(0, 240, 104, 0.08)';
+      ctx.lineWidth = 1.75;
       ctx.stroke();
 
       ctx.strokeStyle = '#00F068';
-      ctx.lineWidth = 1.45;
+      ctx.lineWidth = 1.0;
       ctx.stroke();
 
       // In 6-second irregular counting mode, draw clear 0s / 3s / 6s (30 big squares) markers
