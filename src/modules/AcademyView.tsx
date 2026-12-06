@@ -7,15 +7,18 @@ import { useAppStore } from '../store/useAppStore';
 import { AcademyLesson } from '../types/ecg';
 
 const LEVELS: Array<1 | 2 | 3 | 4 | 5> = [1, 2, 3, 4, 5];
+type LearningTrack = 'all' | 'principiante' | 'intermedio' | 'avanzado';
 
 export const AcademyView: React.FC = () => {
   const isMobile = useIsMobile(768);
+  const [learningTrack, setLearningTrack] = useState<LearningTrack>('all');
   const [activeLevel, setActiveLevel] = useState<1 | 2 | 3 | 4 | 5>(1);
   const lessonsInLevel = useMemo(
     () => ACADEMY_LESSONS.filter((l) => l.level === activeLevel),
     [activeLevel]
   );
   const [selectedLessonId, setSelectedLessonId] = useState<string>(ACADEMY_LESSONS[0].id);
+  const [selectedExampleIdx, setSelectedExampleIdx] = useState<number>(0);
   const [mobileShowLesson, setMobileShowLesson] = useState(false);
   const [answers, setAnswers] = useState<Record<string, number>>({});
   const [submittedLesson, setSubmittedLesson] = useState<string | null>(null);
@@ -24,6 +27,8 @@ export const AcademyView: React.FC = () => {
   const lessonScores = useAppStore((s) => s.persisted.lessonScores);
   const completeLesson = useAppStore((s) => s.completeLesson);
   const loadRhythmInSimulator = useAppStore((s) => s.loadRhythmInSimulator);
+  const openRhythmInLibrary = useAppStore((s) => s.openRhythmInLibrary);
+  const updateMonitorSettings = useAppStore((s) => s.updateMonitorSettings);
 
   const activeLesson: AcademyLesson = useMemo(() => {
     return (
@@ -33,11 +38,24 @@ export const AcademyView: React.FC = () => {
     );
   }, [lessonsInLevel, selectedLessonId]);
 
+  const activeExample = useMemo(() => {
+    const list = activeLesson.examples;
+    if (list && list.length > 0) {
+      return list[Math.min(selectedExampleIdx, list.length - 1)];
+    }
+    return null;
+  }, [activeLesson, selectedExampleIdx]);
+
+  const displayedParams = activeExample?.params ?? activeLesson.rhythmExample;
+  const displayedLead = activeExample?.lead ?? activeLesson.leadExample ?? 'II';
+  const displayedTip = activeExample?.note ?? activeLesson.interactiveTip;
+
   const handleSelectLevel = (lvl: 1 | 2 | 3 | 4 | 5) => {
     setActiveLevel(lvl);
     const first = ACADEMY_LESSONS.find((l) => l.level === lvl);
     if (first) {
       setSelectedLessonId(first.id);
+      setSelectedExampleIdx(0);
       setSubmittedLesson(null);
       setAnswers({});
       setMobileShowLesson(false);
@@ -65,14 +83,42 @@ export const AcademyView: React.FC = () => {
         <div className="p-3.5 sm:p-4 flex flex-wrap items-center justify-between gap-2">
           <div>
             <h2 className="text-sm sm:text-base font-semibold text-[#E6EFF4]">
-              Academia ECG · Programa en 5 Niveles
+              Academia ECG · Programa en 5 Niveles y Rutas de Aprendizaje
             </h2>
             <p className="text-xs text-[#839BA8]">
-              Completa cada módulo teórico, analiza la señal sintética y aprueba su evaluación práctica.
+              Elige tu ruta (Principiante, Intermedio o Avanzado), analiza los trazados sintéticos y aprueba cada módulo.
             </p>
           </div>
-          <div className="text-xs font-mono-tabular text-[#00F068]">
-            {completedLessons.length} / {ACADEMY_LESSONS.length} completadas
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="flex items-center border border-[#192A37] bg-[#050A0E] divide-x divide-[#192A37]">
+              {(
+                [
+                  { id: 'all', label: 'Todos', targetLvl: 1 },
+                  { id: 'principiante', label: 'Principiante', targetLvl: 1 },
+                  { id: 'intermedio', label: 'Intermedio', targetLvl: 3 },
+                  { id: 'avanzado', label: 'Avanzado', targetLvl: 5 },
+                ] as const
+              ).map((track) => (
+                <button
+                  key={track.id}
+                  type="button"
+                  onClick={() => {
+                    setLearningTrack(track.id);
+                    handleSelectLevel(track.targetLvl);
+                  }}
+                  className={`px-2.5 py-1.5 text-[11px] font-medium transition-colors ${
+                    learningTrack === track.id
+                      ? 'bg-[#0F1B24] text-[#38BDF8]'
+                      : 'text-[#839BA8] hover:text-[#E6EFF4]'
+                  }`}
+                >
+                  {track.label}
+                </button>
+              ))}
+            </div>
+            <div className="text-xs font-mono-tabular text-[#00F068]">
+              {completedLessons.length} / {ACADEMY_LESSONS.length} completadas
+            </div>
           </div>
         </div>
 
@@ -116,6 +162,7 @@ export const AcademyView: React.FC = () => {
                 type="button"
                 onClick={() => {
                   setSelectedLessonId(lesson.id);
+                  setSelectedExampleIdx(0);
                   setSubmittedLesson(null);
                   setAnswers({});
                   setMobileShowLesson(true);
@@ -170,28 +217,63 @@ export const AcademyView: React.FC = () => {
               <div className="text-xs font-mono-tabular text-[#38BDF8]">{activeLesson.levelName}</div>
               <h3 className="text-lg sm:text-xl font-bold text-[#E6EFF4] mt-0.5">{activeLesson.title}</h3>
             </div>
-            {activeLesson.rhythmExample.rhythmId && (
-              <button
-                type="button"
-                onClick={() => loadRhythmInSimulator(activeLesson.rhythmExample.rhythmId!, true)}
-                className="w-full sm:w-auto min-h-[40px] px-3.5 py-2 bg-[#0F1B24] hover:bg-[#162734] border border-[#192A37] text-xs font-medium text-[#00F068] inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-sm"
-              >
-                <Activity className="w-3.5 h-3.5" aria-hidden="true" />
-                <span>Practicar en Simulador</span>
-              </button>
+            {displayedParams.rhythmId && (
+              <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
+                <button
+                  type="button"
+                  onClick={() => openRhythmInLibrary(displayedParams.rhythmId!)}
+                  className="flex-1 sm:flex-initial min-h-[40px] px-3 py-2 bg-[#050A0E] hover:bg-[#0F1B24] border border-[#192A37] text-xs font-medium text-[#38BDF8] inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-sm"
+                >
+                  <BookOpen className="w-3.5 h-3.5" aria-hidden="true" />
+                  <span>Ficha en Biblioteca</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    updateMonitorSettings({ activeLead: displayedLead });
+                    loadRhythmInSimulator(displayedParams.rhythmId!, true);
+                  }}
+                  className="flex-1 sm:flex-initial min-h-[40px] px-3.5 py-2 bg-[#0F1B24] hover:bg-[#162734] border border-[#192A37] text-xs font-medium text-[#00F068] inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-sm"
+                >
+                  <Activity className="w-3.5 h-3.5" aria-hidden="true" />
+                  <span>Practicar en Simulador</span>
+                </button>
+              </div>
             )}
           </div>
 
-          <div className="p-3 sm:p-4 bg-[#050A0E] space-y-2">
+          <div className="p-3 sm:p-4 bg-[#050A0E] space-y-2.5">
+            {activeLesson.examples && activeLesson.examples.length > 0 && (
+              <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5 sm:flex-wrap">
+                <span className="text-[10px] font-mono-tabular text-[#839BA8] shrink-0 mr-1">
+                  EJEMPLOS ({activeLesson.examples.length}):
+                </span>
+                {activeLesson.examples.map((ex, idx) => (
+                  <button
+                    key={ex.id}
+                    type="button"
+                    onClick={() => setSelectedExampleIdx(idx)}
+                    className={`min-h-[32px] px-2.5 py-1 border text-xs font-medium transition-colors whitespace-nowrap shrink-0 rounded-sm ${
+                      selectedExampleIdx === idx
+                        ? 'bg-[#00F068]/15 border-[#00F068] text-[#00F068]'
+                        : 'bg-[#070E14] border-[#192A37] text-[#839BA8] hover:text-[#E6EFF4]'
+                    }`}
+                  >
+                    {ex.label}
+                  </button>
+                ))}
+              </div>
+            )}
+
             <MiniEcgStrip
-              params={activeLesson.rhythmExample}
-              lead={activeLesson.leadExample ?? 'II'}
+              params={displayedParams}
+              lead={displayedLead}
               animate
               height={isMobile ? 115 : 140}
               durationSec={4.0}
-              label={`EJEMPLO SINTÉTICO · DERIVACIÓN ${activeLesson.leadExample ?? 'II'}`}
+              label={`EJEMPLO SINTÉTICO · DERIVACIÓN ${displayedLead}${activeExample?.sourceRef ? ` · ${activeExample.sourceRef}` : ''}`}
             />
-            <p className="text-xs text-[#38BDF8]">{activeLesson.interactiveTip}</p>
+            <p className="text-xs text-[#38BDF8]">{displayedTip}</p>
           </div>
 
           <div className="p-4 sm:p-5 space-y-3 text-xs sm:text-sm leading-relaxed">

@@ -1,5 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import {
+  ChevronLeft,
+  ChevronRight,
   Grid,
   Maximize2,
   Minimize2,
@@ -11,12 +13,15 @@ import {
   SlidersHorizontal,
 } from 'lucide-react';
 import { Ecg12LeadView } from '../components/canvas/Ecg12LeadView';
+import { Ecg6LeadView } from '../components/canvas/Ecg6LeadView';
 import { EcgMonitorCanvas } from '../components/canvas/EcgMonitorCanvas';
+import { ClinicalLeadSelector } from '../components/ui/ClinicalLeadSelector';
+import { ClinicalRhythmSelector } from '../components/ui/ClinicalRhythmSelector';
 import { RHYTHM_CATALOG, getRhythmById } from '../data/rhythms';
 import { validateEcgCoherence } from '../engine/ecgMath';
 import { useIsMobile } from '../hooks/useIsMobile';
 import { useAppStore } from '../store/useAppStore';
-import { ALL_LEADS, LeadName, RhythmId } from '../types/ecg';
+import { ALL_LEADS, RhythmId } from '../types/ecg';
 import {
   pointerXToSteppedValue,
   stepValueByDelta,
@@ -43,6 +48,14 @@ export const SimulatorView: React.FC = () => {
   const updateMonitorSettings = useAppStore((s) => s.updateMonitorSettings);
 
   const activeRhythm = useMemo(() => getRhythmById(ecgParams.rhythmId), [ecgParams.rhythmId]);
+  const activeRhythmIdx = useMemo(
+    () => Math.max(0, RHYTHM_CATALOG.findIndex((r) => r.id === ecgParams.rhythmId)),
+    [ecgParams.rhythmId]
+  );
+  const stepPattern = (delta: -1 | 1) => {
+    const nextIdx = (activeRhythmIdx + delta + RHYTHM_CATALOG.length) % RHYTHM_CATALOG.length;
+    loadRhythmInSimulator(RHYTHM_CATALOG[nextIdx].id, false);
+  };
   const coherence = useMemo(() => validateEcgCoherence(ecgParams), [ecgParams]);
 
   const displayedHr =
@@ -56,31 +69,31 @@ export const SimulatorView: React.FC = () => {
         {/* Bedside / Handheld Monitor Console */}
         <div className="xl:col-span-8 border border-[#192A37] bg-[#070E14]">
           {/* Mobile Compact Vital Telemetry Strip (above trace for instant scan) */}
-          <div className="md:hidden px-3 py-2 border-b border-[#192A37] bg-[#060C11] flex items-center justify-between gap-3">
-            <div className="flex items-baseline gap-2 min-w-0">
-              <span className="text-3xl font-bold font-mono-tabular text-[#00F068] leading-none">
-                {displayedHr}
-              </span>
-              <div className="min-w-0">
-                <span className="text-[10px] font-mono-tabular text-[#839BA8] block leading-none">
+          <div className="md:hidden px-3 py-2 border-b border-[#192A37] bg-[#060C11] space-y-1.5">
+            <div className="flex items-center justify-between gap-3">
+              <div className="flex items-baseline gap-2">
+                <span className="text-3xl font-bold font-mono-tabular text-[#00F068] leading-none">
+                  {displayedHr}
+                </span>
+                <span className="text-[10px] font-mono-tabular text-[#839BA8] leading-none">
                   FC (lpm)
                 </span>
-                <span className="text-xs font-medium text-[#E6EFF4] truncate block mt-0.5">
-                  {activeRhythm.name}
-                </span>
+              </div>
+
+              <div className="text-right font-mono-tabular text-[11px] shrink-0 space-y-0.5">
+                <div className="text-[#E6EFF4]">
+                  PR {ecgParams.pWaveMv <= 0.01 ? '—' : ecgParams.prIntervalMs} · QRS {ecgParams.qrsDurationMs}
+                </div>
+                <div className="text-[#38BDF8]">
+                  QTc {coherence.qtcBazettMs || '—'} · ST{' '}
+                  {ecgParams.stDeviationMv >= 0
+                    ? `+${ecgParams.stDeviationMv.toFixed(2)}`
+                    : ecgParams.stDeviationMv.toFixed(2)}
+                </div>
               </div>
             </div>
-
-            <div className="text-right font-mono-tabular text-[11px] shrink-0 space-y-0.5">
-              <div className="text-[#E6EFF4]">
-                PR {ecgParams.pWaveMv <= 0.01 ? '—' : ecgParams.prIntervalMs} · QRS {ecgParams.qrsDurationMs}
-              </div>
-              <div className="text-[#38BDF8]">
-                QTc {coherence.qtcBazettMs || '—'} · ST{' '}
-                {ecgParams.stDeviationMv >= 0
-                  ? `+${ecgParams.stDeviationMv.toFixed(2)}`
-                  : ecgParams.stDeviationMv.toFixed(2)}
-              </div>
+            <div className="text-xs font-medium text-[#E6EFF4] leading-snug">
+              {activeRhythm.name}
             </div>
           </div>
 
@@ -124,7 +137,7 @@ export const SimulatorView: React.FC = () => {
                   <button
                     type="button"
                     onClick={() => updateMonitorSettings({ viewMode: 'single' })}
-                    className={`px-2.5 h-9 text-xs font-medium transition-colors whitespace-nowrap ${
+                    className={`px-2 sm:px-2.5 h-9 text-xs font-medium transition-colors whitespace-nowrap ${
                       monitorSettings.viewMode === 'single'
                         ? 'bg-[#0F1B24] text-[#00F068]'
                         : 'text-[#839BA8] hover:text-[#E6EFF4]'
@@ -134,14 +147,25 @@ export const SimulatorView: React.FC = () => {
                   </button>
                   <button
                     type="button"
+                    onClick={() => updateMonitorSettings({ viewMode: 'six' })}
+                    className={`px-2 sm:px-2.5 h-9 text-xs font-medium transition-colors whitespace-nowrap ${
+                      monitorSettings.viewMode === 'six'
+                        ? 'bg-[#0F1B24] text-[#00F068]'
+                        : 'text-[#839BA8] hover:text-[#E6EFF4]'
+                    }`}
+                  >
+                    6 Deriv.
+                  </button>
+                  <button
+                    type="button"
                     onClick={() => updateMonitorSettings({ viewMode: 'twelve' })}
-                    className={`px-2.5 h-9 text-xs font-medium transition-colors whitespace-nowrap ${
+                    className={`px-2 sm:px-2.5 h-9 text-xs font-medium transition-colors whitespace-nowrap ${
                       monitorSettings.viewMode === 'twelve'
                         ? 'bg-[#0F1B24] text-[#00F068]'
                         : 'text-[#839BA8] hover:text-[#E6EFF4]'
                     }`}
                   >
-                    12 Derivaciones
+                    12 Deriv.
                   </button>
                 </div>
               </div>
@@ -213,21 +237,22 @@ export const SimulatorView: React.FC = () => {
                   ))}
                 </div>
 
-                <label className="flex items-center gap-1 text-xs bg-[#050A0E] border border-[#192A37] px-2 py-1.5">
-                  <span className="text-[#839BA8] sr-only">Muestreo</span>
-                  <select
-                    aria-label="Frecuencia de muestreo en Hz"
-                    value={monitorSettings.samplingRateHz}
-                    onChange={(e) =>
-                      updateMonitorSettings({ samplingRateHz: Number(e.target.value) as 500 | 750 | 1000 })
-                    }
-                    className="bg-transparent text-[#E6EFF4] font-mono-tabular focus:outline-none"
-                  >
-                    <option value={500} className="bg-[#0A131A]">500 Hz</option>
-                    <option value={750} className="bg-[#0A131A]">750 Hz</option>
-                    <option value={1000} className="bg-[#0A131A]">1000 Hz</option>
-                  </select>
-                </label>
+                <div className="flex items-center border border-[#192A37] bg-[#050A0E] divide-x divide-[#192A37] text-xs">
+                  {([500, 750, 1000] as const).map((hz) => (
+                    <button
+                      key={hz}
+                      type="button"
+                      onClick={() => updateMonitorSettings({ samplingRateHz: hz })}
+                      className={`px-2 py-1.5 font-mono-tabular transition-colors whitespace-nowrap ${
+                        monitorSettings.samplingRateHz === hz
+                          ? 'bg-[#38BDF8]/15 text-[#38BDF8] font-semibold'
+                          : 'text-[#839BA8] hover:text-[#E6EFF4]'
+                      }`}
+                    >
+                      {hz} Hz
+                    </button>
+                  ))}
+                </div>
 
                 <button
                   type="button"
@@ -316,18 +341,22 @@ export const SimulatorView: React.FC = () => {
                   ))}
                 </div>
 
-                <select
-                  aria-label="Frecuencia de muestreo móvil"
-                  value={monitorSettings.samplingRateHz}
-                  onChange={(e) =>
-                    updateMonitorSettings({ samplingRateHz: Number(e.target.value) as 500 | 750 | 1000 })
-                  }
-                  className="bg-[#050A0E] border border-[#192A37] px-2.5 py-1.5 text-[#E6EFF4] font-mono-tabular"
-                >
-                  <option value={500}>500 Hz</option>
-                  <option value={750}>750 Hz</option>
-                  <option value={1000}>1000 Hz</option>
-                </select>
+                <div className="flex items-center border border-[#192A37] bg-[#050A0E] divide-x divide-[#192A37]">
+                  {([500, 750, 1000] as const).map((hz) => (
+                    <button
+                      key={hz}
+                      type="button"
+                      onClick={() => updateMonitorSettings({ samplingRateHz: hz })}
+                      className={`px-2 py-1.5 font-mono-tabular ${
+                        monitorSettings.samplingRateHz === hz
+                          ? 'bg-[#38BDF8]/15 text-[#38BDF8] font-semibold'
+                          : 'text-[#839BA8]'
+                      }`}
+                    >
+                      {hz} Hz
+                    </button>
+                  ))}
+                </div>
 
                 <button
                   type="button"
@@ -342,6 +371,38 @@ export const SimulatorView: React.FC = () => {
                 </button>
               </div>
             )}
+
+            {/* Active Simulator Pattern Quick Switcher (Anterior / Siguiente patrón) */}
+            <div className="pt-2 border-t border-[#192A37] flex flex-wrap items-center justify-between gap-2">
+              <div className="min-w-0 flex items-center gap-2 text-xs">
+                <span className="text-[11px] font-mono-tabular text-[#38BDF8] shrink-0">
+                  Patrón {activeRhythmIdx + 1}/{RHYTHM_CATALOG.length}
+                </span>
+                <span className="font-semibold text-[#00F068] leading-snug break-words">
+                  {activeRhythm.name}
+                </span>
+              </div>
+              <div className="flex items-center border border-[#192A37] bg-[#050A0E] divide-x divide-[#192A37] shrink-0">
+                <button
+                  type="button"
+                  onClick={() => stepPattern(-1)}
+                  aria-label="Anterior patrón"
+                  className="px-2.5 min-h-[34px] text-xs font-medium text-[#E6EFF4] hover:text-[#00F068] hover:bg-[#0F1B24] inline-flex items-center gap-1 transition-colors whitespace-nowrap"
+                >
+                  <ChevronLeft className="w-3.5 h-3.5" aria-hidden="true" />
+                  <span>Anterior patrón</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => stepPattern(1)}
+                  aria-label="Siguiente patrón"
+                  className="px-2.5 min-h-[34px] text-xs font-medium text-[#E6EFF4] hover:text-[#00F068] hover:bg-[#0F1B24] inline-flex items-center gap-1 transition-colors whitespace-nowrap"
+                >
+                  <span>Siguiente patrón</span>
+                  <ChevronRight className="w-3.5 h-3.5" aria-hidden="true" />
+                </button>
+              </div>
+            </div>
           </div>
 
           {monitorSettings.viewMode === 'single' ? (
@@ -432,26 +493,40 @@ export const SimulatorView: React.FC = () => {
                   ))}
                 </div>
 
-                <label className="flex items-center justify-between sm:justify-start gap-2 text-xs text-[#839BA8] shrink-0">
-                  <span>Comparar:</span>
-                  <select
-                    aria-label="Derivación superpuesta para comparar"
-                    value={monitorSettings.compareLead ?? ''}
-                    onChange={(e) =>
-                      updateMonitorSettings({
-                        compareLead: e.target.value ? (e.target.value as LeadName) : null,
-                      })
-                    }
-                    className="bg-[#050A0E] border border-[#192A37] px-2 py-1.5 text-xs text-[#E6EFF4] rounded-sm"
-                  >
-                    <option value="">Ninguna</option>
-                    {ALL_LEADS.filter((l) => l !== monitorSettings.activeLead).map((l) => (
-                      <option key={l} value={l}>Deriv. {l}</option>
-                    ))}
-                  </select>
-                </label>
+                <div className="shrink-0">
+                  <ClinicalLeadSelector
+                    label="Comparar:"
+                    value={monitorSettings.compareLead}
+                    allowNone
+                    excludedLead={monitorSettings.activeLead}
+                    onChange={(lead) => updateMonitorSettings({ compareLead: lead })}
+                  />
+                </div>
               </div>
             </>
+          ) : monitorSettings.viewMode === 'six' ? (
+            <div className="p-2.5 sm:p-3 space-y-2.5 bg-[#050A0E]">
+              <div className="hidden md:flex flex-wrap items-center justify-between gap-2 px-1 text-xs">
+                <span className="font-semibold text-[#E6EFF4]">{activeRhythm.name}</span>
+                <div className="font-mono-tabular text-[#839BA8] flex flex-wrap gap-3">
+                  <span>FC: <strong className="text-[#00F068]">{displayedHr} lpm</strong></span>
+                  <span>PR: <strong className="text-[#E6EFF4]">{ecgParams.pWaveMv <= 0.01 ? '—' : `${ecgParams.prIntervalMs} ms`}</strong></span>
+                  <span>QRS: <strong className="text-[#E6EFF4]">{ecgParams.qrsDurationMs} ms</strong></span>
+                  <span>QTc: <strong className="text-[#38BDF8]">{coherence.qtcBazettMs || '—'} ms</strong></span>
+                  <span>Eje: <strong className="text-[#E6EFF4]">{ecgParams.axisDegrees}°</strong></span>
+                </div>
+              </div>
+              <Ecg6LeadView
+                params={ecgParams}
+                settings={monitorSettings}
+                running={simRunning}
+                resetToken={simResetToken}
+                sweepEffect={sweepEffect}
+                onSelectLead={(lead) =>
+                  updateMonitorSettings({ activeLead: lead, viewMode: 'single' })
+                }
+              />
+            </div>
           ) : (
             <div className="p-2.5 sm:p-3 space-y-2.5 bg-[#050A0E]">
               <div className="hidden md:flex flex-wrap items-center justify-between gap-2 px-1 text-xs">
@@ -467,20 +542,14 @@ export const SimulatorView: React.FC = () => {
               <Ecg12LeadView
                 params={ecgParams}
                 settings={monitorSettings}
+                running={simRunning}
+                resetToken={simResetToken}
+                sweepEffect={sweepEffect}
                 hideSummaryCards
                 onSelectLead={(lead) =>
                   updateMonitorSettings({ activeLead: lead, viewMode: 'single' })
                 }
               />
-            </div>
-          )}
-
-          {!coherence.isPhysiological && (
-            <div className="border-t border-[#F59E0B]/40 bg-[#F59E0B]/10 p-3 text-xs text-[#F59E0B] space-y-1">
-              <div className="font-semibold">Advertencia de coherencia electrofisiológica</div>
-              {coherence.warnings.map((w) => (
-                <p key={w}>{w}</p>
-              ))}
             </div>
           )}
         </div>
@@ -504,22 +573,20 @@ export const SimulatorView: React.FC = () => {
           </div>
 
           <div className="p-3.5 sm:p-4 space-y-3">
-            <div>
-              <label className="block text-xs text-[#839BA8] mb-1.5" htmlFor="sim-rhythm-select">
-                Modelo de Ritmo Cardíaco
-              </label>
-              <select
-                id="sim-rhythm-select"
-                value={ecgParams.rhythmId}
-                onChange={(e) => loadRhythmInSimulator(e.target.value as RhythmId, false)}
-                className="w-full min-h-[42px] bg-[#050A0E] border border-[#192A37] px-3 py-2 text-xs text-[#E6EFF4] rounded-sm"
-              >
-                {RHYTHM_CATALOG.map((r) => (
-                  <option key={r.id} value={r.id}>
-                    {r.category} — {r.name}
-                  </option>
-                ))}
-              </select>
+            <ClinicalRhythmSelector
+              id="sim-rhythm-select"
+              label="Modelo de Ritmo / Trazo ECG"
+              value={ecgParams.rhythmId}
+              onChange={(rId: RhythmId) => loadRhythmInSimulator(rId, false)}
+            />
+
+            <div className="border border-[#192A37] bg-[#070E14] px-2.5 py-2 space-y-1">
+              <div className="text-[11px] font-mono-tabular text-[#38BDF8]">
+                {activeRhythm.guidelineReference}
+              </div>
+              <p className="text-[11px] text-[#839BA8] leading-snug">
+                {activeRhythm.characteristics[0]}
+              </p>
             </div>
 
             {/* Mobile Categorized Parameter Switcher */}
@@ -585,6 +652,61 @@ export const SimulatorView: React.FC = () => {
                   unit="idx"
                   onChange={(v) => updateEcgParams({ variability: v })}
                 />
+                <SliderControl
+                  label="Eje eléctrico frontal"
+                  value={ecgParams.axisDegrees}
+                  min={-90}
+                  max={180}
+                  step={5}
+                  unit="°"
+                  onChange={(v) => updateEcgParams({ axisDegrees: v })}
+                />
+                <div className="space-y-1.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-[#839BA8]">Inyección de extrasístoles</span>
+                    <span className="font-mono-tabular text-[#38BDF8]">
+                      {ecgParams.ectopicType === 'none'
+                        ? 'Desactivado'
+                        : `${ecgParams.ectopicType.toUpperCase()} (${Math.round(ecgParams.ectopicRate * 100)}%)`}
+                    </span>
+                  </div>
+                  <div className="grid grid-cols-3 border border-[#192A37] bg-[#050A0E] divide-x divide-[#192A37]">
+                    {([
+                      { id: 'none', label: 'Sin ectopia' },
+                      { id: 'pac', label: 'EA (PAC)' },
+                      { id: 'pvc', label: 'EV (PVC)' },
+                    ] as const).map((opt) => (
+                      <button
+                        key={opt.id}
+                        type="button"
+                        onClick={() =>
+                          updateEcgParams({
+                            ectopicType: opt.id,
+                            ectopicRate: opt.id === 'none' ? 0 : Math.max(0.2, ecgParams.ectopicRate),
+                          })
+                        }
+                        className={`py-1.5 text-[11px] font-medium transition-colors ${
+                          ecgParams.ectopicType === opt.id
+                            ? 'bg-[#00F068]/15 text-[#00F068]'
+                            : 'text-[#839BA8] hover:text-[#E6EFF4]'
+                        }`}
+                      >
+                        {opt.label}
+                      </button>
+                    ))}
+                  </div>
+                  {ecgParams.ectopicType !== 'none' && (
+                    <SliderControl
+                      label="Frecuencia ectópica"
+                      value={ecgParams.ectopicRate}
+                      min={0.05}
+                      max={0.5}
+                      step={0.05}
+                      unit="prob"
+                      onChange={(v) => updateEcgParams({ ectopicRate: v })}
+                    />
+                  )}
+                </div>
               </div>
             )}
 

@@ -34,6 +34,9 @@ interface AppState {
   ecgParams: EcgParameters;
   monitorSettings: MonitorSettings;
 
+  // Library deep-link selection
+  librarySelectedRhythmId: RhythmId;
+
   // Lab comparison state
   labParamsA: EcgParameters;
   labParamsB: EcgParameters;
@@ -43,6 +46,7 @@ interface AppState {
   // Navigation & actions
   initPersistence: () => Promise<void>;
   setActiveModule: (module: ModuleId) => void;
+  openRhythmInLibrary: (rhythmId: RhythmId) => void;
   setSimRunning: (running: boolean) => void;
   triggerSimReset: () => void;
   updateEcgParams: (partial: Partial<EcgParameters>) => void;
@@ -96,6 +100,8 @@ export const useAppStore = create<AppState>((set, get) => ({
     caliperActive: false,
   },
 
+  librarySelectedRhythmId: 'nsr',
+
   labParamsA: { ...DEFAULT_ECG_PARAMS },
   labParamsB: { ...getRhythmById('rbbb').defaultParams },
   labCompareEnabled: true,
@@ -125,6 +131,23 @@ export const useAppStore = create<AppState>((set, get) => ({
       };
       persistHelper(nextPersisted);
       return { activeModule: module, persisted: nextPersisted };
+    });
+  },
+
+  openRhythmInLibrary: (rhythmId) => {
+    const def = getRhythmById(rhythmId);
+    set((state) => {
+      const nextPersisted: PersistedUserData = {
+        ...state.persisted,
+        lastModule: 'biblioteca',
+        lastActivityLabel: `Consulta en Biblioteca: ${def.name}`,
+      };
+      persistHelper(nextPersisted);
+      return {
+        librarySelectedRhythmId: def.id,
+        activeModule: 'biblioteca',
+        persisted: nextPersisted,
+      };
     });
   },
 

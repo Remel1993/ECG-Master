@@ -105,45 +105,65 @@ export const SettingsView: React.FC = () => {
           Preferencias del Monitor ECG
         </h3>
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-          <label className="block space-y-1">
-            <span className="text-[#839BA8]">Velocidad predeterminada</span>
-            <select
-              value={persisted.settings.defaultSpeed}
-              onChange={(e) => updateAppSettings({ defaultSpeed: Number(e.target.value) as 25 | 50 })}
-              className="w-full bg-[#050A0E] border border-[#192A37] px-3 py-2 text-[#E6EFF4] font-mono-tabular rounded-sm"
-            >
-              <option value={25}>25 mm/s (Estándar)</option>
-              <option value={50}>50 mm/s (Alta resolución)</option>
-            </select>
-          </label>
+          <div className="space-y-1.5">
+            <span className="text-[#839BA8] block">Velocidad predeterminada</span>
+            <div className="grid grid-cols-2 border border-[#192A37] bg-[#050A0E] divide-x divide-[#192A37]">
+              {([25, 50] as const).map((spd) => (
+                <button
+                  key={spd}
+                  type="button"
+                  onClick={() => updateAppSettings({ defaultSpeed: spd })}
+                  className={`py-2 font-mono-tabular transition-colors ${
+                    persisted.settings.defaultSpeed === spd
+                      ? 'bg-[#00F068]/15 text-[#00F068] font-semibold'
+                      : 'text-[#839BA8] hover:text-[#E6EFF4]'
+                  }`}
+                >
+                  {spd} mm/s
+                </button>
+              ))}
+            </div>
+          </div>
 
-          <label className="block space-y-1">
-            <span className="text-[#839BA8]">Ganancia predeterminada</span>
-            <select
-              value={persisted.settings.defaultGain}
-              onChange={(e) => updateAppSettings({ defaultGain: Number(e.target.value) as 5 | 10 | 20 })}
-              className="w-full bg-[#050A0E] border border-[#192A37] px-3 py-2 text-[#E6EFF4] font-mono-tabular rounded-sm"
-            >
-              <option value={5}>5 mm/mV</option>
-              <option value={10}>10 mm/mV (Estándar)</option>
-              <option value={20}>20 mm/mV</option>
-            </select>
-          </label>
+          <div className="space-y-1.5">
+            <span className="text-[#839BA8] block">Ganancia predeterminada</span>
+            <div className="grid grid-cols-3 border border-[#192A37] bg-[#050A0E] divide-x divide-[#192A37]">
+              {([5, 10, 20] as const).map((g) => (
+                <button
+                  key={g}
+                  type="button"
+                  onClick={() => updateAppSettings({ defaultGain: g })}
+                  className={`py-2 font-mono-tabular transition-colors ${
+                    persisted.settings.defaultGain === g
+                      ? 'bg-[#00F068]/15 text-[#00F068] font-semibold'
+                      : 'text-[#839BA8] hover:text-[#E6EFF4]'
+                  }`}
+                >
+                  {g} mm/mV
+                </button>
+              ))}
+            </div>
+          </div>
 
-          <label className="block space-y-1">
-            <span className="text-[#839BA8]">Frecuencia de muestreo</span>
-            <select
-              value={persisted.settings.defaultSamplingHz}
-              onChange={(e) =>
-                updateAppSettings({ defaultSamplingHz: Number(e.target.value) as 500 | 750 | 1000 })
-              }
-              className="w-full bg-[#050A0E] border border-[#192A37] px-3 py-2 text-[#E6EFF4] font-mono-tabular rounded-sm"
-            >
-              <option value={500}>500 Hz</option>
-              <option value={750}>750 Hz</option>
-              <option value={1000}>1000 Hz</option>
-            </select>
-          </label>
+          <div className="space-y-1.5">
+            <span className="text-[#839BA8] block">Frecuencia de muestreo</span>
+            <div className="grid grid-cols-3 border border-[#192A37] bg-[#050A0E] divide-x divide-[#192A37]">
+              {([500, 750, 1000] as const).map((hz) => (
+                <button
+                  key={hz}
+                  type="button"
+                  onClick={() => updateAppSettings({ defaultSamplingHz: hz })}
+                  className={`py-2 font-mono-tabular transition-colors ${
+                    persisted.settings.defaultSamplingHz === hz
+                      ? 'bg-[#38BDF8]/15 text-[#38BDF8] font-semibold'
+                      : 'text-[#839BA8] hover:text-[#E6EFF4]'
+                  }`}
+                >
+                  {hz} Hz
+                </button>
+              ))}
+            </div>
+          </div>
         </div>
 
         <div className="flex flex-wrap gap-5 pt-2">

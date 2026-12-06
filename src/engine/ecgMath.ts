@@ -80,6 +80,25 @@ function smoothQrsSpike(x: number, center: number, halfWidth: number): number {
 }
 
 /**
+ * Asymmetric crisp clinical QRS deflection (steeper activation upstroke, natural recovery limb,
+ * sharp yet recorder-bandwidth-limited apex — matches real 0.05-150 Hz 12-lead ECG recordings).
+ * C^1 continuous across center (zero cusp/jump discontinuity).
+ */
+function crispQrsDeflection(
+  x: number,
+  center: number,
+  riseWidth: number,
+  fallWidth: number
+): number {
+  const w = x < center ? riseWidth : fallWidth;
+  if (w <= 0.0001) return 0;
+  const z = (x - center) / w;
+  if (Math.abs(z) > 4.5) return 0;
+  const z2 = z * z;
+  return 0.54 * Math.exp(-0.55 * z2) + 0.46 * Math.exp(-1.75 * z2);
+}
+
+/**
  * Smooth peaked symmetrical wave for hyperkalemia ("tenting" with smooth rounded apex).
  */
 function peakedTWave(x: number, center: number, halfWidth: number): number {
@@ -197,8 +216,8 @@ function buildBeatDescriptor(
       : params.variability * 0.08 * Math.sin(2 * Math.PI * 0.25 * currStart);
 
   const irregFactor =
-    params.rhythmId === 'afib'
-      ? Math.max(0.32, Math.min(0.65, params.rrRegularity || 0.42))
+    params.rhythmId === 'afib' || params.rhythmId === 'wpw_afib'
+      ? Math.max(0.34, Math.min(0.65, params.rrRegularity || 0.44))
       : params.rhythmId === 'vt_poly' || params.rhythmId === 'torsades'
       ? Math.max(0.14, params.rrRegularity || 0.20)
       : params.rrRegularity;
@@ -207,11 +226,61 @@ function buildBeatDescriptor(
   let rr = baseRr * (1 + jitter);
 
   const hasEctopic = params.ectopicType !== 'none' && params.ectopicRate > 0;
+  const isBigeminyPvc = params.rhythmId === 'ventricular_bigeminy' && beatIdx % 2 === 1;
+  const isBigeminySinus = params.rhythmId === 'ventricular_bigeminy' && beatIdx % 2 === 0;
+  const isTrigeminyPvc = params.rhythmId === 'ventricular_trigeminy' && beatIdx % 3 === 2;
+  const isTrigeminyPre = params.rhythmId === 'ventricular_trigeminy' && beatIdx % 3 === 1;
+  const isCoupletFirst = params.rhythmId === 'ventricular_couplet' && beatIdx % 6 === 2;
+  const isCoupletSecond = params.rhythmId === 'ventricular_couplet' && beatIdx % 6 === 3;
+  const isCoupletPre = params.rhythmId === 'ventricular_couplet' && beatIdx % 6 === 1;
+  const isNsvtBurst = params.rhythmId === 'nsvt' && beatIdx % 9 >= 2 && beatIdx % 9 <= 5;
+  const isPacPattern = (params.rhythmId === 'pac' || params.rhythmId === 'blocked_pac') && beatIdx % 4 === 2;
+  const isPostPacPause = (params.rhythmId === 'pac' || params.rhythmId === 'blocked_pac') && beatIdx % 4 === 3;
+
   const isEctopicBeat =
+    isBigeminyPvc ||
+    isTrigeminyPvc ||
+    isCoupletFirst ||
+    isCoupletSecond ||
+    isNsvtBurst ||
+    isPacPattern ||
     (params.rhythmId === 'pvc' && beatIdx % 4 === 2) ||
     (hasEctopic && Math.abs(rNoise2) < params.ectopicRate);
 
-  if (isEctopicBeat) {
+  if (isBigeminySinus || isTrigeminyPre || isCoupletPre) {
+    // Normal sinus beat followed closely by coupled PVC (short coupling interval)
+    rr = baseRr * 0.72;
+  } else if (isBigeminyPvc || isTrigeminyPvc || isCoupletSecond) {
+    // Compensatory pause after PVC / couplet
+    rr = baseRr * 1.28;
+  } else if (isCoupletFirst) {
+    rr = baseRr * 0.62;
+  } else if (isNsvtBurst) {
+    rr = Math.max(0.32, baseRr * 0.44);
+  } else if (params.rhythmId === 'nsvt' && beatIdx % 9 === 6) {
+    rr = baseRr * 1.35;
+  } else if (isPacPattern) {
+    rr = params.rhythmId === 'blocked_pac' ? baseRr * 0.56 : baseRr * 0.68;
+  } else if (isPostPacPause) {
+    // Non-compensatory pause typical of PAC (resets SA node)
+    rr = params.rhythmId === 'blocked_pac' ? baseRr * 1.52 : baseRr * 1.15;
+  } else if (params.rhythmId === 'sinus_pause' && beatIdx % 5 === 2) {
+    // Non-multiple sinus pause
+    rr = baseRr * 2.35;
+  } else if (params.rhythmId === 'sinoatrial_block' && beatIdx % 5 === 2) {
+    // Exact 2x exit block pause
+    rr = baseRr * 2.0;
+  } else if (params.rhythmId === 'pacemaker_oversensing' && beatIdx % 4 === 2) {
+    // Oversensing inhibits scheduled pacing spike, creating a prolonged pause without spike
+    rr = baseRr * 2.05;
+  } else if (params.rhythmId === 'sick_sinus') {
+    const sCycle = ((beatIdx % 7) + 7) % 7;
+    if (sCycle <= 2) rr = Math.max(0.36, baseRr * 0.52);
+    else if (sCycle === 3) rr = baseRr * 2.15;
+    else rr = baseRr * 1.18;
+  } else if (params.rhythmId === 'agonal_rhythm') {
+    rr = baseRr * (1 + rNoise1 * 0.28);
+  } else if (isEctopicBeat) {
     rr = baseRr * 0.68;
   } else if (
     (params.rhythmId === 'pvc' && beatIdx % 4 === 3) ||
@@ -222,29 +291,67 @@ function buildBeatDescriptor(
 
   if (params.rhythmId === 'aflutter') {
     rr = baseRr;
+  } else if (params.rhythmId === 'aflutter_atypical') {
+    rr = baseRr * (beatIdx % 3 === 1 ? 0.84 : 1.12);
   }
 
-  rr = Math.max(0.22, Math.min(3.5, rr));
+  rr = Math.max(0.22, Math.min(3.8, rr));
 
   let isDroppedQrs = false;
   let prMs = params.prIntervalMs;
 
   if (params.rhythmId === 'avb_2_mobitz1') {
-    const cyclePos = beatIdx % 4;
+    const cyclePos = ((beatIdx % 4) + 4) % 4;
     prMs = params.prIntervalMs + cyclePos * 55;
     if (cyclePos === 3) {
       isDroppedQrs = true;
     }
-  } else if (params.rhythmId === 'avb_2_mobitz2') {
-    if (beatIdx % 3 === 2) {
+  } else if (params.rhythmId === 'avb_2_2to1') {
+    if (((beatIdx % 2) + 2) % 2 === 1) {
       isDroppedQrs = true;
     }
+  } else if (params.rhythmId === 'avb_2_mobitz2' || params.rhythmId === 'atach_variable') {
+    if (((beatIdx % 3) + 3) % 3 === 2) {
+      isDroppedQrs = true;
+    }
+  } else if (params.rhythmId === 'avb_2_advanced') {
+    // High-grade 3:1 AV block (two consecutive non-conducted P waves per conducted QRS)
+    if (((beatIdx % 3) + 3) % 3 !== 0) {
+      isDroppedQrs = true;
+    }
+  } else if (params.rhythmId === 'mat' || params.rhythmId === 'wandering_pacemaker') {
+    // Variable PR interval across multifocal atrial pacemakers
+    prMs = Math.max(105, Math.min(220, params.prIntervalMs + Math.round(rNoise2 * 42)));
+  } else if (params.rhythmId === 'blocked_pac' && isPacPattern) {
+    isDroppedQrs = true;
+  }
+
+  if (params.rhythmId === 'pacemaker_failure_capture' && ((beatIdx % 3) + 3) % 3 === 2) {
+    // Intermittent failure to capture: pacing spike fires on schedule without resulting QRS
+    isDroppedQrs = true;
+  }
+  if (params.rhythmId === 'pacemaker_oversensing' && beatIdx % 4 === 2) {
+    // Oversensing inhibits output spike and drops paced complex
+    isDroppedQrs = true;
   }
 
   const isPvc =
+    isBigeminyPvc ||
+    isTrigeminyPvc ||
+    isCoupletFirst ||
+    isCoupletSecond ||
+    isNsvtBurst ||
     (params.rhythmId === 'pvc' && beatIdx % 4 === 2) ||
     (params.ectopicType === 'pvc' && isEctopicBeat);
-  const isPac = params.ectopicType === 'pac' && isEctopicBeat;
+  const isPac = isPacPattern || (params.ectopicType === 'pac' && isEctopicBeat);
+
+  const isPacedMode =
+    params.rhythmId === 'pacemaker' ||
+    params.rhythmId === 'pacemaker_aai' ||
+    params.rhythmId === 'pacemaker_ddd' ||
+    params.rhythmId === 'pacemaker_crt' ||
+    params.rhythmId === 'pacemaker_failure_capture' ||
+    (params.rhythmId === 'pacemaker_oversensing' && beatIdx % 4 !== 2);
 
   return {
     index: beatIdx,
@@ -254,7 +361,7 @@ function buildBeatDescriptor(
     isPvc,
     isPac,
     prMs,
-    pacemakerSpike: params.rhythmId === 'pacemaker',
+    pacemakerSpike: isPacedMode,
   };
 }
 
@@ -350,6 +457,8 @@ interface DipoleSample {
   leadI: number;
   leadII: number;
   pWaveVal: number;
+  pWaveV1Val: number;
+  prSegShiftMv: number;
   qrsTotal: number;
   rVal: number;
   sVal: number;
@@ -357,28 +466,65 @@ interface DipoleSample {
   antR: number;
   postS: number;
   stTVal: number;
+  uWaveVal: number;
   spikeVal: number;
   precordialBias: number;
+  rbbbV1ExtraMv: number;
+  rbbbLatSExtraMv: number;
   stAnteriorMv: number;
+  stInferiorMv: number;
+  stLateralMv: number;
+  stPericarditisMv: number;
+  stBrugadaV1Mv: number;
+  stStrainLatMv: number;
   stDiscordantV1Mv: number;
+  stPosteriorMirrorMv: number;
+  stDeWinterMv: number;
+  stRvV1Mv: number;
+  tAnteriorInvMv: number;
+  tWellensV23Mv: number;
+  osbornJMv: number;
+  normalJTakeoffMv: number;
   wanderNoise: number;
   isChaoticOrFlat: boolean;
   isConcordantVentricular: boolean;
+  isDextrocardia: boolean;
 }
 
 interface BeatContribution {
   pWaveVal: number;
+  pWaveV1Val: number;
+  prSegShiftMv: number;
   qVal: number;
   rVal: number;
   sVal: number;
   antR: number;
   postS: number;
   stTVal: number;
+  uWaveVal: number;
   spikeVal: number;
   precordialBias: number;
+  rbbbV1ExtraMv: number;
+  rbbbLatSExtraMv: number;
   stAnteriorMv: number;
+  stInferiorMv: number;
+  stLateralMv: number;
+  stPericarditisMv: number;
+  stBrugadaV1Mv: number;
+  stStrainLatMv: number;
   stDiscordantV1Mv: number;
   stReciprocalMv: number;
+  stPosteriorMirrorMv: number;
+  stDeWinterMv: number;
+  stRvV1Mv: number;
+  tAnteriorInvMv: number;
+  tWellensV23Mv: number;
+  osbornJMv: number;
+  normalJTakeoffMv: number;
+  s1IExtraMv: number;
+  q3ExtraMv: number;
+  t3InvExtraMv: number;
+  axisBeatShiftDeg: number;
   isVentricularBeat: boolean;
 }
 
@@ -389,237 +535,709 @@ function accumulateBeatContribution(
   acc: BeatContribution
 ): void {
   const localT = tSec - beat.startTimeSec;
-  if (localT < -0.15 || localT > beat.durationSec + 0.68) return;
+  if (localT < -0.15 || localT > beat.durationSec + 0.72) return;
 
   const rId = params.rhythmId;
   const noPrecedingSinusP =
     rId === 'afib' ||
+    rId === 'wpw_afib' ||
     rId === 'aflutter' ||
+    rId === 'aflutter_atypical' ||
     rId === 'avb_3' ||
     rId === 'svt' ||
+    rId === 'avnrt' ||
+    rId === 'avrt' ||
     rId === 'narrow_regular_tachy' ||
     rId === 'vt_mono' ||
+    rId === 'bidirectional_vt' ||
     rId === 'wide_tachy' ||
     rId === 'idioventricular' ||
+    rId === 'riva' ||
+    rId === 'agonal_rhythm' ||
     rId === 'junctional_escape' ||
+    rId === 'accelerated_junctional' ||
+    rId === 'junctional_tachy' ||
     rId === 'vt_poly' ||
     rId === 'torsades' ||
     beat.isPvc;
 
   const pOnset = 0.045;
-  const prSec = Math.min(beat.prMs / 1000, Math.max(0.09, beat.durationSec * 0.48));
+  const prSec = Math.min(beat.prMs / 1000, Math.max(0.085, beat.durationSec * 0.48));
   const pCenter = pOnset + 0.042;
-  // Place QRS cleanly early when there is no preceding sinus P-wave so fast beats keep full ST-T curves
   const qrsCenter = noPrecedingSinusP
     ? Math.min(0.11, beat.durationSec * 0.28)
     : pOnset + prSec + 0.024;
 
-  // Biological beat-to-beat variability (respiration + micro-jitter so no two beats are robotic clones)
+  // Biological beat-to-beat variability (respiration + micro-jitter + subtle axis breathing)
   const respPhase = 2 * Math.PI * 0.23 * beat.startTimeSec;
   const respAmp =
     1 +
     (0.055 + params.variability * 0.25) * Math.sin(respPhase) +
     0.018 * Math.cos(respPhase * 2.1);
-  const beatAmpJitter = 1 + 0.038 * hashNoise(beat.index * 13 + 5);
-  const beatTJitter = 1 + 0.065 * hashNoise(beat.index * 29 + 7);
-  const beatPJitter = 1 + 0.085 * hashNoise(beat.index * 43 + 11);
+  const beatAmpJitter = 1 + 0.042 * hashNoise(beat.index * 13 + 5);
+  const beatTJitter = 1 + 0.068 * hashNoise(beat.index * 29 + 7);
+  const beatPJitter = 1 + 0.095 * hashNoise(beat.index * 43 + 11);
   const beatWidthJitter = 1 + 0.035 * hashNoise(beat.index * 61 + 19);
-  const beatTShift = 0.006 * hashNoise(beat.index * 83 + 23);
+  const beatTShift = 0.007 * hashNoise(beat.index * 83 + 23);
 
-  // Frank-Starling filling effect in irregular rhythms (shorter RR -> slightly lower QRS amplitude)
-  const rrRatio = Math.max(0.65, Math.min(1.25, beat.durationSec / Math.max(0.25, 60 / Math.max(20, params.heartRate))));
-  const fillingMod = rId === 'afib' ? 0.78 + 0.22 * rrRatio : 1.0;
+  if (localT >= 0 && localT <= beat.durationSec) {
+    acc.axisBeatShiftDeg =
+      rId === 'bidirectional_vt'
+        ? beat.index % 2 === 0
+          ? -58
+          : 68
+        : (5.0 + params.variability * 18) * Math.sin(respPhase + 0.4) +
+          2.5 * hashNoise(beat.index * 37 + 17);
+  }
 
-  const ampScale = params.amplitudeMv * respAmp * beatAmpJitter * fillingMod;
+  // Frank-Starling filling effect in irregular rhythms (AFib / pre-excited AFib) & electrical alternans
+  const rrRatio = Math.max(
+    0.65,
+    Math.min(1.25, beat.durationSec / Math.max(0.25, 60 / Math.max(20, params.heartRate)))
+  );
+  const fillingMod = rId === 'afib' || rId === 'wpw_afib' ? 0.72 + 0.28 * rrRatio : 1.0;
+  const alternansMod = rId === 'electrical_alternans' ? (beat.index % 2 === 0 ? 1.18 : 0.54) : 1.0;
 
-  // Atrial discrete P waves (non-continuous rhythms)
-  if (!noPrecedingSinusP && rId !== 'pacemaker') {
-    const pShape = rId === 'atach' ? -0.82 : 1.0;
-    const pacShift = beat.isPac ? 0.65 : 1.0;
-    const pAmp = (rId === 'hyperkalemia' ? Math.min(params.pWaveMv, 0.035) : params.pWaveMv) * beatPJitter;
-    acc.pWaveVal += pAmp * pShape * pacShift * skewWave(localT, pCenter, 0.025, 0.021);
-  } else if (rId === 'pacemaker' && params.pWaveMv > 0.005) {
+  const ampScale = params.amplitudeMv * respAmp * beatAmpJitter * fillingMod * alternansMod;
+
+  // Atrial discrete P waves + physiological Ta atrial repolarization saucer in PR segment
+  if (
+    !noPrecedingSinusP &&
+    rId !== 'pacemaker' &&
+    rId !== 'pacemaker_failure_capture' &&
+    rId !== 'pacemaker_oversensing'
+  ) {
+    let pShape = 1.0;
+    let pShift = 0;
+    if (rId === 'atach' || rId === 'atach_variable') {
+      pShape = -0.82;
+    } else if (rId === 'mat' || rId === 'wandering_pacemaker') {
+      const morphIdx = Math.abs(beat.index) % 3;
+      pShape = morphIdx === 0 ? 1.15 : morphIdx === 1 ? 0.48 : -0.68;
+      pShift = morphIdx === 1 ? 0.008 : morphIdx === 2 ? -0.006 : 0;
+    } else if (beat.isPac) {
+      pShape = rId === 'blocked_pac' ? -0.72 : -0.58;
+      pShift = rId === 'blocked_pac' ? -0.012 : 0;
+    }
+    if (rId === 'pacemaker_aai' || rId === 'pacemaker_ddd' || rId === 'pacemaker_crt') {
+      acc.spikeVal += 0.68 * gaussian(localT, pCenter - 0.036, 0.0022);
+    }
+
+    const pAmp =
+      (rId === 'hyperkalemia' ? Math.min(params.pWaveMv, 0.028) : params.pWaveMv) * beatPJitter;
+
+    if (rId === 'lae') {
+      const pFirst = 0.85 * pAmp * gaussian(localT, pCenter - 0.018, 0.017);
+      const pSecond = 0.92 * pAmp * gaussian(localT, pCenter + 0.020, 0.018);
+      acc.pWaveVal += pFirst + pSecond;
+      acc.pWaveV1Val +=
+        pAmp *
+        (0.45 * gaussian(localT, pCenter - 0.020, 0.014) -
+          0.95 * gaussian(localT, pCenter + 0.020, 0.020));
+    } else if (rId === 'rae') {
+      const pPeak = Math.max(0.28, pAmp * 1.9);
+      acc.pWaveVal += pPeak * peakedTWave(localT, pCenter, 0.018);
+      acc.pWaveV1Val += pPeak * 0.78 * peakedTWave(localT, pCenter - 0.006, 0.015);
+    } else {
+      // Natural rounded-asymmetric P wave + subtle atrial repolarization (Ta wave) dipping PR segment
+      const pWave = pAmp * pShape * skewWave(localT, pCenter + pShift, 0.024, 0.020);
+      const taWave =
+        -0.13 * pAmp * pShape * skewWave(localT, pCenter + pShift + 0.062, 0.026, 0.036);
+      acc.pWaveVal += pWave + taWave;
+
+      acc.pWaveV1Val +=
+        pAmp *
+        pShape *
+        (0.55 * gaussian(localT, pCenter + pShift - 0.015, 0.014) -
+          0.44 * gaussian(localT, pCenter + pShift + 0.015, 0.014));
+    }
+
+    if (rId === 'pericarditis') {
+      const prStart = pCenter + 0.026;
+      const prEnd = qrsCenter - 0.024;
+      if (prEnd > prStart) {
+        const prIn = smoothstep(prStart - 0.01, prStart + 0.012, localT);
+        const prOut = 1 - smoothstep(prEnd - 0.012, prEnd + 0.006, localT);
+        acc.prSegShiftMv += -0.088 * prIn * prOut;
+      }
+    }
+  } else if (
+    (rId === 'pacemaker' || rId === 'pacemaker_failure_capture' || rId === 'pacemaker_oversensing') &&
+    params.pWaveMv > 0.005
+  ) {
     acc.pWaveVal += params.pWaveMv * beatPJitter * skewWave(localT, pCenter, 0.024, 0.020);
-  } else if (rId === 'junctional_escape') {
-    acc.pWaveVal += -0.065 * beatPJitter * skewWave(localT, qrsCenter - 0.05, 0.022, 0.019);
-  } else if (rId === 'svt' || rId === 'narrow_regular_tachy') {
-    acc.pWaveVal += -0.055 * beatPJitter * skewWave(localT, qrsCenter + 0.052, 0.016, 0.016);
+    acc.pWaveV1Val += acc.pWaveVal * 0.4;
+  } else if (
+    rId === 'junctional_escape' ||
+    rId === 'accelerated_junctional' ||
+    rId === 'junctional_tachy'
+  ) {
+    const retroOffset = rId === 'junctional_tachy' ? 0.048 : -0.048;
+    const retroP = -0.068 * beatPJitter * skewWave(localT, qrsCenter + retroOffset, 0.020, 0.018);
+    acc.pWaveVal += retroP;
+    acc.pWaveV1Val += retroP * 0.35;
+  } else if (rId === 'svt' || rId === 'narrow_regular_tachy' || rId === 'avnrt') {
+    const retroP = -0.062 * beatPJitter * skewWave(localT, qrsCenter + 0.048, 0.015, 0.015);
+    acc.pWaveVal += retroP;
+    acc.pWaveV1Val += -retroP * 0.95;
+  } else if (rId === 'avrt') {
+    const retroP = -0.098 * beatPJitter * skewWave(localT, qrsCenter + 0.095, 0.018, 0.018);
+    acc.pWaveVal += retroP;
+    acc.pWaveV1Val += -retroP * 0.72;
+  }
+
+  const wpwFbiFusion =
+    rId === 'wpw_afib'
+      ? 0.85 + 0.32 * (0.5 + 0.5 * hashNoise(beat.index * 53 + 7))
+      : 1.0;
+  const qrsWidthSec =
+    ((beat.isPvc ? Math.max(150, params.qrsDurationMs) : params.qrsDurationMs) / 1000) *
+    beatWidthJitter *
+    wpwFbiFusion;
+  const halfQrs = qrsWidthSec * 0.5;
+
+  if (
+    beat.pacemakerSpike &&
+    !beat.isPvc &&
+    (rId === 'pacemaker' ||
+      rId === 'pacemaker_ddd' ||
+      rId === 'pacemaker_crt' ||
+      rId === 'pacemaker_failure_capture' ||
+      rId === 'pacemaker_oversensing')
+  ) {
+    acc.spikeVal += 0.78 * gaussian(localT, qrsCenter - halfQrs * 0.96, 0.0022);
   }
 
   if (beat.isDroppedQrs) {
     return;
   }
 
-  const qrsWidthSec =
-    ((beat.isPvc ? Math.max(150, params.qrsDurationMs) : params.qrsDurationMs) / 1000) * beatWidthJitter;
-  const halfQrs = qrsWidthSec * 0.5;
-
-  if (beat.pacemakerSpike && !beat.isPvc) {
-    // Crisp physiological bipolar pacing artifact spike (~2.5 ms)
-    acc.spikeVal += 0.78 * gaussian(localT, qrsCenter - halfQrs * 0.96, 0.0022);
-  }
-
-  // Polymorphic VT / Torsades de Pointes: beat-by-beat rotating ventricular morphology
+  // Polymorphic VT / Torsades de Pointes: waxing-waning spindles + irregular chaotic twisting
   if (rId === 'vt_poly' || rId === 'torsades') {
     acc.isVentricularBeat = true;
     const hMorph = hashNoise(beat.index * 59 + 17);
     const hShift = hashNoise(beat.index * 91 + 29);
-    const midBeat = beat.durationSec * (0.34 + 0.05 * hShift);
-    const w = Math.max(0.022, Math.min(0.038, qrsWidthSec * 0.21)) * (1 + 0.14 * hMorph);
+    const midBeat = beat.durationSec * (0.34 + 0.06 * hShift);
+    const w = Math.max(0.021, Math.min(0.036, qrsWidthSec * 0.21)) * (1 + 0.16 * hMorph);
 
     let polarity = 1;
     let envelope = 1;
     let axisTwist = 0;
 
     if (rId === 'torsades') {
-      // Smooth continuous helical twist with organic spindle irregularity
-      const twistPhase = 2 * Math.PI * 0.24 * beat.startTimeSec + 0.28 * Math.sin(2 * Math.PI * 0.11 * beat.startTimeSec);
+      const twistPhase =
+        2 * Math.PI * 0.21 * beat.startTimeSec +
+        0.45 * Math.sin(2 * Math.PI * 0.09 * beat.startTimeSec);
       const cosTwist = Math.cos(twistPhase);
       const sinTwist = Math.sin(twistPhase);
       polarity = cosTwist;
-      envelope = (0.32 + 0.68 * Math.sqrt(0.06 + 0.94 * sinTwist * sinTwist)) * ampScale * (0.9 + 0.15 * hMorph);
+      envelope =
+        (0.28 + 0.72 * Math.sqrt(0.05 + 0.95 * sinTwist * sinTwist)) *
+        ampScale *
+        (0.88 + 0.20 * hMorph);
       axisTwist = sinTwist;
     } else {
       const h1 = hashNoise(beat.index * 41 + 7);
       const h2 = hashNoise(beat.index * 73 + 13);
-      polarity = h1 >= 0 ? 0.48 + 0.52 * Math.abs(h1) : -(0.48 + 0.52 * Math.abs(h1));
-      envelope = (0.66 + 0.34 * h2) * ampScale;
+      polarity = h1 >= 0 ? 0.45 + 0.55 * Math.abs(h1) : -(0.45 + 0.55 * Math.abs(h1));
+      envelope = (0.62 + 0.38 * h2) * ampScale;
       axisTwist = h2;
     }
 
-    const rMain = 1.15 * envelope * polarity * smoothQrsSpike(localT, midBeat, w);
-    const shoulder = 0.44 * envelope * polarity * gaussian(localT, midBeat + w * (1.1 + 0.25 * hShift), w * 0.92);
-    const qPre = -0.25 * envelope * polarity * gaussian(localT, midBeat - w * 1.05, w * 0.60);
-    const discT = -0.34 * envelope * polarity * skewWave(localT, midBeat + beat.durationSec * 0.45 + beatTShift, 0.042, 0.034);
+    const rMain =
+      1.18 *
+      envelope *
+      polarity *
+      crispQrsDeflection(localT, midBeat, w * 0.85, w * 1.15);
+    const shoulder =
+      0.46 *
+      envelope *
+      polarity *
+      gaussian(localT, midBeat + w * (1.15 + 0.28 * hShift), w * 0.88);
+    const qPre = -0.28 * envelope * polarity * gaussian(localT, midBeat - w * 1.05, w * 0.58);
+    const discT =
+      -0.36 *
+      envelope *
+      polarity *
+      skewWave(localT, midBeat + beat.durationSec * 0.44 + beatTShift, 0.040, 0.032);
 
     acc.qVal += qPre;
     acc.rVal += rMain + shoulder;
     acc.antR += 0.55 * (rMain + shoulder);
     acc.postS += -0.65 * (rMain + shoulder);
     acc.stTVal += discT;
-    acc.precordialBias += 0.35 * axisTwist * (rMain + shoulder);
+    acc.precordialBias += 0.38 * axisTwist * (rMain + shoulder);
     return;
   }
 
-  // Monomorphic VT, Wide Tachy, Idioventricular, PVC, or wide-QRS AVB3 escape
+  // Monomorphic VT, Bidirectional VT, Wide Tachy, Idioventricular, RIVA, Agonal, or wide-QRS AVB3 escape
   if (
     beat.isPvc ||
     rId === 'vt_mono' ||
+    rId === 'bidirectional_vt' ||
     rId === 'wide_tachy' ||
     rId === 'idioventricular' ||
+    rId === 'riva' ||
+    rId === 'agonal_rhythm' ||
     (rId === 'avb_3' && params.qrsDurationMs >= 120)
   ) {
     acc.isVentricularBeat = true;
-    const w = Math.max(0.038, qrsWidthSec * 0.36);
-    const slurShift = 0.08 * hashNoise(beat.index * 71 + 3);
+    const w = Math.max(0.036, qrsWidthSec * 0.34);
+    const slurShift = 0.09 * hashNoise(beat.index * 71 + 3);
+    const biDir = rId === 'bidirectional_vt' ? (beat.index % 2 === 0 ? 1 : -1) : 1;
 
-    const rPrimary = 0.98 * ampScale * gaussian(localT, qrsCenter - w * 0.12, w * 0.72);
-    const rSlur = 0.64 * ampScale * gaussian(localT, qrsCenter + w * (0.66 + slurShift), w * 0.68);
-    const qLead = -0.24 * ampScale * gaussian(localT, qrsCenter - w * 0.86, w * 0.48);
+    // Classic notched/slurred broad ventricular complex (faster initial R, notched plateau/shoulder)
+    const rPrimary =
+      1.02 * biDir * ampScale * crispQrsDeflection(localT, qrsCenter - w * 0.16, w * 0.52, w * 0.72);
+    const rSlur =
+      0.66 * biDir * ampScale * skewWave(localT, qrsCenter + w * (0.64 + slurShift), w * 0.58, w * 0.76);
+    const qLead = -0.22 * biDir * ampScale * gaussian(localT, qrsCenter - w * 0.86, w * 0.45);
     const rTotal = rPrimary + rSlur;
 
     acc.qVal += qLead;
     acc.rVal += rTotal;
-    acc.antR += 0.45 * rTotal;
+    acc.antR += 0.42 * rTotal;
     acc.postS += -0.58 * rTotal;
 
     const qtSec = Math.min(params.qtIntervalMs / 1000, Math.max(0.24, beat.durationSec * 0.78));
     const tCenter = qrsCenter + qtSec * 0.58 + beatTShift;
     const tLeft = Math.max(0.048, qtSec * 0.22);
     const tRight = Math.max(0.036, qtSec * 0.15);
-    const discPolarity = rId === 'avb_3' ? 0.30 : -0.44;
+    const discPolarity = rId === 'avb_3' ? 0.30 : -0.46 * biDir;
     acc.stTVal += discPolarity * ampScale * beatTJitter * skewWave(localT, tCenter, tLeft, tRight);
     return;
   }
 
-  // Right Bundle Branch Block (rSR' in V1/V2 + wide slurred S in I, V5, V6 + discordant T in V1/V2)
-  if (rId === 'rbbb') {
-    const w = Math.max(0.115, qrsWidthSec);
-    acc.qVal += -0.07 * gaussian(localT, qrsCenter - w * 0.22, 0.0085) * ampScale;
-    acc.rVal += 0.92 * smoothQrsSpike(localT, qrsCenter - w * 0.04, 0.014) * ampScale;
-    acc.sVal += -0.42 * skewWave(localT, qrsCenter + w * 0.28, 0.016, 0.026) * ampScale;
+  // Right Bundle Branch Block, Incomplete RBBB (<120ms), Bifascicular (RBBB+LAFB), Trifascicular
+  if (
+    rId === 'rbbb' ||
+    rId === 'incomplete_rbbb' ||
+    rId === 'bifascicular_block' ||
+    rId === 'trifascicular_block'
+  ) {
+    const w =
+      rId === 'incomplete_rbbb'
+        ? Math.min(0.114, Math.max(0.095, qrsWidthSec))
+        : Math.max(0.120, qrsWidthSec);
+    const qScale = rId === 'rbbb' || rId === 'incomplete_rbbb' ? -0.07 : -0.14;
+    acc.qVal += qScale * crispQrsDeflection(localT, qrsCenter - w * 0.24, 0.0085, 0.0095) * ampScale;
+    acc.rVal += 0.96 * crispQrsDeflection(localT, qrsCenter - w * 0.08, 0.011, 0.013) * ampScale;
+    // Broad slurred terminal S wave in lateral/limb leads I, aVL, V5, V6
+    const slurredS =
+      (rId === 'incomplete_rbbb' ? -0.28 : -0.46) *
+      skewWave(localT, qrsCenter + w * 0.26, 0.014, 0.022) *
+      ampScale;
+    acc.sVal += slurredS * 0.45;
+    acc.rbbbLatSExtraMv += slurredS;
 
-    acc.antR += 0.48 * gaussian(localT, qrsCenter - w * 0.18, 0.011) * ampScale;
-    acc.postS += -0.42 * gaussian(localT, qrsCenter + w * 0.04, 0.013) * ampScale;
-    acc.precordialBias += 0.82 * skewWave(localT, qrsCenter + w * 0.28, 0.015, 0.023) * ampScale;
+    // Classic M-shaped rSR' ("rabbit ears": initial r, small S dip, taller terminal R') in V1-V2
+    const rPrimeScale = rId === 'incomplete_rbbb' ? 0.56 : 0.88;
+    const initR = 0.28 * crispQrsDeflection(localT, qrsCenter - w * 0.24, 0.009, 0.010) * ampScale;
+    const midDip = -0.32 * crispQrsDeflection(localT, qrsCenter - w * 0.03, 0.010, 0.011) * ampScale;
+    const tallRPrime =
+      rPrimeScale * skewWave(localT, qrsCenter + w * 0.24, 0.012, 0.019) * ampScale;
+    acc.antR += 0.30 * crispQrsDeflection(localT, qrsCenter - w * 0.18, 0.010, 0.012) * ampScale;
+    acc.postS += -0.45 * crispQrsDeflection(localT, qrsCenter + w * 0.02, 0.012, 0.014) * ampScale;
+    acc.rbbbV1ExtraMv += initR + midDip + tallRPrime;
 
     const qtSec = params.qtIntervalMs / 1000;
     const tCenter = qrsCenter - halfQrs * 0.45 + qtSec * 0.66 + beatTShift;
-    acc.stTVal += params.tWaveMv * beatTJitter * skewWave(localT, tCenter, 0.058, 0.038);
-    acc.stDiscordantV1Mv += -0.42 * beatTJitter * skewWave(localT, tCenter - 0.01, 0.054, 0.036);
+    acc.stTVal += params.tWaveMv * beatTJitter * skewWave(localT, tCenter, 0.056, 0.036);
+    acc.stDiscordantV1Mv +=
+      (rId === 'incomplete_rbbb' ? -0.24 : -0.44) *
+      beatTJitter *
+      skewWave(localT, tCenter - 0.01, 0.052, 0.034);
     return;
   }
 
-  // Left Bundle Branch Block & Right-Ventricular Pacemaker capture
-  if (rId === 'lbbb' || rId === 'pacemaker') {
-    const w = Math.max(0.135, qrsWidthSec);
-    const notch1 = 0.82 * gaussian(localT, qrsCenter - w * 0.14, w * 0.17);
-    const notch2 = 0.78 * gaussian(localT, qrsCenter + w * 0.16, w * 0.19);
+  // Left Bundle Branch Block, Sgarbossa AMI in LBBB, & Right-Ventricular Pacemaker capture
+  if (
+    rId === 'lbbb' ||
+    rId === 'sgarbossa_lbbb' ||
+    rId === 'pacemaker' ||
+    rId === 'pacemaker_ddd' ||
+    rId === 'pacemaker_failure_capture' ||
+    rId === 'pacemaker_oversensing'
+  ) {
+    const w = Math.max(0.138, qrsWidthSec);
+    // Broad notched monophasic RR' plateau in I, aVL, V5, V6 (no septal Q!)
+    const notch1 = 0.80 * skewWave(localT, qrsCenter - w * 0.15, w * 0.14, w * 0.18);
+    const notch2 = 0.82 * skewWave(localT, qrsCenter + w * 0.16, w * 0.16, w * 0.20);
     acc.rVal += (notch1 + notch2) * ampScale;
-    acc.antR += 0.12 * (notch1 + notch2) * ampScale;
-    acc.postS += -1.05 * gaussian(localT, qrsCenter, w * 0.21) * ampScale;
-    acc.precordialBias += -0.22 * gaussian(localT, qrsCenter, w * 0.22) * ampScale;
+    acc.antR += 0.10 * (notch1 + notch2) * ampScale;
+    // Deep broad QS/rS in V1-V3
+    acc.postS += -1.12 * skewWave(localT, qrsCenter + w * 0.02, w * 0.15, w * 0.22) * ampScale;
+    acc.precordialBias += -0.24 * gaussian(localT, qrsCenter, w * 0.21) * ampScale;
 
     const qtSec = params.qtIntervalMs / 1000;
     const tCenter = qrsCenter + qtSec * 0.58 + beatTShift;
-    acc.stTVal +=
-      -0.28 * beatTJitter * skewWave(localT, tCenter, 0.066, 0.042) +
-      params.stDeviationMv * gaussian(localT, qrsCenter + 0.095, 0.048);
-    acc.stDiscordantV1Mv += 0.56 * beatTJitter * skewWave(localT, tCenter - 0.015, 0.068, 0.044);
+    if (rId === 'sgarbossa_lbbb') {
+      // Smith-Sgarbossa criteria: concordant ST elevation (>= 1-2 mm) in lateral leads + excessive discordant ST (> 25% S) in V1-V3
+      const jLbbb = qrsCenter + w * 0.44;
+      const inSgarb = smoothstep(qrsCenter + w * 0.14, jLbbb + 0.016, localT);
+      const dome = skewWave(localT, jLbbb + 0.062, 0.056, 0.068);
+      acc.stLateralMv += 0.28 * respAmp * inSgarb * dome;
+      acc.stAnteriorMv += 0.54 * respAmp * inSgarb * dome;
+      acc.stTVal += 0.24 * beatTJitter * skewWave(localT, tCenter, 0.058, 0.038);
+      acc.stDiscordantV1Mv += 0.62 * beatTJitter * skewWave(localT, tCenter - 0.015, 0.062, 0.040);
+    } else {
+      acc.stTVal +=
+        -0.28 * beatTJitter * skewWave(localT, tCenter, 0.064, 0.040) +
+        params.stDeviationMv * gaussian(localT, qrsCenter + 0.095, 0.048);
+      acc.stDiscordantV1Mv += 0.58 * beatTJitter * skewWave(localT, tCenter - 0.015, 0.066, 0.042);
+    }
     return;
   }
 
-  // Standard / Supraventricular / STEMI / Hyperkalemia complexes
-  const qCenter = qrsCenter - halfQrs * 0.46;
-  const sCenter = qrsCenter + halfQrs * 0.45;
-  const isHyperK = rId === 'hyperkalemia';
-  const isStemi = rId === 'stemi_anterior';
-
-  if (isHyperK) {
-    acc.qVal += -0.06 * gaussian(localT, qCenter, halfQrs * 0.30) * ampScale;
-    acc.rVal += 0.95 * gaussian(localT, qrsCenter - halfQrs * 0.06, halfQrs * 0.30) * ampScale;
-    acc.sVal += -0.34 * skewWave(localT, sCenter + halfQrs * 0.08, halfQrs * 0.26, halfQrs * 0.42) * ampScale;
-    acc.antR += 0.75 * gaussian(localT, qrsCenter - halfQrs * 0.30, halfQrs * 0.28) * ampScale;
-    acc.postS += -0.95 * skewWave(localT, qrsCenter + halfQrs * 0.14, halfQrs * 0.26, halfQrs * 0.40) * ampScale;
-  } else {
-    acc.qVal += -0.09 * smoothQrsSpike(localT, qCenter, halfQrs * 0.24) * ampScale;
-    acc.rVal += 1.12 * smoothQrsSpike(localT, qrsCenter, halfQrs * 0.29) * ampScale;
-    const sScale = isStemi ? -0.04 : -0.24;
-    acc.sVal += sScale * smoothQrsSpike(localT, sCenter, halfQrs * 0.26) * ampScale;
-
-    acc.antR += (isStemi ? 0.85 : 1.0) * smoothQrsSpike(localT, qrsCenter - halfQrs * 0.33, halfQrs * 0.23) * ampScale;
-    acc.postS += -(isStemi ? 0.22 : 1.0) * smoothQrsSpike(localT, qrsCenter + halfQrs * 0.08, halfQrs * 0.28) * ampScale;
+  // Biventricular Resynchronization Pacemaker (CRT): narrower QRS + dominant R in V1 + negative initial deflection in I/aVL
+  if (rId === 'pacemaker_crt') {
+    const w = Math.max(0.105, Math.min(0.125, qrsWidthSec));
+    acc.qVal += -0.45 * crispQrsDeflection(localT, qrsCenter - w * 0.14, 0.012, 0.014) * ampScale;
+    acc.rVal += 0.42 * crispQrsDeflection(localT, qrsCenter + w * 0.14, 0.013, 0.016) * ampScale;
+    acc.sVal += -0.25 * gaussian(localT, qrsCenter + w * 0.30, 0.012) * ampScale;
+    // LV epicardial pacing produces positive R in V1
+    acc.antR += 2.35 * crispQrsDeflection(localT, qrsCenter - w * 0.06, 0.013, 0.016) * ampScale;
+    acc.postS += -0.28 * crispQrsDeflection(localT, qrsCenter + w * 0.20, 0.012, 0.014) * ampScale;
+    const qtSec = params.qtIntervalMs / 1000;
+    const tCenter = qrsCenter + qtSec * 0.60 + beatTShift;
+    acc.stTVal += 0.18 * beatTJitter * skewWave(localT, tCenter, 0.050, 0.034);
+    acc.stDiscordantV1Mv += -0.22 * beatTJitter * skewWave(localT, tCenter, 0.048, 0.032);
+    return;
   }
 
-  const jPoint = sCenter + halfQrs * 0.38;
+  // Nonspecific Intraventricular Conduction Delay (IVCD)
+  if (rId === 'ivcd') {
+    const w = Math.max(0.125, qrsWidthSec);
+    acc.qVal += -0.14 * gaussian(localT, qrsCenter - w * 0.26, w * 0.14) * ampScale;
+    acc.rVal +=
+      (0.78 * crispQrsDeflection(localT, qrsCenter - w * 0.06, w * 0.13, w * 0.17) +
+        0.48 * skewWave(localT, qrsCenter + w * 0.17, w * 0.15, w * 0.19)) *
+      ampScale;
+    acc.sVal += -0.34 * skewWave(localT, qrsCenter + w * 0.30, w * 0.12, w * 0.18) * ampScale;
+    acc.antR += 0.65 * gaussian(localT, qrsCenter - w * 0.18, w * 0.15) * ampScale;
+    acc.postS += -0.82 * skewWave(localT, qrsCenter + w * 0.10, w * 0.14, w * 0.19) * ampScale;
+
+    const qtSec = params.qtIntervalMs / 1000;
+    const tCenter = qrsCenter + qtSec * 0.64 + beatTShift;
+    acc.stTVal += params.tWaveMv * beatTJitter * skewWave(localT, tCenter, 0.052, 0.036);
+    return;
+  }
+
+  // Standard / Supraventricular / WPW / Ischemia / Syndromes / Electrolytes
+  const qCenter = qrsCenter - halfQrs * 0.50;
+  const sCenter = qrsCenter + halfQrs * 0.46;
+  const isHyperK = rId === 'hyperkalemia';
+  const isHypoK = rId === 'hypokalemia' || rId === 'hypomagnesemia';
+  const isStemiAnt = rId === 'stemi_anterior';
+  const isStemiInf = rId === 'stemi_inferior' || rId === 'rv_infarction';
+  const isStemiLat = rId === 'stemi_lateral';
+  const isStemiPost = rId === 'stemi_posterior';
+  const isOldQ = rId === 'old_q_infarct';
+  const isWellens = rId === 'wellens_type_a';
+  const isWellensB = rId === 'wellens_type_b';
+  const isDeWinter = rId === 'de_winter';
+  const isHyperacuteT = rId === 'hyperacute_t';
+  const isSubendoIschemia =
+    rId === 'subendocardial_ischemia' || rId === 'nstemi' || rId === 'lmca_avr_pattern';
+  const isPericarditis = rId === 'pericarditis';
+  const isEarlyRepol = rId === 'early_repolarization';
+  const isTakotsubo = rId === 'takotsubo';
+  const isS1Q3T3 = rId === 's1q3t3';
+  const isEpsilon = rId === 'epsilon_waves';
+  const isWpw = rId === 'wpw' || rId === 'wpw_afib';
+  const isLvh = rId === 'lvh_strain';
+  const isRvh = rId === 'rvh';
+  const isLafB = rId === 'lafb';
+  const isBrugada = rId === 'brugada_type1';
+  const isBrugada2 = rId === 'brugada_type2';
+  const isTca = rId === 'tca_toxicity';
+  const isHypothermia = rId === 'hypothermia';
+  const isDigitalis = rId === 'digitalis_effect';
+  const isHypocalcemia = rId === 'hypocalcemia';
+  const isShortQt = rId === 'short_qt' || rId === 'hypercalcemia';
+
+  const rRise = Math.max(0.0095, halfQrs * 0.22);
+  const rFall = Math.max(0.0110, halfQrs * 0.27);
+  const sRise = Math.max(0.0095, halfQrs * 0.22);
+  const sFall = Math.max(0.0115, halfQrs * 0.29);
+
+  if (isHyperK) {
+    acc.qVal += -0.06 * gaussian(localT, qCenter, halfQrs * 0.28) * ampScale;
+    acc.rVal +=
+      0.96 * crispQrsDeflection(localT, qrsCenter - halfQrs * 0.06, halfQrs * 0.28, halfQrs * 0.34) * ampScale;
+    acc.sVal +=
+      -0.36 * skewWave(localT, sCenter + halfQrs * 0.08, halfQrs * 0.26, halfQrs * 0.44) * ampScale;
+    acc.antR += 0.72 * gaussian(localT, qrsCenter - halfQrs * 0.30, halfQrs * 0.27) * ampScale;
+    acc.postS +=
+      -0.98 * skewWave(localT, qrsCenter + halfQrs * 0.14, halfQrs * 0.26, halfQrs * 0.42) * ampScale;
+  } else if (isTca) {
+    // TCA toxicity: widened QRS + deep terminal slurred S in I/aVL -> tall terminal R' in aVR!
+    acc.qVal += -0.10 * gaussian(localT, qCenter, halfQrs * 0.26) * ampScale;
+    acc.rVal +=
+      0.88 * crispQrsDeflection(localT, qrsCenter - halfQrs * 0.12, halfQrs * 0.26, halfQrs * 0.32) * ampScale;
+    const tcaTerminalS =
+      -0.56 * skewWave(localT, sCenter + halfQrs * 0.16, halfQrs * 0.26, halfQrs * 0.42) * ampScale;
+    acc.sVal += tcaTerminalS * 0.7;
+    acc.rbbbLatSExtraMv += tcaTerminalS;
+    acc.antR += 0.56 * crispQrsDeflection(localT, qrsCenter - halfQrs * 0.2, rRise, rFall) * ampScale;
+    acc.postS += -0.82 * skewWave(localT, qrsCenter + halfQrs * 0.14, halfQrs * 0.25, halfQrs * 0.38) * ampScale;
+  } else if (isWpw) {
+    // Classic WPW Delta wave (variable pre-excitation beat-to-beat in wpw_afib)
+    const fbiMod =
+      rId === 'wpw_afib' ? 0.65 + 0.65 * (0.5 + 0.5 * hashNoise(beat.index * 37 + 19)) : 1.0;
+    const deltaCenter = qrsCenter - halfQrs * 0.44;
+    const deltaWave = 0.48 * fbiMod * skewWave(localT, deltaCenter, halfQrs * 0.42, halfQrs * 0.24) * ampScale;
+    acc.rVal +=
+      deltaWave +
+      1.08 * crispQrsDeflection(localT, qrsCenter + halfQrs * 0.08, rRise, rFall) * ampScale;
+    acc.sVal += -0.20 * crispQrsDeflection(localT, sCenter + halfQrs * 0.08, sRise, sFall) * ampScale;
+    acc.antR +=
+      0.42 * deltaWave +
+      0.92 * crispQrsDeflection(localT, qrsCenter - halfQrs * 0.22, rRise, rFall) * ampScale;
+    acc.postS +=
+      -0.84 * crispQrsDeflection(localT, qrsCenter + halfQrs * 0.14, sRise, sFall) * ampScale;
+  } else if (isOldQ) {
+    // Pathological broad deep Q wave (>=40 ms, >25% R)
+    acc.qVal += -0.54 * skewWave(localT, qCenter - 0.004, 0.015, 0.014) * ampScale;
+    acc.rVal += 0.86 * crispQrsDeflection(localT, qrsCenter + 0.006, rRise, rFall) * ampScale;
+    acc.sVal += -0.18 * crispQrsDeflection(localT, sCenter, sRise, sFall) * ampScale;
+    acc.antR += 0.18 * crispQrsDeflection(localT, qrsCenter, rRise, rFall) * ampScale;
+    acc.postS += -0.60 * skewWave(localT, qrsCenter - 0.004, 0.018, 0.018) * ampScale;
+  } else {
+    const qScale = isLafB ? -0.15 : isStemiInf ? -0.22 : isStemiLat ? -0.16 : -0.10;
+    acc.qVal +=
+      qScale *
+      crispQrsDeflection(localT, qCenter, Math.max(0.0085, halfQrs * 0.20), Math.max(0.009, halfQrs * 0.22)) *
+      ampScale;
+    acc.rVal += 1.15 * crispQrsDeflection(localT, qrsCenter, rRise, rFall) * ampScale;
+    const sScale = isStemiAnt ? -0.02 : -0.26;
+    acc.sVal += sScale * crispQrsDeflection(localT, sCenter, sRise, sFall) * ampScale;
+
+    if (isStemiPost) {
+      // Posterior STEMI mirror in V1-V3: tall broad R wave instead of deep S
+      acc.antR += 1.95 * skewWave(localT, qrsCenter - halfQrs * 0.12, 0.016, 0.018) * ampScale;
+      acc.postS += -0.20 * crispQrsDeflection(localT, qrsCenter + halfQrs * 0.16, sRise, sFall) * ampScale;
+    } else if (isRvh) {
+      // Right ventricular hypertrophy: dominant R in V1, deep S in V5-V6
+      acc.antR += 2.25 * crispQrsDeflection(localT, qrsCenter - halfQrs * 0.20, rRise, rFall) * ampScale;
+      acc.postS += -0.24 * crispQrsDeflection(localT, qrsCenter + halfQrs * 0.12, sRise, sFall) * ampScale;
+      acc.precordialBias += -0.60 * crispQrsDeflection(localT, sCenter, sRise, sFall) * ampScale;
+    } else {
+      // Real horizontal plane: crisp small septal/RV r in V1-V2 (antR), deep sharp S in V1-V2 (postS)
+      acc.antR +=
+        (isStemiAnt ? 0.24 : 0.88) *
+        crispQrsDeflection(
+          localT,
+          qrsCenter - halfQrs * 0.34,
+          Math.max(0.0085, halfQrs * 0.19),
+          Math.max(0.0095, halfQrs * 0.22)
+        ) *
+        ampScale;
+      acc.postS +=
+        -(isStemiAnt ? 0.18 : 1.06) *
+        crispQrsDeflection(
+          localT,
+          qrsCenter + halfQrs * 0.06,
+          Math.max(0.0095, halfQrs * 0.22),
+          Math.max(0.0115, halfQrs * 0.28)
+        ) *
+        ampScale;
+    }
+
+    if (isBrugada || isBrugada2) {
+      acc.precordialBias += 0.34 * gaussian(localT, qrsCenter + halfQrs * 0.42, 0.016) * ampScale;
+    }
+    if (isEarlyRepol) {
+      // Characteristic J-point notch / fishhook slur
+      acc.rVal += 0.26 * gaussian(localT, sCenter + halfQrs * 0.16, 0.011) * ampScale;
+      acc.precordialBias += -0.18 * gaussian(localT, sCenter + halfQrs * 0.16, 0.011) * ampScale;
+    }
+    if (isS1Q3T3) {
+      acc.s1IExtraMv += -0.46 * crispQrsDeflection(localT, sCenter, sRise, sFall) * ampScale;
+      acc.q3ExtraMv += -0.26 * gaussian(localT, qCenter, 0.011) * ampScale;
+    }
+  }
+
+  const jPoint = sCenter + halfQrs * 0.34;
   const qtSec = Math.min(params.qtIntervalMs / 1000, Math.max(0.22, beat.durationSec * 0.85));
-  const tPeakCenter = qrsCenter - halfQrs * 0.45 + qtSec * (isHyperK ? 0.62 : 0.68) + beatTShift;
+  const tFraction = isHyperK ? 0.56 : isHypocalcemia ? 0.80 : isShortQt ? 0.50 : 0.67;
+  const tPeakCenter = qrsCenter - halfQrs * 0.45 + qtSec * tFraction + beatTShift;
+
+  if (isHypothermia) {
+    acc.osbornJMv += 0.35 * respAmp * gaussian(localT, jPoint - 0.002, 0.014);
+  }
+  if (isEpsilon) {
+    acc.stDiscordantV1Mv += 0.12 * respAmp * gaussian(localT, jPoint + 0.014, 0.011);
+  }
+
+  // Subtle physiological concave ST take-off seen in real normal V2-V3 tracings
+  if (
+    !isStemiAnt &&
+    !isStemiPost &&
+    !isBrugada &&
+    !isBrugada2 &&
+    !isDeWinter &&
+    !isSubendoIschemia &&
+    !isLvh &&
+    params.tWaveMv > 0.08
+  ) {
+    const jIn = smoothstep(jPoint - 0.012, jPoint + 0.022, localT);
+    const jOut = 1 - smoothstep(tPeakCenter - 0.025, tPeakCenter + 0.02, localT);
+    acc.normalJTakeoffMv += 0.065 * respAmp * jIn * jOut;
+  }
 
   let stSeg = 0;
-  if (!isStemi && Math.abs(params.stDeviationMv) > 0.002) {
-    const inBlend = smoothstep(jPoint - 0.018, jPoint + 0.018, localT);
+  if (
+    !isStemiAnt &&
+    !isStemiInf &&
+    !isStemiLat &&
+    !isStemiPost &&
+    !isPericarditis &&
+    !isBrugada &&
+    !isBrugada2 &&
+    !isDeWinter &&
+    !isDigitalis &&
+    Math.abs(params.stDeviationMv) > 0.002
+  ) {
+    const inBlend = smoothstep(jPoint - 0.016, jPoint + 0.016, localT);
     const outBlend = 1 - smoothstep(tPeakCenter - 0.025, tPeakCenter + 0.055, localT);
     stSeg = params.stDeviationMv * inBlend * outBlend;
   }
 
+  if (isDigitalis) {
+    const inBlend = smoothstep(jPoint - 0.012, jPoint + 0.018, localT);
+    const outBlend = 1 - smoothstep(tPeakCenter - 0.012, tPeakCenter + 0.036, localT);
+    const scoop = skewWave(localT, jPoint + 0.068, 0.036, 0.048);
+    stSeg = -0.20 * respAmp * (0.45 * inBlend * outBlend + 0.78 * scoop);
+  }
+
   let tWave = 0;
   if (isHyperK) {
-    const tPeak = Math.max(0.78, params.tWaveMv * 2.15) * beatTJitter * respAmp;
-    tWave = tPeak * peakedTWave(localT, tPeakCenter, 0.032);
+    // Narrow-based, symmetric, sharply peaked ("tented") T wave emerging straight off the S wave
+    const tPeak = Math.max(0.82, params.tWaveMv * 2.2) * beatTJitter * respAmp;
+    tWave = tPeak * peakedTWave(localT, tPeakCenter, 0.027);
+  } else if (isHyperacuteT) {
+    const tPeak = Math.max(0.75, params.tWaveMv) * beatTJitter * respAmp;
+    tWave = tPeak * skewWave(localT, tPeakCenter - 0.018, 0.060, 0.052);
+  } else if (isLvh) {
+    const tLeft = Math.max(0.038, qtSec * 0.17);
+    const tRight = Math.max(0.026, qtSec * 0.11);
+    tWave = -0.18 * beatTJitter * respAmp * skewWave(localT, tPeakCenter, tLeft, tRight);
+    acc.stStrainLatMv +=
+      -0.17 *
+        smoothstep(jPoint - 0.015, jPoint + 0.02, localT) *
+        (1 - smoothstep(tPeakCenter, tPeakCenter + 0.06, localT)) -
+      0.36 * beatTJitter * respAmp * skewWave(localT, tPeakCenter, 0.058, 0.032);
+  } else if (isWellens) {
+    const tLeft = Math.max(0.036, qtSec * 0.18);
+    const tRight = Math.max(0.025, qtSec * 0.115);
+    tWave = 0.18 * beatTJitter * respAmp * skewWave(localT, tPeakCenter, tLeft, tRight);
+    acc.tWellensV23Mv +=
+      beatTJitter *
+      respAmp *
+      (0.24 * gaussian(localT, tPeakCenter - 0.036, 0.022) -
+        0.48 * skewWave(localT, tPeakCenter + 0.028, 0.026, 0.030));
+  } else if (isWellensB) {
+    tWave = 0.14 * beatTJitter * respAmp * skewWave(localT, tPeakCenter, 0.040, 0.028);
+    acc.tWellensV23Mv +=
+      -0.62 * beatTJitter * respAmp * skewWave(localT, tPeakCenter, 0.044, 0.044);
+    acc.tAnteriorInvMv +=
+      -0.25 * beatTJitter * respAmp * skewWave(localT, tPeakCenter, 0.044, 0.044);
+  } else if (isTakotsubo) {
+    tWave = -0.22 * beatTJitter * respAmp * skewWave(localT, tPeakCenter, 0.048, 0.042);
+    acc.tAnteriorInvMv +=
+      -0.64 * beatTJitter * respAmp * skewWave(localT, tPeakCenter, 0.052, 0.044);
   } else {
-    const tLeft = Math.max(0.034, qtSec * 0.165);
-    const tRight = Math.max(0.024, qtSec * 0.105);
-    tWave = params.tWaveMv * beatTJitter * respAmp * skewWave(localT, tPeakCenter, tLeft, tRight);
+    // Real asymmetric T wave: gentle upsloping ST takeoff -> smooth summit -> steeper downslope
+    const tLeft = isHypocalcemia ? 0.034 : Math.max(0.040, qtSec * 0.21);
+    const tRight = isHypocalcemia ? 0.024 : Math.max(0.024, qtSec * 0.11);
+    const tAmp = params.tWaveMv * beatTJitter * respAmp;
+    tWave = tAmp * skewWave(localT, tPeakCenter, tLeft, tRight);
+  }
+
+  if (isRvh || isEpsilon || isS1Q3T3) {
+    acc.tAnteriorInvMv += -0.32 * beatTJitter * respAmp * skewWave(localT, tPeakCenter, 0.038, 0.030);
+    if (isS1Q3T3) {
+      acc.t3InvExtraMv += -0.28 * beatTJitter * respAmp * skewWave(localT, tPeakCenter, 0.038, 0.030);
+    }
   }
 
   acc.stTVal += stSeg + tWave;
 
-  if (isStemi) {
+  // Hypokalemia: ST sagging + blunted T merging continuously into broad U wave ("camel hump")
+  if (isHypoK) {
+    const uCenter = tPeakCenter + 0.108;
+    acc.uWaveVal +=
+      (rId === 'hypomagnesemia' ? 0.13 : 0.21) *
+      beatTJitter *
+      respAmp *
+      skewWave(localT, uCenter, 0.044, 0.048);
+  }
+
+  if (isStemiAnt) {
+    // True Pardee convex dome: R-wave downstroke merges directly into high J-point & convex ST-T
     const stemiScale = Math.max(0.4, (params.stDeviationMv || 0.28) / 0.28) * respAmp;
-    const inBlend = smoothstep(qrsCenter - 0.006, jPoint + 0.014, localT);
-    const dome = skewWave(localT, jPoint + 0.068, 0.056, 0.064);
-    acc.stAnteriorMv += 0.48 * stemiScale * inBlend * dome;
-    acc.stReciprocalMv += -0.19 * stemiScale * smoothstep(jPoint - 0.018, jPoint + 0.016, localT) * skewWave(localT, jPoint + 0.068, 0.048, 0.052);
+    const inBlend = smoothstep(qrsCenter - 0.002, jPoint + 0.008, localT);
+    const dome = skewWave(localT, jPoint + 0.064, 0.058, 0.068);
+    acc.stAnteriorMv += 0.50 * stemiScale * inBlend * dome;
+    acc.stReciprocalMv +=
+      -0.20 *
+      stemiScale *
+      smoothstep(jPoint - 0.018, jPoint + 0.016, localT) *
+      skewWave(localT, jPoint + 0.068, 0.048, 0.052);
+  } else if (isStemiInf) {
+    const stemiScale = Math.max(0.4, (params.stDeviationMv || 0.28) / 0.28) * respAmp;
+    const inBlend = smoothstep(qrsCenter - 0.002, jPoint + 0.008, localT);
+    const dome = skewWave(localT, jPoint + 0.064, 0.058, 0.068);
+    acc.stInferiorMv += 0.42 * stemiScale * inBlend * dome;
+    if (rId === 'rv_infarction') {
+      acc.stRvV1Mv += 0.29 * stemiScale * inBlend * dome;
+    }
+  } else if (isStemiLat) {
+    const stemiScale = Math.max(0.4, (params.stDeviationMv || 0.26) / 0.26) * respAmp;
+    const inBlend = smoothstep(qrsCenter - 0.002, jPoint + 0.008, localT);
+    const dome = skewWave(localT, jPoint + 0.064, 0.058, 0.068);
+    acc.stLateralMv += 0.38 * stemiScale * inBlend * dome;
+  } else if (isStemiPost) {
+    const inBlend = smoothstep(jPoint - 0.012, jPoint + 0.014, localT);
+    const outBlend = 1 - smoothstep(tPeakCenter - 0.02, tPeakCenter + 0.04, localT);
+    acc.stPosteriorMirrorMv +=
+      -0.26 * respAmp * inBlend * outBlend +
+      0.34 * respAmp * skewWave(localT, tPeakCenter, 0.036, 0.030);
+  } else if (isDeWinter) {
+    const jDep = -0.27 * respAmp * skewWave(localT, jPoint + 0.012, 0.020, 0.030);
+    const tallSymT =
+      0.80 * beatTJitter * respAmp * skewWave(localT, tPeakCenter - 0.012, 0.044, 0.044);
+    acc.stDeWinterMv += jDep + tallSymT;
+    acc.stReciprocalMv += -0.06 * respAmp * skewWave(localT, jPoint + 0.03, 0.03, 0.03);
+  } else if (isSubendoIschemia) {
+    const inBlend = smoothstep(jPoint - 0.014, jPoint + 0.016, localT);
+    const outBlend = 1 - smoothstep(tPeakCenter - 0.02, tPeakCenter + 0.045, localT);
+    const depth = rId === 'lmca_avr_pattern' ? -0.32 : -0.23;
+    acc.stStrainLatMv += depth * respAmp * inBlend * outBlend;
+    if (rId === 'lmca_avr_pattern') {
+      acc.stReciprocalMv += -0.14 * respAmp * inBlend * outBlend;
+    }
+  } else if (isPericarditis || isEarlyRepol) {
+    const inBlend = smoothstep(jPoint - 0.012, jPoint + 0.018, localT);
+    const outBlend = 1 - smoothstep(tPeakCenter - 0.015, tPeakCenter + 0.05, localT);
+    acc.stPericarditisMv += (isEarlyRepol ? 0.19 : 0.23) * respAmp * inBlend * outBlend;
+  } else if (isBrugada) {
+    const jElev = smoothstep(qrsCenter - 0.004, qrsCenter + halfQrs * 0.45, localT);
+    const covedSlope = skewWave(localT, jPoint + 0.032, 0.028, 0.068);
+    const negT = -0.32 * beatTJitter * skewWave(localT, tPeakCenter + 0.015, 0.036, 0.032);
+    acc.stBrugadaV1Mv += 0.35 * respAmp * jElev * covedSlope + negT;
+  } else if (isBrugada2) {
+    // Type 2 Saddleback: high r'/J >= 2mm -> concave saddleback >= 1mm -> positive terminal T
+    const jElev = smoothstep(qrsCenter - 0.004, qrsCenter + halfQrs * 0.42, localT);
+    const saddleHump = 0.26 * respAmp * jElev * gaussian(localT, jPoint + 0.006, 0.018);
+    const saddleDip =
+      0.13 *
+      respAmp *
+      smoothstep(jPoint + 0.01, jPoint + 0.035, localT) *
+      (1 - smoothstep(tPeakCenter - 0.01, tPeakCenter + 0.02, localT));
+    const posT = 0.24 * beatTJitter * respAmp * skewWave(localT, tPeakCenter + 0.01, 0.034, 0.028);
+    acc.stBrugadaV1Mv += saddleHump + saddleDip + posT;
   }
 }
 
@@ -633,6 +1251,8 @@ function sampleDipoleAtTime(tSec: number, params: EcgParameters): DipoleSample {
       leadI: drift + microNoise,
       leadII: drift * 0.88 + microNoise * 0.9,
       pWaveVal: 0,
+      pWaveV1Val: 0,
+      prSegShiftMv: 0,
       qrsTotal: 0,
       rVal: 0,
       sVal: 0,
@@ -640,18 +1260,33 @@ function sampleDipoleAtTime(tSec: number, params: EcgParameters): DipoleSample {
       antR: 0,
       postS: 0,
       stTVal: 0,
+      uWaveVal: 0,
       spikeVal: 0,
       precordialBias: 0,
+      rbbbV1ExtraMv: 0,
+      rbbbLatSExtraMv: 0,
       stAnteriorMv: 0,
+      stInferiorMv: 0,
+      stLateralMv: 0,
+      stPericarditisMv: 0,
+      stBrugadaV1Mv: 0,
+      stStrainLatMv: 0,
       stDiscordantV1Mv: 0,
+      stPosteriorMirrorMv: 0,
+      stDeWinterMv: 0,
+      stRvV1Mv: 0,
+      tAnteriorInvMv: 0,
+      tWellensV23Mv: 0,
+      osbornJMv: 0,
+      normalJTakeoffMv: 0,
       wanderNoise: drift + microNoise,
       isChaoticOrFlat: true,
       isConcordantVentricular: false,
+      isDextrocardia: false,
     };
   }
 
   if (rId === 'vfib') {
-    // Realistic disorganized fibrillatory waves: multi-scale chaotic splines + irregular high-freq ripples
     const c1 = chaoticSpline(tSec, 5.7, 101);
     const c2 = 0.52 * chaoticSpline(tSec + 0.17, 10.6, 307);
     const c3 = 0.24 * chaoticSpline(tSec + 0.05, 16.2, 613);
@@ -665,6 +1300,8 @@ function sampleDipoleAtTime(tSec: number, params: EcgParameters): DipoleSample {
       leadI: baseI,
       leadII: baseII,
       pWaveVal: 0,
+      pWaveV1Val: 0,
+      prSegShiftMv: 0,
       qrsTotal: baseII,
       rVal: baseII,
       sVal: 0,
@@ -672,13 +1309,29 @@ function sampleDipoleAtTime(tSec: number, params: EcgParameters): DipoleSample {
       antR: 0,
       postS: 0,
       stTVal: 0,
+      uWaveVal: 0,
       spikeVal: 0,
       precordialBias: prec,
+      rbbbV1ExtraMv: 0,
+      rbbbLatSExtraMv: 0,
       stAnteriorMv: 0,
+      stInferiorMv: 0,
+      stLateralMv: 0,
+      stPericarditisMv: 0,
+      stBrugadaV1Mv: 0,
+      stStrainLatMv: 0,
       stDiscordantV1Mv: 0,
+      stPosteriorMirrorMv: 0,
+      stDeWinterMv: 0,
+      stRvV1Mv: 0,
+      tAnteriorInvMv: 0,
+      tWellensV23Mv: 0,
+      osbornJMv: 0,
+      normalJTakeoffMv: 0,
       wanderNoise: 0,
       isChaoticOrFlat: true,
       isConcordantVentricular: false,
+      isDextrocardia: false,
     };
   }
 
@@ -686,17 +1339,38 @@ function sampleDipoleAtTime(tSec: number, params: EcgParameters): DipoleSample {
 
   const acc: BeatContribution = {
     pWaveVal: 0,
+    pWaveV1Val: 0,
+    prSegShiftMv: 0,
     qVal: 0,
     rVal: 0,
     sVal: 0,
     antR: 0,
     postS: 0,
     stTVal: 0,
+    uWaveVal: 0,
     spikeVal: 0,
     precordialBias: 0,
+    rbbbV1ExtraMv: 0,
+    rbbbLatSExtraMv: 0,
     stAnteriorMv: 0,
+    stInferiorMv: 0,
+    stLateralMv: 0,
+    stPericarditisMv: 0,
+    stBrugadaV1Mv: 0,
+    stStrainLatMv: 0,
     stDiscordantV1Mv: 0,
     stReciprocalMv: 0,
+    stPosteriorMirrorMv: 0,
+    stDeWinterMv: 0,
+    stRvV1Mv: 0,
+    tAnteriorInvMv: 0,
+    tWellensV23Mv: 0,
+    osbornJMv: 0,
+    normalJTakeoffMv: 0,
+    s1IExtraMv: 0,
+    q3ExtraMv: 0,
+    t3InvExtraMv: 0,
+    axisBeatShiftDeg: 0,
     isVentricularBeat: false,
   };
 
@@ -705,90 +1379,224 @@ function sampleDipoleAtTime(tSec: number, params: EcgParameters): DipoleSample {
   accumulateBeatContribution(tSec, next, params, acc);
 
   // Continuous atrial baseline activities (AFib f-waves, AFlutter F-waves, dissociated AVB3 P-waves)
-  let pWaveLeadI = acc.pWaveVal * 0.72;
-  let pWaveLeadII = acc.pWaveVal * 1.0;
+  let pWaveLeadI = acc.pWaveVal * 0.72 + acc.prSegShiftMv * 0.65;
+  let pWaveLeadII = acc.pWaveVal * 1.0 + acc.prSegShiftMv;
   let pWavePrecordial = acc.pWaveVal;
+  let pWaveV1 = acc.pWaveV1Val;
 
-  if (rId === 'afib') {
-    // Organic bursting fibrillatory f-waves (fine-to-coarse variation)
-    const fBurst = 0.45 + 0.55 * Math.abs(chaoticSpline(tSec, 0.95, 881));
+  if (rId === 'afib' || rId === 'wpw_afib') {
+    const fBurst = 0.38 + 0.62 * Math.abs(chaoticSpline(tSec, 1.15, 881));
     const fWaveBase =
       fBurst *
-      (0.052 * chaoticSpline(tSec, 7.1, 911) +
-        0.024 * chaoticSpline(tSec + 0.03, 11.3, 947));
-    pWaveLeadI = fWaveBase * 0.45;
-    pWaveLeadII = fWaveBase * 0.95;
-    pWavePrecordial = fWaveBase * 1.25;
+      (0.056 * chaoticSpline(tSec, 7.3, 911) +
+        0.028 * chaoticSpline(tSec + 0.03, 11.7, 947));
+    pWaveLeadI = fWaveBase * 0.36;
+    pWaveLeadII = fWaveBase * 0.92;
+    pWavePrecordial = fWaveBase * 1.18;
+    pWaveV1 = fWaveBase * 1.55;
   } else if (rId === 'aflutter') {
-    // Organic counterclockwise atrial flutter F-waves with subtle natural cycle-to-cycle variation
-    const phaseJitter = 0.22 * Math.sin(2 * Math.PI * 0.41 * tSec) + 0.14 * chaoticSpline(tSec, 1.1, 409);
+    const phaseJitter =
+      0.24 * Math.sin(2 * Math.PI * 0.39 * tSec) + 0.16 * chaoticSpline(tSec, 1.1, 409);
     const ampMod = 0.84 + 0.16 * chaoticSpline(tSec, 1.3, 401);
     const theta = 2 * Math.PI * 5.0 * tSec + phaseJitter;
+    // Asymmetric counterclockwise sawtooth flutter (gradual downstroke, brisk return, zero flat baseline)
     const fSawSmooth =
       ampMod *
-      (-0.112 * Math.sin(theta) -
-        0.046 * Math.sin(2 * theta - 0.32) -
-        0.017 * Math.sin(3 * theta - 0.64) -
-        0.005 * Math.sin(4 * theta - 0.96));
-    pWaveLeadI = fSawSmooth * 0.24;
-    pWaveLeadII = fSawSmooth * 1.0;
-    pWavePrecordial = -fSawSmooth * 0.65;
-  } else if (rId === 'avb_3') {
-    const period = 0.769;
+      (-0.118 * Math.sin(theta) -
+        0.052 * Math.sin(2 * theta - 0.35) -
+        0.021 * Math.sin(3 * theta - 0.70) -
+        0.007 * Math.sin(4 * theta - 1.05));
+    pWaveLeadI = fSawSmooth * 0.22;
+    pWaveLeadII = fSawSmooth * 1.05;
+    pWavePrecordial = -fSawSmooth * 0.60;
+    pWaveV1 = -fSawSmooth * 1.02;
+  } else if (rId === 'aflutter_atypical') {
+    const ampMod = 0.82 + 0.18 * chaoticSpline(tSec, 1.2, 419);
+    const theta = 2 * Math.PI * 4.35 * tSec + 0.25 * chaoticSpline(tSec, 0.9, 433);
+    const fAtyp = ampMod * (0.075 * Math.sin(theta) + 0.026 * Math.sin(2 * theta + 0.4));
+    pWaveLeadI = fAtyp * 0.65;
+    pWaveLeadII = fAtyp * 0.72;
+    pWavePrecordial = fAtyp * 0.9;
+    pWaveV1 = fAtyp * 1.25;
+  } else if (rId === 'avb_3' || rId === 'vt_mono') {
+    // Dissociated independent sinus P-waves marching at ~78 bpm (AV dissociation in AVB3 & VT!)
+    const period = rId === 'vt_mono' ? 0.79 : 0.769;
+    const pScale = rId === 'vt_mono' ? Math.max(0.08, params.pWaveMv || 0.10) : params.pWaveMv;
     const k = Math.floor(tSec / period);
     const pAt = (idx: number) => {
       const localP = tSec - idx * period;
-      const pVar = 1 + 0.06 * hashNoise(idx * 19 + 3);
-      return params.pWaveMv * pVar * skewWave(localP, 0.14, 0.026, 0.022);
+      const pVar = 1 + 0.07 * hashNoise(idx * 19 + 3);
+      return pScale * pVar * skewWave(localP, 0.14, 0.025, 0.021);
     };
     const pDissoc = pAt(k - 1) + pAt(k) + pAt(k + 1);
     pWaveLeadI = pDissoc * 0.72;
     pWaveLeadII = pDissoc * 1.0;
     pWavePrecordial = pDissoc;
+    pWaveV1 = pDissoc * 0.45;
+  } else if (rId === 'pacemaker_failure_sense') {
+    const pacePeriod = 1.034;
+    const paceOffset = 0.28;
+    const kPace = Math.floor((tSec - paceOffset) / pacePeriod);
+    for (let idx = kPace - 1; idx <= kPace + 1; idx++) {
+      const tSpike = idx * pacePeriod + paceOffset;
+      if (tSpike < 0) continue;
+      const dtSpike = tSec - tSpike;
+      if (dtSpike < -0.05 || dtSpike > 0.65) continue;
+
+      acc.spikeVal += 0.78 * gaussian(dtSpike, 0, 0.0022);
+
+      const nearBeat = getBeatWindowAtTime(tSpike, params).curr;
+      const intrinsicPr = Math.min(nearBeat.prMs / 1000, Math.max(0.085, nearBeat.durationSec * 0.48));
+      const intrinsicQrsTime = nearBeat.startTimeSec + 0.045 + intrinsicPr + 0.024;
+      const sinceIntrinsicQrs = tSpike - intrinsicQrsTime;
+      const beforeNextIntrinsicQrs =
+        tSpike - (nearBeat.startTimeSec + nearBeat.durationSec + 0.045 + intrinsicPr + 0.024);
+
+      const inRefractory =
+        (sinceIntrinsicQrs >= -0.05 && sinceIntrinsicQrs <= 0.30) ||
+        Math.abs(beforeNextIntrinsicQrs) <= 0.05;
+
+      if (!inRefractory) {
+        const paceQrsCenter = 0.072;
+        const w = 0.145;
+        const n1 = 0.76 * gaussian(dtSpike, paceQrsCenter - w * 0.14, w * 0.17) * params.amplitudeMv;
+        const n2 = 0.72 * gaussian(dtSpike, paceQrsCenter + w * 0.16, w * 0.19) * params.amplitudeMv;
+        acc.rVal += n1 + n2;
+        acc.antR += 0.12 * (n1 + n2);
+        acc.postS += -0.95 * gaussian(dtSpike, paceQrsCenter, w * 0.21) * params.amplitudeMv;
+        acc.stTVal += -0.24 * skewWave(dtSpike, paceQrsCenter + 0.24, 0.062, 0.04);
+        acc.stDiscordantV1Mv += 0.48 * skewWave(dtSpike, paceQrsCenter + 0.225, 0.064, 0.042);
+      }
+    }
   }
 
-  const axisRad = (params.axisDegrees * Math.PI) / 180;
+  // True 3-Vector Frontal Hexaxial Projection (septal vector + main LV vector + terminal basal vector)
+  const effectiveAxisDeg = params.axisDegrees + acc.axisBeatShiftDeg;
+  const axisRad = (effectiveAxisDeg * Math.PI) / 180;
   const projI = Math.cos(axisRad);
   const projII = Math.cos(axisRad - Math.PI / 3);
+
+  // Initial septal vector (~135° frontal: negative septal q in I/aVL, initial r in III/aVR/II-LAFB)
+  const septalDeg = 135 + (effectiveAxisDeg - 60) * 0.35;
+  const septalRad = (septalDeg * Math.PI) / 180;
+  const sepI = Math.cos(septalRad);
+  const sepII = Math.cos(septalRad - Math.PI / 3);
+
+  // Terminal basal/conus vector (~ -150° frontal: terminal s in I/II, terminal r' in aVR)
+  const termDeg = -150 + (effectiveAxisDeg - 60) * 0.45;
+  const termRad = (termDeg * Math.PI) / 180;
+  const termI = Math.cos(termRad);
+  const termII = Math.cos(termRad - Math.PI / 3);
 
   const qrsTotal = acc.qVal + acc.rVal + acc.sVal;
 
   // Multi-band organic respiratory & electrode baseline wander
-  const wanderBase =
+  let wanderBase =
     params.baselineWander *
     (0.55 * Math.sin(2 * Math.PI * 0.21 * tSec) +
       0.28 * Math.cos(2 * Math.PI * 0.08 * tSec) +
       0.22 * chaoticSpline(tSec, 0.55, 1103));
-  const wanderI = wanderBase * 0.82 + params.baselineWander * 0.20 * chaoticSpline(tSec + 0.4, 0.42, 1151);
+  let wanderI =
+    wanderBase * 0.82 + params.baselineWander * 0.20 * chaoticSpline(tSec + 0.4, 0.42, 1151);
 
-  // Physiological skeletal muscle / EMG micro-texture + faint 60 Hz powerline (looks organic, never geometric)
+  if (rId === 'artifact_motion') {
+    const burst = 0.45 + 0.55 * Math.sin(2 * Math.PI * 0.35 * tSec);
+    wanderBase +=
+      burst * (0.22 * chaoticSpline(tSec, 5.2, 2003) + 0.10 * Math.sin(2 * Math.PI * 4.6 * tSec));
+    wanderI +=
+      burst *
+      (0.18 * chaoticSpline(tSec + 0.11, 4.9, 2027) + 0.08 * Math.sin(2 * Math.PI * 4.6 * tSec));
+  } else if (rId === 'artifact_loose_lead') {
+    wanderBase += 0.38 * chaoticSpline(tSec, 1.35, 2207) + 0.16 * chaoticSpline(tSec, 3.1, 2239);
+    wanderI += 0.12 * chaoticSpline(tSec + 0.2, 1.15, 2251);
+  }
+
   const emgEnv = 0.68 + 0.32 * Math.sin(2 * Math.PI * 0.43 * tSec);
+  const ac60Mv = rId === 'artifact_ac_60hz' ? 0.095 * Math.sin(2 * Math.PI * 60 * tSec) : 0;
   const emgMain =
+    ac60Mv +
     params.noiseLevel *
-    emgEnv *
-    (0.48 * chaoticSpline(tSec, 34, 1201) +
-      0.34 * chaoticSpline(tSec + 0.02, 56, 1451) +
-      0.22 * chaoticSpline(tSec, 18, 1777) +
-      0.14 * Math.sin(2 * Math.PI * 60 * tSec));
+      emgEnv *
+      (0.48 * chaoticSpline(tSec, 34, 1201) +
+        0.34 * chaoticSpline(tSec + 0.02, 56, 1451) +
+        0.22 * chaoticSpline(tSec, 18, 1777) +
+        0.14 * Math.sin(2 * Math.PI * 60 * tSec));
   const emgI =
+    ac60Mv * 0.85 +
     params.noiseLevel *
-    emgEnv *
-    (0.42 * chaoticSpline(tSec + 0.05, 36, 1307) +
-      0.30 * chaoticSpline(tSec, 52, 1601) +
-      0.14 * Math.sin(2 * Math.PI * 60 * tSec));
+      emgEnv *
+      (0.42 * chaoticSpline(tSec + 0.05, 36, 1307) +
+        0.30 * chaoticSpline(tSec, 52, 1601) +
+        0.14 * Math.sin(2 * Math.PI * 60 * tSec));
 
   const wanderNoise = wanderBase + emgMain;
 
-  const qrsI = qrsTotal * (projI / Math.max(0.35, Math.abs(projII))) * 0.78 + acc.spikeVal * 0.65;
-  const qrsII = qrsTotal * (projII >= 0 ? 1 : -0.7) + acc.spikeVal;
+  const isPureSingleVector =
+    acc.isVentricularBeat ||
+    rId === 'lbbb' ||
+    rId === 'sgarbossa_lbbb' ||
+    rId === 'pacemaker' ||
+    rId === 'pacemaker_ddd' ||
+    rId === 'pacemaker_failure_capture' ||
+    rId === 'pacemaker_oversensing';
 
-  const stTI = acc.stTVal * 0.78;
-  const stTII = acc.stTVal + acc.stReciprocalMv;
+  const qrsI = isPureSingleVector
+    ? qrsTotal * projI * 1.12 + acc.spikeVal * 0.65 + acc.s1IExtraMv
+    : acc.rVal * projI * 1.10 +
+      Math.abs(acc.qVal) * sepI * 0.95 +
+      Math.abs(acc.sVal) * termI * 0.92 +
+      acc.rbbbLatSExtraMv +
+      acc.spikeVal * 0.65 +
+      acc.s1IExtraMv;
+
+  const qrsII = isPureSingleVector
+    ? qrsTotal * projII * 1.12 + acc.spikeVal + acc.q3ExtraMv
+    : acc.rVal * projII * 1.10 +
+      Math.abs(acc.qVal) * sepII * 0.88 +
+      Math.abs(acc.sVal) * termII * 0.95 +
+      acc.rbbbLatSExtraMv * 0.35 +
+      acc.spikeVal +
+      acc.q3ExtraMv;
+
+  const infStI = -0.34 * acc.stInferiorMv;
+  const infStII = 0.90 * acc.stInferiorMv;
+  const latStI = 0.85 * acc.stLateralMv;
+  const latStII = -0.25 * acc.stLateralMv;
+
+  const stTI =
+    acc.stTVal * 0.78 +
+    acc.uWaveVal * 0.55 +
+    acc.osbornJMv * 0.45 +
+    infStI +
+    latStI +
+    acc.stPericarditisMv * 0.85 +
+    acc.stStrainLatMv * 0.75;
+  const stTII =
+    acc.stTVal +
+    acc.uWaveVal +
+    acc.osbornJMv * 0.85 +
+    acc.stReciprocalMv +
+    infStII +
+    latStII +
+    acc.t3InvExtraMv +
+    acc.stPericarditisMv;
+
+  let rawLeadI = pWaveLeadI + qrsI + stTI + wanderI + emgI;
+  let rawLeadII = pWaveLeadII + qrsII + stTII + wanderNoise;
+
+  if (rId === 'lead_reversal_la_ra' || rId === 'dextrocardia') {
+    const origI = rawLeadI;
+    const origII = rawLeadII;
+    rawLeadI = -origI;
+    rawLeadII = origII - origI;
+  }
 
   return {
-    leadI: pWaveLeadI + qrsI + stTI + wanderI + emgI,
-    leadII: pWaveLeadII + qrsII + stTII + wanderNoise,
+    leadI: rawLeadI,
+    leadII: rawLeadII,
     pWaveVal: pWavePrecordial,
+    pWaveV1Val: pWaveV1,
+    prSegShiftMv: acc.prSegShiftMv,
     qrsTotal,
     rVal: acc.rVal,
     sVal: acc.sVal,
@@ -796,15 +1604,38 @@ function sampleDipoleAtTime(tSec: number, params: EcgParameters): DipoleSample {
     antR: acc.antR,
     postS: acc.postS,
     stTVal: acc.stTVal,
+    uWaveVal: acc.uWaveVal,
     spikeVal: acc.spikeVal,
     precordialBias: acc.precordialBias,
+    rbbbV1ExtraMv: acc.rbbbV1ExtraMv,
+    rbbbLatSExtraMv: acc.rbbbLatSExtraMv,
     stAnteriorMv: acc.stAnteriorMv,
+    stInferiorMv: acc.stInferiorMv,
+    stLateralMv: acc.stLateralMv,
+    stPericarditisMv: acc.stPericarditisMv,
+    stBrugadaV1Mv: acc.stBrugadaV1Mv,
+    stStrainLatMv: acc.stStrainLatMv,
     stDiscordantV1Mv: acc.stDiscordantV1Mv,
+    stPosteriorMirrorMv: acc.stPosteriorMirrorMv,
+    stDeWinterMv: acc.stDeWinterMv,
+    stRvV1Mv: acc.stRvV1Mv,
+    tAnteriorInvMv: acc.tAnteriorInvMv,
+    tWellensV23Mv: acc.tWellensV23Mv,
+    osbornJMv: acc.osbornJMv,
+    normalJTakeoffMv: acc.normalJTakeoffMv,
     wanderNoise,
     isChaoticOrFlat: false,
     isConcordantVentricular:
       acc.isVentricularBeat &&
-      (rId === 'vt_mono' || rId === 'vt_poly' || rId === 'torsades' || rId === 'wide_tachy' || rId === 'idioventricular'),
+      (rId === 'vt_mono' ||
+        rId === 'vt_poly' ||
+        rId === 'bidirectional_vt' ||
+        rId === 'torsades' ||
+        rId === 'wide_tachy' ||
+        rId === 'idioventricular' ||
+        rId === 'riva' ||
+        rId === 'agonal_rhythm'),
+    isDextrocardia: rId === 'dextrocardia',
   };
 }
 
@@ -827,6 +1658,8 @@ function projectToLead(lead: LeadName, d: DipoleSample): number {
     leadI,
     leadII,
     pWaveVal,
+    pWaveV1Val,
+    prSegShiftMv,
     qrsTotal,
     rVal,
     sVal,
@@ -834,13 +1667,28 @@ function projectToLead(lead: LeadName, d: DipoleSample): number {
     antR,
     postS,
     stTVal,
+    uWaveVal,
     spikeVal,
     precordialBias,
+    rbbbV1ExtraMv,
+    rbbbLatSExtraMv,
     stAnteriorMv,
+    stLateralMv,
+    stPericarditisMv,
+    stBrugadaV1Mv,
+    stStrainLatMv,
     stDiscordantV1Mv,
+    stPosteriorMirrorMv,
+    stDeWinterMv,
+    stRvV1Mv,
+    tAnteriorInvMv,
+    tWellensV23Mv,
+    osbornJMv,
+    normalJTakeoffMv,
     wanderNoise,
     isChaoticOrFlat,
     isConcordantVentricular,
+    isDextrocardia,
   } = d;
 
   // Frontal limb leads (exact Einthoven & Goldberger laws)
@@ -861,8 +1709,23 @@ function projectToLead(lead: LeadName, d: DipoleSample): number {
       break;
   }
 
+  // True situs inversus dextrocardia: precordial leads V1..V6 map anatomically reversed (V1~V5/V6 down to tiny V6~V1)
+  type PrecordialLead = 'V1' | 'V2' | 'V3' | 'V4' | 'V5' | 'V6';
+  let targetLead: PrecordialLead = lead;
+  if (isDextrocardia) {
+    const mirrorMap: Record<PrecordialLead, PrecordialLead> = {
+      V1: 'V5',
+      V2: 'V4',
+      V3: 'V3',
+      V4: 'V2',
+      V5: 'V1',
+      V6: 'V1',
+    };
+    targetLead = mirrorMap[lead];
+  }
+
   if (isChaoticOrFlat) {
-    switch (lead) {
+    switch (targetLead) {
       case 'V1':
         return -0.7 * leadII + precordialBias;
       case 'V2':
@@ -879,8 +1742,7 @@ function projectToLead(lead: LeadName, d: DipoleSample): number {
   }
 
   if (isConcordantVentricular) {
-    // Ventricular tachycardia / idioventricular precordial spatial gradient (concordant broad complexes)
-    switch (lead) {
+    switch (targetLead) {
       case 'V1':
         return 0.65 * qrsTotal + 0.65 * stTVal + precordialBias + wanderNoise * 0.8;
       case 'V2':
@@ -896,75 +1758,138 @@ function projectToLead(lead: LeadName, d: DipoleSample): number {
     }
   }
 
-  // Textbook horizontal-plane precordial R-wave progression:
-  // V1 (rS) -> V2 (rS taller r, deep S) -> V3 (RS transitional) -> V4 (Rs) -> V5 (qRs) -> V6 (qR)
-  switch (lead) {
+  // Real-patient & atlas horizontal-plane precordial progression (V1 rS -> V3 RS -> V4/V5 Rs -> V6 qR)
+  switch (targetLead) {
     case 'V1':
       return (
-        0.38 * pWaveVal +
-        0.24 * antR +
-        0.85 * postS +
-        (stDiscordantV1Mv !== 0 ? stDiscordantV1Mv : 0.15 * stTVal) +
+        pWaveV1Val -
+        0.15 * prSegShiftMv +
+        (rbbbV1ExtraMv !== 0 ? rbbbV1ExtraMv : 0.20 * antR + 0.86 * postS) +
+        (stDiscordantV1Mv !== 0
+          ? stDiscordantV1Mv
+          : stBrugadaV1Mv !== 0
+          ? stBrugadaV1Mv
+          : stPosteriorMirrorMv !== 0
+          ? stPosteriorMirrorMv * 0.85
+          : 0.12 * stTVal) +
+        0.35 * uWaveVal +
         0.70 * spikeVal +
         precordialBias +
-        stAnteriorMv * 0.55 +
+        stAnteriorMv * 0.52 +
+        stRvV1Mv +
+        tAnteriorInvMv * 0.9 +
+        osbornJMv * 0.2 -
+        stStrainLatMv * 0.35 +
         wanderNoise * 0.8
       );
     case 'V2':
       return (
         0.48 * pWaveVal +
-        0.46 * antR +
-        0.96 * postS +
-        (stDiscordantV1Mv !== 0 ? stDiscordantV1Mv * 0.85 : 0.95 * stTVal) +
+        0.45 * prSegShiftMv +
+        (rbbbV1ExtraMv !== 0 ? rbbbV1ExtraMv * 0.68 + 0.22 * rVal : 0.42 * antR + 0.98 * postS) +
+        normalJTakeoffMv * 1.15 +
+        (stDiscordantV1Mv !== 0
+          ? stDiscordantV1Mv * 0.85
+          : stBrugadaV1Mv !== 0
+          ? stBrugadaV1Mv * 0.9
+          : stPosteriorMirrorMv !== 0
+          ? stPosteriorMirrorMv
+          : tWellensV23Mv !== 0
+          ? tWellensV23Mv
+          : stDeWinterMv !== 0
+          ? stDeWinterMv * 0.95
+          : 0.96 * stTVal) +
+        1.05 * uWaveVal +
         0.85 * spikeVal +
-        precordialBias * 0.55 +
-        stAnteriorMv * 1.15 +
+        precordialBias * 0.65 +
+        stAnteriorMv * 1.16 +
+        stRvV1Mv * 0.4 +
+        tAnteriorInvMv * 1.0 +
+        osbornJMv * 0.45 +
+        stPericarditisMv * 0.85 -
+        stStrainLatMv * 0.25 +
         wanderNoise * 0.85
       );
     case 'V3':
       return (
         0.60 * pWaveVal +
-        0.74 * rVal +
-        2.35 * sVal +
-        (stDiscordantV1Mv > 0 ? stDiscordantV1Mv * 0.35 + 0.3 * stTVal : 1.06 * stTVal) +
+        0.75 * prSegShiftMv +
+        0.72 * rVal +
+        2.55 * sVal +
+        normalJTakeoffMv * 1.0 +
+        (stDiscordantV1Mv > 0
+          ? stDiscordantV1Mv * 0.35 + 0.3 * stTVal
+          : stPosteriorMirrorMv !== 0
+          ? stPosteriorMirrorMv * 0.78
+          : tWellensV23Mv !== 0
+          ? tWellensV23Mv * 0.92
+          : stDeWinterMv !== 0
+          ? stDeWinterMv * 1.05
+          : 1.08 * stTVal) +
+        1.15 * uWaveVal +
         0.90 * spikeVal +
-        precordialBias * 0.15 +
-        stAnteriorMv * 1.10 +
+        precordialBias * 0.20 +
+        stAnteriorMv * 1.12 +
+        tAnteriorInvMv * 0.9 +
+        osbornJMv * 0.75 +
+        stPericarditisMv * 0.95 +
+        stStrainLatMv * 0.25 +
         wanderNoise * 0.9
       );
     case 'V4':
       return (
         0.72 * pWaveVal +
-        0.45 * qVal +
-        1.05 * rVal +
-        1.10 * sVal +
-        1.02 * stTVal +
+        0.90 * prSegShiftMv +
+        0.48 * qVal +
+        1.14 * rVal +
+        1.05 * sVal +
+        normalJTakeoffMv * 0.55 +
+        (stDeWinterMv !== 0 ? stDeWinterMv * 0.85 : 1.04 * stTVal) +
+        1.0 * uWaveVal +
         0.90 * spikeVal -
         precordialBias * 0.25 +
         stAnteriorMv * 0.85 +
+        tAnteriorInvMv * 0.55 +
+        osbornJMv * 1.0 +
+        stPericarditisMv * 1.05 +
+        stStrainLatMv * 0.55 +
         wanderNoise * 0.9
       );
     case 'V5':
       return (
         0.82 * pWaveVal +
+        0.95 * prSegShiftMv +
         0.95 * qVal +
-        1.12 * rVal +
-        0.55 * sVal +
+        1.10 * rVal +
+        0.42 * sVal +
+        rbbbLatSExtraMv * 0.92 +
         0.92 * stTVal +
+        0.75 * uWaveVal +
         0.85 * spikeVal -
         precordialBias * 0.40 +
         stAnteriorMv * 0.30 +
+        stLateralMv * 0.95 +
+        osbornJMv * 0.95 +
+        stPericarditisMv * 1.0 +
+        stStrainLatMv * 1.0 +
         wanderNoise * 0.9
       );
     case 'V6':
       return (
         0.78 * pWaveVal +
+        0.90 * prSegShiftMv +
         0.90 * qVal +
         0.92 * rVal +
-        0.30 * sVal +
+        0.20 * sVal +
+        rbbbLatSExtraMv * 0.88 +
         0.82 * stTVal +
+        0.60 * uWaveVal +
         0.75 * spikeVal -
         precordialBias * 0.45 +
+        stLateralMv * 1.0 +
+        osbornJMv * 0.80 +
+        stPericarditisMv * 0.95 +
+        stStrainLatMv * 1.05 +
         wanderNoise * 0.85
       );
   }
@@ -1008,34 +1933,119 @@ export function generateTwelveLeadChunk(
 
 export function getRhythmDisplayLabel(id: RhythmId): string {
   const labels: Record<RhythmId, string> = {
+    // A. Sinusales
     nsr: 'Ritmo Sinusal Normal',
     sinus_brady: 'Bradicardia Sinusal',
     sinus_tachy: 'Taquicardia Sinusal',
-    sinus_arrhythmia: 'Arritmia Sinusal',
+    sinus_arrhythmia: 'Arritmia Sinusal Respiratoria',
+    sinus_pause: 'Pausa / Paro Sinusal',
+    sinoatrial_block: 'Bloqueo Sinoauricular (Salida)',
+    sick_sinus: 'Síndrome del Nodo Sinusal Enfermo',
+    wandering_pacemaker: 'Marcapasos Auricular Migratorio',
+    // B. Supraventriculares
+    pac: 'Extrasístoles Auriculares (EA)',
+    blocked_pac: 'Extrasístole Auricular Bloqueada',
+    atach: 'Taquicardia Auricular Focal',
+    atach_variable: 'Taquicardia Auricular con Conducción Variable',
+    mat: 'Taquicardia Auricular Multifocal',
+    aflutter: 'Flutter Auricular Típico',
+    aflutter_atypical: 'Flutter Auricular Atípico',
     afib: 'Fibrilación Auricular',
-    aflutter: 'Flutter Auricular',
-    atach: 'Taquicardia Auricular',
-    svt: 'Taquicardia Supraventricular',
+    wpw_afib: 'Fibrilación Auricular Preexcitada (WPW)',
+    avnrt: 'Taquicardia por Reentrada Nodal AV (TRNAV)',
+    avrt: 'Taquicardia por Reentrada AV (TRAV)',
+    svt: 'Taquicardia Supraventricular Paroxística',
     narrow_regular_tachy: 'Taquicardia Regular de QRS Estrecho',
-    wide_tachy: 'Taquicardia de QRS Ancho',
-    pvc: 'Extrasístoles Ventriculares',
+    junctional_escape: 'Ritmo de Escape de la Unión',
+    accelerated_junctional: 'Ritmo de la Unión Acelerado',
+    junctional_tachy: 'Taquicardia de la Unión',
+    // C. Ventriculares
+    pvc: 'Extrasístoles Ventriculares (EV)',
+    ventricular_bigeminy: 'Bigeminismo Ventricular',
+    ventricular_trigeminy: 'Trigeminismo Ventricular',
+    ventricular_couplet: 'Parejas Ventriculares (Dupleta)',
     vt_mono: 'Taquicardia Ventricular Monomórfica',
+    nsvt: 'Taquicardia Ventricular No Sostenida (TVNS)',
     vt_poly: 'Taquicardia Ventricular Polimórfica',
+    bidirectional_vt: 'Taquicardia Ventricular Bidireccional',
     torsades: 'Torsades de Pointes',
     vfib: 'Fibrilación Ventricular',
-    avb_1: 'Bloqueo AV de Primer Grado',
-    avb_2_mobitz1: 'Bloqueo AV 2.º Grado Mobitz I',
-    avb_2_mobitz2: 'Bloqueo AV 2.º Grado Mobitz II',
-    avb_3: 'Bloqueo AV Completo (3.º Grado)',
-    rbbb: 'Bloqueo de Rama Derecha',
-    lbbb: 'Bloqueo de Rama Izquierda',
-    junctional_escape: 'Ritmo de Escape de la Unión',
     idioventricular: 'Ritmo Idioventricular',
-    pacemaker: 'Ritmo de Marcapasos Ventricular',
+    riva: 'Ritmo Idioventricular Acelerado (RIVA)',
+    wide_tachy: 'Taquicardia de QRS Ancho',
+    // D. Bloqueos AV
+    avb_1: 'Bloqueo AV de Primer Grado',
+    avb_2_mobitz1: 'Bloqueo AV 2.º Grado Mobitz I (Wenckebach)',
+    avb_2_mobitz2: 'Bloqueo AV 2.º Grado Mobitz II',
+    avb_2_2to1: 'Bloqueo AV 2.º Grado Tipo 2:1',
+    avb_2_advanced: 'Bloqueo AV de Segundo Grado Avanzado',
+    avb_3: 'Bloqueo AV Completo (3.º Grado)',
+    // E. Bloqueos de Rama y Conducción
+    rbbb: 'Bloqueo de Rama Derecha (BRDHH)',
+    incomplete_rbbb: 'Bloqueo Incompleto de Rama Derecha (BIRD)',
+    lbbb: 'Bloqueo de Rama Izquierda (BRIHH)',
+    lafb: 'Hemibloqueo Anterior Izquierdo (HBAI)',
+    lpfb: 'Hemibloqueo Posterior Izquierdo (HBPI)',
+    bifascicular_block: 'Bloqueo Bifascicular (BRD + HBAI)',
+    trifascicular_block: 'Bloqueo Trifascicular',
+    ivcd: 'Retraso Inespecífico de Conducción Intraventricular',
+    wpw: 'Patrón / Síndrome de Wolff-Parkinson-White',
+    // F. Síndromes Coronarios e Isquemia
+    subendocardial_ischemia: 'Isquemia Subendocárdica Difusa',
+    lmca_avr_pattern: 'Patrón de Tronco Común Izquierdo (ST↑ aVR)',
+    stemi_anterior: 'IAMCEST Anterior (Elevación ST V1–V4)',
+    stemi_inferior: 'IAMCEST Inferior (Elevación ST II, III, aVF)',
+    stemi_lateral: 'IAMCEST Lateral (Elevación ST I, aVL, V5–V6)',
+    stemi_posterior: 'Infarto Posterior (Espejo en V1–V3)',
+    rv_infarction: 'Infarto del Ventrículo Derecho',
+    sgarbossa_lbbb: 'IAM sobre BRIHH (Criterios de Sgarbossa)',
+    nstemi: 'SCASEST / Infarto sin Elevación del ST',
+    old_q_infarct: 'Infarto Previo con Ondas Q Patológicas',
+    wellens_type_a: 'Patrón de Wellens Tipo A',
+    wellens_type_b: 'Patrón de Wellens Tipo B',
+    de_winter: 'Patrón de De Winter (Oclusión DA Proximal)',
+    hyperacute_t: 'Ondas T Hiperagudas (Fase Hiperaguda)',
+    // G. Síndromes y Patrones Especiales
+    pericarditis: 'Pericarditis Aguda (Elevación Cóncava Difusa)',
+    brugada_type1: 'Patrón de Brugada Tipo 1',
+    brugada_type2: 'Patrón de Brugada Tipo 2 (Silla de Montar)',
+    long_qt: 'Síndrome de QT Largo',
+    short_qt: 'Síndrome de QT Corto',
+    early_repolarization: 'Repolarización Precoz Benigna',
+    takotsubo: 'Miocardiopatía de Takotsubo',
+    s1q3t3: 'Patrón S1Q3T3 (Sobrecarga Aguda del VD)',
+    electrical_alternans: 'Alternancia Eléctrica (Derrame / Taponamiento)',
+    epsilon_waves: 'Ondas Épsilon (Displasia Arritmogénica del VD)',
+    dextrocardia: 'Dextrocardia Verdadera (Situs Inversus)',
+    lvh_strain: 'Hipertrofia Ventricular Izquierda con Sobrecarga',
+    rvh: 'Hipertrofia Ventricular Derecha',
+    lae: 'Crecimiento Auricular Izquierdo (P Mitral)',
+    rae: 'Crecimiento Auricular Derecho (P Pulmonar)',
+    // H. Electrolitos, Metabólicas y Fármacos
+    hyperkalemia: 'Hiperpotasemia Severa',
+    hypokalemia: 'Hipopotasemia (Onda U Prominente)',
+    hypercalcemia: 'Hipercalcemia (Acortamiento QT)',
+    hypocalcemia: 'Hipocalcemia (Prolongación ST/QT)',
+    hypomagnesemia: 'Hipomagnesemia',
+    hypothermia: 'Hipotermia (Onda J de Osborn)',
+    digitalis_effect: 'Efecto Digitálico (Cubeta Digitálica)',
+    tca_toxicity: 'Toxicidad por Antidepresivos Tricíclicos (ATC)',
+    // I. Paro y Marcapasos
+    pacemaker: 'Marcapasos Ventricular (Modo VVI)',
+    pacemaker_aai: 'Marcapasos Auricular (Modo AAI)',
+    pacemaker_ddd: 'Marcapasos Bicameral Secuencial (Modo DDD)',
+    pacemaker_crt: 'Marcapasos Biventricular / Resincronizador (TRC)',
+    pacemaker_failure_capture: 'Fallo de Captura de Marcapasos',
+    pacemaker_failure_sense: 'Fallo de Sensado de Marcapasos (Infrasensado)',
+    pacemaker_oversensing: 'Disfunción de Marcapasos (Sobresensado)',
     asystole: 'Asistolia',
     pea: 'Actividad Eléctrica Sin Pulso (AESP)',
-    stemi_anterior: 'Elevación ST Anterior (SCA)',
-    hyperkalemia: 'Hiperpotasemia Severa',
+    agonal_rhythm: 'Ritmo Agónico (Escape Terminal)',
+    // J. Artefactos y Simulaciones
+    artifact_motion: 'Artefacto por Movimiento / Temblor Muscular',
+    artifact_ac_60hz: 'Interferencia Eléctrica de Red (60 Hz)',
+    lead_reversal_la_ra: 'Inversión de Electrodos (Brazo Izq. / Brazo Der.)',
+    artifact_loose_lead: 'Artefacto por Electrodo Suelto / Mal Contacto',
   };
   return labels[id] ?? id;
 }

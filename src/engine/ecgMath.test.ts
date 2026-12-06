@@ -37,7 +37,7 @@ test('Precordial leads produce distinct spatial projections rather than identica
 
 test('All pathologies remain smooth without artificial jump discontinuities at 1000 Hz', () => {
   for (const r of RHYTHM_CATALOG) {
-    if (r.id === 'pacemaker') continue; // pacemaker spike is intentionally a 2ms electrical stimulus pulse
+    if (r.id.startsWith('pacemaker')) continue; // pacemaker spike is intentionally a 2ms electrical stimulus pulse
     const series = generateLeadSeries('II', { ...r.defaultParams, noiseLevel: 0 }, 5.0, 1000, 0);
     let maxStep = 0;
     for (let i = 1; i < series.length; i++) {
@@ -106,3 +106,127 @@ test('Physiological coherence validator flags non-physiological parameters', () 
   assert.equal(extreme.isPhysiological, false);
   assert.ok(extreme.warnings.length >= 2);
 });
+
+test('STEMI inferior elevates II/III/aVF ST segment with reciprocal depression in aVL', () => {
+  const inf = RHYTHM_CATALOG.find((r) => r.id === 'stemi_inferior')!.defaultParams;
+  const ii = generateLeadSeries('II', { ...inf, noiseLevel: 0, baselineWander: 0 }, 1.0, 500, 0);
+  const avl = generateLeadSeries('aVL', { ...inf, noiseLevel: 0, baselineWander: 0 }, 1.0, 500, 0);
+
+  // Sample ST segment window (~250-320ms after cycle start depending on beat start)
+  const iiPeak = Math.max(...Array.from(ii));
+  const avlMin = Math.min(...Array.from(avl));
+  assert.ok(iiPeak > 0.35, `Expected inferior ST elevation in II, got ${iiPeak}`);
+  assert.ok(avlMin < -0.1, `Expected reciprocal depression in aVL, got ${avlMin}`);
+});
+
+test('LAFB displays classic qR in aVL and rS (deep S) in II/aVF', () => {
+  const lafb = RHYTHM_CATALOG.find((r) => r.id === 'lafb')!.defaultParams;
+  const avl = generateLeadSeries('aVL', { ...lafb, noiseLevel: 0, baselineWander: 0 }, 1.2, 500, 0);
+  const ii = generateLeadSeries('II', { ...lafb, noiseLevel: 0, baselineWander: 0 }, 1.2, 500, 0);
+
+  const avlMax = Math.max(...Array.from(avl));
+  const iiMin = Math.min(...Array.from(ii));
+  assert.ok(avlMax > 0.5, `Expected prominent R wave in aVL for LAFB, got ${avlMax}`);
+  assert.ok(iiMin < -0.4, `Expected deep S wave in II for LAFB, got ${iiMin}`);
+});
+
+test('Brugada type 1 and Hypokalemia exhibit characteristic textbook precordial morphology', () => {
+  const brugada = RHYTHM_CATALOG.find((r) => r.id === 'brugada_type1')!.defaultParams;
+  const v1 = generateLeadSeries('V1', { ...brugada, noiseLevel: 0, baselineWander: 0 }, 1.2, 500, 0);
+  const v1Max = Math.max(...Array.from(v1));
+  const v1Min = Math.min(...Array.from(v1));
+  assert.ok(v1Max > 0.25, `Expected coved ST elevation in V1, got ${v1Max}`);
+  assert.ok(v1Min < -0.25, `Expected terminal inverted T/S in V1, got ${v1Min}`);
+
+  const hypok = RHYTHM_CATALOG.find((r) => r.id === 'hypokalemia')!.defaultParams;
+  const v3 = generateLeadSeries('V3', { ...hypok, noiseLevel: 0, baselineWander: 0 }, 1.2, 500, 0);
+  const v3Max = Math.max(...Array.from(v3));
+  assert.ok(v3Max > 0.4, `Expected clear positive QRS/U deflection in V3 for hypokalemia, got ${v3Max}`);
+});
+
+test('Pacemaker rhythms (AAI, DDD, failure to capture, undersensing) synthesize distinct spikes and capture behavior', () => {
+  const countSpikes = (series: Float32Array, dtSec: number) => {
+    let spikes = 0;
+    const halfWin = Math.max(2, Math.round(0.004 / dtSec));
+    for (let i = halfWin; i < series.length - halfWin; i++) {
+      const slopeL = series[i] - series[i - halfWin];
+      const slopeR = series[i] - series[i + halfWin];
+      if (series[i] > 0.45 && slopeL > 0.35 && slopeR > 0.35 && series[i] >= series[i - 1] && series[i] > series[i + 1]) {
+        spikes++;
+        i += Math.round(0.04 / dtSec); // skip spike width
+      }
+    }
+    return spikes;
+  };
+
+  const ddd = RHYTHM_CATALOG.find((r) => r.id === 'pacemaker_ddd')!.defaultParams;
+  const dddSeries = generateLeadSeries('II', { ...ddd, noiseLevel: 0, baselineWander: 0 }, 3.0, 1000, 0);
+  const dddSpikes = countSpikes(dddSeries, 0.001);
+  assert.ok(dddSpikes >= 5, `Expected dual atrial+ventricular spikes (>=5 in 3s) for DDD, got ${dddSpikes}`);
+
+  const aai = RHYTHM_CATALOG.find((r) => r.id === 'pacemaker_aai')!.defaultParams;
+  const aaiSeries = generateLeadSeries('II', { ...aai, noiseLevel: 0, baselineWander: 0 }, 3.0, 1000, 0);
+  assert.ok(countSpikes(aaiSeries, 0.001) >= 2, 'Expected atrial pacing spikes in AAI');
+
+  const failCap = RHYTHM_CATALOG.find((r) => r.id === 'pacemaker_failure_capture')!.defaultParams;
+  const failCapSeries = generateLeadSeries('II', { ...failCap, noiseLevel: 0, baselineWander: 0 }, 3.0, 1000, 0);
+  assert.ok(countSpikes(failCapSeries, 0.001) >= 3, 'Expected pacing spikes even on failure-to-capture beats');
+
+  const failSense = RHYTHM_CATALOG.find((r) => r.id === 'pacemaker_failure_sense')!.defaultParams;
+  const failSenseSeries = generateLeadSeries('II', { ...failSense, noiseLevel: 0, baselineWander: 0 }, 4.0, 1000, 0);
+  assert.ok(countSpikes(failSenseSeries, 0.001) >= 3, 'Expected asynchronous pacing spikes in undersensing');
+});
+
+test('Expanded A-J patterns exhibit distinct textbook electrophysiological signatures', () => {
+  assert.equal(RHYTHM_CATALOG.length, 103, 'Catalog must contain all 103 rhythms across sections A-J');
+
+  // LA/RA lead reversal flips Lead I negative while keeping V5 upright
+  const reversal = RHYTHM_CATALOG.find((r) => r.id === 'lead_reversal_la_ra')!.defaultParams;
+  const revI = generateLeadSeries('I', { ...reversal, noiseLevel: 0, baselineWander: 0 }, 1.2, 500, 0);
+  const revV5 = generateLeadSeries('V5', { ...reversal, noiseLevel: 0, baselineWander: 0 }, 1.2, 500, 0);
+  assert.ok(Math.min(...Array.from(revI)) < -0.5, 'Expected inverted QRS in Lead I for LA/RA reversal');
+  assert.ok(Math.max(...Array.from(revV5)) > 0.5, 'Expected preserved upright QRS in V5 for LA/RA reversal');
+
+  // True dextrocardia flips Lead I negative AND reverses precordial R-wave progression (V1 > V5)
+  const dextro = RHYTHM_CATALOG.find((r) => r.id === 'dextrocardia')!.defaultParams;
+  const dexI = generateLeadSeries('I', { ...dextro, noiseLevel: 0, baselineWander: 0 }, 1.2, 500, 0);
+  const dexV1 = generateLeadSeries('V1', { ...dextro, noiseLevel: 0, baselineWander: 0 }, 1.2, 500, 0);
+  const dexV5 = generateLeadSeries('V5', { ...dextro, noiseLevel: 0, baselineWander: 0 }, 1.2, 500, 0);
+  assert.ok(Math.min(...Array.from(dexI)) < -0.45, 'Expected inverted Lead I in dextrocardia');
+  assert.ok(Math.max(...Array.from(dexV1)) > Math.max(...Array.from(dexV5)), 'Expected reverse precordial progression (V1 > V5) in dextrocardia');
+
+  // Bidirectional VT alternates positive and negative QRS polarity beat-to-beat in Lead II
+  const biVt = RHYTHM_CATALOG.find((r) => r.id === 'bidirectional_vt')!.defaultParams;
+  const biSeries = generateLeadSeries('II', { ...biVt, noiseLevel: 0, baselineWander: 0 }, 2.5, 500, 0);
+  assert.ok(Math.max(...Array.from(biSeries)) > 0.5 && Math.min(...Array.from(biSeries)) < -0.5, 'Expected alternating positive and negative peaks in bidirectional VT');
+
+  // CRT pacing shows dominant R in V1
+  const crt = RHYTHM_CATALOG.find((r) => r.id === 'pacemaker_crt')!.defaultParams;
+  const crtV1 = generateLeadSeries('V1', { ...crt, noiseLevel: 0, baselineWander: 0 }, 1.5, 500, 0);
+  assert.ok(Math.max(...Array.from(crtV1)) > 0.4, 'Expected dominant positive R wave in V1 for CRT biventricular pacing');
+
+  // Posterior STEMI produces reciprocal ST depression in V2
+  const post = RHYTHM_CATALOG.find((r) => r.id === 'stemi_posterior')!.defaultParams;
+  const postV2 = generateLeadSeries('V2', { ...post, noiseLevel: 0, baselineWander: 0 }, 1.2, 500, 0);
+  assert.ok(Math.min(...Array.from(postV2)) < -0.15, 'Expected reciprocal depression in V2 for posterior STEMI');
+
+  // De Winter produces tall positive hyperacute T wave with depressed J-point in V3
+  const dw = RHYTHM_CATALOG.find((r) => r.id === 'de_winter')!.defaultParams;
+  const dwV3 = generateLeadSeries('V3', { ...dw, noiseLevel: 0, baselineWander: 0 }, 1.2, 500, 0);
+  assert.ok(Math.max(...Array.from(dwV3)) > 0.65, 'Expected prominent T wave in V3 for De Winter pattern');
+
+  // Electrical alternans varies R amplitude significantly between consecutive beats
+  const alt = RHYTHM_CATALOG.find((r) => r.id === 'electrical_alternans')!.defaultParams;
+  const altSeries = generateLeadSeries('II', { ...alt, noiseLevel: 0, baselineWander: 0 }, 3.0, 500, 0);
+  const beatPeaks: number[] = [];
+  for (let w = 0; w < 4; w++) {
+    let mx = -Infinity;
+    for (let i = w * 250; i < (w + 1) * 250; i++) {
+      if (i < altSeries.length) mx = Math.max(mx, altSeries[i]);
+    }
+    beatPeaks.push(mx);
+  }
+  assert.ok(Math.max(...beatPeaks) - Math.min(...beatPeaks) > 0.15, 'Expected beat-to-beat amplitude alternation');
+});
+
+

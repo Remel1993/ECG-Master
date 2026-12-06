@@ -1,0 +1,325 @@
+import { RhythmDefinition } from '../types/ecg';
+import { normalizeTextForSearch } from './docExtractor';
+
+export interface RhythmSearchHit {
+  rhythm: RhythmDefinition;
+  score: number;
+  matchedReasons: string[];
+  clinicalComparisonNote: string;
+}
+
+interface ClinicalCriterionMatcher {
+  label: string;
+  patterns: RegExp[];
+  test: (r: RhythmDefinition, searchableBlob: string) => boolean;
+  boost: number;
+}
+
+const CLINICAL_CRITERIA: ClinicalCriterionMatcher[] = [
+  {
+    label: 'QRS ancho (≥ 120 ms)',
+    patterns: [/qrs\s*ancho/, /complejo\s*ancho/, /ensanchamiento\s*(del\s*)?qrs/, /wide\s*qrs/],
+    test: (r, blob) =>
+      r.defaultParams.qrsDurationMs >= 120 ||
+      blob.includes('qrs ancho') ||
+      blob.includes('>= 120 ms') ||
+      blob.includes('≥ 120 ms'),
+    boost: 10,
+  },
+  {
+    label: 'QRS estrecho (< 120 ms)',
+    patterns: [/qrs\s*estrecho/, /complejo\s*estrecho/, /narrow\s*qrs/],
+    test: (r, blob) =>
+      (r.defaultParams.qrsDurationMs > 0 && r.defaultParams.qrsDurationMs < 120 && r.id !== 'vfib' && r.id !== 'asystole') ||
+      blob.includes('qrs estrecho') ||
+      blob.includes('< 120 ms'),
+    boost: 10,
+  },
+  {
+    label: 'Ritmo irregular',
+    patterns: [/ritmo\s*irregular/, /\birregular\b/, /irregularmente/, /r-?r\s*irregular/],
+    test: (r, blob) =>
+      r.defaultParams.rrRegularity >= 0.08 ||
+      blob.includes('irregular') ||
+      r.id === 'pac' ||
+      r.id === 'pvc' ||
+      r.id === 'sinus_pause' ||
+      r.id === 'sinoatrial_block' ||
+      r.id === 'avb_2_mobitz1' ||
+      r.id === 'avb_2_mobitz2' ||
+      r.id === 'avb_2_advanced',
+    boost: 10,
+  },
+  {
+    label: 'Ritmo regular',
+    patterns: [/ritmo\s*regular/, /\bregular\b/],
+    test: (r, blob) =>
+      r.defaultParams.rrRegularity < 0.08 &&
+      (blob.includes('regular') || blob.includes('constante')),
+    boost: 8,
+  },
+  {
+    label: 'PR corto (< 120 ms)',
+    patterns: [/pr\s*corto/, /intervalo\s*pr\s*corto/],
+    test: (r, blob) =>
+      (r.defaultParams.pWaveMv > 0.01 && r.defaultParams.prIntervalMs < 120) ||
+      blob.includes('pr corto') ||
+      blob.includes('< 120 ms'),
+    boost: 10,
+  },
+  {
+    label: 'PR largo / prolongado (> 200 ms)',
+    patterns: [/pr\s*(largo|prolongado)/, /bloqueo\s*av/],
+    test: (r, blob) =>
+      r.defaultParams.prIntervalMs > 200 ||
+      r.megaCategory === 'bloqueos_av' ||
+      blob.includes('pr prolongado') ||
+      blob.includes('> 200 ms'),
+    boost: 10,
+  },
+  {
+    label: 'Onda delta / Preexcitación',
+    patterns: [/onda\s*delta/, /\bdelta\b/, /preexcitacion/, /wpw/, /wolff/, /\bfbi\b/],
+    test: (r, blob) => r.id === 'wpw' || r.id === 'wpw_afib' || blob.includes('onda delta') || blob.includes('preexcitacion'),
+    boost: 14,
+  },
+  {
+    label: 'Ausencia o alteración de ondas P',
+    patterns: [/sin\s*ondas?\s*p/, /ausencia\s*de\s*(ondas?\s*)?p/, /ondas?\s*p\s*ausentes?/],
+    test: (r, blob) =>
+      r.defaultParams.pWaveMv <= 0.02 ||
+      blob.includes('ausente') ||
+      blob.includes('sin onda p') ||
+      blob.includes('disociad'),
+    boost: 10,
+  },
+  {
+    label: 'Ondas F en diente de sierra',
+    patterns: [/ondas?\s*f\b/, /diente\s*de\s*sierra/, /flutter/],
+    test: (r, blob) => r.id === 'aflutter' || r.id === 'aflutter_atypical' || blob.includes('diente de sierra'),
+    boost: 14,
+  },
+  {
+    label: 'Elevación del segmento ST',
+    patterns: [/elevacion\s*(del\s*)?st/, /supradesnivel\s*(del\s*)?st/, /stemi/, /iamcest/, /scacest/, /sgarbossa/, /brugada/],
+    test: (r, blob) =>
+      r.defaultParams.stDeviationMv >= 0.12 ||
+      r.id === 'sgarbossa_lbbb' ||
+      r.id === 'brugada_type1' ||
+      r.id === 'brugada_type2' ||
+      r.id === 'lmca_avr_pattern' ||
+      blob.includes('elevacion') ||
+      blob.includes('supradesnivel'),
+    boost: 11,
+  },
+  {
+    label: 'Descenso del segmento ST',
+    patterns: [/descenso\s*(del\s*)?st/, /infradesnivel\s*(del\s*)?st/, /depresion\s*(del\s*)?st/, /scasest/, /subendocardic/, /tronco\s*comun/],
+    test: (r, blob) =>
+      r.defaultParams.stDeviationMv <= -0.08 ||
+      r.id === 'lmca_avr_pattern' ||
+      blob.includes('descenso') ||
+      blob.includes('infradesnivel') ||
+      blob.includes('cubeta'),
+    boost: 11,
+  },
+  {
+    label: 'Onda U prominente',
+    patterns: [/onda\s*u\b/, /hipopotasemia/],
+    test: (r, blob) => r.id === 'hypokalemia' || r.id === 'hypomagnesemia' || blob.includes('onda u'),
+    boost: 14,
+  },
+  {
+    label: 'QT largo (> 460 ms)',
+    patterns: [/qt\s*(largo|prolongado)/, /qtc\s*(largo|prolongado)/, /torsades/],
+    test: (r, blob) =>
+      r.defaultParams.qtIntervalMs >= 470 ||
+      r.id === 'long_qt' ||
+      r.id === 'torsades' ||
+      r.id === 'hypocalcemia' ||
+      r.id === 'hypomagnesemia' ||
+      r.id === 'tca_toxicity' ||
+      blob.includes('qt prolongado'),
+    boost: 12,
+  },
+  {
+    label: 'QT corto (< 340 ms)',
+    patterns: [/qt\s*corto/, /hipercalcemia/],
+    test: (r, blob) => r.defaultParams.qtIntervalMs <= 320 || r.id === 'short_qt' || r.id === 'hypercalcemia',
+    boost: 12,
+  },
+  {
+    label: 'Espículas / Marcapasos',
+    patterns: [/espicula/, /marcapaso/, /\baai\b/, /\bvvi\b/, /\bddd\b/, /\btrc\b/, /biventricular/, /captura/, /sensado/, /sobresensado/, /errante/],
+    test: (r) => r.id.startsWith('pacemaker') || r.id === 'wandering_pacemaker',
+    boost: 14,
+  },
+  {
+    label: 'Isquemia / Síndrome coronario',
+    patterns: [/isquemia/, /infarto/, /coronari/, /wellens/, /de\s*winter/, /hiperagud/, /sgarbossa/, /tronco\s*comun/, /\bavr\b/],
+    test: (r, blob) => r.megaCategory === 'coronarios_isquemia' || blob.includes('isquemia'),
+    boost: 11,
+  },
+  {
+    label: 'Trastorno electrolítico / fármaco / tóxico',
+    patterns: [/hiperpotasemia/, /hipopotasemia/, /hipercalcemia/, /hipocalcemia/, /hipomagnesemia/, /hipotermia/, /osborn/, /digital/, /triciclic/, /amitriptilina/, /bicarbonato/],
+    test: (r) => r.megaCategory === 'electrolitos_metabolicos' || r.id === 'bidirectional_vt',
+    boost: 12,
+  },
+  {
+    label: 'Artefacto, dextrocardia o error técnico',
+    patterns: [/artefacto/, /electrodo/, /inversion/, /60\s*hz/, /temblor/, /suelto/, /dextrocardia/, /situs\s*inversus/],
+    test: (r) => r.megaCategory === 'artefactos_simulaciones' || r.id === 'dextrocardia',
+    boost: 14,
+  },
+  {
+    label: 'Taquicardia (> 100 lpm)',
+    patterns: [/taquicardia/, /frecuencia\s*rapida/, /rapido/],
+    test: (r) => r.defaultParams.heartRate > 100,
+    boost: 7,
+  },
+  {
+    label: 'Bradicardia (< 60 lpm)',
+    patterns: [/bradicardia/, /frecuencia\s*lenta/, /lento/, /escape/, /pausa/, /bloqueada/],
+    test: (r) => (r.defaultParams.heartRate > 0 && r.defaultParams.heartRate < 60) || r.id === 'blocked_pac' || r.id === 'avb_2_2to1' || r.id === 'pacemaker_oversensing',
+    boost: 7,
+  },
+];
+
+function buildSearchableBlob(r: RhythmDefinition): string {
+  const sheet = r.clinicalSheet;
+  return normalizeTextForSearch(
+    [
+      r.name,
+      r.category,
+      r.subcategory ?? '',
+      r.rateRange,
+      r.regularity,
+      r.pWaves,
+      r.prInterval,
+      r.qrsComplex,
+      ...r.characteristics,
+      ...r.differentialDiagnosis,
+      r.physiologicalExplanation,
+      r.clinicalRelevance,
+      r.guidelineReference,
+      sheet?.classification ?? '',
+      sheet?.definition ?? '',
+      sheet?.stSegment ?? '',
+      sheet?.tWave ?? '',
+      sheet?.qtInterval ?? '',
+      sheet?.characteristicMorphology ?? '',
+      ...(sheet?.diagnosticCriteria ?? []),
+      ...(sheet?.commonCauses ?? []),
+      ...(sheet?.subtypes ?? []),
+    ].join(' ')
+  );
+}
+
+export function buildDifferentialComparison(
+  rhythm: RhythmDefinition,
+  catalog: RhythmDefinition[]
+): string {
+  const related = rhythm.clinicalSheet?.relatedRhythmIds ?? [];
+  if (related.length > 0) {
+    const names = related
+      .map((id) => catalog.find((item) => item.id === id)?.name)
+      .filter((n): n is string => Boolean(n));
+    if (names.length > 0) {
+      return `Diferenciar frente a ${names.slice(0, 3).join(', ')} evaluando relación P:QRS, duración QRS y derivaciones óptimas (${(rhythm.clinicalSheet?.bestLeads ?? ['II']).join(', ')}).`;
+    }
+  }
+  if (rhythm.differentialDiagnosis.length > 0) {
+    return `Diagnóstico diferencial clave: ${rhythm.differentialDiagnosis.slice(0, 3).join('; ')}.`;
+  }
+  return rhythm.clinicalRelevance;
+}
+
+export function searchRhythmsSmart(
+  query: string,
+  catalog: RhythmDefinition[]
+): RhythmSearchHit[] {
+  const raw = query.trim();
+  if (!raw) {
+    return catalog.map((rhythm) => ({
+      rhythm,
+      score: 1,
+      matchedReasons: [],
+      clinicalComparisonNote: buildDifferentialComparison(rhythm, catalog),
+    }));
+  }
+
+  const normQuery = normalizeTextForSearch(raw);
+  const activeMatchers = CLINICAL_CRITERIA.filter((criterion) =>
+    criterion.patterns.some((pat) => pat.test(normQuery))
+  );
+
+  const stopWords = new Set([
+    'con', 'sin', 'del', 'los', 'las', 'una', 'uno', 'para', 'por', 'que', 'como', 'entre', 'y', 'o', 'de', 'el', 'la', 'en',
+  ]);
+  const tokens = normQuery
+    .split(/\s+/)
+    .map((t) => t.replace(/[^\w]/g, ''))
+    .filter((t) => t.length >= 2 && !stopWords.has(t));
+
+  const hits: RhythmSearchHit[] = [];
+
+  for (const rhythm of catalog) {
+    const blob = buildSearchableBlob(rhythm);
+    const normName = normalizeTextForSearch(rhythm.name);
+    let score = 0;
+    const matchedReasons: string[] = [];
+
+    if (normName.includes(normQuery)) {
+      score += 24;
+      matchedReasons.push('Coincidencia directa en nombre');
+    } else if (blob.includes(normQuery)) {
+      score += 12;
+      matchedReasons.push('Frase clínica presente en ficha');
+    }
+
+    let matchedCriteriaCount = 0;
+    for (const criterion of activeMatchers) {
+      if (criterion.test(rhythm, blob)) {
+        matchedCriteriaCount++;
+        score += criterion.boost;
+        matchedReasons.push(criterion.label);
+      }
+    }
+
+    // Bonus when all requested clinical criteria match simultaneously (e.g. "QRS ancho y ritmo irregular")
+    if (activeMatchers.length >= 2 && matchedCriteriaCount === activeMatchers.length) {
+      score += 18;
+    }
+
+    let tokenHits = 0;
+    for (const tok of tokens) {
+      if (normName.includes(tok)) {
+        score += 6;
+        tokenHits++;
+      } else if (blob.includes(tok)) {
+        score += 2;
+        tokenHits++;
+      }
+    }
+    if (tokens.length > 0 && tokenHits === tokens.length) {
+      score += 5;
+    }
+
+    // If structured criteria were clearly requested and none matched, skip weak incidental hits
+    if (activeMatchers.length >= 2 && matchedCriteriaCount === 0 && !normName.includes(normQuery)) {
+      continue;
+    }
+
+    if (score > 0) {
+      hits.push({
+        rhythm,
+        score,
+        matchedReasons: Array.from(new Set(matchedReasons)),
+        clinicalComparisonNote: buildDifferentialComparison(rhythm, catalog),
+      });
+    }
+  }
+
+  return hits.sort((a, b) => b.score - a.score || a.rhythm.name.localeCompare(b.rhythm.name));
+}

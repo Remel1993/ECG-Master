@@ -7,9 +7,25 @@ import { useIsMobile } from '../hooks/useIsMobile';
 import { useAppStore } from '../store/useAppStore';
 import { EcgParameters, EmergencyDecision, EmergencyScenario } from '../types/ecg';
 
+function shuffleDecisions(sc: EmergencyScenario): EmergencyScenario {
+  return {
+    ...sc,
+    steps: sc.steps.map((step) => {
+      const decisions = [...step.decisions];
+      for (let i = decisions.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [decisions[i], decisions[j]] = [decisions[j], decisions[i]];
+      }
+      return { ...step, decisions };
+    }),
+  };
+}
+
 export const EmergenciesView: React.FC = () => {
   const isMobile = useIsMobile(768);
-  const [selectedScenario, setSelectedScenario] = useState<EmergencyScenario>(EMERGENCY_SCENARIOS[0]);
+  const [selectedScenario, setSelectedScenario] = useState<EmergencyScenario>(() =>
+    shuffleDecisions(EMERGENCY_SCENARIOS[0])
+  );
   const [stepIndex, setStepIndex] = useState(0);
   const [vitals, setVitals] = useState(EMERGENCY_SCENARIOS[0].initialVitals);
   const [ecgState, setEcgState] = useState<Partial<EcgParameters>>(() => ({
@@ -30,12 +46,13 @@ export const EmergenciesView: React.FC = () => {
   }, [finished, selectedScenario.id]);
 
   const startScenario = (sc: EmergencyScenario) => {
-    setSelectedScenario(sc);
+    const randomized = shuffleDecisions(sc);
+    setSelectedScenario(randomized);
     setStepIndex(0);
-    setVitals(sc.initialVitals);
+    setVitals(randomized.initialVitals);
     setEcgState({
-      ...getRhythmById(sc.initialEcg.rhythmId ?? 'nsr').defaultParams,
-      ...sc.initialEcg,
+      ...getRhythmById(randomized.initialEcg.rhythmId ?? 'nsr').defaultParams,
+      ...randomized.initialEcg,
     });
     setLastDecision(null);
     setDecisionLog([]);
@@ -77,12 +94,14 @@ export const EmergenciesView: React.FC = () => {
           stDeviationMv: vd.stDeviationMv ?? nextRhythmDef.defaultParams.stDeviationMv,
           qrsDurationMs: vd.qrsDurationMs ?? (vd.rhythmId === 'nsr' ? 88 : nextRhythmDef.defaultParams.qrsDurationMs),
           tWaveMv: vd.tWaveMv ?? nextRhythmDef.defaultParams.tWaveMv,
+          qtIntervalMs: vd.qtIntervalMs ?? nextRhythmDef.defaultParams.qtIntervalMs,
         });
       } else if (
         vd.hr !== undefined ||
         vd.stDeviationMv !== undefined ||
         vd.qrsDurationMs !== undefined ||
-        vd.tWaveMv !== undefined
+        vd.tWaveMv !== undefined ||
+        vd.qtIntervalMs !== undefined
       ) {
         setEcgState((prev) => ({
           ...prev,
@@ -90,6 +109,7 @@ export const EmergenciesView: React.FC = () => {
           stDeviationMv: vd.stDeviationMv ?? prev.stDeviationMv,
           qrsDurationMs: vd.qrsDurationMs ?? prev.qrsDurationMs,
           tWaveMv: vd.tWaveMv ?? prev.tWaveMv,
+          qtIntervalMs: vd.qtIntervalMs ?? prev.qtIntervalMs,
         }));
       }
     }
@@ -147,7 +167,7 @@ export const EmergenciesView: React.FC = () => {
                     : 'text-[#839BA8] hover:text-[#E6EFF4] hover:bg-[#0A131A]'
                 }`}
               >
-                <div className="text-xs font-semibold whitespace-nowrap lg:whitespace-normal">{sc.title}</div>
+                <div className="text-xs font-semibold leading-snug">{sc.title}</div>
                 <div className="text-[11px] font-mono-tabular opacity-80">
                   {sc.category} · {sc.difficulty}
                 </div>
@@ -263,6 +283,13 @@ export const EmergenciesView: React.FC = () => {
 
           {!finished && activeStep ? (
             <div className="p-4 sm:p-5 space-y-3.5">
+              <div className="flex items-center justify-between gap-2 text-[11px] font-mono-tabular text-[#839BA8]">
+                <span>
+                  Paso {stepIndex + 1} de {selectedScenario.steps.length}
+                </span>
+                <span>4 opciones clínicas</span>
+              </div>
+
               <div className="border border-[#192A37] bg-[#050A0E] p-3 text-xs text-[#E6EFF4] leading-relaxed">
                 <span className="text-[#38BDF8] font-semibold">Evolución temporal: </span>
                 {activeStep.clinicalUpdate}
@@ -271,14 +298,17 @@ export const EmergenciesView: React.FC = () => {
               <div className="text-sm font-semibold text-[#E6EFF4]">{activeStep.question}</div>
 
               <div className="border border-[#192A37] divide-y divide-[#192A37]">
-                {activeStep.decisions.map((dec) => (
+                {activeStep.decisions.map((dec, idx) => (
                   <button
                     key={dec.id}
                     type="button"
                     onClick={() => handleDecision(dec)}
-                    className="w-full min-h-[46px] text-left px-4 py-3 bg-[#070E14] hover:bg-[#0F1B24] text-xs sm:text-sm text-[#E6EFF4] transition-colors"
+                    className="w-full min-h-[46px] text-left px-3.5 sm:px-4 py-3 bg-[#070E14] hover:bg-[#0F1B24] text-xs sm:text-sm text-[#E6EFF4] transition-colors flex items-start gap-2.5"
                   >
-                    {dec.label}
+                    <span className="font-mono-tabular font-semibold text-[#38BDF8] shrink-0 pt-0.5">
+                      {String.fromCharCode(65 + idx)}.
+                    </span>
+                    <span className="leading-snug">{dec.label}</span>
                   </button>
                 ))}
               </div>

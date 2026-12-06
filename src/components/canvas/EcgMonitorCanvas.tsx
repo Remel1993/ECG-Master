@@ -121,16 +121,9 @@ export const EcgMonitorCanvas: React.FC<EcgMonitorCanvasProps> = ({
   useEffect(() => {
     let rafId = 0;
     let lastPerf = performance.now();
-    let lastDrawPerf = 0;
 
     const drawFrame = (now: number) => {
-      if (lastDrawPerf !== 0 && now - lastDrawPerf < 32) {
-        rafId = requestAnimationFrame(drawFrame);
-        return;
-      }
-      lastDrawPerf = now;
-
-      const dtReal = Math.min(0.08, (now - lastPerf) / 1000);
+      const dtReal = Math.min(0.05, Math.max(0, (now - lastPerf) / 1000));
       lastPerf = now;
 
       if (runningRef.current) {
@@ -140,7 +133,7 @@ export const EcgMonitorCanvas: React.FC<EcgMonitorCanvasProps> = ({
       const canvas = canvasRef.current;
       const container = containerRef.current;
       if (!canvas || !container) {
-        rafId = requestAnimationFrame(drawFrame);
+        if (runningRef.current) rafId = requestAnimationFrame(drawFrame);
         return;
       }
 
@@ -155,7 +148,7 @@ export const EcgMonitorCanvas: React.FC<EcgMonitorCanvasProps> = ({
 
       const ctx = canvas.getContext('2d');
       if (!ctx) {
-        rafId = requestAnimationFrame(drawFrame);
+        if (runningRef.current) rafId = requestAnimationFrame(drawFrame);
         return;
       }
 
@@ -253,7 +246,7 @@ export const EcgMonitorCanvas: React.FC<EcgMonitorCanvasProps> = ({
         return sampleLeadAtTime(t, lead, p);
       };
 
-      // High-resolution sub-pixel path rendering (preserves sharp QRS peaks & pacing spikes)
+      // High-resolution sub-pixel path rendering locked to fixed traceStartX grid (zero peak shimmer)
       const renderSegment = (
         xFrom: number,
         xTo: number,
@@ -270,14 +263,22 @@ export const EcgMonitorCanvas: React.FC<EcgMonitorCanvasProps> = ({
         ctx.lineJoin = 'round';
         ctx.lineCap = 'round';
 
-        // Sample at <= 2.5ms temporal step so sharp Q/R/S spikes never clip
         const dtPx = 1 / pxPerSec;
         const subSteps = Math.max(1, Math.min(3, Math.ceil(dtPx / 0.0025)));
         const dx = 1 / subSteps;
 
         ctx.beginPath();
+        const startT = timeBase + (xFrom - traceStartX) / pxPerSec;
         let started = false;
-        for (let x = xFrom; x <= xTo; x += dx) {
+        if (startT >= 0) {
+          ctx.moveTo(xFrom, baselineY - evalSample(startT, lead, p, allowCache) * pxPerMv);
+          started = true;
+        }
+
+        const firstStep = Math.ceil((xFrom - traceStartX) / dx);
+        const lastStep = Math.floor((xTo - traceStartX) / dx);
+        for (let step = firstStep; step <= lastStep; step++) {
+          const x = traceStartX + step * dx;
           const t = timeBase + (x - traceStartX) / pxPerSec;
           if (t < 0) continue;
           const mv = evalSample(t, lead, p, allowCache);
@@ -288,6 +289,11 @@ export const EcgMonitorCanvas: React.FC<EcgMonitorCanvasProps> = ({
           } else {
             ctx.lineTo(x, y);
           }
+        }
+
+        const endT = timeBase + (xTo - traceStartX) / pxPerSec;
+        if (started && endT >= 0) {
+          ctx.lineTo(xTo, baselineY - evalSample(endT, lead, p, allowCache) * pxPerMv);
         }
 
         // Subtle clinical phosphor bloom + crisp analog-sampled trace

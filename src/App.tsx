@@ -1,6 +1,7 @@
 import { useEffect } from 'react';
 import { AppShell } from './components/layout/AppShell';
 import { AcademyView } from './modules/AcademyView';
+import { BibliographyView } from './modules/BibliographyView';
 import { DashboardView } from './modules/DashboardView';
 import { EmergenciesView } from './modules/EmergenciesView';
 import { EvaluationsView } from './modules/EvaluationsView';
@@ -29,6 +30,8 @@ export default function App() {
         return <SimulatorView />;
       case 'biblioteca':
         return <LibraryView />;
+      case 'bibliografia':
+        return <BibliographyView />;
       case 'emergencias':
         return <EmergenciesView />;
       case 'evaluaciones':

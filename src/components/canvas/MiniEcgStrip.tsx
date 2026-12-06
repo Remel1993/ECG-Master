@@ -32,16 +32,9 @@ export const MiniEcgStrip: React.FC<MiniEcgStripProps> = ({
     let rafId = 0;
     let tOffset = 0;
     let lastPerf = performance.now();
-    let lastDrawPerf = 0;
 
     const draw = (now: number) => {
-      if (animate && now - lastDrawPerf < 32) {
-        rafId = requestAnimationFrame(draw);
-        return;
-      }
-      lastDrawPerf = now;
-
-      const dt = Math.min(0.08, (now - lastPerf) / 1000);
+      const dt = Math.min(0.05, Math.max(0, (now - lastPerf) / 1000));
       lastPerf = now;
       if (animate) {
         tOffset += dt;
@@ -104,9 +97,22 @@ export const MiniEcgStrip: React.FC<MiniEcgStripProps> = ({
       ctx.stroke();
 
       if (label) {
-        ctx.font = '600 11px "IBM Plex Mono", monospace';
+        ctx.font = '600 10.5px "IBM Plex Mono", monospace';
         ctx.fillStyle = '#839BA8';
-        ctx.fillText(label, 8, 16);
+        const maxW = w - 16;
+        if (ctx.measureText(label).width <= maxW) {
+          ctx.fillText(label, 8, 15);
+        } else {
+          const parts = label.split(' · ');
+          if (parts.length > 1) {
+            const line1 = parts.slice(0, Math.ceil(parts.length / 2)).join(' · ');
+            const line2 = parts.slice(Math.ceil(parts.length / 2)).join(' · ');
+            ctx.fillText(line1, 8, 14, maxW);
+            ctx.fillText(line2, 8, 27, maxW);
+          } else {
+            ctx.fillText(label, 8, 15, maxW);
+          }
+        }
       }
 
       ctx.restore();

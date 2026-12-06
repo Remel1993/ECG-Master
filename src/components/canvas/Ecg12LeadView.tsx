@@ -1,10 +1,18 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { generateTwelveLeadChunk, validateEcgCoherence } from '../../engine/ecgMath';
-import { ALL_LEADS, EcgParameters, LeadName, MonitorSettings } from '../../types/ecg';
+import {
+  generateTwelveLeadChunk,
+  sampleAllLeadsAtTime,
+  validateEcgCoherence,
+} from '../../engine/ecgMath';
+import { EcgParameters, LeadName, MonitorSettings } from '../../types/ecg';
+import { ClinicalLeadSelector } from '../ui/ClinicalLeadSelector';
 
 interface Ecg12LeadViewProps {
   params: EcgParameters;
   settings: MonitorSettings;
+  running?: boolean;
+  resetToken?: number;
+  sweepEffect?: boolean;
   onSelectLead?: (lead: LeadName) => void;
   hideSummaryCards?: boolean;
 }
@@ -16,224 +24,682 @@ const LEAD_COLUMNS: LeadName[][] = [
   ['V4', 'V5', 'V6'],
 ];
 
+const SAMPLE_HZ = 500; // 2 ms resolution locked to buffer indices (zero aliasing/flicker)
+
+interface CycleCache {
+  cycleIndex: number;
+  durationSec: number;
+  paramsKey: string;
+  buffers: Record<LeadName, Float32Array>;
+}
+
+interface StripCache {
+  cycleIndex: number;
+  durationSec: number;
+  paramsKey: string;
+  samples: Float32Array;
+}
+
+function sampleBufferLinear(buf: Float32Array, normRatio: number): number {
+  const maxIdx = buf.length - 1;
+  const clamped = Math.max(0, Math.min(maxIdx, normRatio * maxIdx));
+  const i0 = Math.floor(clamped);
+  const i1 = Math.min(maxIdx, i0 + 1);
+  const frac = clamped - i0;
+  return buf[i0] * (1 - frac) + buf[i1] * frac;
+}
+
+/**
+ * Draws a horizontal slice [startPx, endPx] using fixed buffer indices so
+ * interior vertices NEVER shift horizontal phase across frames (eliminates QRS peak strobing).
+ */
+function strokeFixedIndexSlice(
+  ctx: CanvasRenderingContext2D,
+  buf: Float32Array,
+  startPx: number,
+  endPx: number,
+  originX: number,
+  spanW: number,
+  baselineY: number,
+  gainPxPerMv: number,
+  lineWidth: number,
+  alpha: number
+): void {
+  if (endPx <= startPx || spanW <= 1 || buf.length < 2) return;
+  const maxIdx = buf.length - 1;
+  const startRatio = Math.max(0, Math.min(1, startPx / spanW));
+  const endRatio = Math.max(0, Math.min(1, endPx / spanW));
+  if (endRatio <= startRatio) return;
+
+  const firstInteriorIdx = Math.ceil(startRatio * maxIdx);
+  const lastInteriorIdx = Math.floor(endRatio * maxIdx);
+
+  ctx.save();
+  ctx.globalAlpha = alpha;
+  ctx.beginPath();
+  ctx.strokeStyle = '#00F068';
+  ctx.lineWidth = lineWidth;
+  ctx.lineJoin = 'round';
+  ctx.lineCap = 'round';
+
+  const startMv = sampleBufferLinear(buf, startRatio);
+  ctx.moveTo(originX + startPx, baselineY - startMv * gainPxPerMv);
+
+  for (let i = firstInteriorIdx; i <= lastInteriorIdx; i++) {
+    const x = originX + (i / maxIdx) * spanW;
+    const y = baselineY - buf[i] * gainPxPerMv;
+    ctx.lineTo(x, y);
+  }
+
+  const endMv = sampleBufferLinear(buf, endRatio);
+  ctx.lineTo(originX + endPx, baselineY - endMv * gainPxPerMv);
+
+  ctx.stroke();
+  ctx.restore();
+}
+
 export const Ecg12LeadView: React.FC<Ecg12LeadViewProps> = ({
   params,
   settings,
+  running = true,
+  resetToken = 0,
+  sweepEffect = true,
   onSelectLead,
   hideSummaryCards = false,
 }) => {
   const containerRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const bgCanvasRef = useRef<HTMLCanvasElement | null>(null);
+  const bgKeyRef = useRef<string>('');
   const [compareLeads, setCompareLeads] = useState<[LeadName, LeadName]>(['II', 'V1']);
+  const [resizeTick, setResizeTick] = useState(0);
+
+  const paramsRef = useRef(params);
+  const settingsRef = useRef(settings);
+  const runningRef = useRef(running);
+  const sweepEffectRef = useRef(sweepEffect);
+  const onSelectLeadRef = useRef(onSelectLead);
+
+  paramsRef.current = params;
+  settingsRef.current = settings;
+  runningRef.current = running;
+  sweepEffectRef.current = sweepEffect;
+  onSelectLeadRef.current = onSelectLead;
+
+  // Start beyond one sweep cycle so both current and previous cycles are immediately populated
+  const simTimeRef = useRef(6.2);
+  const lastSizeRef = useRef<{ w: number; h: number }>({ w: 0, h: 0 });
+  const channelCacheRef = useRef<{ prev: CycleCache | null; curr: CycleCache | null }>({
+    prev: null,
+    curr: null,
+  });
+  const stripCacheRef = useRef<{ prev: StripCache | null; curr: StripCache | null }>({
+    prev: null,
+    curr: null,
+  });
+
+  // Track layout cells for click-to-isolate lead
+  const cellHitboxesRef = useRef<
+    Array<{ lead: LeadName; x: number; y: number; w: number; h: number }>
+  >([]);
 
   const coherence = useMemo(() => validateEcgCoherence(params), [params]);
 
   useEffect(() => {
-    const canvas = canvasRef.current;
-    const container = containerRef.current;
-    if (!canvas || !container) return;
+    if (resetToken === 0) return;
+    simTimeRef.current = 0;
+    channelCacheRef.current = { prev: null, curr: null };
+    stripCacheRef.current = { prev: null, curr: null };
+  }, [resetToken]);
 
-    let lastCssWidth = 0;
-    const render12Lead = () => {
+  useEffect(() => {
+    const el = containerRef.current;
+    if (!el) return;
+    const handleResize = () => {
+      const w = Math.round(el.clientWidth);
+      const h = typeof window !== 'undefined' ? window.innerHeight : 800;
+      if (Math.abs(w - lastSizeRef.current.w) >= 2 || Math.abs(h - lastSizeRef.current.h) >= 12) {
+        lastSizeRef.current = { w, h };
+        // When running, drawFrame already picks up new dimensions on the very next frame
+        if (!runningRef.current) {
+          setResizeTick((t) => t + 1);
+        }
+      }
+    };
+    const observer =
+      typeof ResizeObserver !== 'undefined' ? new ResizeObserver(handleResize) : null;
+    observer?.observe(el);
+    window.addEventListener('resize', handleResize);
+    return () => {
+      observer?.disconnect();
+      window.removeEventListener('resize', handleResize);
+    };
+  }, []);
+
+  useEffect(() => {
+    let rafId = 0;
+    let lastPerf = performance.now();
+
+    const getChannelBuffers = (
+      cycleIndex: number,
+      durationSec: number,
+      p: EcgParameters,
+      paramsKey: string
+    ): CycleCache => {
+      const cache = channelCacheRef.current;
+      if (
+        cache.curr &&
+        cache.curr.cycleIndex === cycleIndex &&
+        cache.curr.durationSec === durationSec &&
+        cache.curr.paramsKey === paramsKey
+      ) {
+        return cache.curr;
+      }
+      if (
+        cache.prev &&
+        cache.prev.cycleIndex === cycleIndex &&
+        cache.prev.durationSec === durationSec &&
+        cache.prev.paramsKey === paramsKey
+      ) {
+        return cache.prev;
+      }
+
+      // +1 ensures buf[sampleCount - 1] lands exactly on startTimeSec + durationSec
+      const sampleCount = Math.max(41, Math.round(durationSec * SAMPLE_HZ) + 1);
+      const buffers = generateTwelveLeadChunk(
+        p,
+        Math.max(0, cycleIndex * durationSec),
+        sampleCount,
+        SAMPLE_HZ
+      );
+      const created: CycleCache = { cycleIndex, durationSec, paramsKey, buffers };
+
+      if (
+        cache.curr &&
+        cache.curr.paramsKey === paramsKey &&
+        cache.curr.durationSec === durationSec &&
+        cache.curr.cycleIndex === cycleIndex - 1
+      ) {
+        cache.prev = cache.curr;
+      } else if (
+        !cache.curr ||
+        cache.curr.paramsKey !== paramsKey ||
+        cache.curr.durationSec !== durationSec
+      ) {
+        cache.prev = null;
+      }
+      cache.curr = created;
+      return created;
+    };
+
+    const getStripBuffer = (
+      cycleIndex: number,
+      durationSec: number,
+      p: EcgParameters,
+      paramsKey: string
+    ): StripCache => {
+      const cache = stripCacheRef.current;
+      if (
+        cache.curr &&
+        cache.curr.cycleIndex === cycleIndex &&
+        cache.curr.durationSec === durationSec &&
+        cache.curr.paramsKey === paramsKey
+      ) {
+        return cache.curr;
+      }
+      if (
+        cache.prev &&
+        cache.prev.cycleIndex === cycleIndex &&
+        cache.prev.durationSec === durationSec &&
+        cache.prev.paramsKey === paramsKey
+      ) {
+        return cache.prev;
+      }
+
+      const sampleCount = Math.max(81, Math.round(durationSec * SAMPLE_HZ) + 1);
+      const samples = new Float32Array(sampleCount);
+      const startSec = Math.max(0, cycleIndex * durationSec);
+      const dt = 1 / SAMPLE_HZ;
+      for (let i = 0; i < sampleCount; i++) {
+        samples[i] = sampleAllLeadsAtTime(startSec + i * dt, p).II;
+      }
+      const created: StripCache = { cycleIndex, durationSec, paramsKey, samples };
+
+      if (
+        cache.curr &&
+        cache.curr.paramsKey === paramsKey &&
+        cache.curr.durationSec === durationSec &&
+        cache.curr.cycleIndex === cycleIndex - 1
+      ) {
+        cache.prev = cache.curr;
+      } else if (
+        !cache.curr ||
+        cache.curr.paramsKey !== paramsKey ||
+        cache.curr.durationSec !== durationSec
+      ) {
+        cache.prev = null;
+      }
+      cache.curr = created;
+      return created;
+    };
+
+    const ensureBackgroundCanvas = (
+      cssWidth: number,
+      cssHeight: number,
+      dpr: number,
+      isPortrait: boolean,
+      isCompactLandscape: boolean,
+      curSettings: MonitorSettings
+    ): HTMLCanvasElement | null => {
+      const key = `${cssWidth}|${cssHeight}|${dpr}|${isPortrait}|${isCompactLandscape}|${curSettings.showGrid}|${curSettings.showCalibration}|${curSettings.zoom}|${curSettings.gainMmPerMv}|${curSettings.activeLead}`;
+      if (bgCanvasRef.current && bgKeyRef.current === key) {
+        return bgCanvasRef.current;
+      }
+
+      const bg = bgCanvasRef.current ?? document.createElement('canvas');
+      bgCanvasRef.current = bg;
+      bg.width = Math.floor(cssWidth * dpr);
+      bg.height = Math.floor(cssHeight * dpr);
+      const bctx = bg.getContext('2d');
+      if (!bctx) return null;
+
+      bctx.save();
+      bctx.scale(dpr, dpr);
+
+      bctx.fillStyle = '#03080C';
+      bctx.fillRect(0, 0, cssWidth, cssHeight);
+
+      const cols = isPortrait ? 2 : 4;
+      const rows = isPortrait ? 6 : 3;
+      const rhythmStripHeight = isCompactLandscape ? 68 : isPortrait ? 78 : 84;
+      const pxPerMm = (isPortrait ? 1.85 : isCompactLandscape ? 1.95 : 2.25) * curSettings.zoom;
+      const gainPxPerMv = curSettings.gainMmPerMv * pxPerMm;
+
+      if (curSettings.showGrid) {
+        const small = pxPerMm;
+        const big = pxPerMm * 5;
+        if (small >= 2.2) {
+          bctx.beginPath();
+          bctx.strokeStyle = 'rgba(38, 72, 92, 0.14)';
+          bctx.lineWidth = 0.5;
+          for (let x = 0; x < cssWidth; x += small) {
+            bctx.moveTo(x, 0);
+            bctx.lineTo(x, cssHeight);
+          }
+          for (let y = 0; y < cssHeight; y += small) {
+            bctx.moveTo(0, y);
+            bctx.lineTo(cssWidth, y);
+          }
+          bctx.stroke();
+        }
+
+        bctx.beginPath();
+        bctx.strokeStyle = 'rgba(46, 92, 115, 0.28)';
+        bctx.lineWidth = 0.75;
+        for (let x = 0; x < cssWidth; x += big) {
+          bctx.moveTo(x, 0);
+          bctx.lineTo(x, cssHeight);
+        }
+        for (let y = 0; y < cssHeight; y += big) {
+          bctx.moveTo(0, y);
+          bctx.lineTo(cssWidth, y);
+        }
+        bctx.stroke();
+      }
+
+      const gridHeight = cssHeight - rhythmStripHeight;
+      const calMargin = curSettings.showCalibration ? 20 : 6;
+      const traceAreaW = Math.max(80, cssWidth - calMargin - 6);
+      const colW = traceAreaW / cols;
+      const rowH = gridHeight / rows;
+
+      // Hairline channel dividers
+      bctx.strokeStyle = 'rgba(25, 42, 55, 0.85)';
+      bctx.lineWidth = 1;
+      for (let c = 1; c < cols; c++) {
+        const vx = calMargin + c * colW;
+        bctx.beginPath();
+        bctx.moveTo(vx, 0);
+        bctx.lineTo(vx, gridHeight);
+        bctx.stroke();
+      }
+      for (let r = 1; r < rows; r++) {
+        const hy = r * rowH;
+        bctx.beginPath();
+        bctx.moveTo(0, hy);
+        bctx.lineTo(cssWidth, hy);
+        bctx.stroke();
+      }
+
+      // Highlight active lead frame subtly
+      const orderedGrid: LeadName[] = isPortrait
+        ? ['I', 'V1', 'II', 'V2', 'III', 'V3', 'aVR', 'V4', 'aVL', 'V5', 'aVF', 'V6']
+        : ['I', 'aVR', 'V1', 'V4', 'II', 'aVL', 'V2', 'V5', 'III', 'aVF', 'V3', 'V6'];
+      orderedGrid.forEach((lead, idx) => {
+        if (curSettings.activeLead === lead) {
+          const r = Math.floor(idx / cols);
+          const c = idx % cols;
+          const x0 = calMargin + c * colW;
+          const y0 = r * rowH;
+          bctx.strokeStyle = 'rgba(0, 240, 104, 0.35)';
+          bctx.lineWidth = 1;
+          bctx.strokeRect(x0 + 0.5, y0 + 0.5, colW - 1, rowH - 1);
+        }
+      });
+
+      // Row calibration pulses
+      if (curSettings.showCalibration) {
+        const calH = 1.0 * gainPxPerMv;
+        bctx.strokeStyle = '#00F068';
+        bctx.lineWidth = 1.25;
+        for (let r = 0; r < rows; r++) {
+          const baseline = r * rowH + rowH * 0.58;
+          bctx.beginPath();
+          bctx.moveTo(3, baseline);
+          bctx.lineTo(7, baseline);
+          bctx.lineTo(7, baseline - calH);
+          bctx.lineTo(13, baseline - calH);
+          bctx.lineTo(13, baseline);
+          bctx.lineTo(17, baseline);
+          bctx.stroke();
+        }
+      }
+
+      // Bottom Lead II divider + calibration pulse
+      const ry0 = gridHeight;
+      const rBaseline = ry0 + rhythmStripHeight * 0.58;
+      bctx.strokeStyle = 'rgba(25, 42, 55, 0.95)';
+      bctx.lineWidth = 1;
+      bctx.beginPath();
+      bctx.moveTo(0, ry0);
+      bctx.lineTo(cssWidth, ry0);
+      bctx.stroke();
+
+      if (curSettings.showCalibration) {
+        const calH = 1.0 * gainPxPerMv;
+        bctx.beginPath();
+        bctx.strokeStyle = '#00F068';
+        bctx.lineWidth = 1.25;
+        bctx.moveTo(3, rBaseline);
+        bctx.lineTo(7, rBaseline);
+        bctx.lineTo(7, rBaseline - calH);
+        bctx.lineTo(13, rBaseline - calH);
+        bctx.lineTo(13, rBaseline);
+        bctx.lineTo(17, rBaseline);
+        bctx.stroke();
+      }
+
+      bctx.restore();
+      bgKeyRef.current = key;
+      return bg;
+    };
+
+    const drawFrame = (now: number) => {
+      const dtReal = Math.min(0.05, Math.max(0, (now - lastPerf) / 1000));
+      lastPerf = now;
+      if (runningRef.current) {
+        simTimeRef.current += dtReal;
+      }
+
+      const canvas = canvasRef.current;
+      const container = containerRef.current;
+      if (!canvas || !container) {
+        if (runningRef.current) rafId = requestAnimationFrame(drawFrame);
+        return;
+      }
+
+      const curParams = paramsRef.current;
+      const curSettings = settingsRef.current;
+      const useSweep = sweepEffectRef.current;
+
       const cssWidth = Math.max(300, Math.round(container.clientWidth));
-      if (cssWidth === lastCssWidth && canvas.width > 0) return;
-      lastCssWidth = cssWidth;
+      const viewportH = typeof window !== 'undefined' ? window.innerHeight : 800;
+      const isPortrait = cssWidth < 560;
+      const isCompactLandscape = !isPortrait && viewportH < 520;
+
+      const cols = isPortrait ? 2 : 4;
+      const rows = isPortrait ? 6 : 3;
+      const rhythmStripHeight = isCompactLandscape ? 68 : isPortrait ? 78 : 84;
+      const cssHeight = isCompactLandscape ? 316 : isPortrait ? 516 : 412;
 
       const dpr = Math.min(window.devicePixelRatio || 1, 2);
-      const isCompact = cssWidth < 680;
-      const cssHeight = isCompact ? 680 : 480;
-
-      canvas.style.height = `${cssHeight}px`;
-      canvas.width = Math.floor(cssWidth * dpr);
-      canvas.height = Math.floor(cssHeight * dpr);
+      const targetW = Math.floor(cssWidth * dpr);
+      const targetH = Math.floor(cssHeight * dpr);
+      if (
+        canvas.style.height !== `${cssHeight}px` ||
+        canvas.width !== targetW ||
+        canvas.height !== targetH
+      ) {
+        canvas.style.height = `${cssHeight}px`;
+        canvas.width = targetW;
+        canvas.height = targetH;
+      }
 
       const ctx = canvas.getContext('2d');
-      if (!ctx) return;
+      if (!ctx) {
+        if (runningRef.current) rafId = requestAnimationFrame(drawFrame);
+        return;
+      }
 
       ctx.save();
       ctx.scale(dpr, dpr);
 
-      ctx.fillStyle = '#03080C';
-      ctx.fillRect(0, 0, cssWidth, cssHeight);
-
-      // Standard clinical 1mm / 5mm graticule
-      const pxPerMm = isCompact ? 3.2 : Math.max(3.0, cssWidth / 255);
-      if (settings.showGrid) {
-        const small = pxPerMm;
-        const big = pxPerMm * 5;
-        if (small >= 2.8) {
-          ctx.beginPath();
-          ctx.strokeStyle = 'rgba(38, 72, 92, 0.16)';
-          ctx.lineWidth = 0.5;
-          for (let x = 0; x < cssWidth; x += small) {
-            ctx.moveTo(x, 0);
-            ctx.lineTo(x, cssHeight);
-          }
-          for (let y = 0; y < cssHeight; y += small) {
-            ctx.moveTo(0, y);
-            ctx.lineTo(cssWidth, y);
-          }
-          ctx.stroke();
-        }
-
-        ctx.beginPath();
-        ctx.strokeStyle = 'rgba(46, 92, 115, 0.34)';
-        ctx.lineWidth = 0.8;
-        for (let x = 0; x < cssWidth; x += big) {
-          ctx.moveTo(x, 0);
-          ctx.lineTo(x, cssHeight);
-        }
-        for (let y = 0; y < cssHeight; y += big) {
-          ctx.moveTo(0, y);
-          ctx.lineTo(cssWidth, y);
-        }
-        ctx.stroke();
+      const bgCanvas = ensureBackgroundCanvas(
+        cssWidth,
+        cssHeight,
+        dpr,
+        isPortrait,
+        isCompactLandscape,
+        curSettings
+      );
+      if (bgCanvas) {
+        ctx.drawImage(bgCanvas, 0, 0, cssWidth, cssHeight);
+      } else {
+        ctx.fillStyle = '#03080C';
+        ctx.fillRect(0, 0, cssWidth, cssHeight);
       }
 
-      // 10-second simultaneous 12-lead buffer at 1000 Hz so every R peak is crisp
-      const hz = 1000;
-      const totalSec = settings.speedMmPerSec === 50 ? 5.0 : 10.0;
-      const buffers = generateTwelveLeadChunk(params, 0, Math.ceil(totalSec * hz), hz);
-
-      const rhythmStripHeight = 96;
+      const pxPerMm = (isPortrait ? 1.85 : isCompactLandscape ? 1.95 : 2.25) * curSettings.zoom;
+      const gainPxPerMv = curSettings.gainMmPerMv * pxPerMm;
       const gridHeight = cssHeight - rhythmStripHeight;
-      const cols = isCompact ? 2 : 4;
-      const rows = isCompact ? 6 : 3;
-
-      const calMargin = settings.showCalibration ? 22 : 8;
-      const traceAreaW = cssWidth - calMargin - 8;
+      const calMargin = curSettings.showCalibration ? 20 : 6;
+      const traceAreaW = Math.max(80, cssWidth - calMargin - 6);
       const colW = traceAreaW / cols;
       const rowH = gridHeight / rows;
 
-      // Exact clinical calibration: 10 mm/mV -> 10 * pxPerMm pixels per mV
-      const gainPxPerMv = settings.gainMmPerMv * pxPerMm * settings.zoom;
+      const channelSec = curSettings.speedMmPerSec === 50 ? 1.4 : 2.8;
+      const stripSec = channelSec * 3;
+      const paramsKey = JSON.stringify(curParams);
+      const simT = simTimeRef.current;
 
-      // Draw row baselines & 1.0 mV calibration brackets
-      for (let r = 0; r < rows; r++) {
-        const baseline = r * rowH + rowH * 0.58;
-        if (settings.showCalibration) {
-          ctx.beginPath();
-          ctx.strokeStyle = '#00F068';
-          ctx.lineWidth = 1.4;
-          const calH = 1.0 * gainPxPerMv;
-          ctx.moveTo(4, baseline);
-          ctx.lineTo(8, baseline);
-          ctx.lineTo(8, baseline - calH);
-          ctx.lineTo(15, baseline - calH);
-          ctx.lineTo(15, baseline);
-          ctx.lineTo(19, baseline);
-          ctx.stroke();
-        }
-      }
+      const chCycleIdx = Math.floor(simT / channelSec);
+      const currCh = getChannelBuffers(chCycleIdx, channelSec, curParams, paramsKey);
+      const prevCh =
+        chCycleIdx > 0
+          ? getChannelBuffers(chCycleIdx - 1, channelSec, curParams, paramsKey)
+          : null;
 
-      const orderedGrid: LeadName[] = isCompact
-        ? ALL_LEADS
-        : [
-            'I', 'aVR', 'V1', 'V4',
-            'II', 'aVL', 'V2', 'V5',
-            'III', 'aVF', 'V3', 'V6',
-          ];
+      const sweepRatio = (simT % channelSec) / channelSec;
+
+      const orderedGrid: LeadName[] = isPortrait
+        ? ['I', 'V1', 'II', 'V2', 'III', 'V3', 'aVR', 'V4', 'aVL', 'V5', 'aVF', 'V6']
+        : ['I', 'aVR', 'V1', 'V4', 'II', 'aVL', 'V2', 'V5', 'III', 'aVF', 'V3', 'V6'];
+
+      const hitboxes: Array<{ lead: LeadName; x: number; y: number; w: number; h: number }> = [];
 
       orderedGrid.forEach((lead, idx) => {
-        const r = isCompact ? idx % 6 : Math.floor(idx / 4);
-        const c = isCompact ? Math.floor(idx / 6) : idx % 4;
+        const r = Math.floor(idx / cols);
+        const c = idx % cols;
         const x0 = calMargin + c * colW;
         const y0 = r * rowH;
+        const cellInnerX = x0 + 3;
+        const cellTraceW = Math.max(24, colW - 6);
         const baseline = y0 + rowH * 0.58;
 
-        // Vertical clinical column separator tick (standard GE/Philips style)
-        if (c > 0) {
-          ctx.strokeStyle = 'rgba(131, 155, 168, 0.35)';
-          ctx.lineWidth = 1;
-          ctx.beginPath();
-          ctx.moveTo(x0, baseline - 14);
-          ctx.lineTo(x0, baseline + 14);
-          ctx.stroke();
-        }
-
-        // Time-aligned window: col 0 = 0..2.5s, col 1 = 2.5..5.0s, col 2 = 5.0..7.5s, col 3 = 7.5..10.0s
-        const samplesPerCol = Math.floor(buffers[lead].length / cols);
-        const startIdx = c * samplesPerCol;
-        const endIdx = Math.min(buffers[lead].length, startIdx + samplesPerCol);
-        const samples = buffers[lead];
+        hitboxes.push({ lead, x: x0, y: y0, w: colW, h: rowH });
 
         ctx.save();
         ctx.beginPath();
-        ctx.rect(x0, y0 + 2, colW - 2, rowH - 4);
+        ctx.rect(x0 + 1, y0 + 1, colW - 2, rowH - 2);
         ctx.clip();
 
-        ctx.beginPath();
-        ctx.strokeStyle = '#00F068';
-        ctx.lineWidth = 1.45;
-        ctx.lineJoin = 'round';
+        const currSamples = currCh.buffers[lead];
+        const prevSamples = prevCh?.buffers[lead] ?? null;
 
-        for (let i = startIdx; i < endIdx; i++) {
-          const x = x0 + ((i - startIdx) / samplesPerCol) * (colW - 2);
-          const y = baseline - samples[i] * gainPxPerMv;
-          if (i === startIdx) ctx.moveTo(x, y);
-          else ctx.lineTo(x, y);
+        if (useSweep) {
+          const sweepPx = sweepRatio * cellTraceW;
+          const gapPx = Math.min(12, cellTraceW * 0.06);
+          strokeFixedIndexSlice(
+            ctx,
+            currSamples,
+            0,
+            sweepPx,
+            cellInnerX,
+            cellTraceW,
+            baseline,
+            gainPxPerMv,
+            1.25,
+            1.0
+          );
+          if (prevSamples && sweepPx + gapPx < cellTraceW) {
+            strokeFixedIndexSlice(
+              ctx,
+              prevSamples,
+              sweepPx + gapPx,
+              cellTraceW,
+              cellInnerX,
+              cellTraceW,
+              baseline,
+              gainPxPerMv,
+              1.25,
+              0.48
+            );
+          }
+
+          if (runningRef.current) {
+            const tipMv = sampleBufferLinear(currSamples, sweepRatio);
+            ctx.fillStyle = '#E6FFF0';
+            ctx.beginPath();
+            ctx.arc(cellInnerX + sweepPx, baseline - tipMv * gainPxPerMv, 1.55, 0, Math.PI * 2);
+            ctx.fill();
+          }
+        } else {
+          strokeFixedIndexSlice(
+            ctx,
+            currSamples,
+            0,
+            cellTraceW,
+            cellInnerX,
+            cellTraceW,
+            baseline,
+            gainPxPerMv,
+            1.25,
+            1.0
+          );
         }
-        ctx.stroke();
+
         ctx.restore();
 
-        ctx.font = '600 11px "IBM Plex Mono", monospace';
-        ctx.fillStyle = '#E6EFF4';
-        ctx.fillText(lead, x0 + 6, y0 + 16);
+        // Compact crisp lead stamp
+        ctx.fillStyle = 'rgba(3, 8, 12, 0.82)';
+        ctx.fillRect(x0 + 3, y0 + 3, lead.length > 2 ? 26 : 18, 13);
+        ctx.font = '600 10px "IBM Plex Mono", monospace';
+        ctx.fillStyle = curSettings.activeLead === lead ? '#00F068' : '#E6EFF4';
+        ctx.fillText(lead, x0 + 5, y0 + 13);
       });
 
-      // Bottom continuous Lead II Rhythm Strip (time-aligned 0..10s across full width)
+      cellHitboxesRef.current = hitboxes;
+
+      // Bottom continuous Lead II Rhythm Strip
       const ry0 = gridHeight;
       const rBaseline = ry0 + rhythmStripHeight * 0.58;
-      ctx.strokeStyle = 'rgba(25, 42, 55, 0.9)';
-      ctx.lineWidth = 1;
+      const stripCycleIdx = Math.floor(simT / stripSec);
+      const currStrip = getStripBuffer(stripCycleIdx, stripSec, curParams, paramsKey);
+      const prevStrip =
+        stripCycleIdx > 0
+          ? getStripBuffer(stripCycleIdx - 1, stripSec, curParams, paramsKey)
+          : null;
+      const stripSweepRatio = (simT % stripSec) / stripSec;
+      const stripInnerW = Math.max(60, traceAreaW - 4);
+
+      ctx.save();
       ctx.beginPath();
-      ctx.moveTo(0, ry0);
-      ctx.lineTo(cssWidth, ry0);
-      ctx.stroke();
+      ctx.rect(calMargin, ry0 + 1, stripInnerW, rhythmStripHeight - 2);
+      ctx.clip();
 
-      if (settings.showCalibration) {
-        ctx.beginPath();
-        ctx.strokeStyle = '#00F068';
-        ctx.lineWidth = 1.4;
-        const calH = 1.0 * gainPxPerMv;
-        ctx.moveTo(4, rBaseline);
-        ctx.lineTo(8, rBaseline);
-        ctx.lineTo(8, rBaseline - calH);
-        ctx.lineTo(15, rBaseline - calH);
-        ctx.lineTo(15, rBaseline);
-        ctx.lineTo(19, rBaseline);
-        ctx.stroke();
+      if (useSweep) {
+        const sweepPx = stripSweepRatio * stripInnerW;
+        const gapPx = 16;
+        strokeFixedIndexSlice(
+          ctx,
+          currStrip.samples,
+          0,
+          sweepPx,
+          calMargin,
+          stripInnerW,
+          rBaseline,
+          gainPxPerMv,
+          1.35,
+          1.0
+        );
+        if (prevStrip && sweepPx + gapPx < stripInnerW) {
+          strokeFixedIndexSlice(
+            ctx,
+            prevStrip.samples,
+            sweepPx + gapPx,
+            stripInnerW,
+            calMargin,
+            stripInnerW,
+            rBaseline,
+            gainPxPerMv,
+            1.35,
+            0.48
+          );
+        }
+        if (runningRef.current) {
+          const tipMv = sampleBufferLinear(currStrip.samples, stripSweepRatio);
+          ctx.fillStyle = '#E6FFF0';
+          ctx.beginPath();
+          ctx.arc(calMargin + sweepPx, rBaseline - tipMv * gainPxPerMv, 1.8, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      } else {
+        strokeFixedIndexSlice(
+          ctx,
+          currStrip.samples,
+          0,
+          stripInnerW,
+          calMargin,
+          stripInnerW,
+          rBaseline,
+          gainPxPerMv,
+          1.35,
+          1.0
+        );
       }
+      ctx.restore();
 
-      ctx.font = '600 11px "IBM Plex Mono", monospace';
+      ctx.fillStyle = 'rgba(3, 8, 12, 0.82)';
+      ctx.fillRect(calMargin + 2, ry0 + 3, isPortrait ? 236 : 330, 14);
+      ctx.font = '600 10px "IBM Plex Mono", monospace';
       ctx.fillStyle = '#38BDF8';
-      ctx.fillText(`II · Tira continua (${totalSec} s · ${settings.speedMmPerSec} mm/s · ${settings.gainMmPerMv} mm/mV)`, calMargin + 4, ry0 + 16);
-
-      const stripSamples = buffers.II;
-      ctx.beginPath();
-      ctx.strokeStyle = '#00F068';
-      ctx.lineWidth = 1.55;
-      ctx.lineJoin = 'round';
-      for (let i = 0; i < stripSamples.length; i++) {
-        const x = calMargin + (i / stripSamples.length) * traceAreaW;
-        const y = rBaseline - stripSamples[i] * gainPxPerMv;
-        if (i === 0) ctx.moveTo(x, y);
-        else ctx.lineTo(x, y);
-      }
-      ctx.stroke();
+      ctx.fillText(
+        isPortrait
+          ? `II · Tira (${stripSec.toFixed(1)}s · ${curSettings.speedMmPerSec} mm/s)`
+          : `II · Tira continua panorámica (${stripSec.toFixed(1)} s · ${curSettings.speedMmPerSec} mm/s · ${curSettings.gainMmPerMv} mm/mV)`,
+        calMargin + 5,
+        ry0 + 13
+      );
 
       ctx.restore();
+      if (runningRef.current) {
+        rafId = requestAnimationFrame(drawFrame);
+      }
     };
 
-    render12Lead();
-    const ro = new ResizeObserver(() => {
-      if (Math.round(container.clientWidth) !== lastCssWidth) {
-        render12Lead();
-      }
-    });
-    ro.observe(container);
-    return () => ro.disconnect();
-  }, [params, settings]);
+    rafId = requestAnimationFrame(drawFrame);
+    return () => cancelAnimationFrame(rafId);
+  }, [params, settings, running, resetToken, sweepEffect, resizeTick]);
 
   // Comparison overlay canvas
   const compareCanvasRef = useRef<HTMLCanvasElement>(null);
@@ -256,10 +722,10 @@ export const Ecg12LeadView: React.FC<Ecg12LeadViewProps> = ({
     ctx.lineTo(width, height * 0.58);
     ctx.stroke();
 
-    const hz = 1000;
+    const hz = 500;
     const dur = 2.4;
     const buffers = generateTwelveLeadChunk(params, 0, Math.floor(dur * hz), hz);
-    const gain = 24 * (settings.gainMmPerMv / 10);
+    const gain = 22 * (settings.gainMmPerMv / 10);
 
     const drawCompare = (lead: LeadName, color: string) => {
       const arr = buffers[lead];
@@ -278,6 +744,20 @@ export const Ecg12LeadView: React.FC<Ecg12LeadViewProps> = ({
     drawCompare(compareLeads[1], '#38BDF8');
     drawCompare(compareLeads[0], '#00F068');
   }, [params, settings.gainMmPerMv, compareLeads]);
+
+  const handleCanvasClick = (e: React.MouseEvent<HTMLCanvasElement>) => {
+    const canvas = canvasRef.current;
+    if (!canvas || !onSelectLeadRef.current) return;
+    const rect = canvas.getBoundingClientRect();
+    const x = e.clientX - rect.left;
+    const y = e.clientY - rect.top;
+    const hit = cellHitboxesRef.current.find(
+      (box) => x >= box.x && x <= box.x + box.w && y >= box.y && y <= box.y + box.h
+    );
+    if (hit) {
+      onSelectLeadRef.current(hit.lead);
+    }
+  };
 
   return (
     <div className="space-y-3">
@@ -317,7 +797,13 @@ export const Ecg12LeadView: React.FC<Ecg12LeadViewProps> = ({
         data-testid="ecg-12lead-container"
         className="w-full overflow-hidden border border-[#192A37] bg-[#03080C]"
       >
-        <canvas ref={canvasRef} className="block w-full" />
+        <canvas
+          ref={canvasRef}
+          onClick={handleCanvasClick}
+          data-sim-running={running ? 'true' : 'false'}
+          style={{ height: '412px' }}
+          className={`block w-full touch-pan-y ${onSelectLead ? 'cursor-pointer' : 'cursor-default'}`}
+        />
       </div>
 
       {/* Hairline-divided clinical lead inspection & overlay comparator */}
@@ -352,33 +838,23 @@ export const Ecg12LeadView: React.FC<Ecg12LeadViewProps> = ({
         <div className="p-3.5">
           <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
             <h4 className="text-xs font-semibold text-[#E6EFF4]">Superponer morfologías</h4>
-            <div className="flex items-center gap-2 text-xs">
-              <label className="flex items-center gap-1 text-[#00F068]">
-                <span>A:</span>
-                <select
-                  aria-label="Primera derivación a comparar"
-                  value={compareLeads[0]}
-                  onChange={(e) => setCompareLeads([e.target.value as LeadName, compareLeads[1]])}
-                  className="bg-[#0F1B24] border border-[#192A37] px-1.5 py-1 text-xs text-[#E6EFF4]"
-                >
-                  {ALL_LEADS.map((l) => (
-                    <option key={l} value={l}>{l}</option>
-                  ))}
-                </select>
-              </label>
-              <label className="flex items-center gap-1 text-[#38BDF8]">
-                <span>B:</span>
-                <select
-                  aria-label="Segunda derivación a comparar"
-                  value={compareLeads[1]}
-                  onChange={(e) => setCompareLeads([compareLeads[0], e.target.value as LeadName])}
-                  className="bg-[#0F1B24] border border-[#192A37] px-1.5 py-1 text-xs text-[#E6EFF4]"
-                >
-                  {ALL_LEADS.map((l) => (
-                    <option key={l} value={l}>{l}</option>
-                  ))}
-                </select>
-              </label>
+            <div className="flex flex-wrap items-center gap-2 text-xs">
+              <ClinicalLeadSelector
+                label="A:"
+                value={compareLeads[0]}
+                accentColor="green"
+                onChange={(lead) => {
+                  if (lead) setCompareLeads([lead, compareLeads[1]]);
+                }}
+              />
+              <ClinicalLeadSelector
+                label="B:"
+                value={compareLeads[1]}
+                accentColor="blue"
+                onChange={(lead) => {
+                  if (lead) setCompareLeads([compareLeads[0], lead]);
+                }}
+              />
             </div>
           </div>
           <canvas

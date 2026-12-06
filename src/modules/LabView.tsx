@@ -1,11 +1,13 @@
 import React, { useMemo, useState } from 'react';
 import { AlertTriangle, CheckCircle2, FlaskConical, Pause, Play, Save, Trash2 } from 'lucide-react';
 import { EcgMonitorCanvas } from '../components/canvas/EcgMonitorCanvas';
-import { RHYTHM_CATALOG, getRhythmById } from '../data/rhythms';
+import { ClinicalLeadSelector } from '../components/ui/ClinicalLeadSelector';
+import { ClinicalRhythmSelector } from '../components/ui/ClinicalRhythmSelector';
+import { getRhythmById } from '../data/rhythms';
 import { validateEcgCoherence } from '../engine/ecgMath';
 import { useIsMobile } from '../hooks/useIsMobile';
 import { useAppStore } from '../store/useAppStore';
-import { ALL_LEADS, LeadName, RhythmId } from '../types/ecg';
+import { RhythmId } from '../types/ecg';
 import { SliderControl } from './SimulatorView';
 
 export const LabView: React.FC = () => {
@@ -85,16 +87,13 @@ export const LabView: React.FC = () => {
               {labCompareEnabled ? 'Comparando A + B' : 'Comparar B'}
             </button>
 
-            <select
-              aria-label="Derivación de laboratorio"
+            <ClinicalLeadSelector
               value={labLead}
-              onChange={(e) => setLabLead(e.target.value as LeadName)}
-              className="min-h-[38px] bg-[#050A0E] border border-[#192A37] px-2.5 py-1.5 text-xs text-[#E6EFF4] font-mono-tabular rounded-sm"
-            >
-              {ALL_LEADS.map((l) => (
-                <option key={l} value={l}>Deriv. {l}</option>
-              ))}
-            </select>
+              accentColor="green"
+              onChange={(lead) => {
+                if (lead) setLabLead(lead);
+              }}
+            />
           </div>
         </div>
 
@@ -168,19 +167,17 @@ export const LabView: React.FC = () => {
               </button>
             </div>
 
-            <select
-              aria-label="Seleccionar ritmo base de laboratorio"
-              value={activeParams.rhythmId}
-              onChange={(e) => {
-                const def = getRhythmById(e.target.value as RhythmId);
-                updateActive({ ...def.defaultParams });
-              }}
-              className="w-full sm:w-auto min-h-[38px] bg-[#050A0E] border border-[#192A37] px-2.5 py-1.5 text-xs text-[#E6EFF4] rounded-sm"
-            >
-              {RHYTHM_CATALOG.map((r) => (
-                <option key={r.id} value={r.id}>{r.name}</option>
-              ))}
-            </select>
+            <div className="w-full sm:w-80">
+              <ClinicalRhythmSelector
+                label=""
+                compact
+                value={activeParams.rhythmId}
+                onChange={(rId: RhythmId) => {
+                  const def = getRhythmById(rId);
+                  updateActive({ ...def.defaultParams });
+                }}
+              />
+            </div>
           </div>
 
           <div className="p-3.5 sm:p-4 grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
@@ -347,8 +344,8 @@ export const LabView: React.FC = () => {
                     className="bg-[#050A0E] px-3 py-2.5 flex items-center justify-between gap-2"
                   >
                     <div className="min-w-0">
-                      <div className="text-xs font-semibold text-[#E6EFF4] truncate">{p.name}</div>
-                      <div className="text-[11px] font-mono-tabular text-[#839BA8] truncate">
+                      <div className="text-xs font-semibold text-[#E6EFF4] leading-snug break-words">{p.name}</div>
+                      <div className="text-[11px] font-mono-tabular text-[#839BA8] leading-snug break-words">
                         {p.paramsA.heartRate} lpm · QRS {p.paramsA.qrsDurationMs} ms
                         {p.notes ? ` · ${p.notes}` : ''}
                       </div>

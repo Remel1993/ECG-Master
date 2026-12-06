@@ -3,6 +3,7 @@ export type ModuleId =
   | 'academia'
   | 'simulador'
   | 'biblioteca'
+  | 'bibliografia'
   | 'emergencias'
   | 'evaluaciones'
   | 'laboratorio'
@@ -38,37 +39,134 @@ export type RhythmCategory =
   | 'Bloqueos'
   | 'Otros';
 
+export type MegaCategoryId =
+  | 'sinusales'
+  | 'supraventriculares'
+  | 'ventriculares'
+  | 'bloqueos_av'
+  | 'conduccion_ramas'
+  | 'coronarios_isquemia'
+  | 'sindromes_especiales'
+  | 'electrolitos_metabolicos'
+  | 'paro_marcapasos'
+  | 'artefactos_simulaciones';
+
 export type DifficultyLevel = 'Básico' | 'Intermedio' | 'Avanzado' | 'Experto';
 
 export type RhythmId =
+  // A. Sinusales
   | 'nsr'
   | 'sinus_brady'
   | 'sinus_tachy'
   | 'sinus_arrhythmia'
-  | 'afib'
-  | 'aflutter'
+  | 'sinus_pause'
+  | 'sinoatrial_block'
+  | 'sick_sinus'
+  | 'wandering_pacemaker'
+  // B. Auriculares y Supraventriculares
+  | 'pac'
+  | 'blocked_pac'
   | 'atach'
+  | 'atach_variable'
+  | 'mat'
+  | 'aflutter'
+  | 'aflutter_atypical'
+  | 'afib'
+  | 'wpw_afib'
+  | 'avnrt'
+  | 'avrt'
   | 'svt'
   | 'narrow_regular_tachy'
-  | 'wide_tachy'
+  | 'junctional_escape'
+  | 'accelerated_junctional'
+  | 'junctional_tachy'
+  // C. Ventriculares
   | 'pvc'
+  | 'ventricular_bigeminy'
+  | 'ventricular_trigeminy'
+  | 'ventricular_couplet'
   | 'vt_mono'
+  | 'nsvt'
   | 'vt_poly'
+  | 'bidirectional_vt'
   | 'torsades'
   | 'vfib'
+  | 'idioventricular'
+  | 'riva'
+  | 'wide_tachy'
+  // D. Bloqueos AV
   | 'avb_1'
   | 'avb_2_mobitz1'
   | 'avb_2_mobitz2'
+  | 'avb_2_2to1'
+  | 'avb_2_advanced'
   | 'avb_3'
+  // E. Bloqueos de Rama y Conducción
   | 'rbbb'
+  | 'incomplete_rbbb'
   | 'lbbb'
-  | 'junctional_escape'
-  | 'idioventricular'
+  | 'lafb'
+  | 'lpfb'
+  | 'bifascicular_block'
+  | 'trifascicular_block'
+  | 'ivcd'
+  | 'wpw'
+  // F. Síndromes Coronarios e Isquemia
+  | 'subendocardial_ischemia'
+  | 'lmca_avr_pattern'
+  | 'stemi_anterior'
+  | 'stemi_inferior'
+  | 'stemi_lateral'
+  | 'stemi_posterior'
+  | 'rv_infarction'
+  | 'sgarbossa_lbbb'
+  | 'nstemi'
+  | 'old_q_infarct'
+  | 'wellens_type_a'
+  | 'wellens_type_b'
+  | 'de_winter'
+  | 'hyperacute_t'
+  // G. Síndromes y Patrones Especiales
+  | 'pericarditis'
+  | 'brugada_type1'
+  | 'brugada_type2'
+  | 'long_qt'
+  | 'short_qt'
+  | 'early_repolarization'
+  | 'takotsubo'
+  | 's1q3t3'
+  | 'electrical_alternans'
+  | 'epsilon_waves'
+  | 'dextrocardia'
+  | 'lvh_strain'
+  | 'rvh'
+  | 'lae'
+  | 'rae'
+  // H. Electrolitos, Metabólicas y Fármacos
+  | 'hyperkalemia'
+  | 'hypokalemia'
+  | 'hypercalcemia'
+  | 'hypocalcemia'
+  | 'hypomagnesemia'
+  | 'hypothermia'
+  | 'digitalis_effect'
+  | 'tca_toxicity'
+  // I. Paro Cardiorrespiratorio y Marcapasos
   | 'pacemaker'
+  | 'pacemaker_aai'
+  | 'pacemaker_ddd'
+  | 'pacemaker_crt'
+  | 'pacemaker_failure_capture'
+  | 'pacemaker_failure_sense'
+  | 'pacemaker_oversensing'
   | 'asystole'
   | 'pea'
-  | 'stemi_anterior'
-  | 'hyperkalemia';
+  | 'agonal_rhythm'
+  // J. Artefactos y Simulaciones Técnicas
+  | 'artifact_motion'
+  | 'artifact_ac_60hz'
+  | 'lead_reversal_la_ra'
+  | 'artifact_loose_lead';
 
 export interface EcgParameters {
   rhythmId: RhythmId;
@@ -95,7 +193,7 @@ export interface MonitorSettings {
   samplingRateHz: 500 | 750 | 1000;
   activeLead: LeadName;
   compareLead: LeadName | null;
-  viewMode: 'single' | 'twelve';
+  viewMode: 'single' | 'six' | 'twelve';
   zoom: number; // 0.75 - 2.0
   showGrid: boolean;
   showCalibration: boolean;
@@ -109,10 +207,80 @@ export interface RhythmExercise {
   explanation: string;
 }
 
+export type BibliographySourceType =
+  | 'Libro de ECG'
+  | 'Atlas de Ritmos'
+  | 'Manual de Cardiología'
+  | 'Manual de Emergencias'
+  | 'Electrofisiología'
+  | 'Guía Clínica Internacional'
+  | 'Publicación Científica'
+  | 'Documento Cargado';
+
+export interface BibliographySource {
+  id: string;
+  type: BibliographySourceType;
+  title: string;
+  author: string;
+  edition: string;
+  year: string;
+  chapters: string[];
+  topics: string[];
+  notes: string;
+}
+
+export interface RhythmCitation {
+  sourceId: string;
+  chapter: string;
+  page?: string;
+}
+
+export interface RhythmClinicalSheet {
+  classification: string;
+  definition: string;
+  electrophysiologicalMechanism: string;
+  stSegment: string;
+  tWave: string;
+  qtInterval: string;
+  characteristicMorphology: string;
+  bestLeads: LeadName[];
+  diagnosticCriteria: string[];
+  commonCauses: string[];
+  clinicalManifestations: string[];
+  severitySigns: string[];
+  educationalManagement: string;
+  commonPitfalls: string[];
+  subtypes?: string[];
+  relatedRhythmIds?: RhythmId[];
+}
+
+export interface UploadedDocPage {
+  pageNumber: number;
+  chapter: string;
+  text: string;
+}
+
+export interface UploadedBibliographyDoc {
+  id: string;
+  title: string;
+  author: string;
+  edition: string;
+  sourceType: BibliographySourceType;
+  fileName: string;
+  fileFormat: 'pdf' | 'txt' | 'md' | 'json';
+  uploadedAt: number;
+  totalPages: number;
+  detectedTopics: string[];
+  detectedChapters: string[];
+  pages: UploadedDocPage[];
+}
+
 export interface RhythmDefinition {
   id: RhythmId;
   name: string;
   category: RhythmCategory;
+  megaCategory?: MegaCategoryId;
+  subcategory?: string;
   level: DifficultyLevel;
   rateRange: string;
   regularity: string;
@@ -124,6 +292,8 @@ export interface RhythmDefinition {
   physiologicalExplanation: string;
   clinicalRelevance: string;
   guidelineReference: string;
+  citations?: RhythmCitation[];
+  clinicalSheet?: RhythmClinicalSheet;
   defaultParams: EcgParameters;
   exercise: RhythmExercise;
 }
@@ -135,6 +305,15 @@ export interface AcademyQuestion {
   correctIndex: number;
   explanation: string;
   rhythmPreview?: Partial<EcgParameters>;
+}
+
+export interface AcademyTraceExample {
+  id: string;
+  label: string;
+  lead: LeadName;
+  params: Partial<EcgParameters>;
+  note: string;
+  sourceRef?: string;
 }
 
 export interface AcademyLesson {
@@ -149,6 +328,7 @@ export interface AcademyLesson {
   rhythmExample: Partial<EcgParameters>;
   leadExample?: LeadName;
   interactiveTip: string;
+  examples?: AcademyTraceExample[];
   clinicalExample: string;
   reference: string;
   questions: AcademyQuestion[];
@@ -171,6 +351,7 @@ export interface EmergencyDecision {
     stDeviationMv?: number;
     qrsDurationMs?: number;
     tWaveMv?: number;
+    qtIntervalMs?: number;
     patientState?: string;
   };
 }
@@ -215,6 +396,8 @@ export type ExamModeId =
   | 'arritmias'
   | 'doce_derivaciones'
   | 'casos_clinicos'
+  | 'patrones_trampa'
+  | 'marcapasos_urgencias'
   | 'contrarreloj';
 
 export interface ExamQuestion {

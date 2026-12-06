@@ -3,6 +3,7 @@ import {
   Activity,
   AlertTriangle,
   BarChart3,
+  BookMarked,
   BookOpen,
   ClipboardCheck,
   FlaskConical,
@@ -29,6 +30,7 @@ export const NAV_ITEMS: NavItem[] = [
   { id: 'academia', label: 'Academia ECG', shortLabel: 'Academia', icon: BookOpen },
   { id: 'simulador', label: 'Simulador ECG', shortLabel: 'Simulador', icon: Activity },
   { id: 'biblioteca', label: 'Biblioteca de Arritmias', shortLabel: 'Biblioteca', icon: Library },
+  { id: 'bibliografia', label: 'Bibliografía y Documentos', shortLabel: 'Bibliografía', icon: BookMarked },
   { id: 'emergencias', label: 'Emergencias Cardiovasculares', shortLabel: 'Emergencias', icon: AlertTriangle },
   { id: 'evaluaciones', label: 'Evaluaciones', shortLabel: 'Exámenes', icon: ClipboardCheck },
   { id: 'laboratorio', label: 'Laboratorio ECG', shortLabel: 'Laboratorio', icon: FlaskConical },
@@ -100,9 +102,9 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
         </nav>
 
         <div className="p-4 border-t border-[#192A37] space-y-2 bg-[#060B10]">
-          <div className="text-xs">
-            <div className="font-medium text-[#E6EFF4] truncate">{profile.name}</div>
-            <div className="text-[11px] font-mono-tabular text-[#839BA8] truncate">
+          <div className="text-xs space-y-0.5">
+            <div className="font-medium text-[#E6EFF4] leading-snug break-words">{profile.name}</div>
+            <div className="text-[11px] font-mono-tabular text-[#839BA8] leading-snug">
               {profile.learningLevel} · Racha {profile.dailyStreak} d
             </div>
           </div>
@@ -113,16 +115,16 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
       </aside>
 
       {/* Mobile Compact App Header */}
-      <header className="lg:hidden sticky top-0 z-30 h-12 px-3 flex items-center justify-between bg-[#070E14] border-b border-[#192A37]">
-        <div className="flex items-center gap-2 min-w-0">
+      <header className="lg:hidden sticky top-0 z-30 min-h-[48px] px-3 py-1.5 flex items-center justify-between gap-2 bg-[#070E14] border-b border-[#192A37]">
+        <div className="flex items-center gap-1.5 min-w-0">
           <div className="w-6 h-6 rounded bg-[#00F068]/10 border border-[#00F068]/40 flex items-center justify-center shrink-0">
             <Activity className="w-3.5 h-3.5 text-[#00F068]" aria-hidden="true" />
           </div>
-          <span className="text-xs font-bold tracking-tight text-[#E6EFF4] whitespace-nowrap">
+          <span className="text-xs font-bold tracking-tight text-[#E6EFF4] whitespace-nowrap shrink-0">
             ECG MASTER
           </span>
-          <span className="text-[#839BA8] text-xs" aria-hidden="true">·</span>
-          <span className="text-xs font-medium text-[#38BDF8] truncate">{activeItem.shortLabel}</span>
+          <span className="text-[#839BA8] text-xs shrink-0" aria-hidden="true">·</span>
+          <span className="text-xs font-medium text-[#38BDF8] leading-tight">{activeItem.shortLabel}</span>
         </div>
 
         <div className="flex items-center gap-1.5 shrink-0">
@@ -131,7 +133,7 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
             <button
               type="button"
               onClick={() => handleSelect('simulador')}
-              className="px-2.5 py-1.5 bg-[#00F068] text-[#041008] text-[11px] font-semibold rounded-sm whitespace-nowrap"
+              className="px-2 py-1.5 bg-[#00F068] text-[#041008] text-[11px] font-semibold rounded-sm whitespace-nowrap"
             >
               Simulador
             </button>
@@ -141,10 +143,10 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
             onClick={() => setMobileMenuOpen((v) => !v)}
             aria-label={mobileMenuOpen ? 'Cerrar menú de módulos' : 'Abrir menú de módulos'}
             aria-expanded={mobileMenuOpen}
-            className="px-2.5 py-1.5 border border-[#192A37] bg-[#0A131A] text-xs font-medium text-[#E6EFF4] flex items-center gap-1 whitespace-nowrap rounded-sm"
+            className="px-2 py-1.5 border border-[#192A37] bg-[#0A131A] text-xs font-medium text-[#E6EFF4] flex items-center gap-1 whitespace-nowrap rounded-sm"
           >
             {mobileMenuOpen ? <X className="w-3.5 h-3.5" /> : <Menu className="w-3.5 h-3.5" />}
-            <span>Módulos</span>
+            <span className="hidden min-[400px]:inline">Módulos</span>
           </button>
         </div>
       </header>
@@ -212,7 +214,7 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
               {activeItem.label}
             </h1>
             <span className="text-[#839BA8] text-xs" aria-hidden="true">·</span>
-            <span className="text-xs text-[#839BA8] truncate">
+            <span className="text-xs text-[#839BA8]">
               Simulación matemática educativa · Trazados sintéticos
             </span>
           </div>
@@ -257,7 +259,7 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
               }`}
             >
               <Icon className="w-4 h-4" aria-hidden="true" />
-              <span className="truncate max-w-[68px]">{item.shortLabel}</span>
+              <span className="text-[10px] sm:text-[11px] leading-tight text-center">{item.shortLabel}</span>
             </button>
           );
         })}

@@ -256,7 +256,7 @@ export const DashboardView: React.FC = () => {
               {analytics.pendingRhythms.slice(0, 4).map((r) => (
                 <div key={r.id} className="py-2.5 flex items-center justify-between gap-2">
                   <div className="min-w-0">
-                    <div className="text-xs font-medium text-[#E6EFF4] truncate">{r.name}</div>
+                    <div className="text-xs font-medium text-[#E6EFF4] leading-snug">{r.name}</div>
                     <div className="text-[11px] text-[#839BA8]">{r.category}</div>
                   </div>
                   <button
@@ -300,8 +300,8 @@ export const DashboardView: React.FC = () => {
               <div className="divide-y divide-[#192A37]">
                 {persisted.examHistory.slice(0, 3).map((ex) => (
                   <div key={ex.id} className="py-2 flex items-center justify-between text-xs">
-                    <div className="min-w-0">
-                      <div className="font-medium text-[#E6EFF4] truncate">{ex.modeLabel}</div>
+                    <div className="min-w-0 pr-2">
+                      <div className="font-medium text-[#E6EFF4] leading-snug">{ex.modeLabel}</div>
                       <div className="text-[11px] font-mono-tabular text-[#839BA8]">
                         {ex.correctCount}/{ex.totalQuestions} · {ex.elapsedSec} s
                       </div>

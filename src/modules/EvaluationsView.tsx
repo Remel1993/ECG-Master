@@ -106,11 +106,11 @@ export const EvaluationsView: React.FC = () => {
           </p>
         </section>
 
-        <div className="border border-[#192A37] bg-[#0A131A] grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 divide-y sm:divide-y-0 sm:divide-x divide-[#192A37]">
+        <div className="border border-[#192A37] bg-[#192A37] grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-px">
           {EXAM_MODE_INFO.map((m) => (
             <div
               key={m.id}
-              className="p-4 flex flex-col justify-between gap-3.5 border-b border-[#192A37]"
+              className="p-4 flex flex-col justify-between gap-3.5 bg-[#0A131A]"
             >
               <div className="space-y-1">
                 <div className="text-sm font-semibold text-[#E6EFF4]">{m.title}</div>
@@ -283,7 +283,7 @@ export const EvaluationsView: React.FC = () => {
       <div className="border border-[#192A37] bg-[#0A131A] px-3.5 sm:px-4 py-2.5 flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2 min-w-0">
           <ClipboardCheck className="w-4 h-4 text-[#00F068] shrink-0" aria-hidden="true" />
-          <span className="text-xs sm:text-sm font-semibold text-[#E6EFF4] truncate">{modeMeta?.title}</span>
+          <span className="text-xs sm:text-sm font-semibold text-[#E6EFF4] leading-snug">{modeMeta?.title}</span>
           <span className="text-xs text-[#839BA8] font-mono-tabular shrink-0">
             · {currentIdx + 1}/{questions.length}
           </span>
