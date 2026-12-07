@@ -1,6 +1,7 @@
 import React, { useEffect, useLayoutEffect, useMemo, useState } from 'react';
-import { Activity, ArrowLeft, BookOpen, CheckCircle2, ChevronRight } from 'lucide-react';
+import { Activity, ArrowLeft, BookOpen, CheckCircle2, ChevronRight, HeartPulse } from 'lucide-react';
 import { MiniEcgStrip } from '../components/canvas/MiniEcgStrip';
+import { ClinicalAnatomyAtlas } from '../components/ui/ClinicalAnatomyAtlas';
 import { ACADEMY_LESSONS } from '../data/academy';
 import { useIsMobile } from '../hooks/useIsMobile';
 import { useAppStore } from '../store/useAppStore';
@@ -15,6 +16,9 @@ export const AcademyView: React.FC = () => {
   const isMobile = useIsMobile(768);
   const viewMemory = useAppStore((s) => s.viewMemory);
   const updateViewMemory = useAppStore((s) => s.updateViewMemory);
+  const [academyView, setAcademyView] = useState<'lessons' | 'atlas'>(
+    () => viewMemory.academyView ?? 'lessons'
+  );
   const [learningTrack, setLearningTrack] = useState<LearningTrack>('all');
   const [activeLevel, setActiveLevel] = useState<1 | 2 | 3 | 4 | 5>(() => viewMemory.academyLevel ?? 1);
   const lessonsInLevel = useMemo(
@@ -40,16 +44,21 @@ export const AcademyView: React.FC = () => {
 
   useEffect(() => {
     updateViewMemory({
+      academyView,
       academyLevel: activeLevel,
       academyLessonId: selectedLessonId,
       academyMobileShowLesson: mobileShowLesson,
     });
-    if (mobileShowLesson) {
+    if (mobileShowLesson || academyView === 'atlas') {
       notifySubViewPushed();
     }
-  }, [activeLevel, selectedLessonId, mobileShowLesson, updateViewMemory]);
+  }, [academyView, activeLevel, selectedLessonId, mobileShowLesson, updateViewMemory]);
 
   useBackInterceptor(() => {
+    if (academyView === 'atlas') {
+      setAcademyView('lessons');
+      return true;
+    }
     if (mobileShowLesson) {
       setMobileShowLesson(false);
       return true;
@@ -59,7 +68,7 @@ export const AcademyView: React.FC = () => {
 
   useLayoutEffect(() => {
     resetScrollToTop();
-  }, [activeLevel, selectedLessonId, mobileShowLesson, learningTrack]);
+  }, [academyView, activeLevel, selectedLessonId, mobileShowLesson, learningTrack]);
 
   const activeLesson: AcademyLesson = useMemo(() => {
     return (
@@ -114,6 +123,43 @@ export const AcademyView: React.FC = () => {
 
   return (
     <div className="space-y-3 sm:space-y-4">
+      {/* Academy Workspace Toggle: Lecciones vs Atlas Anatómico */}
+      <nav
+        aria-label="Vistas de Academia ECG"
+        className={`border border-[#263B35] bg-[#13201D] p-1.5 flex items-center gap-1.5 overflow-x-auto no-scrollbar sm:flex-wrap ${
+          mobileShowLesson && academyView === 'lessons' ? 'hidden lg:flex' : 'flex'
+        }`}
+      >
+        <button
+          type="button"
+          onClick={() => setAcademyView('lessons')}
+          className={`min-h-[38px] px-3.5 py-1.5 text-xs font-semibold rounded-sm border transition-colors whitespace-nowrap shrink-0 inline-flex items-center gap-1.5 ${
+            academyView === 'lessons'
+              ? 'bg-[#20D69A]/15 border-[#20D69A] text-[#20D69A]'
+              : 'bg-[#101A18] border-[#263B35] text-[#8FA89F] hover:text-[#EAF3EF]'
+          }`}
+        >
+          <BookOpen className="w-3.5 h-3.5" aria-hidden="true" />
+          Programa en 5 Niveles ({ACADEMY_LESSONS.length})
+        </button>
+        <button
+          type="button"
+          onClick={() => setAcademyView('atlas')}
+          className={`min-h-[38px] px-3.5 py-1.5 text-xs font-semibold rounded-sm border transition-colors whitespace-nowrap shrink-0 inline-flex items-center gap-1.5 ${
+            academyView === 'atlas'
+              ? 'bg-[#20D69A]/15 border-[#20D69A] text-[#20D69A]'
+              : 'bg-[#101A18] border-[#263B35] text-[#8FA89F] hover:text-[#EAF3EF]'
+          }`}
+        >
+          <HeartPulse className="w-3.5 h-3.5" aria-hidden="true" />
+          Atlas Anatómico (Electrodos y Conducción)
+        </button>
+      </nav>
+
+      {academyView === 'atlas' ? (
+        <ClinicalAnatomyAtlas />
+      ) : (
+        <>
       {/* 5-Level Selector Strip */}
       <section className={`border border-[#263B35] bg-[#192824] divide-y divide-[#263B35] ${mobileShowLesson ? 'hidden lg:block' : 'block'}`}>
         <div className="p-3.5 sm:p-4 flex flex-wrap items-center justify-between gap-2">
@@ -431,6 +477,8 @@ export const AcademyView: React.FC = () => {
           </div>
         </article>
       </div>
+        </>
+      )}
     </div>
   );
 };

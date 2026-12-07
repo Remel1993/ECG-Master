@@ -10,6 +10,7 @@ import {
   Sparkles,
 } from 'lucide-react';
 import { MiniEcgStrip } from '../components/canvas/MiniEcgStrip';
+import { ClinicalAnatomyAtlas } from '../components/ui/ClinicalAnatomyAtlas';
 import { ClinicalLeadSelector } from '../components/ui/ClinicalLeadSelector';
 import { MEGA_CATEGORY_META, getBibliographySourceById } from '../data/bibliography';
 import { RHYTHM_CATALOG, getRhythmById } from '../data/rhythms';
@@ -32,7 +33,7 @@ const QUICK_CLINICAL_QUERIES = [
   'artefacto o inversión electrodos',
 ];
 
-type LibraryWorkspaceTab = 'archivo500' | 'evoluciones' | 'base124';
+type LibraryWorkspaceTab = 'archivo500' | 'evoluciones' | 'base124' | 'atlas';
 
 export const LibraryView: React.FC = () => {
   const isMobile = useIsMobile(768);
@@ -207,10 +208,22 @@ export const LibraryView: React.FC = () => {
         >
           Modelos Base A–J ({RHYTHM_CATALOG.length})
         </button>
+        <button
+          type="button"
+          onClick={() => setWorkspaceTab('atlas')}
+          className={`min-h-[38px] px-3.5 py-1.5 text-xs font-semibold rounded-sm border transition-colors whitespace-nowrap shrink-0 ${
+            workspaceTab === 'atlas'
+              ? 'bg-[#20D69A]/15 border-[#20D69A] text-[#20D69A]'
+              : 'bg-[#101A18] border-[#263B35] text-[#8FA89F] hover:text-[#EAF3EF]'
+          }`}
+        >
+          Atlas Anatómico
+        </button>
       </nav>
 
       {workspaceTab === 'archivo500' && <Ecg500ArchivePane subMode="archive" />}
       {workspaceTab === 'evoluciones' && <Ecg500ArchivePane subMode="evolutions" />}
+      {workspaceTab === 'atlas' && <ClinicalAnatomyAtlas />}
 
       {workspaceTab === 'base124' && (
         <>

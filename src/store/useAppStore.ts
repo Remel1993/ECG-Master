@@ -30,10 +30,11 @@ import {
 } from '../types/ecg';
 
 export interface ModuleViewMemory {
-  libraryTab?: 'archivo500' | 'base124' | 'evoluciones';
+  libraryTab?: 'archivo500' | 'base124' | 'evoluciones' | 'atlas';
   libraryBase124Detail?: boolean;
   ecg500SelectedId?: string;
   ecg500MobileDetail?: boolean;
+  academyView?: 'lessons' | 'atlas';
   academyLevel?: 1 | 2 | 3 | 4 | 5;
   academyLessonId?: string;
   academyMobileShowLesson?: boolean;

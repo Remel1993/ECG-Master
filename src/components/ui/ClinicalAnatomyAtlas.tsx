@@ -1,0 +1,1041 @@
+import React, { useEffect, useState } from 'react';
+import {
+  Activity,
+  Eye,
+  EyeOff,
+  HeartPulse,
+  Maximize2,
+  Stethoscope,
+  X,
+} from 'lucide-react';
+import torsoCleanImg from '../../assets/images/ecg_torso_clean_1796634185360.jpg';
+import conductionSystemImg from '../../assets/images/cardiac_conduction_system_1796634056969.jpg';
+import { useAppStore } from '../../store/useAppStore';
+import { LeadName, RhythmId } from '../../types/ecg';
+import { notifySubViewPushed, useBackInterceptor } from '../../utils/backNavigation';
+
+type AtlasTab = 'electrodes' | 'conduction';
+type ColorStandard = 'iec' | 'aha';
+
+interface ElectrodePoint {
+  id: string;
+  labelIec: string;
+  labelAha: string;
+  group: 'precordial' | 'limb';
+  /** Coordinates in 400x300 SVG space matching the 4:3 torso illustration */
+  cx: number;
+  cy: number;
+  colorIec: string;
+  colorAha: string;
+  textIec: string;
+  textAha: string;
+  colorNameIec: string;
+  colorNameAha: string;
+  landmark: string;
+  territory: string;
+  tip: string;
+  relatedLead?: LeadName;
+}
+
+interface ConductionNode {
+  id: string;
+  index: number;
+  name: string;
+  shortName: string;
+  /** Coordinates in 400x300 SVG space matching the 4:3 cutaway heart */
+  cx: number;
+  cy: number;
+  intrinsicRate: string;
+  velocity: string;
+  ecgCorrelation: string;
+  description: string;
+  pathologyNote: string;
+  rhythmId: RhythmId;
+  rhythmLabel: string;
+  accent: string;
+}
+
+const ELECTRODE_POINTS: ElectrodePoint[] = [
+  {
+    id: 'V1',
+    labelIec: 'V1',
+    labelAha: 'V1',
+    group: 'precordial',
+    cx: 184,
+    cy: 114,
+    colorIec: '#E34F55',
+    colorAha: '#E34F55',
+    textIec: '#FFFFFF',
+    textAha: '#FFFFFF',
+    colorNameIec: 'Rojo (C1)',
+    colorNameAha: 'Rojo (V1)',
+    landmark: '4.° espacio intercostal, borde esternal derecho',
+    territory: 'Septo interventricular / Ventrículo derecho',
+    tip: 'Ubica el ángulo de Louis (2.ª costilla) y desciende dos espacios pegado al borde derecho del esternón. Colocarlo alto (2.° EIC) simula Brugada o rSr′.',
+    relatedLead: 'V1',
+  },
+  {
+    id: 'V2',
+    labelIec: 'V2',
+    labelAha: 'V2',
+    group: 'precordial',
+    cx: 216,
+    cy: 114,
+    colorIec: '#E5B85C',
+    colorAha: '#E5B85C',
+    textIec: '#0D1614',
+    textAha: '#0D1614',
+    colorNameIec: 'Amarillo (C2)',
+    colorNameAha: 'Amarillo (V2)',
+    landmark: '4.° espacio intercostal, borde esternal izquierdo',
+    territory: 'Septo interventricular (junto con V1)',
+    tip: 'Exactamente simétrico a V1 al otro lado del esternón. Nunca lo coloques sobre el hueso esternal.',
+    relatedLead: 'V2',
+  },
+  {
+    id: 'V3',
+    labelIec: 'V3',
+    labelAha: 'V3',
+    group: 'precordial',
+    cx: 231,
+    cy: 126,
+    colorIec: '#20D69A',
+    colorAha: '#20D69A',
+    textIec: '#0D1614',
+    textAha: '#0D1614',
+    colorNameIec: 'Verde (C3)',
+    colorNameAha: 'Verde (V3)',
+    landmark: 'Punto medio exacto entre V2 y V4 (sobre 5.ª costilla)',
+    territory: 'Cara anterior del ventrículo izquierdo',
+    tip: 'Coloca primero V4 y luego sitúa V3 a mitad de distancia entre V2 y V4. Suele marcar la zona de transición R/S.',
+    relatedLead: 'V3',
+  },
+  {
+    id: 'V4',
+    labelIec: 'V4',
+    labelAha: 'V4',
+    group: 'precordial',
+    cx: 246,
+    cy: 138,
+    colorIec: '#9C5B34',
+    colorAha: '#3B82F6',
+    textIec: '#FFFFFF',
+    textAha: '#FFFFFF',
+    colorNameIec: 'Marrón (C4)',
+    colorNameAha: 'Azul (V4)',
+    landmark: '5.° espacio intercostal izquierdo, línea medioclavicular',
+    territory: 'Cara anterior / Ápex ventricular izquierdo',
+    tip: 'En mujeres se coloca debajo de la mama, respetando el 5.° EIC sobre la línea medioclavicular (no sobre el tejido mamario).',
+    relatedLead: 'V4',
+  },
+  {
+    id: 'V5',
+    labelIec: 'V5',
+    labelAha: 'V5',
+    group: 'precordial',
+    cx: 263,
+    cy: 138,
+    colorIec: '#1D2624',
+    colorAha: '#F97316',
+    textIec: '#F1F6F4',
+    textAha: '#0D1614',
+    colorNameIec: 'Negro (C5)',
+    colorNameAha: 'Naranja (V5)',
+    landmark: 'Mismo plano horizontal que V4, línea axilar anterior izquierda',
+    territory: 'Cara lateral baja del ventrículo izquierdo',
+    tip: 'Mantén la línea horizontal de V4 aunque el espacio intercostal ascienda lateralmente.',
+    relatedLead: 'V5',
+  },
+  {
+    id: 'V6',
+    labelIec: 'V6',
+    labelAha: 'V6',
+    group: 'precordial',
+    cx: 279,
+    cy: 138,
+    colorIec: '#8B5CF6',
+    colorAha: '#8B5CF6',
+    textIec: '#FFFFFF',
+    textAha: '#FFFFFF',
+    colorNameIec: 'Violeta (C6)',
+    colorNameAha: 'Violeta (V6)',
+    landmark: 'Mismo plano horizontal que V4–V5, línea axilar media izquierda',
+    territory: 'Cara lateral baja del ventrículo izquierdo',
+    tip: 'Se ubica directamente en el centro de la axila bajando hasta el nivel de V4. Completa el plano horizontal junto con I y aVL (lateral alta).',
+    relatedLead: 'V6',
+  },
+  {
+    id: 'RA',
+    labelIec: 'R',
+    labelAha: 'RA',
+    group: 'limb',
+    cx: 82,
+    cy: 242,
+    colorIec: '#E34F55',
+    colorAha: '#F1F5F9',
+    textIec: '#FFFFFF',
+    textAha: '#0D1614',
+    colorNameIec: 'Rojo (R)',
+    colorNameAha: 'Blanco (RA)',
+    landmark: 'Brazo derecho (muñeca en reposo; zona infraclavicular en Mason-Likar)',
+    territory: 'Derivación aVR · Polo negativo de DI y DII',
+    tip: 'En ECG estándar de reposo va en la cara interna de la muñeca derecha, evitando prominencias óseas. Su intercambio con LA invierte P-QRS-T en DI.',
+    relatedLead: 'aVR',
+  },
+  {
+    id: 'LA',
+    labelIec: 'L',
+    labelAha: 'LA',
+    group: 'limb',
+    cx: 318,
+    cy: 242,
+    colorIec: '#E5B85C',
+    colorAha: '#1D2624',
+    textIec: '#0D1614',
+    textAha: '#F1F6F4',
+    colorNameIec: 'Amarillo (L)',
+    colorNameAha: 'Negro (LA)',
+    landmark: 'Brazo izquierdo (muñeca en reposo; zona infraclavicular en Mason-Likar)',
+    territory: 'Derivación aVL · Polo positivo de DI, negativo de DIII',
+    tip: 'Regla mnemotécnica IEC (sentido horario desde brazo derecho): Rojo – Amarillo – Verde – Negro ("RANA" / semáforo en izquierdo).',
+    relatedLead: 'aVL',
+  },
+  {
+    id: 'RL',
+    labelIec: 'N',
+    labelAha: 'RL',
+    group: 'limb',
+    cx: 150,
+    cy: 246,
+    colorIec: '#1D2624',
+    colorAha: '#20D69A',
+    textIec: '#F1F6F4',
+    textAha: '#0D1614',
+    colorNameIec: 'Negro (N)',
+    colorNameAha: 'Verde (RL)',
+    landmark: 'Pierna derecha — electrodo neutro / tierra (tobillo o fosa ilíaca der.)',
+    territory: 'Referencia eléctrica (reduce interferencia de 50/60 Hz)',
+    tip: 'No forma parte del triángulo de Einthoven, pero estabiliza la línea isoeléctrica. Su mal contacto provoca ruido de corriente alterna.',
+    relatedLead: 'II',
+  },
+  {
+    id: 'LL',
+    labelIec: 'F',
+    labelAha: 'LL',
+    group: 'limb',
+    cx: 250,
+    cy: 246,
+    colorIec: '#20D69A',
+    colorAha: '#E34F55',
+    textIec: '#0D1614',
+    textAha: '#FFFFFF',
+    colorNameIec: 'Verde (F)',
+    colorNameAha: 'Rojo (LL)',
+    landmark: 'Pierna izquierda (tobillo en reposo; fosa ilíaca izq. en Mason-Likar)',
+    territory: 'Derivación aVF · Polo positivo de DII y DIII (cara inferior)',
+    tip: 'En ECG de reposo colócalo por encima del maléolo interno izquierdo; en prueba de esfuerzo o monitorización se sube a la fosa ilíaca izquierda.',
+    relatedLead: 'aVF',
+  },
+];
+
+const CONDUCTION_NODES: ConductionNode[] = [
+  {
+    id: 'sa',
+    index: 1,
+    name: 'Nodo Sinoauricular (SA)',
+    shortName: 'Nodo SA',
+    cx: 114,
+    cy: 103,
+    intrinsicRate: '60 – 100 lpm',
+    velocity: '0,05 m/s',
+    ecgCorrelation: 'Disparo previo a la Onda P (no visible directamente)',
+    description:
+      'Marcapasos fisiológico principal, situado en la unión de la vena cava superior con la aurícula derecha. Su fase 4 espontánea (canales If) dicta el ritmo sinusal.',
+    pathologyNote:
+      'Su disfunción origina bradicardia sinusal, pausas sinusales o síndrome del seno enfermo.',
+    rhythmId: 'nsr',
+    rhythmLabel: 'Ritmo Sinusal Normal',
+    accent: '#20D69A',
+  },
+  {
+    id: 'internodal',
+    index: 2,
+    name: 'Vías Internodales y Haz de Bachmann',
+    shortName: 'Vías Internodales',
+    cx: 138,
+    cy: 114,
+    intrinsicRate: 'Conducción auricular',
+    velocity: '0,8 – 1,0 m/s',
+    ecgCorrelation: 'Onda P (duración normal < 120 ms)',
+    description:
+      'Tractos anterior, medio (Wenckebach) y posterior (Thorel) que conducen el impulso desde el nodo SA hacia el nodo AV, mientras Bachmann activa la aurícula izquierda.',
+    pathologyNote:
+      'Alteraciones de conducción generan ondas P bimodales, dilatación auricular o circuitos de fibrilación/flutter.',
+    rhythmId: 'afib',
+    rhythmLabel: 'Fibrilación Auricular',
+    accent: '#20D69A',
+  },
+  {
+    id: 'av',
+    index: 3,
+    name: 'Nodo Auriculoventricular (AV)',
+    shortName: 'Nodo AV',
+    cx: 149,
+    cy: 136,
+    intrinsicRate: '40 – 60 lpm',
+    velocity: '0,02 – 0,05 m/s',
+    ecgCorrelation: 'Intervalo PR (120 – 200 ms) · Retraso fisiológico',
+    description:
+      'Ubicado en el triángulo de Koch (septo interauricular inferior). Retrasa el impulso para permitir el llenado ventricular completo y filtra frecuencias auriculares rápidas.',
+    pathologyNote:
+      'Su enlentecimiento causa bloqueo AV de 1.er grado o 2.° grado Mobitz I (Wenckebach).',
+    rhythmId: 'avb_1',
+    rhythmLabel: 'Bloqueo AV 1.er Grado',
+    accent: '#E5B85C',
+  },
+  {
+    id: 'his',
+    index: 4,
+    name: 'Haz de His',
+    shortName: 'Haz de His',
+    cx: 186,
+    cy: 141,
+    intrinsicRate: '40 – 55 lpm',
+    velocity: '1,2 – 2,0 m/s',
+    ecgCorrelation: 'Final del segmento PR (inicio de activación septal)',
+    description:
+      'Única vía eléctrica normal que atraviesa el esqueleto fibroso del corazón para conectar eléctricamente las aurículas con los ventrículos.',
+    pathologyNote:
+      'Las lesiones infrahisianas producen bloqueos AV de alto grado (Mobitz II o completo con QRS ancho).',
+    rhythmId: 'avb_3',
+    rhythmLabel: 'Bloqueo AV Completo',
+    accent: '#20D69A',
+  },
+  {
+    id: 'rbb',
+    index: 5,
+    name: 'Rama Derecha del Haz de His',
+    shortName: 'Rama Derecha',
+    cx: 221,
+    cy: 189,
+    intrinsicRate: '20 – 40 lpm',
+    velocity: '2,0 – 3,0 m/s',
+    ecgCorrelation: 'Despolarización del ventrículo derecho (QRS)',
+    description:
+      'Cordón delgado y largo que desciende por la cara derecha del tabique interventricular hasta la banda moderadora y el ápex del ventrículo derecho.',
+    pathologyNote:
+      'Su bloqueo (BRDHH) ensancha el QRS (≥ 120 ms) con patrón rSR′ en V1 y onda S empastada en V6 y DI.',
+    rhythmId: 'rbbb',
+    rhythmLabel: 'Bloqueo Rama Derecha',
+    accent: '#20D69A',
+  },
+  {
+    id: 'lbb',
+    index: 6,
+    name: 'Rama Izquierda (Fascículos Ant. y Post.)',
+    shortName: 'Rama Izquierda',
+    cx: 237,
+    cy: 171,
+    intrinsicRate: '20 – 40 lpm',
+    velocity: '2,0 – 3,0 m/s',
+    ecgCorrelation: 'Activación septal inicial (izq→der) y VI (QRS)',
+    description:
+      'Tronco ancho que se divide en fascículo anterior izquierdo y fascículo posterior izquierdo, asegurando la activación rápida y sincrónica del ventrículo izquierdo.',
+    pathologyNote:
+      'Su bloqueo (BRIHH) produce QRS ≥ 120 ms, ondas R anchas/melladas en DI, aVL, V5–V6 y S profunda en V1.',
+    rhythmId: 'lbbb',
+    rhythmLabel: 'Bloqueo Rama Izquierda',
+    accent: '#E5B85C',
+  },
+  {
+    id: 'purkinje',
+    index: 7,
+    name: 'Red de Fibras de Purkinje',
+    shortName: 'Fibras de Purkinje',
+    cx: 304,
+    cy: 200,
+    intrinsicRate: '20 – 40 lpm',
+    velocity: '3,0 – 4,0 m/s',
+    ecgCorrelation: 'Complejo QRS normal estrecho (< 120 ms)',
+    description:
+      'Red subendocárdica de conducción ultrarrápida que propaga el impulso de endocardio a epicardio y del ápex a la base para una contracción ventricular coordinada.',
+    pathologyNote:
+      'Actúa como marcapasos de rescate final (ritmo idioventricular de QRS ancho) si fallan los nodos superiores.',
+    rhythmId: 'idioventricular',
+    rhythmLabel: 'Ritmo Idioventricular',
+    accent: '#E5B85C',
+  },
+];
+
+interface ClinicalAnatomyAtlasProps {
+  initialTab?: AtlasTab;
+}
+
+export const ClinicalAnatomyAtlas: React.FC<ClinicalAnatomyAtlasProps> = ({
+  initialTab = 'electrodes',
+}) => {
+  const [tab, setTab] = useState<AtlasTab>(initialTab);
+  const [standard, setStandard] = useState<ColorStandard>('iec');
+  const [showMarkers, setShowMarkers] = useState<boolean>(true);
+  const [selectedElectrodeId, setSelectedElectrodeId] = useState<string>('V1');
+  const [selectedNodeId, setSelectedNodeId] = useState<string>('sa');
+  const [fullscreen, setFullscreen] = useState<boolean>(false);
+
+  const loadRhythmInSimulator = useAppStore((s) => s.loadRhythmInSimulator);
+
+  const selectedElectrode =
+    ELECTRODE_POINTS.find((e) => e.id === selectedElectrodeId) ?? ELECTRODE_POINTS[0];
+  const selectedNode =
+    CONDUCTION_NODES.find((n) => n.id === selectedNodeId) ?? CONDUCTION_NODES[0];
+
+  useEffect(() => {
+    if (fullscreen) {
+      notifySubViewPushed();
+    }
+  }, [fullscreen]);
+
+  useEffect(() => {
+    if (!fullscreen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setFullscreen(false);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [fullscreen]);
+
+  useBackInterceptor(() => {
+    if (fullscreen) {
+      setFullscreen(false);
+      return true;
+    }
+    return false;
+  });
+
+  const renderIllustrationStage = (isModal: boolean) => {
+    if (tab === 'electrodes') {
+      return (
+        <div
+          className={`relative w-full aspect-[4/3] bg-[#0B1412] overflow-hidden select-none ${
+            isModal ? 'max-h-[82vh] mx-auto' : 'border border-[#263B35]'
+          }`}
+        >
+          <img
+            src={torsoCleanImg}
+            alt="Ilustración anatómica de tórax y extremidades para colocación de electrodos de ECG de 12 derivaciones"
+            className="w-full h-full object-cover block"
+            draggable={false}
+          />
+          {showMarkers && (
+            <svg
+              viewBox="0 0 400 300"
+              className="absolute inset-0 w-full h-full"
+              role="group"
+              aria-label="Marcadores interactivos de electrodos de 12 derivaciones"
+            >
+              {/* Subtle anatomical vertical reference lines (patient's left chest) */}
+              <g stroke="#B8F3D9" strokeOpacity="0.4" strokeWidth="0.7" strokeDasharray="3 2.5">
+                <line x1="246" y1="54" x2="246" y2="178" />
+                <line x1="263" y1="78" x2="263" y2="178" />
+                <line x1="279" y1="90" x2="279" y2="178" />
+              </g>
+              {/* Horizontal 4th & 5th ICS guide hints */}
+              <g stroke="#20D69A" strokeOpacity="0.28" strokeWidth="0.6" strokeDasharray="2 2">
+                <line x1="170" y1="114" x2="229" y2="114" />
+                <line x1="234" y1="138" x2="290" y2="138" />
+              </g>
+              {/* Tiny clinical line abbreviations */}
+              <g fill="#B8F3D9" fillOpacity="0.82" fontSize="5.2" fontFamily="monospace" textAnchor="middle">
+                <text x="246" y="185">LMC</text>
+                <text x="263" y="185">LAA</text>
+                <text x="279" y="185">LAM</text>
+              </g>
+              {/* Left / Right patient orientation indicator */}
+              <g fill="#CFE0D9" fillOpacity="0.72" fontSize="6" fontFamily="monospace">
+                <text x="14" y="18">DER. PACIENTE</text>
+                <text x="386" y="18" textAnchor="end">IZQ. PACIENTE</text>
+              </g>
+
+              {/* Soft curved connector between V1-V6 */}
+              <polyline
+                points="184,114 216,114 231,126 246,138 263,138 279,138"
+                fill="none"
+                stroke="#FFFFFF"
+                strokeOpacity="0.32"
+                strokeWidth="0.9"
+              />
+
+              {/* Electrode discs */}
+              {ELECTRODE_POINTS.map((pt) => {
+                const active = pt.id === selectedElectrode.id;
+                const fill = standard === 'iec' ? pt.colorIec : pt.colorAha;
+                const textFill = standard === 'iec' ? pt.textIec : pt.textAha;
+                const label = standard === 'iec' ? pt.labelIec : pt.labelAha;
+                const r = pt.group === 'limb' ? (active ? 10.5 : 8.5) : active ? 8.2 : 6.8;
+
+                return (
+                  <g
+                    key={pt.id}
+                    role="button"
+                    tabIndex={0}
+                    aria-label={`${label}: ${pt.landmark}`}
+                    className="cursor-pointer focus:outline-none"
+                    onClick={() => setSelectedElectrodeId(pt.id)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter' || e.key === ' ') {
+                        e.preventDefault();
+                        setSelectedElectrodeId(pt.id);
+                      }
+                    }}
+                  >
+                    {/* Generous invisible hit area for touch screens */}
+                    <circle cx={pt.cx} cy={pt.cy} r={14} fill="transparent" />
+                    {/* Outer selection pulse ring */}
+                    {active && (
+                      <circle
+                        cx={pt.cx}
+                        cy={pt.cy}
+                        r={r + 4.2}
+                        fill="none"
+                        stroke="#20D69A"
+                        strokeWidth="1.6"
+                        strokeOpacity="0.95"
+                      />
+                    )}
+                    {/* Subtle drop shadow ring */}
+                    <circle
+                      cx={pt.cx}
+                      cy={pt.cy}
+                      r={r + 1.2}
+                      fill="#060B0A"
+                      fillOpacity="0.65"
+                    />
+                    {/* Electrode colored circle */}
+                    <circle
+                      cx={pt.cx}
+                      cy={pt.cy}
+                      r={r}
+                      fill={fill}
+                      stroke={active ? '#FFFFFF' : '#E2EEE8'}
+                      strokeWidth={active ? '1.6' : '0.95'}
+                    />
+                    {/* Label inside disc */}
+                    <text
+                      x={pt.cx}
+                      y={pt.cy + 0.4}
+                      fill={textFill}
+                      fontSize={pt.group === 'limb' ? '6.6' : '5.4'}
+                      fontWeight="700"
+                      fontFamily="monospace"
+                      textAnchor="middle"
+                      dominantBaseline="central"
+                    >
+                      {label}
+                    </text>
+                  </g>
+                );
+              })}
+            </svg>
+          )}
+
+          {/* Bottom-left standard pill & top-right zoom button */}
+          <div className="absolute bottom-2 left-2 px-2 py-0.5 bg-[#080E0C]/80 border border-[#263B35] text-[10px] font-mono-tabular text-[#CFE0D9] pointer-events-none">
+            {showMarkers
+              ? `Código ${standard.toUpperCase()} · ${standard === 'iec' ? 'Europa / Internacional' : 'AHA / América'}`
+              : 'Vista anatómica limpia'}
+          </div>
+          {!isModal && (
+            <button
+              type="button"
+              onClick={() => setFullscreen(true)}
+              aria-label="Ampliar ilustración de electrodos"
+              className="absolute bottom-2 right-2 min-h-[30px] px-2 py-1 bg-[#080E0C]/80 hover:bg-[#192824] border border-[#345149] text-[#EAF3EF] text-[10px] font-medium inline-flex items-center gap-1 transition-colors"
+            >
+              <Maximize2 className="w-3 h-3" aria-hidden="true" />
+              Ampliar
+            </button>
+          )}
+        </div>
+      );
+    }
+
+    return (
+      <div
+        className={`relative w-full aspect-[4/3] bg-[#0B1412] overflow-hidden select-none ${
+          isModal ? 'max-h-[82vh] mx-auto' : 'border border-[#263B35]'
+        }`}
+      >
+        <img
+          src={conductionSystemImg}
+          alt="Ilustración anatómica del sistema de conducción eléctrico cardíaco"
+          className="w-full h-full object-cover block"
+          draggable={false}
+        />
+        {showMarkers && (
+          <svg
+            viewBox="0 0 400 300"
+            className="absolute inset-0 w-full h-full"
+            role="group"
+            aria-label="Marcadores interactivos del sistema de conducción cardíaco"
+          >
+            {CONDUCTION_NODES.map((node) => {
+              const active = node.id === selectedNode.id;
+              const r = active ? 10 : 8;
+              return (
+                <g
+                  key={node.id}
+                  role="button"
+                  tabIndex={0}
+                  aria-label={`${node.index}. ${node.name}`}
+                  className="cursor-pointer focus:outline-none"
+                  onClick={() => setSelectedNodeId(node.id)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' || e.key === ' ') {
+                      e.preventDefault();
+                      setSelectedNodeId(node.id);
+                    }
+                  }}
+                >
+                  <circle cx={node.cx} cy={node.cy} r={16} fill="transparent" />
+                  {active && (
+                    <circle
+                      cx={node.cx}
+                      cy={node.cy}
+                      r={r + 4.5}
+                      fill="none"
+                      stroke={node.accent}
+                      strokeWidth="1.7"
+                      strokeOpacity="0.95"
+                    />
+                  )}
+                  <circle
+                    cx={node.cx}
+                    cy={node.cy}
+                    r={r + 1.4}
+                    fill="#060B0A"
+                    fillOpacity="0.72"
+                  />
+                  <circle
+                    cx={node.cx}
+                    cy={node.cy}
+                    r={r}
+                    fill={active ? node.accent : '#0F1C19'}
+                    stroke={active ? '#FFFFFF' : node.accent}
+                    strokeWidth={active ? '1.6' : '1.3'}
+                  />
+                  <text
+                    x={node.cx}
+                    y={node.cy + 0.4}
+                    fill={active ? '#0B1412' : '#EAF3EF'}
+                    fontSize="7.4"
+                    fontWeight="700"
+                    fontFamily="monospace"
+                    textAnchor="middle"
+                    dominantBaseline="central"
+                  >
+                    {node.index}
+                  </text>
+                </g>
+              );
+            })}
+          </svg>
+        )}
+
+        <div className="absolute bottom-2 left-2 px-2 py-0.5 bg-[#080E0C]/80 border border-[#263B35] text-[10px] font-mono-tabular text-[#CFE0D9] pointer-events-none">
+          {showMarkers
+            ? 'Toca cualquier número (1–7) para inspeccionar'
+            : 'Vista anatómica limpia'}
+        </div>
+        {!isModal && (
+          <button
+            type="button"
+            onClick={() => setFullscreen(true)}
+            aria-label="Ampliar ilustración del sistema de conducción"
+            className="absolute bottom-2 right-2 min-h-[30px] px-2 py-1 bg-[#080E0C]/80 hover:bg-[#192824] border border-[#345149] text-[#EAF3EF] text-[10px] font-medium inline-flex items-center gap-1 transition-colors"
+          >
+            <Maximize2 className="w-3 h-3" aria-hidden="true" />
+            Ampliar
+          </button>
+        )}
+      </div>
+    );
+  };
+
+  return (
+    <section className="border border-[#263B35] bg-[#192824] divide-y divide-[#263B35]">
+      {/* Header & Controls */}
+      <div className="p-3.5 sm:p-4 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+        <div>
+          <h3 className="text-sm sm:text-base font-semibold text-[#EAF3EF]">
+            Atlas Anatómico Interactivo ECG
+          </h3>
+          <p className="text-xs text-[#8FA89F]">
+            Láminas didácticas de alta precisión con marcadores táctiles para repaso clínico y enseñanza.
+          </p>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          {/* Sub-tab switch */}
+          <div className="flex items-center border border-[#263B35] bg-[#101A18] divide-x divide-[#263B35]">
+            <button
+              type="button"
+              onClick={() => setTab('electrodes')}
+              className={`min-h-[36px] px-3 py-1.5 text-xs font-medium inline-flex items-center gap-1.5 transition-colors ${
+                tab === 'electrodes'
+                  ? 'bg-[#20D69A]/15 text-[#20D69A]'
+                  : 'text-[#8FA89F] hover:text-[#EAF3EF]'
+              }`}
+            >
+              <Stethoscope className="w-3.5 h-3.5" aria-hidden="true" />
+              Electrodos (12 Deriv.)
+            </button>
+            <button
+              type="button"
+              onClick={() => setTab('conduction')}
+              className={`min-h-[36px] px-3 py-1.5 text-xs font-medium inline-flex items-center gap-1.5 transition-colors ${
+                tab === 'conduction'
+                  ? 'bg-[#20D69A]/15 text-[#20D69A]'
+                  : 'text-[#8FA89F] hover:text-[#EAF3EF]'
+              }`}
+            >
+              <HeartPulse className="w-3.5 h-3.5" aria-hidden="true" />
+              Sistema de Conducción
+            </button>
+          </div>
+
+          {/* IEC / AHA standard toggle (only for electrodes) */}
+          {tab === 'electrodes' && (
+            <div className="flex items-center border border-[#263B35] bg-[#101A18] divide-x divide-[#263B35]">
+              <button
+                type="button"
+                onClick={() => setStandard('iec')}
+                className={`min-h-[36px] px-2.5 py-1 text-[11px] font-mono-tabular font-semibold transition-colors ${
+                  standard === 'iec'
+                    ? 'bg-[#1F322D] text-[#B8F3D9]'
+                    : 'text-[#8FA89F] hover:text-[#EAF3EF]'
+                }`}
+              >
+                IEC
+              </button>
+              <button
+                type="button"
+                onClick={() => setStandard('aha')}
+                className={`min-h-[36px] px-2.5 py-1 text-[11px] font-mono-tabular font-semibold transition-colors ${
+                  standard === 'aha'
+                    ? 'bg-[#1F322D] text-[#B8F3D9]'
+                    : 'text-[#8FA89F] hover:text-[#EAF3EF]'
+                }`}
+              >
+                AHA
+              </button>
+            </div>
+          )}
+
+          {/* Clean artwork toggle */}
+          <button
+            type="button"
+            onClick={() => setShowMarkers((v) => !v)}
+            className="min-h-[36px] px-2.5 py-1.5 border border-[#263B35] bg-[#101A18] hover:bg-[#1F322D] text-[11px] font-medium text-[#CFE0D9] inline-flex items-center gap-1.5 transition-colors"
+          >
+            {showMarkers ? (
+              <>
+                <EyeOff className="w-3.5 h-3.5 text-[#8FA89F]" aria-hidden="true" />
+                Ocultar marcas
+              </>
+            ) : (
+              <>
+                <Eye className="w-3.5 h-3.5 text-[#20D69A]" aria-hidden="true" />
+                Mostrar marcas
+              </>
+            )}
+          </button>
+        </div>
+      </div>
+
+      {/* Main Split Stage */}
+      <div className="grid grid-cols-1 xl:grid-cols-12 divide-y xl:divide-y-0 xl:divide-x divide-[#263B35]">
+        {/* Illustration Frame */}
+        <div className="xl:col-span-7 p-3 sm:p-4 bg-[#13201D]">
+          {renderIllustrationStage(false)}
+          <p className="mt-2 text-[11px] text-[#8FA89F] leading-relaxed">
+            {tab === 'electrodes'
+              ? 'Nota: En ECG estándar de reposo los electrodos periféricos se colocan en muñecas y tobillos. En esta lámina se muestran en su referencia distal de antebrazos y pelvis (Mason-Likar) para visualización completa.'
+              : 'Representación anatómica del impulso eléctrico: nodo SA → vías internodales → nodo AV → haz de His → ramas derecha e izquierda → red de Purkinje.'}
+          </p>
+        </div>
+
+        {/* Inspector Panel */}
+        <div className="xl:col-span-5 p-3.5 sm:p-4 flex flex-col justify-between gap-4 bg-[#192824]">
+          {tab === 'electrodes' ? (
+            <>
+              <div className="space-y-3">
+                {/* Active Electrode Detail */}
+                <div className="border border-[#263B35] bg-[#101A18] p-3.5 space-y-2.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-2.5">
+                      <span className="inline-flex items-center justify-center w-8 h-8 border border-[#345149] bg-[#192824] text-xs font-mono-tabular font-bold text-[#20D69A]">
+                        {standard === 'iec' ? selectedElectrode.labelIec : selectedElectrode.labelAha}
+                      </span>
+                      <div>
+                        <div className="text-xs font-semibold text-[#EAF3EF]">
+                          {selectedElectrode.group === 'precordial'
+                            ? `Derivación Precordial ${selectedElectrode.id}`
+                            : `Electrodo Periférico ${selectedElectrode.id}`}
+                        </div>
+                        <div className="text-[11px] font-mono-tabular text-[#8FA89F]">
+                          {standard === 'iec'
+                            ? `IEC: ${selectedElectrode.colorNameIec}`
+                            : `AHA: ${selectedElectrode.colorNameAha}`}
+                        </div>
+                      </div>
+                    </div>
+                    <span className="text-[10px] font-mono-tabular px-2 py-0.5 border border-[#263B35] bg-[#13201D] text-[#B8F3D9]">
+                      {selectedElectrode.group === 'precordial' ? 'PLANO HORIZONTAL' : 'PLANO FRONTAL'}
+                    </span>
+                  </div>
+
+                  <div className="space-y-1.5 text-xs pt-1 border-t border-[#263B35]">
+                    <div>
+                      <span className="text-[#8FA89F] font-medium">Ubicación exacta: </span>
+                      <span className="text-[#EAF3EF] font-semibold">{selectedElectrode.landmark}</span>
+                    </div>
+                    <div>
+                      <span className="text-[#8FA89F] font-medium">Territorio / Cara: </span>
+                      <span className="text-[#20D69A]">{selectedElectrode.territory}</span>
+                    </div>
+                    <p className="text-[11px] text-[#CFE0D9] leading-relaxed pt-1">
+                      {selectedElectrode.tip}
+                    </p>
+                  </div>
+                </div>
+
+                {/* Quick selector grids */}
+                <div className="space-y-2">
+                  <div className="text-[10px] font-mono-tabular uppercase tracking-wider text-[#8FA89F]">
+                    Precordiales (V1 – V6)
+                  </div>
+                  <div className="grid grid-cols-6 gap-1.5">
+                    {ELECTRODE_POINTS.filter((e) => e.group === 'precordial').map((pt) => {
+                      const active = pt.id === selectedElectrode.id;
+                      const label = standard === 'iec' ? pt.labelIec : pt.labelAha;
+                      return (
+                        <button
+                          key={pt.id}
+                          type="button"
+                          onClick={() => setSelectedElectrodeId(pt.id)}
+                          className={`min-h-[36px] text-xs font-mono-tabular font-semibold border transition-colors ${
+                            active
+                              ? 'bg-[#20D69A]/15 border-[#20D69A] text-[#20D69A]'
+                              : 'bg-[#101A18] border-[#263B35] text-[#CFE0D9] hover:bg-[#1F322D]'
+                          }`}
+                        >
+                          {label}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                <div className="space-y-2">
+                  <div className="text-[10px] font-mono-tabular uppercase tracking-wider text-[#8FA89F]">
+                    Extremidades ({standard === 'iec' ? 'R · L · N · F' : 'RA · LA · RL · LL'})
+                  </div>
+                  <div className="grid grid-cols-4 gap-1.5">
+                    {ELECTRODE_POINTS.filter((e) => e.group === 'limb').map((pt) => {
+                      const active = pt.id === selectedElectrode.id;
+                      const label = standard === 'iec' ? pt.labelIec : pt.labelAha;
+                      return (
+                        <button
+                          key={pt.id}
+                          type="button"
+                          onClick={() => setSelectedElectrodeId(pt.id)}
+                          className={`min-h-[36px] px-2 text-xs font-mono-tabular font-semibold border transition-colors ${
+                            active
+                              ? 'bg-[#20D69A]/15 border-[#20D69A] text-[#20D69A]'
+                              : 'bg-[#101A18] border-[#263B35] text-[#CFE0D9] hover:bg-[#1F322D]'
+                          }`}
+                        >
+                          {label}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              </div>
+
+              {/* Quick reference cheat row */}
+              <div className="border-t border-[#263B35] pt-3 flex items-center justify-between gap-2 text-[11px] text-[#8FA89F]">
+                <span>
+                  LMC: Medioclavicular · LAA: Axilar anterior · LAM: Axilar media
+                </span>
+              </div>
+            </>
+          ) : (
+            <>
+              <div className="space-y-3">
+                {/* Active Conduction Node Detail */}
+                <div className="border border-[#263B35] bg-[#101A18] p-3.5 space-y-2.5">
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="flex items-center gap-2.5">
+                      <span className="inline-flex items-center justify-center w-8 h-8 border border-[#20D69A] bg-[#20D69A]/15 text-xs font-mono-tabular font-bold text-[#20D69A] shrink-0">
+                        {selectedNode.index}
+                      </span>
+                      <div>
+                        <div className="text-xs sm:text-sm font-semibold text-[#EAF3EF]">
+                          {selectedNode.name}
+                        </div>
+                        <div className="text-[11px] font-mono-tabular text-[#B8F3D9]">
+                          {selectedNode.ecgCorrelation}
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-2 pt-1">
+                    <div className="border border-[#263B35] bg-[#13201D] px-2.5 py-1.5">
+                      <div className="text-[10px] font-mono-tabular text-[#8FA89F]">
+                        FRECUENCIA INTRÍNSECA
+                      </div>
+                      <div className="text-xs font-mono-tabular font-semibold text-[#20D69A]">
+                        {selectedNode.intrinsicRate}
+                      </div>
+                    </div>
+                    <div className="border border-[#263B35] bg-[#13201D] px-2.5 py-1.5">
+                      <div className="text-[10px] font-mono-tabular text-[#8FA89F]">
+                        VELOCIDAD CONDUCCIÓN
+                      </div>
+                      <div className="text-xs font-mono-tabular font-semibold text-[#E5B85C]">
+                        {selectedNode.velocity}
+                      </div>
+                    </div>
+                  </div>
+
+                  <p className="text-xs text-[#CFE0D9] leading-relaxed">
+                    {selectedNode.description}
+                  </p>
+                  <p className="text-[11px] text-[#8FA89F] leading-relaxed border-t border-[#263B35] pt-2">
+                    <span className="text-[#E5B85C] font-semibold">Correlación clínica: </span>
+                    {selectedNode.pathologyNote}
+                  </p>
+
+                  <button
+                    type="button"
+                    onClick={() => loadRhythmInSimulator(selectedNode.rhythmId)}
+                    className="w-full min-h-[38px] px-3 py-2 bg-[#20D69A] hover:bg-[#2CE2A6] text-[#0B1412] text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition-colors"
+                  >
+                    <Activity className="w-3.5 h-3.5" aria-hidden="true" />
+                    Abrir ejemplo en Simulador: {selectedNode.rhythmLabel}
+                  </button>
+                </div>
+
+                {/* Node List Selector */}
+                <div className="divide-y divide-[#263B35] border border-[#263B35] bg-[#101A18]">
+                  {CONDUCTION_NODES.map((node) => {
+                    const active = node.id === selectedNode.id;
+                    return (
+                      <button
+                        key={node.id}
+                        type="button"
+                        onClick={() => setSelectedNodeId(node.id)}
+                        className={`w-full px-3 py-2 text-left flex items-center justify-between gap-2 transition-colors ${
+                          active
+                            ? 'bg-[#1F322D] text-[#20D69A]'
+                            : 'text-[#CFE0D9] hover:bg-[#192824]'
+                        }`}
+                      >
+                        <span className="text-xs font-medium truncate">
+                          <span className="font-mono-tabular mr-2 opacity-80">{node.index}.</span>
+                          {node.shortName}
+                        </span>
+                        <span className="text-[10px] font-mono-tabular text-[#8FA89F] shrink-0">
+                          {node.intrinsicRate}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            </>
+          )}
+        </div>
+      </div>
+
+      {/* Fullscreen Zoom Modal */}
+      {fullscreen && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Vista ampliada del atlas anatómico"
+          className="fixed inset-0 z-50 bg-[#080E0C]/90 p-3 sm:p-6 flex flex-col items-center justify-center gap-3"
+          onClick={() => setFullscreen(false)}
+        >
+          <div
+            className="w-full max-w-5xl border border-[#345149] bg-[#13201D] overflow-hidden"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="px-3.5 py-2.5 border-b border-[#263B35] flex items-center justify-between gap-2">
+              <div className="text-xs sm:text-sm font-semibold text-[#EAF3EF] truncate">
+                {tab === 'electrodes'
+                  ? `Colocación de Electrodos (12 Derivaciones · ${standard.toUpperCase()})`
+                  : 'Sistema de Conducción Eléctrico Cardíaco'}
+              </div>
+              <div className="flex items-center gap-2 shrink-0">
+                <button
+                  type="button"
+                  onClick={() => setShowMarkers((v) => !v)}
+                  className="min-h-[32px] px-2.5 py-1 border border-[#263B35] bg-[#101A18] text-[11px] text-[#CFE0D9] inline-flex items-center gap-1"
+                >
+                  {showMarkers ? (
+                    <>
+                      <EyeOff className="w-3.5 h-3.5" aria-hidden="true" />
+                      Limpia
+                    </>
+                  ) : (
+                    <>
+                      <Eye className="w-3.5 h-3.5" aria-hidden="true" />
+                      Marcas
+                    </>
+                  )}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setFullscreen(false)}
+                  aria-label="Cerrar vista ampliada"
+                  className="min-h-[32px] px-2.5 py-1 border border-[#345149] bg-[#192824] hover:bg-[#1F322D] text-xs text-[#EAF3EF] inline-flex items-center gap-1"
+                >
+                  <X className="w-3.5 h-3.5" aria-hidden="true" />
+                  Cerrar
+                </button>
+              </div>
+            </div>
+            {renderIllustrationStage(true)}
+            <div className="px-3.5 py-2 border-t border-[#263B35] bg-[#101A18] text-xs text-[#CFE0D9] flex flex-wrap items-center justify-between gap-2">
+              {tab === 'electrodes' ? (
+                <>
+                  <span>
+                    <strong className="text-[#20D69A] font-mono-tabular">
+                      {standard === 'iec' ? selectedElectrode.labelIec : selectedElectrode.labelAha}
+                    </strong>{' '}
+                    — {selectedElectrode.landmark}
+                  </span>
+                  <span className="text-[11px] text-[#8FA89F]">{selectedElectrode.territory}</span>
+                </>
+              ) : (
+                <>
+                  <span>
+                    <strong className="text-[#20D69A] font-mono-tabular">
+                      {selectedNode.index}. {selectedNode.name}
+                    </strong>{' '}
+                    — {selectedNode.ecgCorrelation}
+                  </span>
+                  <span className="text-[11px] font-mono-tabular text-[#E5B85C]">
+                    {selectedNode.intrinsicRate} · {selectedNode.velocity}
+                  </span>
+                </>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+    </section>
+  );
+};
