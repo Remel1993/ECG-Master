@@ -567,6 +567,7 @@ export interface AppSettings {
   showGridByDefault: boolean;
   sweepEffect: boolean;
   audioBeepEnabled: boolean;
+  uiSoundEnabled?: boolean;
   noisePreset: NoisePreset;
   displayTheme: DisplayTheme;
 }

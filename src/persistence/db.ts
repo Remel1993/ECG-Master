@@ -30,6 +30,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   showGridByDefault: true,
   sweepEffect: true,
   audioBeepEnabled: false,
+  uiSoundEnabled: true,
   noisePreset: 'intense',
   displayTheme: 'monitor',
 };

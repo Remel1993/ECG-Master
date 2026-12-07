@@ -36,7 +36,7 @@ import { ALL_LEADS, RhythmId } from '../types/ecg';
 import { savePngDataUrl, sharePngDataUrl } from '../utils/ecgCanvasTheme';
 import { exportEcgPaperPng } from '../utils/ecgPaperExport';
 import { notifySubViewPushed, useBackInterceptor } from '../utils/backNavigation';
-import { unlockMonitorAudio } from '../utils/monitorAudio';
+import { playCaptureShutterSound, unlockMonitorAudio } from '../utils/monitorAudio';
 import {
   pointerXToSteppedValue,
   stepValueByDelta,
@@ -62,6 +62,7 @@ export const SimulatorView: React.FC = () => {
   const monitorSettings = useAppStore((s) => s.monitorSettings);
   const sweepEffect = useAppStore((s) => s.persisted.settings.sweepEffect);
   const audioBeepEnabled = useAppStore((s) => s.persisted.settings.audioBeepEnabled);
+  const uiSoundEnabled = useAppStore((s) => s.persisted.settings.uiSoundEnabled ?? true);
 
   const setSimRunning = useAppStore((s) => s.setSimRunning);
   const triggerSimReset = useAppStore((s) => s.triggerSimReset);
@@ -138,6 +139,9 @@ export const SimulatorView: React.FC = () => {
 
   const handleExportPng = async () => {
     if (exportingPng) return;
+    if (uiSoundEnabled) {
+      playCaptureShutterSound();
+    }
     setExportingPng(true);
     setExportStatus(null);
     setModalSaveStatus(null);

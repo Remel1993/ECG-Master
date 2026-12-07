@@ -21,7 +21,7 @@ import {
   openUpdateDownloadUrl,
 } from '../utils/appUpdater';
 import { saveTextFile } from '../utils/ecgCanvasTheme';
-import { unlockMonitorAudio } from '../utils/monitorAudio';
+import { playCaptureShutterSound, unlockMonitorAudio } from '../utils/monitorAudio';
 
 export const SettingsView: React.FC = () => {
   const persisted = useAppStore((s) => s.persisted);
@@ -353,6 +353,22 @@ export const SettingsView: React.FC = () => {
               className="accent-[#20D69A]"
             />
             <span>Audio QRS sincronizado (tono SpO₂ del monitor)</span>
+          </label>
+
+          <label className="inline-flex items-center gap-2 text-[#EAF3EF] cursor-pointer">
+            <input
+              type="checkbox"
+              checked={persisted.settings.uiSoundEnabled ?? true}
+              onChange={(e) => {
+                const next = e.target.checked;
+                void updateAppSettings({ uiSoundEnabled: next });
+                if (next) {
+                  playCaptureShutterSound();
+                }
+              }}
+              className="accent-[#20D69A]"
+            />
+            <span>Sonido clínico al capturar imagen del ECG</span>
           </label>
         </div>
       </section>

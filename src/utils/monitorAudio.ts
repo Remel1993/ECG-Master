@@ -215,3 +215,66 @@ export function playShockSound(isSynced = false): void {
     void ctx.resume().then(fire).catch(() => {});
   }
 }
+
+/**
+ * Plays a crisp, subtle clinical capture shutter + confirmation pip when exporting an ECG PNG.
+ * Modeled after a hospital monitor freeze/snapshot cue — works 100% offline.
+ */
+export function playCaptureShutterSound(): void {
+  if (typeof window === 'undefined') return;
+  const ctx = ensureAudioContext();
+  if (!ctx) return;
+
+  const schedule = () => {
+    if (ctx.state !== 'running') return;
+    const t = ctx.currentTime;
+
+    // 1. Short crisp camera shutter micro-burst (filtered noise)
+    const sampleCount = Math.floor(ctx.sampleRate * 0.022);
+    const buffer = ctx.createBuffer(1, sampleCount, ctx.sampleRate);
+    const data = buffer.getChannelData(0);
+    for (let i = 0; i < sampleCount; i += 1) {
+      const env = Math.exp(-i / (sampleCount * 0.28));
+      data[i] = (Math.random() * 2 - 1) * env;
+    }
+    const noise = ctx.createBufferSource();
+    noise.buffer = buffer;
+
+    const filter = ctx.createBiquadFilter();
+    filter.type = 'bandpass';
+    filter.frequency.setValueAtTime(2200, t);
+    filter.Q.setValueAtTime(1.4, t);
+
+    const noiseGain = ctx.createGain();
+    noiseGain.gain.setValueAtTime(0.09, t);
+    noiseGain.gain.exponentialRampToValueAtTime(0.0001, t + 0.022);
+
+    noise.connect(filter);
+    filter.connect(noiseGain);
+    noiseGain.connect(ctx.destination);
+    noise.start(t);
+
+    // 2. Soft second shutter leaf click + clean clinical confirmation pip
+    const pip = ctx.createOscillator();
+    const pipGain = ctx.createGain();
+    pip.type = 'sine';
+    pip.frequency.setValueAtTime(1320, t + 0.032);
+    pip.frequency.exponentialRampToValueAtTime(1580, t + 0.072);
+
+    pipGain.gain.setValueAtTime(0.0001, t + 0.032);
+    pipGain.gain.linearRampToValueAtTime(0.075, t + 0.036);
+    pipGain.gain.exponentialRampToValueAtTime(0.0001, t + 0.082);
+
+    pip.connect(pipGain);
+    pipGain.connect(ctx.destination);
+    pip.start(t + 0.032);
+    pip.stop(t + 0.09);
+  };
+
+  if (ctx.state === 'running') {
+    schedule();
+  } else {
+    void ctx.resume().then(schedule).catch(() => {});
+  }
+}
+
