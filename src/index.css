@@ -56,6 +56,27 @@
     outline-offset: 2px;
   }
 
+  button:not(:disabled):not([class*="inset-0"]),
+  a[download],
+  label[class*="cursor-pointer"] {
+    transition-property: transform, opacity, background-color, border-color, color;
+    transition-duration: 130ms;
+    transition-timing-function: cubic-bezier(0.16, 1, 0.3, 1);
+  }
+
+  button:not(:disabled):not([class*="inset-0"]):active,
+  a[download]:active {
+    transform: scale(0.97);
+    opacity: 0.9;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    button:not(:disabled):active,
+    a[download]:active {
+      transform: none;
+    }
+  }
+
   .font-mono-tabular {
     font-family: var(--font-mono);
     font-variant-numeric: tabular-nums;
