@@ -1473,4 +1473,70 @@ export const ELECTROLYTE_ARREST_ARTIFACT_RHYTHMS: RhythmDefinition[] = [
       relatedRhythmIds: ['artifact_motion', 'asystole', 'lead_reversal_la_ra'],
     }
   ),
+
+  buildRhythmWithSheet(
+    {
+      id: 'pacemaker_fusion',
+      name: 'Marcapasos con Latidos de Fusión y Pseudofusión',
+      category: 'Otros',
+      level: 'Avanzado',
+      rateRange: '68 – 74 lpm (frecuencia intrínseca próxima a la frecuencia mínima programada)',
+      regularity: 'Regular o levemente oscilante en torno al intervalo de escape del marcapasos',
+      pWaves: 'Presentes en latidos sinusales propios y ausentes/ocultas cuando la cámara ventricular es capturada por el marcapasos',
+      prInterval: 'Variable (entre la conducción AV propia y el límite de histéresis/intervalo del marcapasos)',
+      qrsComplex: 'Coexisten 4 morfologías reales: QRS estrecho intrínseco sin espícula, pseudofusión (espícula dentro del QRS estrecho), fusión (morfología intermedia híbrida) y QRS ancho capturado (BRI)',
+      characteristics: [
+        'Muestra de forma secuencial el espectro completo de interacción entre el ritmo propio del paciente y un marcapasos normofuncionante cuando ambas frecuencias coinciden.',
+        'Pseudofusión: la espícula cae dentro de un QRS intrínseco ya iniciado y NO altera la forma estrecha del complejo (fenómeno normal, NO fallo de sensado).',
+        'Latido de fusión: el estímulo del marcapasos y el frente intrínseco despolarizan simultáneamente distintas zonas del ventrículo creando un QRS híbrido de anchura y eje intermedios.',
+      ],
+      differentialDiagnosis: ['Fallo verdadero de sensado / infrasensado (espículas caóticas en pleno segmento ST/T)', 'Fallo de captura (espícula seguida de línea isoeléctrica sin QRS alguno)', 'Extrasístoles ventriculares multifocales'],
+      physiologicalExplanation:
+        'Cuando la frecuencia sinusal intrínseca iguala prácticamente la frecuencia básica programada del marcapasos VVI/DDD (~70 lpm), el generador dispara justo alrededor del instante en que la onda R espontánea se propaga por el ventrículo: si llega milisegundos después de iniciada la activación intrínseca produce pseudofusión; si coincide al principio genera un complejo híbrido de fusión; si se adelanta produce captura ventricular completa.',
+      clinicalRelevance:
+        'Tanto la fusión como la pseudofusión indican que el marcapasos funciona CORRECTAMENTE en modo demanda y evitan diagnósticos erróneos de "disfunción de sensado o captura".',
+      guidelineReference: 'ESC Pacing 2021 · Castellano · Vélez',
+      defaultParams: makeParams({ rhythmId: 'pacemaker_fusion', heartRate: 70, pWaveMv: 0.13, prIntervalMs: 165, qrsDurationMs: 88 }),
+      exercise: {
+        question: 'En un paciente con marcapasos cuya frecuencia basal coincide con la programada (~70 lpm), ¿qué indica una espícula situada sobre el inicio de un QRS estrecho sin modificar su morfología (pseudofusión)?',
+        options: [
+          'Un fenómeno fisiológico normal de coincidencia temporal; el electrodo aún no ha detectado el frente eléctrico local ya iniciado, no es fallo de sensado',
+          'Fallo grave de captura ventricular que exige recambio inmediato del cable',
+          'Fallo total de batería del marcapasos sin salida eléctrica',
+          'Síndrome de marcapasos por conducción retrógrada ventriculoauricular',
+        ],
+        correctIndex: 0,
+        explanation: 'En la pseudofusión, la despolarización intrínseca ya comenzó por el sistema His-Purkinje antes de alcanzar el electrodo del VD; el marcapasos dispara sobre un miocardio ya despolarizado sin cambiar la forma del QRS, lo cual es normal.',
+      },
+    },
+    {
+      megaCategory: 'paro_marcapasos',
+      subcategory: 'Estimulación Normofuncionante y Variantes',
+      citations: [
+        { sourceId: 'esc_pacing_2021', chapter: 'Modos de estimulación AAI, VVI, DDD y disfunción de marcapasos' },
+        { sourceId: 'castellano', chapter: 'Canalopatías, pericarditis, electrolitos y marcapasos' },
+        { sourceId: 'velez', chapter: 'Electrocardiografía de marcapasos' },
+      ],
+      classification: 'Interacción fisiológica normal marcapasos–ritmo intrínseco',
+      definition: 'Coexistencia de latidos intrínsecos propios, pseudofusión (espícula superpuesta a QRS propio sin deformarlo), fusión ventricular (QRS híbrido de morfología intermedia) y latidos totalmente estimulados.',
+      electrophysiologicalMechanism: 'Competencia temporal entre la activación fisiológica His-Purkinje y el disparo a demanda del electrodo ventricular derecho cuando ambos ciclos coinciden alrededor de ~70 lpm.',
+      stSegment: 'Normal en el latido intrínseco y en la pseudofusión; discordante en el latido capturado completo e intermedia en el latido de fusión.',
+      tWave: 'Normal en intrínseco/pseudofusión; opuesta en captura completa; intermedia en fusión.',
+      qtInterval: 'Acorde a la duración de cada morfología de QRS.',
+      characteristicMorphology: 'Transición latido a latido desde un QRS estrecho limpio → espícula sobre un QRS estrecho igual (pseudofusión) → espícula seguida de QRS intermedio híbrido (fusión) → espícula seguida de QRS ancho tipo BRI (captura total).',
+      bestLeads: ['II', 'V1', 'V2', 'V5'],
+      diagnosticCriteria: [
+        'Latido intrínseco: QRS estrecho sin espícula.',
+        'Latido de pseudofusión: espícula visible dentro de los primeros milisegundos de un QRS estrecho idéntico al basal.',
+        'Latido de fusión: espícula previa inmediata seguida de QRS con duración y eje intermedios entre el latido propio y el estimulado.',
+        'Latido capturado: espícula seguida de QRS ancho con morfología BRI en V1.',
+      ],
+      commonCauses: ['Paciente con ritmo propio a frecuencia casi idéntica a la frecuencia mínima programada (o histéresis) de un marcapasos normofuncionante'],
+      clinicalManifestations: ['Totalmente asintomático'],
+      severitySigns: ['Ninguno en fusión/pseudofusión aisladas; solo vigilar si aparecen espículas tardías dentro de la onda T (infrasensado verdadero)'],
+      educationalManagement: 'No programar revisión urgente por falsa disfunción: confirmar que las espículas no caen después de un QRS completo ni sobre la onda T y documentar el funcionamiento normal del sensado en demanda.',
+      commonPitfalls: ['Confundir una pseudofusión con un "fallo de captura" (el miocardio no responde porque ya estaba despolarizado intrínsecamente) o con un "infrasensado".'],
+      relatedRhythmIds: ['pacemaker', 'pacemaker_ddd', 'pacemaker_failure_sense', 'pacemaker_failure_capture'],
+    }
+  ),
 ];

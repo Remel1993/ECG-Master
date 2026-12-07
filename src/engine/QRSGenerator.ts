@@ -38,10 +38,17 @@ export function synthesizeBeatQrs(
     (rId === 'pacemaker' ||
       rId === 'pacemaker_ddd' ||
       rId === 'pacemaker_crt' ||
+      rId === 'pacemaker_fusion' ||
       rId === 'pacemaker_failure_capture' ||
       rId === 'pacemaker_oversensing')
   ) {
-    acc.spikeVal += 0.78 * gaussian(localT, qrsCenter - halfQrs * 0.96, 0.0022);
+    const spikeOffset =
+      rId === 'pacemaker_fusion' && beat.pacemakerBeatMode === 'pseudofusion'
+        ? halfQrs * 0.42
+        : rId === 'pacemaker_fusion' && beat.pacemakerBeatMode === 'fusion'
+        ? halfQrs * 0.82
+        : halfQrs * 0.96;
+    acc.spikeVal += 0.78 * gaussian(localT, qrsCenter - spikeOffset, 0.0022);
   }
 
   if (beat.isDroppedQrs) {
@@ -207,12 +214,33 @@ export function synthesizeBeatQrs(
     return { handledFullBeat: true };
   }
 
+  // Pacemaker Fusion / Pseudofusion hybrid beat synthesis
+  if (rId === 'pacemaker_fusion' && beat.pacemakerBeatMode === 'fusion') {
+    const w = 0.118;
+    const hw = w * 0.5;
+    acc.qVal += -0.08 * gaussian(localT, qrsCenter - hw * 0.46, 0.011) * ampScale;
+    acc.rVal +=
+      (0.72 * crispQrsDeflection(localT, qrsCenter - hw * 0.12, 0.014, 0.018) +
+        0.42 * skewWave(localT, qrsCenter + hw * 0.18, 0.016, 0.020)) *
+      ampScale;
+    acc.sVal += -0.34 * skewWave(localT, qrsCenter + hw * 0.36, 0.014, 0.020) * ampScale;
+    acc.antR += 0.42 * crispQrsDeflection(localT, qrsCenter - hw * 0.25, 0.012, 0.015) * ampScale;
+    acc.postS += -0.82 * skewWave(localT, qrsCenter + hw * 0.05, 0.016, 0.022) * ampScale;
+
+    const qtSec = params.qtIntervalMs / 1000;
+    const tCenter = qrsCenter + qtSec * 0.60 + beatTShift;
+    acc.stTVal += 0.06 * beatTJitter * skewWave(localT, tCenter, 0.052, 0.036);
+    acc.stDiscordantV1Mv += 0.28 * beatTJitter * skewWave(localT, tCenter - 0.01, 0.052, 0.036);
+    return { handledFullBeat: true };
+  }
+
   // Left Bundle Branch Block, Sgarbossa AMI in LBBB, & Right-Ventricular Pacemaker capture
   if (
     rId === 'lbbb' ||
     rId === 'sgarbossa_lbbb' ||
     rId === 'pacemaker' ||
     rId === 'pacemaker_ddd' ||
+    (rId === 'pacemaker_fusion' && beat.pacemakerBeatMode === 'paced') ||
     rId === 'pacemaker_failure_capture' ||
     rId === 'pacemaker_oversensing'
   ) {
@@ -220,6 +248,10 @@ export function synthesizeBeatQrs(
     const notch1 = 0.80 * skewWave(localT, qrsCenter - w * 0.15, w * 0.14, w * 0.18);
     const notch2 = 0.82 * skewWave(localT, qrsCenter + w * 0.16, w * 0.16, w * 0.20);
     acc.rVal += (notch1 + notch2) * ampScale;
+    if (rId === 'pacemaker_fusion') {
+      // Ensure V3 projects deep negative paced S without requiring global isLbbbPrecordial flag
+      acc.sVal += -0.68 * skewWave(localT, qrsCenter - w * 0.06, w * 0.14, w * 0.20) * ampScale;
+    }
     acc.antR += 0.10 * (notch1 + notch2) * ampScale;
     acc.postS += -1.12 * skewWave(localT, qrsCenter - w * 0.08, w * 0.15, w * 0.22) * ampScale;
     acc.precordialBias += -0.24 * gaussian(localT, qrsCenter, w * 0.21) * ampScale;
@@ -293,6 +325,7 @@ export function synthesizeBeatQrs(
   const isWpw = rId === 'wpw' || rId === 'wpw_afib';
   const isOldQ = rId === 'old_q_infarct' || rId === 'subacute_stemi_qs';
   const isTombstone = rId === 'stemi_tombstone';
+  const isStemiAntSeptal = rId === 'stemi_anteroseptal';
   const isStemiAnt =
     rId === 'stemi_anterior' || rId === 'stemi_anterolateral' || isTombstone;
   const isStemiInf = rId === 'stemi_inferior' || rId === 'rv_infarction' || rId === 'stemi_inferolateral';
@@ -404,7 +437,7 @@ export function synthesizeBeatQrs(
       acc.precordialBias += 0.38 * gaussian(localT, qrsCenter + halfQrs * 0.45, 0.015) * ampScale;
     } else {
       acc.antR +=
-        (isTombstone ? 0.22 : isStemiAnt ? 0.32 : 0.88) *
+        (isTombstone ? 0.22 : isStemiAntSeptal ? 0.08 : isStemiAnt ? 0.32 : 0.88) *
         crispQrsDeflection(
           localT,
           qrsCenter - halfQrs * 0.34,
@@ -413,7 +446,7 @@ export function synthesizeBeatQrs(
         ) *
         ampScale;
       acc.postS +=
-        -(isTombstone ? 0.14 : isStemiAnt ? 0.46 : isEpsilon ? 0.82 : isLvh ? 1.28 : 1.06) *
+        -(isTombstone ? 0.14 : isStemiAntSeptal ? 0.62 : isStemiAnt ? 0.46 : isEpsilon ? 0.82 : isLvh ? 1.28 : 1.06) *
         crispQrsDeflection(
           localT,
           qrsCenter + halfQrs * 0.06,

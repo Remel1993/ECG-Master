@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
   Activity,
   AlertTriangle,
@@ -17,6 +17,7 @@ import { useIsMobile } from '../hooks/useIsMobile';
 import { useAppStore } from '../store/useAppStore';
 import { LeadName, MegaCategoryId, RhythmId } from '../types/ecg';
 import { searchRhythmsSmart } from '../utils/rhythmSearch';
+import { resetScrollToTop } from '../utils/scrollUtils';
 
 const QUICK_CLINICAL_QUERIES = [
   'QRS ancho y ritmo irregular',
@@ -30,18 +31,34 @@ const QUICK_CLINICAL_QUERIES = [
 export const LibraryView: React.FC = () => {
   const isMobile = useIsMobile(768);
   const storeSelectedId = useAppStore((s) => s.librarySelectedRhythmId);
+  const storeMegaCategory = useAppStore((s) => s.librarySelectedMegaCategory);
   const setActiveModule = useAppStore((s) => s.setActiveModule);
   const loadRhythmInSimulator = useAppStore((s) => s.loadRhythmInSimulator);
   const recordRhythmPractice = useAppStore((s) => s.recordRhythmPractice);
   const rhythmPractice = useAppStore((s) => s.persisted.rhythmPractice);
 
-  const [selectedMegaCategory, setSelectedMegaCategory] = useState<'all' | MegaCategoryId>('all');
+  const [selectedMegaCategory, setSelectedMegaCategory] = useState<'all' | MegaCategoryId>(storeMegaCategory);
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedRhythmId, setSelectedRhythmId] = useState<RhythmId>(storeSelectedId);
   const [stripLead, setStripLead] = useState<LeadName>('II');
   const [mobileShowDetail, setMobileShowDetail] = useState(false);
   const [exerciseChoice, setExerciseChoice] = useState<number | null>(null);
   const [exerciseStartTime, setExerciseStartTime] = useState<number>(() => Date.now());
+  const listContainerRef = useRef<HTMLDivElement>(null);
+  const detailContainerRef = useRef<HTMLElement>(null);
+
+  useEffect(() => {
+    setSelectedMegaCategory(storeMegaCategory);
+    if (storeMegaCategory !== 'all') {
+      const firstInCat = RHYTHM_CATALOG.find((r) => r.megaCategory === storeMegaCategory);
+      if (firstInCat) {
+        setSelectedRhythmId(firstInCat.id);
+        setStripLead(firstInCat.clinicalSheet?.bestLeads[0] ?? 'II');
+      }
+      setSearchQuery('');
+      setMobileShowDetail(false);
+    }
+  }, [storeMegaCategory]);
 
   useEffect(() => {
     const target = getRhythmById(storeSelectedId);
@@ -50,6 +67,14 @@ export const LibraryView: React.FC = () => {
     setExerciseChoice(null);
     setExerciseStartTime(Date.now());
   }, [storeSelectedId]);
+
+  useLayoutEffect(() => {
+    resetScrollToTop([detailContainerRef.current]);
+  }, [selectedRhythmId, mobileShowDetail]);
+
+  useLayoutEffect(() => {
+    resetScrollToTop([listContainerRef.current, detailContainerRef.current]);
+  }, [selectedMegaCategory]);
 
   const selectedRhythm = useMemo(() => getRhythmById(selectedRhythmId), [selectedRhythmId]);
 
@@ -184,6 +209,7 @@ export const LibraryView: React.FC = () => {
       <div className="border border-[#192A37] bg-[#0A131A] grid grid-cols-1 lg:grid-cols-12 divide-y lg:divide-y-0 lg:divide-x divide-[#192A37] items-stretch">
         {/* Directory List */}
         <div
+          ref={listContainerRef}
           className={`lg:col-span-5 divide-y divide-[#192A37] lg:max-h-[920px] lg:overflow-y-auto bg-[#070E14] ${
             mobileShowDetail ? 'hidden lg:block' : 'block'
           }`}
@@ -247,6 +273,7 @@ export const LibraryView: React.FC = () => {
 
         {/* Full 22-Field Educational Dossier */}
         <section
+          ref={detailContainerRef}
           className={`lg:col-span-7 divide-y divide-[#192A37] ${
             mobileShowDetail ? 'block' : 'hidden lg:block'
           }`}

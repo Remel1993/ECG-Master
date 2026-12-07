@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useMemo, useState } from 'react';
 import {
   Activity,
   AlertTriangle,
@@ -22,6 +22,7 @@ import { useIsMobile } from '../hooks/useIsMobile';
 import { useAppStore } from '../store/useAppStore';
 import { EcgParameters, EmergencyDecision, EmergencyScenario } from '../types/ecg';
 import { playShockSound, unlockMonitorAudio } from '../utils/monitorAudio';
+import { resetScrollToTop } from '../utils/scrollUtils';
 
 function shuffleDecisions(sc: EmergencyScenario): EmergencyScenario {
   return {
@@ -106,6 +107,10 @@ export const EmergenciesView: React.FC = () => {
 
     return applyNoisePreset(base, noisePreset);
   }, [ecgState, noisePreset, pacingActive, pacingMa, pacingRate]);
+
+  useLayoutEffect(() => {
+    resetScrollToTop();
+  }, [selectedScenario.id, stepIndex, finished]);
 
   useEffect(() => {
     if (finished) return;

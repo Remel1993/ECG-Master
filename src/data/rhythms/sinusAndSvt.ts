@@ -1696,4 +1696,134 @@ export const SINUS_AND_SVT_RHYTHMS: RhythmDefinition[] = [
       relatedRhythmIds: ['afib', 'rbbb', 'pvc', 'wpw_afib'],
     }
   ),
+
+  buildRhythmWithSheet(
+    {
+      id: 'aflutter_variable',
+      name: 'Flutter Auricular con Conducción AV Variable',
+      category: 'Supraventriculares',
+      level: 'Intermedio',
+      rateRange: 'Auricular 280–300 lpm · Ventricular variable (75–150 lpm)',
+      regularity: 'Irregular (alterna relaciones de conducción 2:1, 3:1 y 4:1)',
+      pWaves: 'Ausentes; reemplazadas por ondas F en diente de sierra continuas (~300 lpm) negativas en II, III y aVF',
+      prInterval: 'No aplicable (ciclos F-R variables)',
+      qrsComplex: 'Estrecho (< 120 ms, salvo aberrancia preexistente)',
+      characteristics: [
+        'Ondas F macro-reentrantes regulares en diente de sierra (~300/min) visibles de forma continua entre los complejos QRS.',
+        'La relación de conducción auriculoventricular varía latido a latido (2:1, 3:1, 4:1) produciendo un ritmo ventricular irregular.',
+        'A diferencia de la fibrilación auricular, las deflexiones auriculares conservan morfología y ciclo F-F constantes.',
+      ],
+      differentialDiagnosis: ['Fibrilación auricular (línea base caótica sin ondas F regulares)', 'Taquicardia auricular multifocal (≥ 3 ondas P distintas con línea isoeléctrica)', 'Taquicardia auricular con bloqueo variable'],
+      physiologicalExplanation:
+        'Un circuito macro-reentrante estable en la aurícula derecha (istmo cavotricuspídeo) genera impulsos regulares a ~300 lpm mientras el nodo AV presenta refractariedad fluctuante (por tono vagal o fármacos frenadores), dejando pasar 1 de cada 2, 3 o 4 ondas F.',
+      clinicalRelevance:
+        'A menudo se confunde con fibrilación auricular por la irregularidad del pulso, pero las ondas F organizadas permiten planificar ablación curativa del istmo cavotricuspídeo y obligan al mismo criterio de anticoagulación que la FA.',
+      guidelineReference: 'ESC 2024 AFib · ESC 2019 SVT · Vélez · Castellano',
+      defaultParams: makeParams({ rhythmId: 'aflutter_variable', heartRate: 95, rrRegularity: 0.25, pWaveMv: 0, qrsDurationMs: 86 }),
+      exercise: {
+        question: '¿Qué hallazgo electrocardiográfico distingue un Flutter Auricular con Conducción Variable (2:1–4:1) de una Fibrilación Auricular?',
+        options: [
+          'Ondas F regulares y uniformes en diente de sierra (~300/min) con intervalos F-F constantes entre los QRS irregulares',
+          'Ausencia absoluta de cualquier actividad auricular y QRS ≥ 160 ms',
+          'Tres o más morfologías distintas de onda P separadas por segmento isoeléctrico plano',
+          'Segmento ST elevado en V1–V4 con ondas Q patológicas',
+        ],
+        correctIndex: 0,
+        explanation: 'Aunque los intervalos R-R son irregulares por la conducción AV variable (2:1, 3:1, 4:1), las ondas F en diente de sierra mantienen una cadencia fija (~300/min) y polaridad uniforme.',
+      },
+    },
+    {
+      megaCategory: 'supraventriculares',
+      subcategory: 'Flutter Auricular y Macro-Reentradas',
+      citations: [
+        { sourceId: 'esc_afib_2024', chapter: 'Diagnóstico diferencial con flutter auricular y taquicardias auriculares' },
+        { sourceId: 'esc_svt_2019', chapter: 'Clasificación de taquicardias de QRS estrecho' },
+        { sourceId: 'velez', chapter: 'Ritmo sinusal y arritmias supraventriculares' },
+      ],
+      classification: 'Taquiarritmia auricular macro-reentrante con bloqueo AV funcional variable',
+      definition: 'Flutter auricular típico (~300 lpm auriculares) en el que la relación de conducción nodal varía entre 2:1, 3:1 y 4:1 originando intervalos R-R irregulares.',
+      electrophysiologicalMechanism: 'Circuito de reentrada en el istmo cavotricuspídeo combinado con penetración oculta y refractariedad nodal cambiante (frecuente bajo betabloqueantes, calcioantagonistas o tono vagal oscilante).',
+      stSegment: 'Deformado por las ondas F continuas en derivaciones inferiores.',
+      tWave: 'Superpuesta a las ondas F negativas en II/III/aVF.',
+      qtInterval: 'Difícil de delimitar por las ondas F continuas.',
+      characteristicMorphology: 'Patrón en diente de sierra negativo en II/III/aVF y positivo en V1 durante las pausas 3:1 y 4:1 donde el trazado auricular queda completamente expuesto.',
+      bestLeads: ['II', 'III', 'aVF', 'V1'],
+      diagnosticCriteria: [
+        'Actividad auricular continua en diente de sierra a 250–320 lpm con ciclo F-F regular.',
+        'Intervalos R-R irregulares en múltiplos aproximados del ciclo auricular (2:1, 3:1, 4:1).',
+        'Complejos QRS estrechos (salvo bloqueo de rama asociado).',
+      ],
+      commonCauses: ['Cardiopatía hipertensiva, valvulopatía, EPOC o posoperatorio cardíaco', 'Paciente con flutter tratado parcialmente con betabloqueantes o diltiazem'],
+      clinicalManifestations: ['Palpitaciones irregulares, disnea de esfuerzo o tolerancia variable según FC media'],
+      severitySigns: ['Transición brusca a conducción 1:1 (280–300 lpm) con fármacos clase IC sin frenador nodal previo'],
+      educationalManagement: 'Controlar frecuencia con betabloqueantes o calcioantagonistas no dihidropiridínicos, estratificar tromboembolia igual que en FA (CHA2DS2-VA) y valorar ablación del istmo cavotricuspídeo.',
+      commonPitfalls: ['Diagnosticar automáticamente "fibrilación auricular" ante todo trazado irregular sin buscar el patrón regular en diente de sierra en II, III, aVF y V1 durante las pausas 4:1.'],
+      relatedRhythmIds: ['aflutter', 'aflutter_atypical', 'afib', 'atach_variable'],
+    }
+  ),
+
+  buildRhythmWithSheet(
+    {
+      id: 'pat_with_block',
+      name: 'Taquicardia Auricular con Bloqueo AV 2:1 (TAP con Bloqueo)',
+      category: 'Supraventriculares',
+      level: 'Avanzado',
+      rateRange: 'Auricular 150–220 lpm · Ventricular 75–110 lpm (2:1)',
+      regularity: 'Regular (conducción AV fija 2:1)',
+      pWaves: 'Ondas P\' ectópicas picudas y monomórficas a ~176 lpm con línea base isoeléctrica entre ellas; una conduce y la siguiente queda bloqueada en la onda T/ST',
+      prInterval: 'Normal o ligeramente prolongado antes del QRS conducido (160–210 ms)',
+      qrsComplex: 'Estrecho (< 120 ms)',
+      characteristics: [
+        'Cadencia auricular rápida (~150–220 lpm) separada por línea isoeléctrica clara entre ondas P\' (a diferencia del flutter donde no hay línea isoeléctrica).',
+        'Cada segunda onda P\' no conduce a los ventrículos por bloqueo fisiológico o digitálico en el nodo AV (relación P:QRS = 2:1).',
+        'Signo electrocardiográfico clásico de intoxicación digitálica (especialmente si coexiste con cubeta digitálica o hipopotasemia).',
+      ],
+      differentialDiagnosis: ['Flutter auricular 2:1 (ondas F continuas ~300/min sin línea isoeléctrica)', 'Bloqueo AV 2:1 en ritmo sinusal normal (FC auricular < 100 lpm)', 'Extrasístoles auriculares bigeminadas bloqueadas'],
+      physiologicalExplanation:
+        'Un foco ectópico auricular presenta actividad desencadenada (pospotenciales tardíos por sobrecarga de Ca2+ intracelular, típica de toxicidad digitálica) mientras la propia digoxina aumenta el tono vagal y bloquea el nodo AV, produciendo taquicardia auricular junto con bloqueo AV 2:1.',
+      clinicalRelevance:
+        'Es el trastorno combinado clásico de aumento de automatismo auricular + depresión de la conducción AV: su identificación obliga a descartar inmediatamente toxicidad por digoxina e hipopotasemia.',
+      guidelineReference: 'Dubin · Castellano · Vélez · ESC 2019 SVT',
+      defaultParams: makeParams({ rhythmId: 'pat_with_block', heartRate: 176, pWaveMv: 0.14, stDeviationMv: -0.08, qrsDurationMs: 88 }),
+      exercise: {
+        question: '¿Qué combinación clínica y farmacológica sugiere fuertemente una Taquicardia Auricular a 175 lpm con Bloqueo AV 2:1 y línea isoeléctrica plana entre las ondas P\'?',
+        options: [
+          'Intoxicación digitálica (aumento de foco auricular ectópico + bloqueo nodal AV inducido por digoxina)',
+          'Síndrome de Wolff-Parkinson-White con vía lateral derecha',
+          'Repolarización precoz benigna del atleta',
+          'Hipocalcemia aislada con intervalo QT de 600 ms',
+        ],
+        correctIndex: 0,
+        explanation: 'La asociación paradójica de foco auricular rápido (150–220/min) con bloqueo AV 2:1 y línea base isoeléctrica entre P\' es la arritmia clásica de la toxicidad digitálica.',
+      },
+    },
+    {
+      megaCategory: 'supraventriculares',
+      subcategory: 'Taquicardias Auriculares Focales',
+      citations: [
+        { sourceId: 'dubin', chapter: 'Bloqueos AV y de rama' },
+        { sourceId: 'castellano', chapter: 'Arritmias supraventriculares y ventriculares' },
+        { sourceId: 'esc_svt_2019', chapter: 'Taquicardia auricular focal, multifocal y de la unión' },
+      ],
+      classification: 'Taquicardia auricular focal con bloqueo AV de segundo grado 2:1',
+      definition: 'Ritmo auricular ectópico rápido (150–220 lpm) con línea isoeléctrica nítida entre ondas P\' consecutivas y conducción ventricular 2:1 por bloqueo nodal AV.',
+      electrophysiologicalMechanism: 'Actividad desencadenada auricular combinada con refractariedad nodal AV prolongada (paradójica: excitación auricular + inhibición nodal AV).',
+      stSegment: 'Puede mostrar ligero descenso cóncavo ("cubeta digitálica") o mantenerse isoeléctrico.',
+      tWave: 'La onda P\' no conducida suele distorsionar ligeramente el final de la onda T o el inicio del segmento TP.',
+      qtInterval: 'Normal o acortado si hay efecto digitálico.',
+      characteristicMorphology: 'Dos ondas P\' idénticas e igualmente espaciadas por cada QRS estrecho, con segmento isoeléctrico plano entre ellas (no diente de sierra continuo).',
+      bestLeads: ['V1', 'II', 'aVL'],
+      diagnosticCriteria: [
+        'Frecuencia auricular regular de 150–220 lpm con morfología P\' distinta a la sinusal.',
+        'Línea de base isoeléctrica clara entre ondas P\' (descarta flutter típico).',
+        'Relación auriculoventricular 2:1 constante con una onda P\' bloqueada tras cada onda T.',
+      ],
+      commonCauses: ['Toxicidad digitálica (causa clásica, agravada por hipopotasemia)', 'EPOC descompensado, hipoxemia o miocardiopatía auricular'],
+      clinicalManifestations: ['Frecuencia ventricular aparentemente "normal" (80–105 lpm) pese a taquiarritmia auricular oculta; síntomas digestivos/visuales si es por digoxina'],
+      severitySigns: ['Progresión a arritmias ventriculares malignas (TV bidireccional) o bloqueo AV completo si persiste la toxicidad digitálica'],
+      educationalManagement: 'Buscar siempre la segunda onda P\' en V1/II ante cualquier frecuencia ventricular de 75–110 lpm en paciente tratado con digoxina; suspender el fármaco, corregir potasio/magnesio y valorar anticuerpos antidigoxina según gravedad.',
+      commonPitfalls: ['Pasar por alto la onda P\' bloqueada incrustada en la onda T e interpretar el trazado como un ritmo sinusal normal a 88 lpm.'],
+      relatedRhythmIds: ['atach', 'atach_variable', 'avb_2_2to1', 'digitalis_effect'],
+    }
+  ),
 ];

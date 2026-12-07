@@ -1,9 +1,11 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
   Activity,
+  ArrowLeft,
   BookMarked,
   BookOpen,
   Calculator,
+  ChevronRight,
   FileText,
   FolderOpen,
   Search,
@@ -28,6 +30,7 @@ import {
   ingestBibliographyFile,
   searchBibliographyDocuments,
 } from '../utils/docExtractor';
+import { resetScrollToTop } from '../utils/scrollUtils';
 
 type BibTab = 'fuentes' | 'reglas' | 'documentos';
 
@@ -45,6 +48,7 @@ const SOURCE_TYPES: BibliographySourceType[] = [
 export const BibliographyView: React.FC = () => {
   const [activeTab, setActiveTab] = useState<BibTab>('fuentes');
   const [selectedSourceId, setSelectedSourceId] = useState<string>(BIBLIOGRAPHY_SOURCES[0].id);
+  const [mobileShowSource, setMobileShowSource] = useState(false);
   const [sourceQuery, setSourceQuery] = useState('');
 
   // Personal Document Ingestion State
@@ -73,6 +77,10 @@ export const BibliographyView: React.FC = () => {
       }
     });
   }, []);
+
+  useLayoutEffect(() => {
+    resetScrollToTop();
+  }, [activeTab, selectedSourceId, mobileShowSource, selectedDocId, activePageIndex]);
 
   const filteredSources = useMemo(() => {
     const q = sourceQuery.trim().toLowerCase();
@@ -231,7 +239,7 @@ export const BibliographyView: React.FC = () => {
       {activeTab === 'fuentes' ? (
         <div className="border border-[#192A37] bg-[#0A131A] grid grid-cols-1 lg:grid-cols-12 divide-y lg:divide-y-0 lg:divide-x divide-[#192A37]">
           {/* Source List */}
-          <div className="lg:col-span-5 bg-[#070E14] divide-y divide-[#192A37]">
+          <div className={`lg:col-span-5 bg-[#070E14] divide-y divide-[#192A37] ${mobileShowSource ? 'hidden lg:block' : 'block'}`}>
             <div className="p-3">
               <div className="relative">
                 <Search
@@ -260,23 +268,29 @@ export const BibliographyView: React.FC = () => {
                   <button
                     key={src.id}
                     type="button"
-                    onClick={() => setSelectedSourceId(src.id)}
-                    className={`w-full text-left p-3.5 transition-colors space-y-1 ${
+                    onClick={() => {
+                      setSelectedSourceId(src.id);
+                      setMobileShowSource(true);
+                    }}
+                    className={`w-full text-left p-3.5 transition-colors flex items-center justify-between gap-2 ${
                       isSelected
-                        ? 'bg-[#0F1B24] border-l-2 border-l-[#00F068]'
+                        ? 'bg-[#0F1B24] lg:border-l-2 lg:border-l-[#00F068]'
                         : 'hover:bg-[#0A131A]'
                     }`}
                   >
-                    <div className="flex items-center justify-between gap-2 text-[11px] font-mono-tabular">
-                      <span className="text-[#38BDF8]">{src.type}</span>
-                      <span className="text-[#00F068]">{linkedCount} ritmos vinculados</span>
+                    <div className="min-w-0 flex-1 space-y-1">
+                      <div className="flex items-center justify-between gap-2 text-[11px] font-mono-tabular">
+                        <span className="text-[#38BDF8]">{src.type}</span>
+                        <span className="text-[#00F068]">{linkedCount} ritmos vinculados</span>
+                      </div>
+                      <div className={`text-sm font-semibold leading-snug ${isSelected ? 'text-[#00F068]' : 'text-[#E6EFF4]'}`}>
+                        {src.title}
+                      </div>
+                      <div className="text-xs text-[#839BA8]">
+                        {src.author} · {src.edition} ({src.year})
+                      </div>
                     </div>
-                    <div className={`text-sm font-semibold leading-snug ${isSelected ? 'text-[#00F068]' : 'text-[#E6EFF4]'}`}>
-                      {src.title}
-                    </div>
-                    <div className="text-xs text-[#839BA8]">
-                      {src.author} · {src.edition} ({src.year})
-                    </div>
+                    <ChevronRight className="w-4 h-4 text-[#839BA8] shrink-0 lg:hidden" aria-hidden="true" />
                   </button>
                 );
               })}
@@ -284,7 +298,18 @@ export const BibliographyView: React.FC = () => {
           </div>
 
           {/* Source Detail + Linked Rhythms */}
-          <div className="lg:col-span-7 divide-y divide-[#192A37]">
+          <div className={`lg:col-span-7 divide-y divide-[#192A37] ${mobileShowSource ? 'block' : 'hidden lg:block'}`}>
+            <div className="lg:hidden px-3 py-2.5 bg-[#070E14] flex items-center justify-between gap-2">
+              <button
+                type="button"
+                onClick={() => setMobileShowSource(false)}
+                className="min-h-[36px] px-2.5 py-1 bg-[#0F1B24] border border-[#192A37] text-xs font-medium text-[#E6EFF4] inline-flex items-center gap-1.5 rounded-sm"
+              >
+                <ArrowLeft className="w-3.5 h-3.5 text-[#38BDF8]" />
+                <span>Fuentes ({filteredSources.length})</span>
+              </button>
+              <span className="text-[11px] font-mono-tabular text-[#839BA8]">{activeSource.type}</span>
+            </div>
             <div className="p-4 sm:p-5 space-y-2">
               <div className="text-xs font-mono-tabular text-[#38BDF8]">
                 {activeSource.type} · {activeSource.year}

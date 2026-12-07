@@ -7,6 +7,7 @@ import {
   generateLeadSeries,
   generateTwelveLeadChunk,
   getCalibrationMetrics,
+  getDisplayedHeartRate,
   getQrsPeakTimesInRange,
   sampleAllLeadsAtTime,
   sanitizeClinicalEcgParams,
@@ -198,7 +199,7 @@ test('Pacemaker rhythms (AAI, DDD, failure to capture, undersensing) synthesize 
 });
 
 test('Expanded A-J patterns exhibit distinct textbook electrophysiological signatures', () => {
-  assert.equal(RHYTHM_CATALOG.length, 116, 'Catalog must contain all 116 rhythms across sections A-J');
+  assert.equal(RHYTHM_CATALOG.length, 124, 'Catalog must contain all 124 rhythms across sections A-J');
 
   // LA/RA lead reversal flips Lead I negative while keeping V5 upright
   const reversal = RHYTHM_CATALOG.find((r) => r.id === 'lead_reversal_la_ra')!.defaultParams;
@@ -486,7 +487,7 @@ test('ClinicalValidationEngine and ECGCalibrationEngine enforce 8-point physiolo
   const badLbbb = sanitizeClinicalEcgParams({ ...DEFAULT_ECG_PARAMS, rhythmId: 'lbbb', qrsDurationMs: 80 });
   assert.ok(badLbbb.correctedParams.qrsDurationMs >= 120);
 
-  // All 116 catalog rhythms pass the 8-point clinical validation report cleanly
+  // All 124 catalog rhythms pass the 8-point clinical validation report cleanly
   for (const r of RHYTHM_CATALOG) {
     const report = validateClinicalEcg(r.defaultParams);
     assert.equal(report.valid, true, `Clinical validation failed for ${r.id}: ${report.checks.filter((c) => !c.passed).map((c) => c.id).join(', ')}`);
@@ -526,4 +527,71 @@ test('Newly added clinical rhythms (sinusoidal hyperkalemia, tombstone STEMI, As
   for (let i = 1; i < rOnTPeaks.length; i++) rOnTRrs.push(rOnTPeaks[i] - rOnTPeaks[i - 1]);
   const ultraEarlyRrs = rOnTRrs.filter((rr) => rr < (60 / rOnT.heartRate) * 0.48);
   assert.ok(ultraEarlyRrs.length >= 1, `Expected ultra-early R-on-T coupling (< 0.48 * baseRr), min RR=${Math.min(...rOnTRrs).toFixed(3)}s`);
+});
+
+test('Newly added 8 clinical patterns (aflutter_variable, pat_with_block, interpolated_pvc, av_dissociation_isorhythmic, stemi_anteroseptal, low_voltage_qrs, juvenile_t_wave, pacemaker_fusion) render distinct signatures', () => {
+  // 1. Variable AV conduction atrial flutter: irregular ventricular R-R with continuous F waves in II
+  const afv = RHYTHM_CATALOG.find((r) => r.id === 'aflutter_variable')!.defaultParams;
+  const afvPeaks = getQrsPeakTimesInRange(0, 8, { ...afv, noiseLevel: 0, baselineWander: 0 });
+  const afvRrs: number[] = [];
+  for (let i = 1; i < afvPeaks.length; i++) afvRrs.push(afvPeaks[i] - afvPeaks[i - 1]);
+  assert.ok(Math.max(...afvRrs) - Math.min(...afvRrs) > 0.20, `Expected irregular R-R in variable flutter, spread=${(Math.max(...afvRrs) - Math.min(...afvRrs)).toFixed(3)}s`);
+
+  // 2. PAT with 2:1 block: ventricular displayed HR is half the atrial rate and drops every 2nd beat
+  const pat = RHYTHM_CATALOG.find((r) => r.id === 'pat_with_block')!.defaultParams;
+  assert.equal(getDisplayedHeartRate(pat), Math.round(pat.heartRate * 0.5));
+  const patPeaks = getQrsPeakTimesInRange(0, 6, { ...pat, rrRegularity: 0, variability: 0 });
+  const expectedPatQrs = Math.round((6 * pat.heartRate * 0.5) / 60);
+  assert.ok(Math.abs(patPeaks.length - expectedPatQrs) <= 1, `Expected ~${expectedPatQrs} conducted QRS in 6s for 2:1 PAT, got ${patPeaks.length}`);
+
+  // 3. Interpolated PVC: two short consecutive intervals whose sum matches ~1 normal sinus RR without pause
+  const interp = RHYTHM_CATALOG.find((r) => r.id === 'interpolated_pvc')!.defaultParams;
+  const interpPeaks = getQrsPeakTimesInRange(0, 12, { ...interp, rrRegularity: 0, variability: 0, noiseLevel: 0, baselineWander: 0 });
+  const baseRr = 60 / interp.heartRate;
+  let foundInterpPair = false;
+  for (let i = 2; i < interpPeaks.length; i++) {
+    const rr1 = interpPeaks[i - 1] - interpPeaks[i - 2];
+    const rr2 = interpPeaks[i] - interpPeaks[i - 1];
+    if (rr1 < baseRr * 0.60 && rr2 < baseRr * 0.72 && Math.abs((rr1 + rr2) - baseRr) < 0.08) {
+      foundInterpPair = true;
+      break;
+    }
+  }
+  assert.ok(foundInterpPair, 'Expected interpolated PVC pair summing to ~1 basal R-R without compensatory pause');
+
+  // 4. Isorhythmic AV dissociation: regular ventricular rhythm ~70 bpm without dropped beats
+  const avd = RHYTHM_CATALOG.find((r) => r.id === 'av_dissociation_isorhythmic')!.defaultParams;
+  const avdPeaks = getQrsPeakTimesInRange(0, 8, { ...avd, noiseLevel: 0, baselineWander: 0 });
+  assert.ok(avdPeaks.length >= 8 && avdPeaks.length <= 11, `Expected ~9 beats in 8s at 70 bpm for isorhythmic AV dissociation, got ${avdPeaks.length}`);
+
+  // 5. Anteroseptal STEMI: focal convex ST elevation in V2 much stronger than spared lateral V6
+  const antSep = RHYTHM_CATALOG.find((r) => r.id === 'stemi_anteroseptal')!.defaultParams;
+  const antSepV2 = Array.from(generateLeadSeries('V2', { ...antSep, noiseLevel: 0, baselineWander: 0 }, 0.9, 500, 0));
+  const antSepV6 = Array.from(generateLeadSeries('V6', { ...antSep, noiseLevel: 0, baselineWander: 0 }, 0.9, 500, 0));
+  const v2StPeak = Math.max(...antSepV2.slice(130, 210));
+  const v6StPeak = Math.max(...antSepV6.slice(130, 210));
+  assert.ok(v2StPeak > 0.35 && v2StPeak > v6StPeak + 0.20, `Expected focal V2 ST elevation >> V6 in anteroseptal STEMI, V2=${v2StPeak.toFixed(3)}, V6=${v6StPeak.toFixed(3)}`);
+
+  // 6. Generalized low voltage QRS: limb lead peak-to-peak < 0.50 mV and precordial peak-to-peak < 1.00 mV
+  const lowV = RHYTHM_CATALOG.find((r) => r.id === 'low_voltage_qrs')!.defaultParams;
+  const lowChunk = generateTwelveLeadChunk({ ...lowV, noiseLevel: 0, baselineWander: 0 }, 0, 600, 500);
+  const p2p = (arr: Float32Array) => Math.max(...Array.from(arr)) - Math.min(...Array.from(arr));
+  for (const lead of ['I', 'II', 'III', 'aVR', 'aVL', 'aVF'] as const) {
+    assert.ok(p2p(lowChunk[lead]) < 0.50, `Expected limb lead ${lead} < 0.50 mV p2p in low_voltage_qrs, got ${p2p(lowChunk[lead]).toFixed(3)}`);
+  }
+  for (const lead of ['V1', 'V2', 'V3', 'V4', 'V5', 'V6'] as const) {
+    assert.ok(p2p(lowChunk[lead]) < 1.00, `Expected precordial lead ${lead} < 1.00 mV p2p in low_voltage_qrs, got ${p2p(lowChunk[lead]).toFixed(3)}`);
+  }
+
+  // 7. Juvenile T-wave pattern: negative T restricted to V1-V3 with upright T in V6 & II
+  const juv = RHYTHM_CATALOG.find((r) => r.id === 'juvenile_t_wave')!.defaultParams;
+  const juvV2 = Array.from(generateLeadSeries('V2', { ...juv, noiseLevel: 0, baselineWander: 0 }, 0.9, 500, 0));
+  const juvV6 = Array.from(generateLeadSeries('V6', { ...juv, noiseLevel: 0, baselineWander: 0 }, 0.9, 500, 0));
+  assert.ok(Math.min(...juvV2.slice(210, 290)) < -0.15, 'Expected negative juvenile T wave in V2');
+  assert.ok(Math.max(...juvV6.slice(210, 290)) > 0.12, 'Expected upright T wave in V6 for juvenile T pattern');
+
+  // 8. Pacemaker fusion & pseudofusion: spikes + varied QRS peak amplitudes across intrinsic/fusion/paced beats
+  const pmFus = RHYTHM_CATALOG.find((r) => r.id === 'pacemaker_fusion')!.defaultParams;
+  const pmSeries = Array.from(generateLeadSeries('II', { ...pmFus, noiseLevel: 0, baselineWander: 0 }, 5.0, 1000, 0));
+  assert.ok(Math.max(...pmSeries) > 0.55 && Math.min(...pmSeries) < -0.15, 'Expected clear pacing spikes and QRS diversity in pacemaker_fusion');
 });

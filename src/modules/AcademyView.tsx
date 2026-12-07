@@ -1,10 +1,11 @@
-import React, { useMemo, useState } from 'react';
+import React, { useLayoutEffect, useMemo, useState } from 'react';
 import { Activity, ArrowLeft, BookOpen, CheckCircle2, ChevronRight } from 'lucide-react';
 import { MiniEcgStrip } from '../components/canvas/MiniEcgStrip';
 import { ACADEMY_LESSONS } from '../data/academy';
 import { useIsMobile } from '../hooks/useIsMobile';
 import { useAppStore } from '../store/useAppStore';
 import { AcademyLesson } from '../types/ecg';
+import { resetScrollToTop } from '../utils/scrollUtils';
 
 const LEVELS: Array<1 | 2 | 3 | 4 | 5> = [1, 2, 3, 4, 5];
 type LearningTrack = 'all' | 'principiante' | 'intermedio' | 'avanzado';
@@ -29,6 +30,10 @@ export const AcademyView: React.FC = () => {
   const loadRhythmInSimulator = useAppStore((s) => s.loadRhythmInSimulator);
   const openRhythmInLibrary = useAppStore((s) => s.openRhythmInLibrary);
   const updateMonitorSettings = useAppStore((s) => s.updateMonitorSettings);
+
+  useLayoutEffect(() => {
+    resetScrollToTop();
+  }, [activeLevel, selectedLessonId, mobileShowLesson, learningTrack]);
 
   const activeLesson: AcademyLesson = useMemo(() => {
     return (

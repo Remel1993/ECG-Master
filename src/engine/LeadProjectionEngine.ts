@@ -41,6 +41,7 @@ export function projectToLead(lead: LeadName, d: DipoleSample): number {
     rbbbV1ExtraMv,
     rbbbLatSExtraMv,
     stAnteriorMv,
+    stSeptalV123Mv,
     stLateralMv,
     stHighLatV2Mv,
     stPrecordialLatMv,
@@ -161,6 +162,7 @@ export function projectToLead(lead: LeadName, d: DipoleSample): number {
         0.70 * spikeVal +
         precordialBias +
         stAnteriorMv * 0.52 +
+        stSeptalV123Mv * 0.95 +
         stHighLatV2Mv * 0.10 +
         stInferiorRecipV12Mv * 0.75 +
         stRvV1Mv +
@@ -197,6 +199,7 @@ export function projectToLead(lead: LeadName, d: DipoleSample): number {
         0.85 * spikeVal +
         precordialBias * 0.65 +
         stAnteriorMv * 1.16 +
+        stSeptalV123Mv * 1.18 +
         stHighLatV2Mv * 0.68 +
         stInferiorRecipV12Mv -
         stRvV1Mv * 0.10 +
@@ -234,6 +237,7 @@ export function projectToLead(lead: LeadName, d: DipoleSample): number {
         0.90 * spikeVal +
         precordialBias * 0.20 +
         stAnteriorMv * 1.12 +
+        stSeptalV123Mv * 0.88 +
         stHighLatV2Mv * 0.16 +
         tHyperacutePrecMv * 0.95 +
         osbornJMv * 0.75 +
@@ -258,6 +262,7 @@ export function projectToLead(lead: LeadName, d: DipoleSample): number {
         0.90 * spikeVal -
         precordialBias * 0.25 +
         stAnteriorMv * 0.85 +
+        stSeptalV123Mv * 0.14 +
         stPrecordialLatMv * 0.42 +
         tHyperacutePrecMv * 1.05 +
         tAnteriorInvMv * 0.52 +

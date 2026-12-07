@@ -31,6 +31,7 @@ export function synthesizeBeatStSegment(
   const isHypokalemia = rId === 'hypokalemia';
   const isHypoK = isHypokalemia || rId === 'hypomagnesemia';
   const isTombstone = rId === 'stemi_tombstone';
+  const isStemiAntSeptal = rId === 'stemi_anteroseptal';
   const isStemiAnt = rId === 'stemi_anterior' || rId === 'stemi_anterolateral' || isTombstone;
   const isStemiAntLat = rId === 'stemi_anterolateral';
   const isStemiHighLat = rId === 'stemi_high_lateral';
@@ -58,6 +59,8 @@ export function synthesizeBeatStSegment(
   const isBrugada2 = rId === 'brugada_type2';
   const isHypothermia = rId === 'hypothermia';
   const isDigitalis = rId === 'digitalis_effect';
+  const isJuvenileT = rId === 'juvenile_t_wave';
+  const isLowVoltage = rId === 'low_voltage_qrs';
 
   if (isHypothermia) {
     acc.osbornJMv += 0.45 * respAmp * gaussian(localT, jPoint - 0.002, 0.014);
@@ -69,6 +72,7 @@ export function synthesizeBeatStSegment(
   // Subtle physiological concave ST take-off seen in normal V2-V3 tracings
   if (
     !isStemiAnt &&
+    !isStemiAntSeptal &&
     !isStemiHighLat &&
     !isStemiInfLat &&
     !isStemiPost &&
@@ -89,6 +93,8 @@ export function synthesizeBeatStSegment(
     !isS1Q3T3 &&
     !isPericarditis &&
     !isEarlyRepol &&
+    !isJuvenileT &&
+    !isLowVoltage &&
     params.stDeviationMv >= -0.02 &&
     params.tWaveMv > 0.08
   ) {
@@ -100,6 +106,7 @@ export function synthesizeBeatStSegment(
   let stSeg = 0;
   if (
     !isStemiAnt &&
+    !isStemiAntSeptal &&
     !isStemiHighLat &&
     !isStemiInf &&
     !isStemiLat &&
@@ -148,6 +155,17 @@ export function synthesizeBeatStSegment(
     }
     acc.stReciprocalMv +=
       -(isTombstone ? 0.28 : isStemiAntLat ? 0.24 : 0.22) *
+      stemiScale *
+      smoothstep(jPoint - 0.016, jPoint + 0.014, localT) *
+      skewWave(localT, jPoint + 0.072, 0.048, 0.056);
+  }
+  if (isStemiAntSeptal) {
+    const stemiScale = Math.max(0.4, (params.stDeviationMv || 0.30) / 0.30) * respAmp;
+    const inBlend = smoothstep(qrsCenter - 0.002, jPoint + 0.006, localT);
+    const dome = skewWave(localT, jPoint + 0.068, 0.050, 0.078);
+    acc.stSeptalV123Mv += 0.58 * stemiScale * inBlend * dome;
+    acc.stReciprocalMv +=
+      -0.12 *
       stemiScale *
       smoothstep(jPoint - 0.016, jPoint + 0.014, localT) *
       skewWave(localT, jPoint + 0.072, 0.048, 0.056);

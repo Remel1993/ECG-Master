@@ -51,7 +51,9 @@ const CLINICAL_CRITERIA: ClinicalCriterionMatcher[] = [
       r.id === 'sinoatrial_block' ||
       r.id === 'avb_2_mobitz1' ||
       r.id === 'avb_2_mobitz2' ||
-      r.id === 'avb_2_advanced',
+      r.id === 'avb_2_advanced' ||
+      r.id === 'aflutter_variable' ||
+      r.id === 'interpolated_pvc',
     boost: 10,
   },
   {
@@ -100,7 +102,7 @@ const CLINICAL_CRITERIA: ClinicalCriterionMatcher[] = [
   {
     label: 'Ondas F en diente de sierra',
     patterns: [/ondas?\s*f\b/, /diente\s*de\s*sierra/, /flutter/],
-    test: (r, blob) => r.id === 'aflutter' || r.id === 'aflutter_atypical' || blob.includes('diente de sierra'),
+    test: (r, blob) => r.id === 'aflutter' || r.id === 'aflutter_variable' || r.id === 'aflutter_atypical' || blob.includes('diente de sierra'),
     boost: 14,
   },
   {
@@ -154,7 +156,7 @@ const CLINICAL_CRITERIA: ClinicalCriterionMatcher[] = [
   },
   {
     label: 'Espículas / Marcapasos',
-    patterns: [/espicula/, /marcapaso/, /\baai\b/, /\bvvi\b/, /\bddd\b/, /\btrc\b/, /biventricular/, /captura/, /sensado/, /sobresensado/, /errante/],
+    patterns: [/espicula/, /marcapaso/, /\baai\b/, /\bvvi\b/, /\bddd\b/, /\btrc\b/, /biventricular/, /captura/, /sensado/, /sobresensado/, /fusion/, /pseudofusion/, /errante/],
     test: (r) => r.id.startsWith('pacemaker') || r.id === 'wandering_pacemaker',
     boost: 14,
   },
@@ -193,6 +195,18 @@ const CLINICAL_CRITERIA: ClinicalCriterionMatcher[] = [
     label: 'Aberrancia de Ashman / Fenómeno R-sobre-T',
     patterns: [/ashman/, /aberranci/, /largo[\s-]+corto/, /r[\s-]+sobre[\s-]+t/, /r[\s-]+on[\s-]+t/],
     test: (r) => r.id === 'ashman_phenomenon' || r.id === 'pvc_r_on_t',
+    boost: 14,
+  },
+  {
+    label: 'Bajo voltaje / Variante juvenil / Disociación AV',
+    patterns: [/bajo\s*voltaje/, /microvoltaje/, /amiloidosis/, /taponamiento/, /juvenil/, /isorr[ií]tmic/, /disociacion\s*av/, /interpolad/, /tap\s*con\s*bloqueo/, /anteroseptal/],
+    test: (r) =>
+      r.id === 'low_voltage_qrs' ||
+      r.id === 'juvenile_t_wave' ||
+      r.id === 'av_dissociation_isorhythmic' ||
+      r.id === 'interpolated_pvc' ||
+      r.id === 'pat_with_block' ||
+      r.id === 'stemi_anteroseptal',
     boost: 14,
   },
   {

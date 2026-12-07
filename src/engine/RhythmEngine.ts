@@ -99,6 +99,8 @@ export function buildBeatDescriptor(
   const isIsoPacRhythm = rId === 'pac' || rId === 'blocked_pac';
   const isIsoPjcRhythm = rId === 'pjc';
   const isAshmanAberrant = rId === 'ashman_phenomenon' && pos6 === 3;
+  const isInterpolatedPre = rId === 'interpolated_pvc' && pos6 === 1;
+  const isInterpolatedPvc = rId === 'interpolated_pvc' && pos6 === 2;
 
   const isScheduledIsoPvc = isIsoPvcRhythm && pos5 === slot5;
   const isPreIsoPvc = isIsoPvcRhythm && pos5 === slot5 - 1;
@@ -134,6 +136,7 @@ export function buildBeatDescriptor(
     isCoupletSecond ||
     isNsvtBurst ||
     isScheduledIsoPvc ||
+    isInterpolatedPvc ||
     (isInjectedBeat && params.ectopicType === 'pvc');
 
   const isEctopicPac =
@@ -169,6 +172,11 @@ export function buildBeatDescriptor(
   } else if (isScheduledIsoPjc) {
     // Non-compensatory/reset pause after premature junctional complex
     rr = baseRr * (1.18 + 0.09 * Math.abs(rNoise2));
+  } else if (isInterpolatedPre) {
+    rr = baseRr * 0.49;
+  } else if (isInterpolatedPvc) {
+    // Interpolated PVC fits strictly between two sinus beats (0.49 + 0.51 = 1.00 * baseRr)
+    rr = baseRr * 0.51;
   } else if (rId === 'sinus_pause' && pos6 === pauseSlot6) {
     rr = baseRr * (2.18 + 0.42 * Math.abs(hashNoise(epoch6 * 17)));
   } else if (rId === 'sinoatrial_block' && pos6 === pauseSlot6) {
@@ -187,6 +195,11 @@ export function buildBeatDescriptor(
     rr = baseRr * (1 + rNoise1 * 0.14);
   } else if (rId === 'aflutter') {
     rr = baseRr;
+  } else if (rId === 'aflutter_variable') {
+    // Variable 2:1 / 4:1 / 3:1 AV conduction synchronized to 300 bpm (0.20s) F-waves
+    const ratios = [2, 4, 3, 2, 3, 4];
+    const ratio = ratios[((beatIdx % ratios.length) + ratios.length) % ratios.length];
+    rr = ratio * 0.20 * (95 / hr);
   } else if (rId === 'aflutter_atypical') {
     rr = baseRr * (beatIdx % 3 === 1 ? 0.84 : 1.12);
   } else if (rId === 'ashman_phenomenon') {
@@ -216,7 +229,7 @@ export function buildBeatDescriptor(
     if (cyclePos === cycleLen - 1) {
       isDroppedQrs = true;
     }
-  } else if (rId === 'avb_2_2to1') {
+  } else if (rId === 'avb_2_2to1' || rId === 'pat_with_block') {
     if (((beatIdx % 2) + 2) % 2 === 1) {
       isDroppedQrs = true;
     }
@@ -238,6 +251,29 @@ export function buildBeatDescriptor(
     prMs = Math.max(105, Math.min(220, params.prIntervalMs + Math.round(rNoise2 * 42)));
   } else if (rId === 'blocked_pac' && isScheduledIsoPac) {
     isDroppedQrs = true;
+  } else if (rId === 'interpolated_pvc' && pos6 === 3) {
+    // Concealed retrograde AV conduction slightly prolongs post-interpolated PR
+    prMs = Math.min(280, params.prIntervalMs + 36);
+  }
+
+  let pacemakerBeatMode: BeatEvent['pacemakerBeatMode'];
+  if (rId === 'pacemaker_fusion') {
+    const pos4 = ((beatIdx % 4) + 4) % 4;
+    if (pos4 === 0) {
+      pacemakerBeatMode = 'intrinsic';
+      rr = baseRr * 0.94;
+    } else if (pos4 === 1) {
+      pacemakerBeatMode = 'pseudofusion';
+      rr = baseRr * 1.0;
+    } else if (pos4 === 2) {
+      pacemakerBeatMode = 'fusion';
+      prMs = Math.max(105, params.prIntervalMs - 24);
+      rr = baseRr * 1.03;
+    } else {
+      pacemakerBeatMode = 'paced';
+      prMs = Math.max(95, params.prIntervalMs - 45);
+      rr = baseRr * 1.03;
+    }
   }
 
   if (rId === 'pacemaker_failure_capture' && ((beatIdx % 3) + 3) % 3 === 2) {
@@ -253,6 +289,7 @@ export function buildBeatDescriptor(
     rId === 'pacemaker_ddd' ||
     rId === 'pacemaker_crt' ||
     rId === 'pacemaker_failure_capture' ||
+    (rId === 'pacemaker_fusion' && pacemakerBeatMode !== 'intrinsic') ||
     (rId === 'pacemaker_oversensing' && pos5 !== slot5);
 
   const isPostEctopic =
@@ -260,6 +297,7 @@ export function buildBeatDescriptor(
       !isEctopicPac &&
       !isEctopicPjc &&
       ((isIsoPvcRhythm && pos5 === slot5 + 1) ||
+        (rId === 'interpolated_pvc' && pos6 === 3) ||
         (rId === 'ventricular_bigeminy' && ((beatIdx % 2) + 2) % 2 === 0) ||
         (rId === 'ventricular_trigeminy' && ((beatIdx % 3) + 3) % 3 === 0) ||
         (rId === 'ventricular_couplet' && ((beatIdx % 6) + 6) % 6 === 4))) ||
@@ -284,6 +322,7 @@ export function buildBeatDescriptor(
     ectopicFocusIndex,
     prMs,
     pacemakerSpike: isPacedMode,
+    pacemakerBeatMode,
   };
 }
 
@@ -387,8 +426,10 @@ export function hasNoPrecedingSinusP(
     rId === 'wpw_afib' ||
     rId === 'ashman_phenomenon' ||
     rId === 'aflutter' ||
+    rId === 'aflutter_variable' ||
     rId === 'aflutter_atypical' ||
     rId === 'avb_3' ||
+    rId === 'av_dissociation_isorhythmic' ||
     rId === 'svt' ||
     rId === 'avnrt' ||
     rId === 'avrt' ||
@@ -511,8 +552,10 @@ export function getRhythmDisplayLabel(id: RhythmId): string {
     blocked_pac: 'Extrasístole Auricular Bloqueada',
     atach: 'Taquicardia Auricular Focal',
     atach_variable: 'Taquicardia Auricular con Conducción Variable',
+    pat_with_block: 'Taquicardia Auricular Paroxística con Bloqueo 2:1',
     mat: 'Taquicardia Auricular Multifocal',
     aflutter: 'Flutter Auricular Típico',
+    aflutter_variable: 'Flutter Auricular con Conducción AV Variable',
     aflutter_atypical: 'Flutter Auricular Atípico',
     afib: 'Fibrilación Auricular',
     ashman_phenomenon: 'Fenómeno de Ashman (FA con Aberrancia de BRD)',
@@ -529,6 +572,7 @@ export function getRhythmDisplayLabel(id: RhythmId): string {
     pvc: 'Extrasístoles Ventriculares (EV)',
     pvc_polymorphic: 'Extrasístoles Ventriculares Polimórficas (Multifocales)',
     pvc_r_on_t: 'Fenómeno R-sobre-T (Extrasístole Ventricular Precoz)',
+    interpolated_pvc: 'Extrasístole Ventricular Interpolada',
     ventricular_bigeminy: 'Bigeminismo Ventricular',
     ventricular_trigeminy: 'Trigeminismo Ventricular',
     ventricular_couplet: 'Parejas Ventriculares (Dupleta)',
@@ -549,6 +593,7 @@ export function getRhythmDisplayLabel(id: RhythmId): string {
     avb_2_2to1: 'Bloqueo AV 2.º Grado Tipo 2:1',
     avb_2_advanced: 'Bloqueo AV de Segundo Grado Avanzado',
     avb_3: 'Bloqueo AV Completo (3.º Grado)',
+    av_dissociation_isorhythmic: 'Disociación AV Isorrítmica',
     // E. Bloqueos de Rama y Conducción
     rbbb: 'Bloqueo de Rama Derecha (BRDHH)',
     incomplete_rbbb: 'Bloqueo Incompleto de Rama Derecha (BIRD)',
@@ -562,6 +607,7 @@ export function getRhythmDisplayLabel(id: RhythmId): string {
     // F. Síndromes Coronarios e Isquemia
     subendocardial_ischemia: 'Isquemia Subendocárdica Difusa',
     lmca_avr_pattern: 'Patrón de Tronco Común Izquierdo (ST↑ aVR)',
+    stemi_anteroseptal: 'IAMCEST Anteroseptal (Elevación ST V1–V3)',
     stemi_anterior: 'IAMCEST Anterior (Elevación ST V1–V4)',
     stemi_tombstone: 'IAMCEST en Lápida ("Tombstoning" Anterior)',
     stemi_anterolateral: 'IAMCEST Anterolateral Extenso (V1–V6, I, aVL)',
@@ -591,6 +637,8 @@ export function getRhythmDisplayLabel(id: RhythmId): string {
     takotsubo: 'Miocardiopatía de Takotsubo',
     s1q3t3: 'Patrón S1Q3T3 (Sobrecarga Aguda del VD)',
     electrical_alternans: 'Alternancia Eléctrica (Derrame / Taponamiento)',
+    low_voltage_qrs: 'Bajo Voltaje QRS Difuso',
+    juvenile_t_wave: 'Patrón Juvenil Persistente de Onda T (V1–V3)',
     epsilon_waves: 'Ondas Épsilon (Displasia Arritmogénica del VD)',
     dextrocardia: 'Dextrocardia Verdadera (Situs Inversus)',
     lvh_strain: 'Hipertrofia Ventricular Izquierda con Sobrecarga',
@@ -612,6 +660,7 @@ export function getRhythmDisplayLabel(id: RhythmId): string {
     pacemaker_aai: 'Marcapasos Auricular (Modo AAI)',
     pacemaker_ddd: 'Marcapasos Bicameral Secuencial (Modo DDD)',
     pacemaker_crt: 'Marcapasos Biventricular / Resincronizador (TRC)',
+    pacemaker_fusion: 'Latidos de Fusión y Pseudofusión de Marcapasos',
     pacemaker_failure_capture: 'Fallo de Captura de Marcapasos',
     pacemaker_failure_sense: 'Fallo de Sensado de Marcapasos (Infrasensado)',
     pacemaker_oversensing: 'Disfunción de Marcapasos (Sobresensado)',
@@ -635,6 +684,7 @@ export function getDisplayedHeartRate(
   }
   switch (params.rhythmId) {
     case 'avb_2_2to1':
+    case 'pat_with_block':
       return Math.max(1, Math.round(params.heartRate * 0.5));
     case 'avb_2_advanced':
       return Math.max(1, Math.round(params.heartRate / 3));

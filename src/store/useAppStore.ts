@@ -18,6 +18,7 @@ import {
   ExamResultRecord,
   LabPreset,
   LeadName,
+  MegaCategoryId,
   ModuleId,
   MonitorSettings,
   PersistedUserData,
@@ -41,6 +42,7 @@ interface AppState {
 
   // Library deep-link selection
   librarySelectedRhythmId: RhythmId;
+  librarySelectedMegaCategory: 'all' | MegaCategoryId;
 
   // Lab comparison state
   labParamsA: EcgParameters;
@@ -53,6 +55,7 @@ interface AppState {
   setActiveModule: (module: ModuleId) => void;
   setSimulatorMode: (mode: 'monitor' | 'lab') => void;
   openRhythmInLibrary: (rhythmId: RhythmId) => void;
+  openMegaCategoryInLibrary: (megaCategory: 'all' | MegaCategoryId) => void;
   setSimRunning: (running: boolean) => void;
   triggerSimReset: () => void;
   updateEcgParams: (partial: Partial<EcgParameters>) => void;
@@ -111,6 +114,7 @@ export const useAppStore = create<AppState>((set, get) => ({
   },
 
   librarySelectedRhythmId: 'nsr',
+  librarySelectedMegaCategory: 'all',
 
   labParamsA: { ...DEFAULT_ECG_PARAMS },
   labParamsB: { ...getRhythmById('rbbb').defaultParams },
@@ -184,6 +188,31 @@ export const useAppStore = create<AppState>((set, get) => ({
       persistHelper(nextPersisted);
       return {
         librarySelectedRhythmId: def.id,
+        librarySelectedMegaCategory: 'all',
+        activeModule: 'biblioteca',
+        persisted: nextPersisted,
+      };
+    });
+  },
+
+  openMegaCategoryInLibrary: (megaCategory) => {
+    const firstMatch =
+      megaCategory === 'all'
+        ? getRhythmById('nsr')
+        : undefined;
+    set((state) => {
+      const nextPersisted: PersistedUserData = {
+        ...state.persisted,
+        lastModule: 'biblioteca',
+        lastActivityLabel:
+          megaCategory === 'all'
+            ? 'Exploración completa de Biblioteca'
+            : `Consulta de sección en Biblioteca`,
+      };
+      persistHelper(nextPersisted);
+      return {
+        librarySelectedMegaCategory: megaCategory,
+        ...(firstMatch ? { librarySelectedRhythmId: firstMatch.id } : {}),
         activeModule: 'biblioteca',
         persisted: nextPersisted,
       };

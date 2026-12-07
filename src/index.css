@@ -23,6 +23,7 @@
     background-color: var(--bg-canvas);
     color: var(--text-primary);
     overflow-x: clip;
+    overflow-anchor: none;
     overscroll-behavior-y: contain;
     touch-action: manipulation;
     -webkit-tap-highlight-color: transparent;

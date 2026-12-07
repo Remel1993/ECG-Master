@@ -27,9 +27,9 @@ function countRPeaks(series: Float32Array, sampleRate: number, thresholdMv = 0.4
   return peaks;
 }
 
-test('Automated rhythm catalog quality audit passes with zero errors across all 116 patterns', () => {
+test('Automated rhythm catalog quality audit passes with zero errors across all 124 patterns', () => {
   const report = auditRhythmCatalog(RHYTHM_CATALOG);
-  assert.equal(report.totalCount, 116, `Expected 116 rhythms, got ${report.totalCount}`);
+  assert.equal(report.totalCount, 124, `Expected 124 rhythms, got ${report.totalCount}`);
   assert.deepEqual(report.errors, [], `Quality audit found errors: ${report.errors.join(' | ')}`);
   assert.equal(report.valid, true);
 });
@@ -167,6 +167,15 @@ test('Smart clinical search resolves natural-language morphology queries accurat
 
   const sgarbossaHits = searchRhythmsSmart('sgarbossa', RHYTHM_CATALOG);
   assert.equal(sgarbossaHits[0]?.rhythm.id, 'sgarbossa_lbbb');
+
+  const lowVoltHits = searchRhythmsSmart('bajo voltaje', RHYTHM_CATALOG);
+  assert.equal(lowVoltHits[0]?.rhythm.id, 'low_voltage_qrs');
+
+  const fusionHits = searchRhythmsSmart('pseudofusion marcapasos', RHYTHM_CATALOG);
+  assert.equal(fusionHits[0]?.rhythm.id, 'pacemaker_fusion');
+
+  const stemiSeptalHits = searchRhythmsSmart('anteroseptal', RHYTHM_CATALOG);
+  assert.ok(stemiSeptalHits.some((h) => h.rhythm.id === 'stemi_anteroseptal'));
 });
 
 test('Document extractor parses chapters, classifies ECG topics, and returns cited page snippets', () => {

@@ -11,6 +11,7 @@ export interface BeatEvent {
   ectopicFocusIndex?: number;
   prMs: number;
   pacemakerSpike: boolean;
+  pacemakerBeatMode?: 'intrinsic' | 'pseudofusion' | 'fusion' | 'paced';
 }
 
 export interface BeatContribution {
@@ -29,6 +30,7 @@ export interface BeatContribution {
   rbbbV1ExtraMv: number;
   rbbbLatSExtraMv: number;
   stAnteriorMv: number;
+  stSeptalV123Mv: number;
   stInferiorMv: number;
   stLateralMv: number;
   stHighLatV2Mv: number;
@@ -77,6 +79,7 @@ export interface DipoleSample {
   rbbbV1ExtraMv: number;
   rbbbLatSExtraMv: number;
   stAnteriorMv: number;
+  stSeptalV123Mv: number;
   stInferiorMv: number;
   stLateralMv: number;
   stHighLatV2Mv: number;

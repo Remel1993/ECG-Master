@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useState } from 'react';
 import { CheckCircle2, ClipboardCheck, Clock, RotateCcw, XCircle } from 'lucide-react';
 import { Ecg12LeadView } from '../components/canvas/Ecg12LeadView';
 import { MiniEcgStrip } from '../components/canvas/MiniEcgStrip';
@@ -11,6 +11,7 @@ import { DEFAULT_ECG_PARAMS, applyNoisePreset } from '../engine/ecgMath';
 import { useIsMobile } from '../hooks/useIsMobile';
 import { useAppStore } from '../store/useAppStore';
 import { ExamModeId, ExamQuestion, ExamResultRecord } from '../types/ecg';
+import { resetScrollToTop } from '../utils/scrollUtils';
 
 export const EvaluationsView: React.FC = () => {
   const isMobile = useIsMobile(768);
@@ -26,6 +27,10 @@ export const EvaluationsView: React.FC = () => {
   const [result, setResult] = useState<ExamResultRecord | null>(null);
 
   const modeMeta = EXAM_MODE_INFO.find((m) => m.id === activeMode);
+
+  useLayoutEffect(() => {
+    resetScrollToTop();
+  }, [activeMode, currentIdx, result]);
 
   useEffect(() => {
     if (!activeMode || result) return;

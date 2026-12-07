@@ -16,6 +16,7 @@ import { useAppStore } from '../../store/useAppStore';
 import { ModuleId } from '../../types/ecg';
 import { OfflineIndicator } from '../pwa/OfflineIndicator';
 import { PWAInstallButton } from '../pwa/PWAInstallButton';
+import { resetScrollToTop } from '../../utils/scrollUtils';
 
 export interface NavItem {
   id: ModuleId;
@@ -45,21 +46,16 @@ interface AppShellProps {
 export const AppShell: React.FC<AppShellProps> = ({ children }) => {
   const activeModule = useAppStore((s) => s.activeModule);
   const simulatorMode = useAppStore((s) => s.simulatorMode);
+  const librarySelectedRhythmId = useAppStore((s) => s.librarySelectedRhythmId);
+  const librarySelectedMegaCategory = useAppStore((s) => s.librarySelectedMegaCategory);
   const setActiveModule = useAppStore((s) => s.setActiveModule);
   const profile = useAppStore((s) => s.persisted.profile);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const mainRef = useRef<HTMLElement>(null);
 
   useLayoutEffect(() => {
-    if (typeof window !== 'undefined') {
-      window.scrollTo(0, 0);
-      document.documentElement.scrollTop = 0;
-      document.body.scrollTop = 0;
-    }
-    if (mainRef.current) {
-      mainRef.current.scrollTop = 0;
-    }
-  }, [activeModule, simulatorMode]);
+    resetScrollToTop([mainRef.current]);
+  }, [activeModule, simulatorMode, librarySelectedRhythmId, librarySelectedMegaCategory]);
 
   const activeItem = NAV_ITEMS.find((i) => i.id === activeModule) ?? NAV_ITEMS[0];
 

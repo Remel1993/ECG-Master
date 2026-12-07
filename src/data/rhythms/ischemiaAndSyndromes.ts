@@ -2296,4 +2296,197 @@ export const ISCHEMIA_AND_SYNDROME_RHYTHMS: RhythmDefinition[] = [
       relatedRhythmIds: ['lead_reversal_la_ra', 'rvh', 'nsr'],
     }
   ),
+
+  buildRhythmWithSheet(
+    {
+      id: 'stemi_anteroseptal',
+      name: 'IAMCEST Anteroseptal (V1–V3)',
+      category: 'Otros',
+      level: 'Intermedio',
+      rateRange: '80 – 105 lpm',
+      regularity: 'Regular',
+      pWaves: 'Sinusales normales 1:1',
+      prInterval: '120 – 200 ms',
+      qrsComplex: 'Pérdida precoz de onda R / complejos QS o rS en V1–V3 con R conservada en V5–V6',
+      characteristics: [
+        'Elevación convexa del segmento ST focalizada estrictamente en V1, V2 y V3 (máxima en V2), con transición abrupta a V5–V6 respetadas.',
+        'Disminución marcada o desaparición de las ondas r septales iniciales en V1–V3 (complejos QS o micro-rS).',
+        'Localiza una oclusión de la arteria descendente anterior proximal/media afectando tabique interventricular y pared anterior basal.',
+      ],
+      differentialDiagnosis: ['IAMCEST anterior extenso (abarca también V4–V6, I y aVL)', 'Síndrome de Brugada tipo 1 (coved en V1–V2 con rSR\' sin pérdida de R en V3 ni necrosis)', 'Pericarditis aguda (ST cóncavo difuso sin pérdida de R)'],
+      physiologicalExplanation:
+        'La isquemia transmural aguda de la porción anteroseptal del ventrículo izquierdo genera una corriente de lesión dirigida hacia los electrodos precordiales derechos-anteriores V1–V3, respetando la cara lateral baja (V5–V6) y la cara lateral alta (I, aVL).',
+      clinicalRelevance:
+        'Patrón clásico de código infarto que exige diferenciación inmediata frente a Brugada tipo 1 y BRIHH antiguo para activar reperfusión urgente.',
+      guidelineReference: 'ESC 2023 ACS · Castellano · Vélez',
+      defaultParams: makeParams({ rhythmId: 'stemi_anteroseptal', heartRate: 88, stDeviationMv: 0.30, qrsDurationMs: 92 }),
+      exercise: {
+        question: '¿En qué derivaciones precordiales se concentra la elevación convexa del ST y la pérdida de onda R en un IAMCEST Anteroseptal puro?',
+        options: [
+          'En V1, V2 y V3 (respetando habitualmente V5, V6, I y aVL)',
+          'Exclusivamente en II, III y aVF',
+          'En todas las derivaciones simultáneamente con descenso del PR',
+          'Solo en aVR y V6 con ondas U gigantes',
+        ],
+        correctIndex: 0,
+        explanation: 'El territorio anteroseptal se proyecta sobre V1–V3 (máximo en V2), acompañándose precozmente de pérdida de R/QS septal mientras V5–V6 laterales quedan prácticamente libres.',
+      },
+    },
+    {
+      megaCategory: 'coronarios_isquemia',
+      subcategory: 'IAMCEST Territorial',
+      citations: [
+        { sourceId: 'esc_acs_2023', chapter: 'IAMCEST y equivalentes de oclusión coronaria aguda' },
+        { sourceId: 'castellano', chapter: 'Cardiopatía isquémica y síndromes coronarios' },
+      ],
+      classification: 'Síndrome coronario agudo con elevación del ST septal/anterior focal',
+      definition: 'Supradesnivelación convexa del segmento ST (≥ 2 mm en varones o ≥ 1.5 mm en mujeres en V2–V3) acompañada de pérdida precoz de ondas R en V1–V3 sin extensión lateral.',
+      electrophysiologicalMechanism: 'Lesión transmural aguda en territorio de ramas septales y porción anterior proximal/media de la arteria descendente anterior.',
+      stSegment: 'Elevación convexa marcada en V1–V3 (máxima en V2), mínima en V4 y ausente en V5–V6; discreto espejo inferior leve.',
+      tWave: 'Fusionada inicialmente en cúpula positiva con el ST elevado en V1–V3.',
+      qtInterval: 'Normal o discretamente prolongado.',
+      characteristicMorphology: 'Complejos QS o rS diminuta en V1–V3 coronados por cúpula convexa del ST, en contraste con V5–V6 de aspecto basal conservado.',
+      bestLeads: ['V1', 'V2', 'V3', 'V4', 'V6'],
+      diagnosticCriteria: [
+        'Elevación convexa del ST en V1–V3 (≥ 2 mm en V2–V3).',
+        'Ausencia de progresión normal de R septal en V1–V3 (QS o r mínima).',
+        'Ausencia de afectación significativa en V5–V6, I y aVL (diferencia frente a anterior extenso o anterolateral).',
+      ],
+      commonCauses: ['Oclusión trombótica de la arteria descendente anterior media o ramas septales principales'],
+      clinicalManifestations: ['Dolor torácico opresivo retroesternal con cortejo vegetativo'],
+      severitySigns: ['Aparición de bloqueo de rama derecha de novo o bloqueo fascicular anterior (alto riesgo de bloqueo AV infrahisiano)'],
+      educationalManagement: 'Activar protocolo de reperfusión urgente (angioplastia primaria o fibrinólisis según tiempos) y vigilar aparición de trastornos de conducción septal.',
+      commonPitfalls: ['Confundir un IAMCEST anteroseptal con pericarditis o Brugada tipo 1 por no valorar la pérdida de onda R en V2–V3 y la clínica isquémica.'],
+      relatedRhythmIds: ['stemi_anterior', 'stemi_anterolateral', 'brugada_type1', 'wellens_type_a'],
+    }
+  ),
+
+  buildRhythmWithSheet(
+    {
+      id: 'low_voltage_qrs',
+      name: 'Bajo Voltaje QRS Generalizado',
+      category: 'Otros',
+      level: 'Intermedio',
+      rateRange: '80 – 110 lpm (frecuentemente taquicardia sinusal reactiva)',
+      regularity: 'Regular',
+      pWaves: 'Sinusales normales pero de amplitud reducida',
+      prInterval: '120 – 200 ms',
+      qrsComplex: 'QRS estrecho con amplitud total < 5 mm (0.5 mV) en todas las derivaciones de miembros y < 10 mm (1.0 mV) en todas las precordiales',
+      characteristics: [
+        'Amplitud pico-a-pico del QRS < 0.5 mV (< 5 mm) en I, II, III, aVR, aVL y aVF.',
+        'Amplitud pico-a-pico del QRS < 1.0 mV (< 10 mm) en todas las precordiales V1–V6.',
+        'Búsqueda obligada de derrame pericárdico grave/taponamiento, amiloidosis cardíaca, mixedema (hipotiroidismo severo) o enfisema pulmonar avanzado.',
+      ],
+      differentialDiagnosis: ['Taponamiento cardíaco (asocia taquicardia ± alternancia eléctrica)', 'Amiloidosis cardíaca (asocia patrón pseudoinfarto en V1–V3)', 'Calibración errónea a mitad de voltaje (5 mm/mV en lugar de 10 mm/mV)'],
+      physiologicalExplanation:
+        'La atenuación de los potenciales eléctricos registrados en superficie se debe a un aumento de la impedancia/efecto cortocircuito por líquido pericárdico o aire hiperinsuflado entre el corazón y la piel, o bien a pérdida/reemplazo real de miocitos contráctiles por infiltración amiloide o fibrosis difusa.',
+      clinicalRelevance:
+        'Un hallazgo sencillo pero de enorme valor clínico: exige comprobar primero que la calibración sea estándar (10 mm/mV) y después descartar derrame pericárdico o enfermedad infiltrativa.',
+      guidelineReference: 'Dubin · Castellano · AHA/ACCF/HRS Standardization',
+      defaultParams: makeParams({ rhythmId: 'low_voltage_qrs', heartRate: 88, amplitudeMv: 0.30, pWaveMv: 0.06, tWaveMv: 0.10, qrsDurationMs: 84, axisDegrees: 45 }),
+      exercise: {
+        question: 'Con calibración estándar (10 mm/mV), ¿qué umbrales definen el criterio diagnóstico de Bajo Voltaje QRS Generalizado?',
+        options: [
+          'Amplitud total QRS < 5 mm (0.5 mV) en todas las derivaciones de miembros y < 10 mm (1.0 mV) en todas las precordiales',
+          'Onda R > 25 mm en V5–V6 con descenso del ST',
+          'QRS ≥ 160 ms con espícula previa en cada complejo',
+          'Intervalo QT > 520 ms con ondas U gigantes',
+        ],
+        correctIndex: 0,
+        explanation: 'Tras verificar el pulso de calibración de 10 mm/mV, complejos menores de 5 mm en todo el plano frontal y menores de 10 mm en todo el plano precordial confirman bajo voltaje generalizado.',
+      },
+    },
+    {
+      megaCategory: 'sindromes_especiales',
+      subcategory: 'Trastornos de Voltaje y Miocardiopatías',
+      citations: [
+        { sourceId: 'dubin', chapter: 'Principios básicos, vectores y derivaciones' },
+        { sourceId: 'aha_acCF_hrs_std', chapter: 'Hipertrofias y crecimiento de cavidades' },
+        { sourceId: 'castellano', chapter: 'Electrocardiograma normal y crecimiento de cavidades' },
+      ],
+      classification: 'Atenuación difusa de amplitud de potenciales ventriculares en superficie',
+      definition: 'Disminución global del voltaje de los complejos QRS por debajo de 0.5 mV (5 mm) en todas las derivaciones de miembros y por debajo de 1.0 mV (10 mm) en todas las precordiales.',
+      electrophysiologicalMechanism: 'Cortocircuito eléctrico por líquido pericárdico o anasarca, incremento de distancia corazón-pared torácica (enfisema, obesidad, neumotórax) o sustitución del miocardio por depósito amiloide/fibrosis.',
+      stSegment: 'Isoeléctrico y de escaso desplazamiento.',
+      tWave: 'Aplanada o de amplitud proporcionalmente reducida.',
+      qtInterval: 'Normal (ocasionalmente alargado en hipotiroidismo severo).',
+      characteristicMorphology: 'Complejos QRS diminutos en las 12 derivaciones pese a observar un pulso de calibración estándar correcto de 10 mm (1.0 mV).',
+      bestLeads: ['I', 'II', 'III', 'V2', 'V5'],
+      diagnosticCriteria: [
+        'Pulso de calibración confirmado a 10 mm/mV.',
+        'Amplitud total (R + |S|) < 5 mm en I, II, III, aVR, aVL y aVF.',
+        'Amplitud total < 10 mm en V1, V2, V3, V4, V5 y V6.',
+      ],
+      commonCauses: ['Derrame pericárdico / taponamiento cardíaco', 'Amiloidosis cardíaca (disociación hipertrofia ecocardiográfica vs bajo voltaje ECG)', 'EPOC / enfisema pulmonar, hipotiroidismo (mixedema), anasarca u obesidad mórbida'],
+      clinicalManifestations: ['Dependen de la causa: disnea e hipotensión en taponamiento, intolerancia al frío en mixedema, insuficiencia cardíaca restrictiva en amiloidosis'],
+      severitySigns: ['Asociación con taquicardia sinusal e hipotensión o alternancia eléctrica (sospechar taponamiento cardíaco urgente)'],
+      educationalManagement: 'Verificar primero la ganancia del electrocardiógrafo (10 mm/mV) y realizar ecocardiograma transtorácico para descartar derrame pericárdico o miocardiopatía infiltrativa.',
+      commonPitfalls: ['No revisar la calibración de ganancia (5 mm/mV simula un bajo voltaje falso) o ignorar un bajo voltaje nuevo en un paciente post-cirugía/oncológico con derrame pericárdico.'],
+      relatedRhythmIds: ['electrical_alternans', 'pericarditis', 'hypothermia'],
+    }
+  ),
+
+  buildRhythmWithSheet(
+    {
+      id: 'juvenile_t_wave',
+      name: 'Patrón Juvenil de Onda T (Variante Normal V1–V3)',
+      category: 'Otros',
+      level: 'Intermedio',
+      rateRange: '60 – 85 lpm',
+      regularity: 'Regular',
+      pWaves: 'Sinusales normales',
+      prInterval: '120 – 200 ms',
+      qrsComplex: 'QRS estrecho con progresión normal de onda R de V1 a V6',
+      characteristics: [
+        'Ondas T negativas ASIMÉTRICAS (descenso lento, ascenso rápido) limitadas a las precordiales derechas-anteriores V1, V2 y V3.',
+        'Ausencia total de elevación/descenso patológico del segmento ST, ausencia de ondas Q patológicas y T completamente positiva en V4–V6, I y II.',
+        'Variante fisiológica persistente en niños, adolescentes y mujeres jóvenes; obligado diferenciar de isquemia anterior (Wellens), TEP (S1Q3T3) o miocardiopatía arritmogénica del VD (ondas Épsilon).',
+      ],
+      differentialDiagnosis: ['Síndrome de Wellens tipo B (ondas T negativas PROFUNDAS y SIMÉTRICAS en V2–V4 tras angina)', 'Tromboembolismo pulmonar (asocia taquicardia sinusal y S1Q3T3)', 'Displasia arritmogénica del VD (asocia ondas Épsilon y QRS > 110 ms en V1–V3)'],
+      physiologicalExplanation:
+        'Persistencia fisiológica del predominio relativo de la repolarización epicárdica/endocárdica ventricular derecha propia de la infancia durante la adolescencia y juventud temprana.',
+      clinicalRelevance:
+        'Su reconocimiento en pacientes jóvenes asintomáticos evita alarmas falsas de isquemia miocárdica aguda e ingresos o cateterismos innecesarios, siempre que se correlacione con la clínica y se descarte asimetría/profundidad patológica.',
+      guidelineReference: 'AHA/ACCF/HRS Standardization · Castellano · Vélez',
+      defaultParams: makeParams({ rhythmId: 'juvenile_t_wave', heartRate: 70, tWaveMv: 0.28, qrsDurationMs: 86 }),
+      exercise: {
+        question: '¿Qué características permiten sospechar un Patrón Juvenil Benigno de Onda T en una mujer joven asintomática frente a una isquemia anterior aguda (Wellens)?',
+        options: [
+          'Ondas T negativas asimétricas y poco profundas limitadas a V1–V3 con ST isoeléctrico, R normal y T positivas en V4–V6, sin dolor torácico',
+          'Ondas T negativas profundas (≥ 5 mm) y estrictamente simétricas en V2–V5 tras episodio de angina',
+          'Elevación convexa del ST de 4 mm en V1–V4 con complejos QS profundos',
+          'Presencia de ondas Épsilon al final del QRS con historia de síncope arrítmico',
+        ],
+        correctIndex: 0,
+        explanation: 'El patrón juvenil cursa con T invertidas asimétricas y moderadas confinadas a V1–V3 (sobre todo V1–V2), ST normal y ausencia de clínica isquémica o signos de sobrecarga derecha.',
+      },
+    },
+    {
+      megaCategory: 'sindromes_especiales',
+      subcategory: 'Variantes Fisiológicas de la Repolarización',
+      citations: [
+        { sourceId: 'aha_acCF_hrs_std', chapter: 'Segmento ST, onda T, onda U e intervalo QT' },
+        { sourceId: 'castellano', chapter: 'Electrocardiograma normal y crecimiento de cavidades' },
+      ],
+      classification: 'Variante fisiológica persistente de la repolarización precordial derecha',
+      definition: 'Inversión asimétrica benigna de las ondas T en V1–V3 (y ocasionalmente V3 superficial) en niños, adolescentes y adultos jóvenes sanos con segmento ST isoeléctrico y V4–V6 normales.',
+      electrophysiologicalMechanism: 'Gradiente de repolarización ventricular derecho inmaduro que persiste fisiológicamente más allá de la pubertad en ~1–3% de adultos jóvenes sanos.',
+      stSegment: 'Isoeléctrico y normal (sin supradesnivel convexo ni depresión isquémica).',
+      tWave: 'Negativa asimétrica (rama descendente gradual y ascendente más rápida) confinada a V1–V3; positiva normal en V4–V6, I y II.',
+      qtInterval: 'Normal.',
+      characteristicMorphology: 'Ritmo sinusal normal con T invertida asimétrica discreta en V1–V3 y transición a onda T francamente positiva a partir de V4.',
+      bestLeads: ['V1', 'V2', 'V3', 'V4', 'V6'],
+      diagnosticCriteria: [
+        'Onda T invertida asimétrica confinada a V1–V3 (con menor amplitud progresiva de V1 hacia V3).',
+        'Segmento ST isoeléctrico, complejo QRS estrecho y ausencia de ondas Q patológicas o Épsilon.',
+        'Ondas T claramente positivas en V4–V6 y derivaciones laterales.',
+      ],
+      commonCauses: ['Variante fisiológica normal pediátrica y en adultos jóvenes (especialmente mujeres jóvenes)'],
+      clinicalManifestations: ['Totalmente asintomático'],
+      severitySigns: ['Si aparecen síncope, historia familiar de muerte súbita o T invertidas más allá de V3 en > 16 años, descartar miocardiopatía arritmogénica del VD o TEP'],
+      educationalManagement: 'Correlacionar siempre con clínica y ECG previos; evitar diagnosticar isquemia subepicárdica si el paciente es joven asintomático, aunque ante dolor torácico agudo debe manejarse como síndrome coronario hasta demostrar estabilidad.',
+      commonPitfalls: ['Diagnosticar "isquemia anterior" automática en jóvenes sanos con T negativa en V1–V2, o bien descartar como "patrón juvenil" una T negativa profunda y simétrica en V2–V4 en un paciente con angina (Wellens).'],
+      relatedRhythmIds: ['nsr', 'wellens_type_b', 'epsilon_waves', 's1q3t3'],
+    }
+  ),
 ];

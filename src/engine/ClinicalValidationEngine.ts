@@ -134,8 +134,10 @@ const NARROW_QRS_RHYTHMS = new Set([
   'blocked_pac',
   'atach',
   'atach_variable',
+  'pat_with_block',
   'mat',
   'aflutter',
+  'aflutter_variable',
   'aflutter_atypical',
   'afib',
   'ashman_phenomenon',
@@ -147,7 +149,11 @@ const NARROW_QRS_RHYTHMS = new Set([
   'accelerated_junctional',
   'junctional_tachy',
   'pjc',
+  'av_dissociation_isorhythmic',
   'incomplete_rbbb',
+  'stemi_anteroseptal',
+  'low_voltage_qrs',
+  'juvenile_t_wave',
 ]);
 
 export function sanitizeClinicalEcgParams(params: EcgParameters): {
@@ -242,6 +248,7 @@ export function validateClinicalEcg(params: EcgParameters): ClinicalValidationRe
     rId === 'ashman_phenomenon' ||
     rId === 'wpw_afib' ||
     rId === 'aflutter' ||
+    rId === 'aflutter_variable' ||
     rId === 'aflutter_atypical' ||
     rId === 'vt_mono' ||
     rId === 'vt_poly' ||
@@ -261,6 +268,7 @@ export function validateClinicalEcg(params: EcgParameters): ClinicalValidationRe
     rId === 'pea' ||
     rId === 'riva' ||
     rId === 'avb_3' ||
+    rId === 'av_dissociation_isorhythmic' ||
     rId === 'hyperkalemia' ||
     rId === 'hyperkalemia_sine_wave' ||
     p.pWaveMv > 0.01 ||

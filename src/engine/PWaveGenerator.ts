@@ -38,6 +38,8 @@ export function synthesizeBeatAtrialActivity(
     let pShift = 0;
     if (rId === 'atach' || rId === 'atach_variable') {
       pShape = -0.82;
+    } else if (rId === 'pat_with_block') {
+      pShape = 0.85;
     } else if (rId === 'mat' || rId === 'wandering_pacemaker') {
       const morphIdx = ((beat.index % 3) + 3) % 3;
       pShape = morphIdx === 0 ? 1.15 : morphIdx === 1 ? 0.48 : -0.68;
@@ -45,6 +47,10 @@ export function synthesizeBeatAtrialActivity(
     } else if (beat.isPac) {
       pShape = rId === 'blocked_pac' ? -0.72 : -0.58;
       pShift = rId === 'blocked_pac' ? -0.012 : 0;
+    }
+    if (rId === 'pacemaker_fusion' && beat.pacemakerBeatMode === 'paced') {
+      // Pure paced beat outpaces or hides the sinus P wave inside ventricular activation
+      return;
     }
     if (rId === 'pacemaker_aai' || rId === 'pacemaker_ddd' || rId === 'pacemaker_crt') {
       acc.spikeVal += 0.68 * gaussian(localT, pCenter - 0.036, 0.0022);
@@ -152,7 +158,7 @@ export function synthesizeContinuousAtrialActivity(
     pWaveLeadII = fWaveBase * 0.92;
     pWavePrecordial = fWaveBase * 1.18;
     pWaveV1 = fWaveBase * 1.65;
-  } else if (rId === 'aflutter') {
+  } else if (rId === 'aflutter' || rId === 'aflutter_variable') {
     const phaseJitter =
       0.24 * Math.sin(2 * Math.PI * 0.39 * tSec) + 0.16 * chaoticSpline(tSec, 1.1, 409);
     const ampMod = 0.84 + 0.16 * chaoticSpline(tSec, 1.3, 401);
@@ -175,8 +181,20 @@ export function synthesizeContinuousAtrialActivity(
     pWaveLeadII = fAtyp * 0.72;
     pWavePrecordial = fAtyp * 0.9;
     pWaveV1 = fAtyp * 1.25;
-  } else if (rId === 'avb_3' || rId === 'vt_mono' || (rId === 'ventricular_escape' && params.pWaveMv > 0.02)) {
-    const period = rId === 'vt_mono' ? 0.79 : rId === 'ventricular_escape' ? 0.94 : 0.769;
+  } else if (
+    rId === 'avb_3' ||
+    rId === 'av_dissociation_isorhythmic' ||
+    rId === 'vt_mono' ||
+    (rId === 'ventricular_escape' && params.pWaveMv > 0.02)
+  ) {
+    const period =
+      rId === 'vt_mono'
+        ? 0.79
+        : rId === 'ventricular_escape'
+        ? 0.94
+        : rId === 'av_dissociation_isorhythmic'
+        ? 60 / Math.max(30, params.heartRate - 3.5)
+        : 0.769;
     const pScale =
       rId === 'vt_mono'
         ? Math.max(0.08, params.pWaveMv || 0.10)

@@ -1992,4 +1992,134 @@ export const VENTRICULAR_AND_BLOCK_RHYTHMS: RhythmDefinition[] = [
       relatedRhythmIds: ['rbbb', 'brugada_type2', 'brugada_type1'],
     }
   ),
+
+  buildRhythmWithSheet(
+    {
+      id: 'interpolated_pvc',
+      name: 'Extrasístole Ventricular Interpolada',
+      category: 'Ventriculares',
+      level: 'Avanzado',
+      rateRange: 'Sinusal lento basal (~58 lpm) con extrasístole intercalada sin pausa',
+      regularity: 'Regular en la cadencia sinusal R1–R3, interrumpida por un QRS ancho prematuro intercalado',
+      pWaves: 'Ondas P sinusales regulares ininterrumpidas (la P siguiente al EV suele conducir con PR ligeramente alargado)',
+      prInterval: 'Normal en latidos basales; el latido sinusal inmediato post-EV muestra PR levemente prolongado por conducción nodal oculta',
+      qrsComplex: 'Sinusales estrechos (< 120 ms) con EV ancha (≥ 140 ms) y T discordante intercalada entre dos QRS sinusales consecutivos',
+      characteristics: [
+        'La extrasístole ventricular se intercala exactamente entre dos latidos sinusales normales SIN generar pausa compensadora (R₁–R₃ ≈ 1 × R-R sinusal basal).',
+        'Ocurre casi exclusivamente cuando la frecuencia sinusal es lenta (< 60–65 lpm), permitiendo que el nodo AV recupere la excitabilidad antes del siguiente impulso sinusal.',
+        'El complejo sinusal inmediato posterior a la EV interpolada presenta característicamente un intervalo PR prolongado debido a penetración retrógrada oculta de la EV en el nodo AV.',
+      ],
+      differentialDiagnosis: ['Extrasístole ventricular aislada clásica (con pausa compensadora completa R₁–R₃ = 2 × R-R)', 'Extrasístole de la unión AV (QRS estrecho)', 'Artefacto mecánico sobre línea basal'],
+      physiologicalExplanation:
+        'Durante bradicardia sinusal, una EV muy precoz encuentra al sistema His-Purkinje recuperado antes del siguiente estímulo sinusal y solo penetra parcialmente en el nodo AV (conducción retrógrada oculta). El siguiente estímulo sinusal sí logra atravesar el nodo AV, aunque con ligero retardo (PR más largo), manteniendo intacto el ciclo R-R sinusal.',
+      clinicalRelevance:
+        'Demuestra conducción oculta en el nodo AV y explica por qué el pulso radial puede percibir un "latido extra" rápido sin pausa posterior en pacientes bradicárdicos.',
+      guidelineReference: 'Castellano · Dubin · Vélez',
+      defaultParams: makeParams({ rhythmId: 'interpolated_pvc', heartRate: 58, qrsDurationMs: 88, qtIntervalMs: 370 }),
+      exercise: {
+        question: '¿Qué rasgo identifica de inmediato a una Extrasístole Ventricular Interpolada frente a una EV convencional con pausa compensadora?',
+        options: [
+          'La EV se intercala entre dos latidos sinusales sin pausa compensadora (R₁–R₃ ≈ 1 R-R basal) y el QRS sinusal posterior suele mostrar un PR más largo',
+          'Presenta pausa compensadora completa igual al doble del ciclo basal (R₁–R₃ = 2 R-R)',
+          'Cada latido sinusal va seguido alternadamente de una EV en relación 1:1 permanente',
+          'Siempre produce disociación AV completa con FC de 30 lpm',
+        ],
+        correctIndex: 0,
+        explanation: 'Al ocurrir en bradicardia sinusal, la EV interpolada cae "en medio" de un ciclo sinusal único sin anular el siguiente latido sinusal, aunque retrasa levemente su PR por conducción oculta en el nodo AV.',
+      },
+    },
+    {
+      megaCategory: 'ventriculares',
+      subcategory: 'Extrasistolia Ventricular',
+      citations: [
+        { sourceId: 'castellano', chapter: 'Arritmias supraventriculares y ventriculares' },
+        { sourceId: 'dubin', chapter: 'Frecuencia y ritmo' },
+        { sourceId: 'velez', chapter: 'Arritmias ventriculares y preexcitación' },
+      ],
+      classification: 'Extrasístole ventricular intercalada sin pausa compensadora',
+      definition: 'Complejo ventricular prematuro ancho que aparece estrictamente entre dos latidos sinusales consecutivos conducidos, preservando el intervalo R-R basal sinusal.',
+      electrophysiologicalMechanism: 'Penetración retrógrada parcial en el nodo AV (conducción oculta) sin alcanzar el nodo sinusal; el nodo AV se encuentra en refractariedad relativa cuando llega la siguiente onda P sinusal, alargando el PR siguiente pero conduciendo el latido.',
+      stSegment: 'Normal en latidos sinusales; discordancia secundaria en la EV.',
+      tWave: 'Discordante en la EV; normal en latidos sinusales.',
+      qtInterval: 'Normal en latidos sinusales.',
+      characteristicMorphology: 'Latido sinusal normal → QRS ancho prematuro → siguiente latido sinusal en su hora exacta (con PR algo más largo que el basal).',
+      bestLeads: ['II', 'V1', 'V5'],
+      diagnosticCriteria: [
+        'Presencia de QRS ancho ectópico prematuro intercalado entre dos QRS sinusales consecutivos.',
+        'Ausencia de pausa compensadora (distancia entre el QRS sinusal previo y el posterior ≈ 1 intervalo R-R basal).',
+        'Prolongación transitoria del intervalo PR en el primer latido sinusal post-EV.',
+      ],
+      commonCauses: ['Bradicardia sinusal fisiológica o por betabloqueantes', 'Extrasistolia ventricular aislada benigna o cardiopatía estructural leve'],
+      clinicalManifestations: ['Palpitación fugaz de "doble latido" seguida de cadencia normal (sin sensación de vacío o pausa)'],
+      severitySigns: ['Rara vez peligrosa por sí sola; evaluar carga ectópica total y cardiopatía estructural si es frecuente'],
+      educationalManagement: 'Tranquilizar si el corazón es estructuralmente sano y la carga ectópica es baja; corregir bradicardia excesiva iatrogénica si el paciente es sintomático.',
+      commonPitfalls: ['Confundir una EV interpolada con una dupleta o calcular erróneamente la frecuencia cardíaca sumando la EV como si fuera un latido sinusal más.'],
+      relatedRhythmIds: ['pvc', 'pvc_r_on_t', 'ventricular_bigeminy'],
+    }
+  ),
+
+  buildRhythmWithSheet(
+    {
+      id: 'av_dissociation_isorhythmic',
+      name: 'Disociación AV Isorrítmica (Por Interferencia)',
+      category: 'Bloqueos',
+      level: 'Avanzado',
+      rateRange: 'Auricular ~66–70 lpm · Ventricular ~70 lpm (casi idénticas)',
+      regularity: 'Regular en ambos marcapasos independientes',
+      pWaves: 'Ondas P sinusales normales que entran y salen progresivamente dentro del QRS (se acercan, desaparecen en el QRS y reaparecen detrás)',
+      prInterval: 'Variable en apariencia, sin relación causal fija P–QRS',
+      qrsComplex: 'Estrecho (< 120 ms, marcapasos nodal/His acelerado que iguala o supera ligeramente al nodo SA)',
+      characteristics: [
+        'Las aurículas (nodo SA) y los ventrículos (foco de la unión acelerado) laten a frecuencias prácticamente iguales, pero de forma independiente.',
+        'La onda P sinusal "navega" lentamente por delante, dentro y justo detrás del complejo QRS en latidos sucesivos ("coqueteo" P–QRS).',
+        'DIFERENCIA CLAVE frente al Bloqueo AV de 3.er grado: en la disociación isorrítmica la frecuencia ventricular es igual o ligeramente SUPERIOR a la auricular (no hay bloqueo anterógrado real, sino interferencia fisiológica).',
+      ],
+      differentialDiagnosis: ['Bloqueo AV completo de 3.er grado (frecuencia auricular >> frecuencia ventricular de escape)', 'Ritmo de la unión acelerado con conducción retrógrada 1:1 fija', 'Ritmo sinusal con PR variable en Mobitz I'],
+      physiologicalExplanation:
+        'Cuando el automatismo de la unión AV aumenta levemente o el nodo sinusal se frena ligeramente hasta igualar sus frecuencias (~68–72 lpm), ambos marcapasos quedan desfasados y se encuentran fisiológicamente en período refractario mutuo en el nodo AV ("disociación por interferencia"), sin que exista lesión anatómica de bloqueo AV.',
+      clinicalRelevance:
+        'Evitar el error grave de diagnosticar "bloqueo AV completo" e indicar un marcapasos definitivo ante una disociación isorrítmica benigna o transitoria (muy común durante anestesia, deportistas vagotónicos o IAM inferior leve).',
+      guidelineReference: 'Vélez · Castellano · Dubin · ESC Pacing 2021',
+      defaultParams: makeParams({ rhythmId: 'av_dissociation_isorhythmic', heartRate: 70, pWaveMv: 0.14, qrsDurationMs: 86, rrRegularity: 0.01, variability: 0.02 }),
+      exercise: {
+        question: '¿Cómo se diferencia una Disociación AV Isorrítmica de un Bloqueo AV Completo de 3.er grado?',
+        options: [
+          'En la disociación isorrítmica la frecuencia ventricular es ≥ a la frecuencia auricular (ambas ~65–75 lpm) y la P deriva entrando y saliendo del QRS sin pausas ni escape lento',
+          'En la disociación isorrítmica la frecuencia auricular es 110 lpm y la ventricular 30 lpm con QRS de 160 ms',
+          'En el bloqueo AV completo todas las ondas P conducen con PR fijo de 160 ms',
+          'En la disociación isorrítmica desaparecen todos los complejos QRS durante 4 segundos',
+        ],
+        correctIndex: 0,
+        explanation: 'Todo bloqueo AV completo cursa con disociación AV (frecuencia auricular > ventricular), pero no toda disociación AV es un bloqueo: en la isorrítmica la unión AV late igual o más rápido que el nodo SA.',
+      },
+    },
+    {
+      megaCategory: 'bloqueos_av',
+      subcategory: 'Disociación Auriculoventricular',
+      citations: [
+        { sourceId: 'velez', chapter: 'Bloqueos AV, bloqueos de rama y hemibloqueos' },
+        { sourceId: 'castellano', chapter: 'Arritmias supraventriculares y ventriculares' },
+        { sourceId: 'esc_pacing_2021', chapter: 'Bloqueos AV adquiridos y trastornos de conducción' },
+      ],
+      classification: 'Disociación auriculoventricular funcional por interferencia (no bloqueo anatómico)',
+      definition: 'Activación independiente de aurículas (nodo SA) y ventrículos (marcapasos de la unión AV) a frecuencias casi idénticas, observándose cómo la onda P se aproxima, se oculta dentro y vuelve a emerger del QRS.',
+      electrophysiologicalMechanism: 'Dos marcapasos fisiológicos independientes coinciden en frecuencia (~66–72 lpm); el frente ventricular de la unión y el frente auricular sinusal colisionan en el nodo AV manteniéndolo refractario sin existir daño estructural de conducción.',
+      stSegment: 'Isoeléctrico.',
+      tWave: 'Normal (ocasionalmente ligeramente deformada si una P sinusal coincide en su ascenso).',
+      qtInterval: 'Normal.',
+      characteristicMorphology: 'Tira de ritmo regular de QRS estrechos a ~70 lpm donde en los primeros latidos la onda P precede al QRS con PR cada vez más corto, luego desaparece dentro del QRS y finalmente se asoma levemente al final.',
+      bestLeads: ['II', 'V1', 'aVF'],
+      diagnosticCriteria: [
+        'Frecuencia ventricular regular igual o discretamente superior a la frecuencia auricular (típicamente 60–80 lpm).',
+        'Ondas P sinusales con morfología normal que cambian gradualmente su relación temporal con el QRS ("deriva de la P").',
+        'Conducción anterógrada preservada si una onda P logra caer suficientemente tarde fuera del período refractario (latido de captura ocasional).',
+      ],
+      commonCauses: ['Aumento del tono vagal en deportistas o durante anestesia general', 'Fase aguda de IAM inferior (reperfusión o tono vagal)', 'Efecto farmacológico inicial (digoxina, calcioantagonistas)'],
+      clinicalManifestations: ['Habitualmente asintomática; ocasional pérdida sutil de la contracción auricular sincronizada (ondas "a" en cañón suaves en pulso yugular)'],
+      severitySigns: ['Normalmente benigna y autolimitada; verificar únicamente que la conducción AV anterógrada esté intacta si la frecuencia sinusal acelera'],
+      educationalManagement: 'No implantar marcapasos ni administrar atropina si está hemodinámicamente estable; suele resolverse espontáneamente en cuanto el nodo sinusal acelera ligeramente sobre el foco nodal.',
+      commonPitfalls: ['Confundir "disociación AV" con "bloqueo AV completo de 3.er grado": recordar que en el bloqueo completo las aurículas laten siempre más rápido que los ventrículos.'],
+      relatedRhythmIds: ['avb_3', 'accelerated_junctional', 'junctional_escape', 'nsr'],
+    }
+  ),
 ];

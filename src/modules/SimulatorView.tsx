@@ -27,8 +27,9 @@ import { Ecg6LeadView } from '../components/canvas/Ecg6LeadView';
 import { EcgMonitorCanvas } from '../components/canvas/EcgMonitorCanvas';
 import { ClinicalLeadSelector } from '../components/ui/ClinicalLeadSelector';
 import { ClinicalRhythmSelector } from '../components/ui/ClinicalRhythmSelector';
+import { SimulatorClinicalPanel } from '../components/ui/SimulatorClinicalPanel';
 import { RHYTHM_CATALOG, getRhythmById } from '../data/rhythms';
-import { validateEcgCoherence } from '../engine/ecgMath';
+import { getDisplayedHeartRate, validateEcgCoherence } from '../engine/ecgMath';
 import { useIsMobile } from '../hooks/useIsMobile';
 import { useAppStore } from '../store/useAppStore';
 import { ALL_LEADS, RhythmId } from '../types/ecg';
@@ -64,6 +65,7 @@ export const SimulatorView: React.FC = () => {
   const triggerSimReset = useAppStore((s) => s.triggerSimReset);
   const updateEcgParams = useAppStore((s) => s.updateEcgParams);
   const loadRhythmInSimulator = useAppStore((s) => s.loadRhythmInSimulator);
+  const openRhythmInLibrary = useAppStore((s) => s.openRhythmInLibrary);
   const updateMonitorSettings = useAppStore((s) => s.updateMonitorSettings);
   const updateAppSettings = useAppStore((s) => s.updateAppSettings);
 
@@ -81,10 +83,8 @@ export const SimulatorView: React.FC = () => {
   };
   const coherence = useMemo(() => validateEcgCoherence(ecgParams), [ecgParams]);
 
-  const displayedHr =
-    blindMode || ecgParams.rhythmId === 'asystole' || ecgParams.rhythmId === 'vfib'
-      ? '—'
-      : String(ecgParams.heartRate);
+  const effectiveHr = getDisplayedHeartRate(ecgParams);
+  const displayedHr = blindMode || effectiveHr === null ? '—' : String(effectiveHr);
 
   const toggleDisplayTheme = () => {
     const next = displayTheme === 'paper' ? 'monitor' : 'paper';
@@ -235,8 +235,9 @@ export const SimulatorView: React.FC = () => {
         <LabView embedded />
       ) : (
         <div className="grid grid-cols-1 xl:grid-cols-12 gap-3 sm:gap-4 items-start">
-          {/* Bedside / Handheld Monitor Console */}
-          <div className="xl:col-span-8 border border-[#192A37] bg-[#070E14]">
+          {/* Bedside / Handheld Monitor Console + ECG Criteria & Pathology Commentary */}
+          <div className="xl:col-span-8 space-y-3 sm:space-y-4">
+          <div className="border border-[#192A37] bg-[#070E14]">
             {/* Mobile Compact Vital Telemetry Strip (above trace for instant scan) */}
             <div className="md:hidden px-3 py-2 border-b border-[#192A37] bg-[#060C11] space-y-1.5">
               <div className="flex items-center justify-between gap-3">
@@ -750,7 +751,20 @@ export const SimulatorView: React.FC = () => {
               />
             </div>
           )}
-        </div>
+          </div>
+
+          <SimulatorClinicalPanel
+            rhythm={activeRhythm}
+            activeLead={monitorSettings.activeLead}
+            blindMode={blindMode}
+            onRevealBlindMode={() => updateMonitorSettings({ blindMode: false })}
+            onSelectLead={(lead) =>
+              updateMonitorSettings({ activeLead: lead, viewMode: 'single' })
+            }
+            onSelectRhythm={(rId) => loadRhythmInSimulator(rId, false)}
+            onOpenInLibrary={(rId) => openRhythmInLibrary(rId)}
+          />
+          </div>
 
         {/* Clinical Instrument Parameter Rack (Tabbed on Mobile, Full Stack on Desktop) */}
         <aside className="xl:col-span-4 border border-[#192A37] bg-[#0A131A] divide-y divide-[#192A37]">

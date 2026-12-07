@@ -44,9 +44,13 @@ export function synthesizeBeatTWaveAndU(
   const isRvh = rId === 'rvh';
   const isEpsilon = rId === 'epsilon_waves';
   const isS1Q3T3 = rId === 's1q3t3';
+  const isJuvenileT = rId === 'juvenile_t_wave';
 
   const isStemiAnt =
-    rId === 'stemi_anterior' || rId === 'stemi_anterolateral' || rId === 'stemi_tombstone';
+    rId === 'stemi_anterior' ||
+    rId === 'stemi_anterolateral' ||
+    rId === 'stemi_tombstone' ||
+    rId === 'stemi_anteroseptal';
 
   let tWave = 0;
 
@@ -133,11 +137,20 @@ export function synthesizeBeatTWaveAndU(
     tWave = tAmp * skewWave(localT, tPeakCenter, tLeft, tRight);
   }
 
-  if (isRvh || isEpsilon || isS1Q3T3) {
+  if (isJuvenileT) {
+    const tInvLeft = Math.max(0.042, qtSec * 0.22);
+    const tInvRight = Math.max(0.022, qtSec * 0.10);
+    const asymWave = beatTJitter * respAmp * skewWave(localT, tPeakCenter, tInvLeft, tInvRight);
+    acc.tAnteriorInvMv += -0.22 * asymWave;
+    acc.tWellensV23Mv += -0.32 * asymWave;
+  } else if (isRvh || isEpsilon || isS1Q3T3) {
     const tInvLeft = Math.max(0.040, qtSec * 0.20);
-    const tInvRight = Math.max(0.026, qtSec * 0.12);
+    const tInvRight = Math.max(0.024, qtSec * 0.12);
     acc.tAnteriorInvMv +=
-      -0.34 * beatTJitter * respAmp * skewWave(localT, tPeakCenter, tInvLeft, tInvRight);
+      -0.34 *
+      beatTJitter *
+      respAmp *
+      skewWave(localT, tPeakCenter, tInvLeft, tInvRight);
     if (isS1Q3T3) {
       acc.t3InvExtraMv +=
         -0.28 * beatTJitter * respAmp * skewWave(localT, tPeakCenter, tInvLeft, tInvRight);

@@ -102,6 +102,13 @@ function accumulateBeatContribution(
       ? Math.max(150, params.qrsDurationMs)
       : beat.isAshmanAberrant
       ? Math.max(134, params.qrsDurationMs + 42)
+      : rId === 'pacemaker_fusion' && beat.pacemakerBeatMode === 'paced'
+      ? Math.max(148, params.qrsDurationMs)
+      : rId === 'pacemaker_fusion' && beat.pacemakerBeatMode === 'fusion'
+      ? 118
+      : rId === 'pacemaker_fusion' &&
+        (beat.pacemakerBeatMode === 'intrinsic' || beat.pacemakerBeatMode === 'pseudofusion')
+      ? Math.min(92, params.qrsDurationMs)
       : params.qrsDurationMs) /
       1000) *
     varProfile.beatWidthJitter *
@@ -188,6 +195,7 @@ function emptyDipoleSample(precordialNoise: [number, number, number, number, num
     rbbbV1ExtraMv: 0,
     rbbbLatSExtraMv: 0,
     stAnteriorMv: 0,
+    stSeptalV123Mv: 0,
     stInferiorMv: 0,
     stLateralMv: 0,
     stHighLatV2Mv: 0,
@@ -329,6 +337,7 @@ export function sampleDipoleAtTime(
     rbbbV1ExtraMv: 0,
     rbbbLatSExtraMv: 0,
     stAnteriorMv: 0,
+    stSeptalV123Mv: 0,
     stInferiorMv: 0,
     stLateralMv: 0,
     stHighLatV2Mv: 0,
@@ -509,6 +518,7 @@ export function sampleDipoleAtTime(
     rbbbV1ExtraMv: acc.rbbbV1ExtraMv,
     rbbbLatSExtraMv: acc.rbbbLatSExtraMv,
     stAnteriorMv: acc.stAnteriorMv,
+    stSeptalV123Mv: acc.stSeptalV123Mv,
     stInferiorMv: acc.stInferiorMv,
     stLateralMv: acc.stLateralMv,
     stHighLatV2Mv: acc.stHighLatV2Mv,

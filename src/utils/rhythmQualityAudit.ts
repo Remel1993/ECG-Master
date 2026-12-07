@@ -5,27 +5,27 @@ export const EXPECTED_RHYTHM_IDS: RhythmId[] = [
   // A. Sinusales (8)
   'nsr', 'sinus_brady', 'sinus_tachy', 'sinus_arrhythmia', 'sinus_pause', 'sinoatrial_block', 'sick_sinus',
   'wandering_pacemaker',
-  // B. Supraventriculares (17)
-  'pac', 'blocked_pac', 'atach', 'atach_variable', 'mat', 'aflutter', 'aflutter_atypical', 'afib',
+  // B. Supraventriculares (20)
+  'pac', 'blocked_pac', 'atach', 'atach_variable', 'pat_with_block', 'mat', 'aflutter', 'aflutter_variable', 'aflutter_atypical', 'afib',
   'avnrt', 'avrt', 'wpw_afib', 'svt', 'narrow_regular_tachy', 'junctional_escape', 'accelerated_junctional', 'junctional_tachy', 'pjc', 'ashman_phenomenon',
-  // C. Ventriculares (16)
-  'pvc', 'pvc_polymorphic', 'pvc_r_on_t', 'ventricular_bigeminy', 'ventricular_trigeminy', 'ventricular_couplet', 'vt_mono', 'nsvt',
+  // C. Ventriculares (17)
+  'pvc', 'pvc_polymorphic', 'pvc_r_on_t', 'interpolated_pvc', 'ventricular_bigeminy', 'ventricular_trigeminy', 'ventricular_couplet', 'vt_mono', 'nsvt',
   'vt_poly', 'bidirectional_vt', 'torsades', 'vfib', 'idioventricular', 'ventricular_escape', 'riva', 'wide_tachy',
-  // D. Bloqueos AV (6)
-  'avb_1', 'avb_2_mobitz1', 'avb_2_mobitz2', 'avb_2_2to1', 'avb_2_advanced', 'avb_3',
+  // D. Bloqueos AV (7)
+  'avb_1', 'avb_2_mobitz1', 'avb_2_mobitz2', 'avb_2_2to1', 'avb_2_advanced', 'avb_3', 'av_dissociation_isorhythmic',
   // E. Bloqueos de Rama y Conducción (9)
   'rbbb', 'incomplete_rbbb', 'lbbb', 'lafb', 'lpfb', 'bifascicular_block', 'trifascicular_block', 'ivcd', 'wpw',
-  // F. Síndromes Coronarios e Isquemia (20)
-  'subendocardial_ischemia', 'lmca_avr_pattern', 'stemi_anterior', 'stemi_tombstone', 'stemi_anterolateral', 'stemi_high_lateral', 'stemi_inferior',
+  // F. Síndromes Coronarios e Isquemia (22)
+  'subendocardial_ischemia', 'lmca_avr_pattern', 'stemi_anterior', 'stemi_anteroseptal', 'stemi_tombstone', 'stemi_anterolateral', 'stemi_high_lateral', 'stemi_inferior',
   'stemi_inferolateral', 'stemi_lateral', 'stemi_posterior', 'rv_infarction', 'nstemi', 'subacute_stemi_qs', 'old_q_infarct',
   'sgarbossa_lbbb', 'wellens_type_a', 'wellens_type_b', 'de_winter', 'hyperacute_t', 'prinzmetal_vasospasm', 'reperfusion_t_inversion',
-  // G. Síndromes y Patrones Especiales (15)
+  // G. Síndromes y Patrones Especiales (17)
   'pericarditis', 'brugada_type1', 'brugada_type2', 'long_qt', 'short_qt', 'early_repolarization', 'takotsubo',
-  's1q3t3', 'electrical_alternans', 'epsilon_waves', 'lvh_strain', 'rvh', 'lae', 'rae', 'dextrocardia',
+  's1q3t3', 'electrical_alternans', 'epsilon_waves', 'lvh_strain', 'rvh', 'lae', 'rae', 'low_voltage_qrs', 'juvenile_t_wave', 'dextrocardia',
   // H. Electrolitos, Metabólicas y Fármacos (9)
   'hyperkalemia', 'hyperkalemia_sine_wave', 'hypokalemia', 'hypercalcemia', 'hypocalcemia', 'hypomagnesemia', 'hypothermia', 'digitalis_effect', 'tca_toxicity',
-  // I. Paro Cardiorrespiratorio y Marcapasos (10)
-  'pacemaker', 'pacemaker_aai', 'pacemaker_ddd', 'pacemaker_crt', 'pacemaker_failure_capture', 'pacemaker_failure_sense',
+  // I. Paro Cardiorrespiratorio y Marcapasos (11)
+  'pacemaker', 'pacemaker_aai', 'pacemaker_ddd', 'pacemaker_crt', 'pacemaker_fusion', 'pacemaker_failure_capture', 'pacemaker_failure_sense',
   'pacemaker_oversensing', 'asystole', 'pea', 'agonal_rhythm',
   // J. Artefactos y Simulaciones Técnicas (4)
   'artifact_motion', 'artifact_ac_60hz', 'lead_reversal_la_ra', 'artifact_loose_lead',
