@@ -89,18 +89,18 @@ export const AcademyView: React.FC = () => {
   return (
     <div className="space-y-3 sm:space-y-4">
       {/* 5-Level Selector Strip */}
-      <section className={`border border-[#192A37] bg-[#0A131A] divide-y divide-[#192A37] ${mobileShowLesson ? 'hidden lg:block' : 'block'}`}>
+      <section className={`border border-[#263B35] bg-[#192824] divide-y divide-[#263B35] ${mobileShowLesson ? 'hidden lg:block' : 'block'}`}>
         <div className="p-3.5 sm:p-4 flex flex-wrap items-center justify-between gap-2">
           <div>
-            <h2 className="text-sm sm:text-base font-semibold text-[#E6EFF4]">
+            <h2 className="text-sm sm:text-base font-semibold text-[#EAF3EF]">
               Academia ECG · Programa en 5 Niveles y Rutas de Aprendizaje
             </h2>
-            <p className="text-xs text-[#839BA8]">
+            <p className="text-xs text-[#8FA89F]">
               Elige tu ruta (Principiante, Intermedio o Avanzado), analiza los trazados sintéticos y aprueba cada módulo.
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2.5">
-            <div className="flex items-center border border-[#192A37] bg-[#050A0E] divide-x divide-[#192A37]">
+            <div className="flex items-center border border-[#263B35] bg-[#101A18] divide-x divide-[#263B35]">
               {(
                 [
                   { id: 'all', label: 'Todos', targetLvl: 1 },
@@ -118,21 +118,21 @@ export const AcademyView: React.FC = () => {
                   }}
                   className={`px-2.5 py-1.5 text-[11px] font-medium transition-colors ${
                     learningTrack === track.id
-                      ? 'bg-[#0F1B24] text-[#38BDF8]'
-                      : 'text-[#839BA8] hover:text-[#E6EFF4]'
+                      ? 'bg-[#1F322D] text-[#B8F3D9]'
+                      : 'text-[#8FA89F] hover:text-[#EAF3EF]'
                   }`}
                 >
                   {track.label}
                 </button>
               ))}
             </div>
-            <div className="text-xs font-mono-tabular text-[#00F068]">
+            <div className="text-xs font-mono-tabular text-[#20D69A]">
               {completedLessons.length} / {ACADEMY_LESSONS.length} módulos · {totalQuestions} preguntas
             </div>
           </div>
         </div>
 
-        <div className="flex overflow-x-auto no-scrollbar sm:grid sm:grid-cols-5 divide-x divide-[#192A37] bg-[#070E14]">
+        <div className="flex overflow-x-auto no-scrollbar sm:grid sm:grid-cols-5 divide-x divide-[#263B35] bg-[#13201D]">
           {LEVELS.map((lvl) => {
             const labelMap: Record<number, string> = {
               1: 'Nivel 1 · Fundamentos',
@@ -151,8 +151,8 @@ export const AcademyView: React.FC = () => {
                 onClick={() => handleSelectLevel(lvl)}
                 className={`min-h-[42px] px-3.5 py-2.5 text-xs font-medium text-left transition-colors whitespace-nowrap shrink-0 flex items-center justify-between gap-2 ${
                   active
-                    ? 'bg-[#0F1B24] text-[#00F068] border-b-2 border-b-[#00F068]'
-                    : 'text-[#839BA8] hover:text-[#E6EFF4] hover:bg-[#0A131A]'
+                    ? 'bg-[#1F322D] text-[#20D69A] border-b-2 border-b-[#20D69A]'
+                    : 'text-[#8FA89F] hover:text-[#EAF3EF] hover:bg-[#192824]'
                 }`}
               >
                 <span>{labelMap[lvl]}</span>
@@ -165,9 +165,9 @@ export const AcademyView: React.FC = () => {
         </div>
       </section>
 
-      <div className="border border-[#192A37] bg-[#0A131A] grid grid-cols-1 lg:grid-cols-12 divide-y lg:divide-y-0 lg:divide-x divide-[#192A37] items-stretch">
+      <div className="border border-[#263B35] bg-[#192824] grid grid-cols-1 lg:grid-cols-12 divide-y lg:divide-y-0 lg:divide-x divide-[#263B35] items-stretch">
         {/* Lessons in Level */}
-        <div className={`lg:col-span-4 divide-y divide-[#192A37] bg-[#070E14] ${mobileShowLesson ? 'hidden lg:block' : 'block'}`}>
+        <div className={`lg:col-span-4 divide-y divide-[#263B35] bg-[#13201D] ${mobileShowLesson ? 'hidden lg:block' : 'block'}`}>
           {lessonsInLevel.map((lesson) => {
             const done = completedLessons.includes(lesson.id);
             const active = activeLesson.id === lesson.id;
@@ -184,60 +184,60 @@ export const AcademyView: React.FC = () => {
                 }}
                 className={`w-full text-left p-4 transition-colors flex items-center justify-between gap-3 ${
                   active
-                    ? 'bg-[#0F1B24] lg:border-l-2 lg:border-l-[#00F068]'
-                    : 'hover:bg-[#0A131A]'
+                    ? 'bg-[#1F322D] lg:border-l-2 lg:border-l-[#20D69A]'
+                    : 'hover:bg-[#192824]'
                 }`}
               >
                 <div className="min-w-0 space-y-1">
                   <div className="flex items-center gap-2">
-                    <span className="text-[11px] font-mono-tabular text-[#38BDF8]">
+                    <span className="text-[11px] font-mono-tabular text-[#B8F3D9]">
                       {lesson.durationMin} min · {lesson.questions.length} preg.
                     </span>
                     {done && (
-                      <span className="inline-flex items-center gap-1 text-[11px] font-mono-tabular text-[#00F068]">
+                      <span className="inline-flex items-center gap-1 text-[11px] font-mono-tabular text-[#20D69A]">
                         <CheckCircle2 className="w-3.5 h-3.5" aria-hidden="true" />
                         {lessonScores[lesson.id] ?? 100}%
                       </span>
                     )}
                   </div>
-                  <div className={`text-sm font-semibold ${active ? 'text-[#00F068]' : 'text-[#E6EFF4]'}`}>
+                  <div className={`text-sm font-semibold ${active ? 'text-[#20D69A]' : 'text-[#EAF3EF]'}`}>
                     {lesson.title}
                   </div>
-                  <p className="text-xs text-[#839BA8] leading-relaxed">{lesson.summary}</p>
+                  <p className="text-xs text-[#8FA89F] leading-relaxed">{lesson.summary}</p>
                 </div>
-                <ChevronRight className="w-4 h-4 text-[#839BA8] shrink-0 lg:hidden" aria-hidden="true" />
+                <ChevronRight className="w-4 h-4 text-[#8FA89F] shrink-0 lg:hidden" aria-hidden="true" />
               </button>
             );
           })}
         </div>
 
         {/* Active Lesson Content */}
-        <article className={`lg:col-span-8 divide-y divide-[#192A37] ${mobileShowLesson ? 'block' : 'hidden lg:block'}`}>
-          <div className="lg:hidden px-3 py-2.5 bg-[#070E14] flex items-center justify-between gap-2">
+        <article className={`lg:col-span-8 divide-y divide-[#263B35] ${mobileShowLesson ? 'block' : 'hidden lg:block'}`}>
+          <div className="lg:hidden px-3 py-2.5 bg-[#13201D] flex items-center justify-between gap-2">
             <button
               type="button"
               onClick={() => setMobileShowLesson(false)}
-              className="min-h-[36px] px-2.5 py-1 bg-[#0F1B24] border border-[#192A37] text-xs font-medium text-[#E6EFF4] inline-flex items-center gap-1.5 rounded-sm"
+              className="min-h-[36px] px-2.5 py-1 bg-[#1F322D] border border-[#263B35] text-xs font-medium text-[#EAF3EF] inline-flex items-center gap-1.5 rounded-sm"
             >
-              <ArrowLeft className="w-3.5 h-3.5 text-[#38BDF8]" />
+              <ArrowLeft className="w-3.5 h-3.5 text-[#B8F3D9]" />
               <span>Lecciones</span>
             </button>
-            <span className="text-[11px] font-mono-tabular text-[#38BDF8]">
+            <span className="text-[11px] font-mono-tabular text-[#B8F3D9]">
               {activeLesson.levelName}
             </span>
           </div>
 
           <div className="p-4 sm:p-5 flex flex-wrap items-start justify-between gap-3">
             <div>
-              <div className="text-xs font-mono-tabular text-[#38BDF8]">{activeLesson.levelName}</div>
-              <h3 className="text-lg sm:text-xl font-bold text-[#E6EFF4] mt-0.5">{activeLesson.title}</h3>
+              <div className="text-xs font-mono-tabular text-[#B8F3D9]">{activeLesson.levelName}</div>
+              <h3 className="text-lg sm:text-xl font-bold text-[#EAF3EF] mt-0.5">{activeLesson.title}</h3>
             </div>
             {displayedParams.rhythmId && (
               <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
                 <button
                   type="button"
                   onClick={() => openRhythmInLibrary(displayedParams.rhythmId!)}
-                  className="flex-1 sm:flex-initial min-h-[40px] px-3 py-2 bg-[#050A0E] hover:bg-[#0F1B24] border border-[#192A37] text-xs font-medium text-[#38BDF8] inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-sm"
+                  className="flex-1 sm:flex-initial min-h-[40px] px-3 py-2 bg-[#101A18] hover:bg-[#1F322D] border border-[#263B35] text-xs font-medium text-[#B8F3D9] inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-sm"
                 >
                   <BookOpen className="w-3.5 h-3.5" aria-hidden="true" />
                   <span>Ficha en Biblioteca</span>
@@ -248,7 +248,7 @@ export const AcademyView: React.FC = () => {
                     updateMonitorSettings({ activeLead: displayedLead });
                     loadRhythmInSimulator(displayedParams.rhythmId!, true);
                   }}
-                  className="flex-1 sm:flex-initial min-h-[40px] px-3.5 py-2 bg-[#0F1B24] hover:bg-[#162734] border border-[#192A37] text-xs font-medium text-[#00F068] inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-sm"
+                  className="flex-1 sm:flex-initial min-h-[40px] px-3.5 py-2 bg-[#1F322D] hover:bg-[#253B35] border border-[#263B35] text-xs font-medium text-[#20D69A] inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-sm"
                 >
                   <Activity className="w-3.5 h-3.5" aria-hidden="true" />
                   <span>Practicar en Simulador</span>
@@ -257,10 +257,10 @@ export const AcademyView: React.FC = () => {
             )}
           </div>
 
-          <div className="p-3 sm:p-4 bg-[#050A0E] space-y-2.5">
+          <div className="p-3 sm:p-4 bg-[#101A18] space-y-2.5">
             {activeLesson.examples && activeLesson.examples.length > 0 && (
               <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5 sm:flex-wrap">
-                <span className="text-[10px] font-mono-tabular text-[#839BA8] shrink-0 mr-1">
+                <span className="text-[10px] font-mono-tabular text-[#8FA89F] shrink-0 mr-1">
                   EJEMPLOS ({activeLesson.examples.length}):
                 </span>
                 {activeLesson.examples.map((ex, idx) => (
@@ -270,8 +270,8 @@ export const AcademyView: React.FC = () => {
                     onClick={() => setSelectedExampleIdx(idx)}
                     className={`min-h-[32px] px-2.5 py-1 border text-xs font-medium transition-colors whitespace-nowrap shrink-0 rounded-sm ${
                       selectedExampleIdx === idx
-                        ? 'bg-[#00F068]/15 border-[#00F068] text-[#00F068]'
-                        : 'bg-[#070E14] border-[#192A37] text-[#839BA8] hover:text-[#E6EFF4]'
+                        ? 'bg-[#20D69A]/15 border-[#20D69A] text-[#20D69A]'
+                        : 'bg-[#13201D] border-[#263B35] text-[#8FA89F] hover:text-[#EAF3EF]'
                     }`}
                   >
                     {ex.label}
@@ -288,41 +288,41 @@ export const AcademyView: React.FC = () => {
               durationSec={4.0}
               label={`EJEMPLO SINTÉTICO · DERIVACIÓN ${displayedLead}${activeExample?.sourceRef ? ` · ${activeExample.sourceRef}` : ''}`}
             />
-            <p className="text-xs text-[#38BDF8]">{displayedTip}</p>
+            <p className="text-xs text-[#B8F3D9]">{displayedTip}</p>
           </div>
 
           <div className="p-4 sm:p-5 space-y-3 text-xs sm:text-sm leading-relaxed">
             {activeLesson.explanation.map((p) => (
-              <p key={p} className="text-[#D4E2EA]">
+              <p key={p} className="text-[#CFE0D9]">
                 {p}
               </p>
             ))}
-            <div className="text-[11px] font-mono-tabular text-[#839BA8] pt-1">
+            <div className="text-[11px] font-mono-tabular text-[#8FA89F] pt-1">
               Referencia: {activeLesson.reference}
             </div>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 divide-y md:divide-y-0 md:divide-x divide-[#192A37] text-xs">
+          <div className="grid grid-cols-1 md:grid-cols-2 divide-y md:divide-y-0 md:divide-x divide-[#263B35] text-xs">
             <div className="p-4 space-y-1">
-              <div className="font-semibold text-[#00F068]">Criterio / Fórmula clave</div>
-              <p className="font-mono-tabular text-[#E6EFF4] leading-relaxed">
+              <div className="font-semibold text-[#20D69A]">Criterio / Fórmula clave</div>
+              <p className="font-mono-tabular text-[#EAF3EF] leading-relaxed">
                 {activeLesson.keyFormulaOrCriteria}
               </p>
             </div>
             <div className="p-4 space-y-1">
-              <div className="font-semibold text-[#38BDF8]">Ejemplo clínico educativo</div>
-              <p className="text-[#839BA8] leading-relaxed">{activeLesson.clinicalExample}</p>
+              <div className="font-semibold text-[#B8F3D9]">Ejemplo clínico educativo</div>
+              <p className="text-[#8FA89F] leading-relaxed">{activeLesson.clinicalExample}</p>
             </div>
           </div>
 
-          <div className="p-4 sm:p-5 bg-[#070E14] space-y-4">
+          <div className="p-4 sm:p-5 bg-[#13201D] space-y-4">
             <div className="flex items-center justify-between">
-              <h4 className="text-sm font-semibold text-[#E6EFF4] flex items-center gap-2">
-                <BookOpen className="w-4 h-4 text-[#00F068]" aria-hidden="true" />
+              <h4 className="text-sm font-semibold text-[#EAF3EF] flex items-center gap-2">
+                <BookOpen className="w-4 h-4 text-[#20D69A]" aria-hidden="true" />
                 <span>Evaluación de la lección</span>
               </h4>
               {isCompleted && (
-                <span className="text-xs font-mono-tabular text-[#00F068] font-medium">
+                <span className="text-xs font-mono-tabular text-[#20D69A] font-medium">
                   Aprobada ({lessonScores[activeLesson.id] ?? 100}%)
                 </span>
               )}
@@ -332,8 +332,8 @@ export const AcademyView: React.FC = () => {
               const chosen = answers[q.id];
               const isSubmitted = submittedLesson === activeLesson.id;
               return (
-                <div key={q.id} className="border border-[#192A37] bg-[#0A131A] p-3.5 sm:p-4 space-y-2.5">
-                  <div className="text-xs sm:text-sm font-medium text-[#E6EFF4]">
+                <div key={q.id} className="border border-[#263B35] bg-[#192824] p-3.5 sm:p-4 space-y-2.5">
+                  <div className="text-xs sm:text-sm font-medium text-[#EAF3EF]">
                     {qIdx + 1}. {q.prompt}
                   </div>
                   {q.rhythmPreview && (
@@ -348,17 +348,17 @@ export const AcademyView: React.FC = () => {
                       label={`DERIVACIÓN ${q.lead ?? 'II'} · 25 mm/s · 10 mm/mV${q.staticStrip ? ' · ESTÁTICO' : ''}`}
                     />
                   )}
-                  <div className="border border-[#192A37] divide-y divide-[#192A37]">
+                  <div className="border border-[#263B35] divide-y divide-[#263B35]">
                     {q.options.map((opt, oIdx) => {
-                      let btnClass = 'bg-[#050A0E] text-[#E6EFF4] hover:bg-[#0F1B24]';
+                      let btnClass = 'bg-[#101A18] text-[#EAF3EF] hover:bg-[#1F322D]';
                       if (isSubmitted) {
                         if (oIdx === q.correctIndex) {
-                          btnClass = 'bg-[#00F068]/15 text-[#00F068]';
+                          btnClass = 'bg-[#20D69A]/15 text-[#20D69A]';
                         } else if (chosen === oIdx) {
-                          btnClass = 'bg-[#EF4444]/15 text-[#EF4444]';
+                          btnClass = 'bg-[#E34F55]/15 text-[#E34F55]';
                         }
                       } else if (chosen === oIdx) {
-                        btnClass = 'bg-[#38BDF8]/15 text-[#38BDF8] font-medium';
+                        btnClass = 'bg-[#B8F3D9]/15 text-[#B8F3D9] font-medium';
                       }
 
                       return (
@@ -375,7 +375,7 @@ export const AcademyView: React.FC = () => {
                     })}
                   </div>
                   {isSubmitted && (
-                    <p className="text-xs text-[#839BA8] pt-1">{q.explanation}</p>
+                    <p className="text-xs text-[#8FA89F] pt-1">{q.explanation}</p>
                   )}
                 </div>
               );
@@ -386,7 +386,7 @@ export const AcademyView: React.FC = () => {
                 type="button"
                 disabled={!allAnswered}
                 onClick={handleSubmitQuiz}
-                className="w-full sm:w-auto min-h-[44px] px-5 py-2.5 bg-[#00F068] text-[#041008] disabled:opacity-45 disabled:cursor-not-allowed hover:bg-[#19F87C] text-xs font-semibold transition-colors rounded-sm"
+                className="w-full sm:w-auto min-h-[44px] px-5 py-2.5 bg-[#20D69A] text-[#071611] disabled:opacity-45 disabled:cursor-not-allowed hover:bg-[#2CE2A6] text-xs font-semibold transition-colors rounded-sm"
               >
                 Calificar y registrar lección
               </button>
@@ -397,7 +397,7 @@ export const AcademyView: React.FC = () => {
                   setSubmittedLesson(null);
                   setAnswers({});
                 }}
-                className="w-full sm:w-auto min-h-[44px] px-4 py-2 bg-[#0F1B24] hover:bg-[#162734] border border-[#192A37] text-xs font-medium text-[#38BDF8] transition-colors rounded-sm"
+                className="w-full sm:w-auto min-h-[44px] px-4 py-2 bg-[#1F322D] hover:bg-[#253B35] border border-[#263B35] text-xs font-medium text-[#B8F3D9] transition-colors rounded-sm"
               >
                 Reintentar evaluación ({activeLesson.questions.length} preguntas)
               </button>

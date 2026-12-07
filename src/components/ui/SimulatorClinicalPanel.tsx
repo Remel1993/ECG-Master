@@ -55,14 +55,14 @@ export const SimulatorClinicalPanel: React.FC<SimulatorClinicalPanelProps> = ({
 
   if (blindMode) {
     return (
-      <section className="border border-[#F59E0B]/40 bg-[#0A131A] p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+      <section className="border border-[#E5B85C]/40 bg-[#192824] p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div className="flex items-start gap-2.5">
-          <Lock className="w-4 h-4 text-[#F59E0B] shrink-0 mt-0.5" aria-hidden="true" />
+          <Lock className="w-4 h-4 text-[#E5B85C] shrink-0 mt-0.5" aria-hidden="true" />
           <div className="space-y-1">
-            <h3 className="text-xs font-semibold uppercase tracking-wider text-[#F59E0B]">
+            <h3 className="text-xs font-semibold uppercase tracking-wider text-[#E5B85C]">
               Criterios ECG y comentarios ocultos (Modo ciego)
             </h3>
-            <p className="text-xs text-[#839BA8] leading-relaxed">
+            <p className="text-xs text-[#8FA89F] leading-relaxed">
               Evalúa primero la frecuencia, regularidad, onda P, PR, QRS y segmento ST sobre el trazado. Cuando termines, revela el diagnóstico para revisar los criterios y comentarios clínicos.
             </p>
           </div>
@@ -70,7 +70,7 @@ export const SimulatorClinicalPanel: React.FC<SimulatorClinicalPanelProps> = ({
         <button
           type="button"
           onClick={onRevealBlindMode}
-          className="px-3 min-h-[36px] bg-[#F59E0B] text-[#050A0E] text-xs font-semibold inline-flex items-center gap-1.5 shrink-0 rounded-sm self-start sm:self-center"
+          className="px-3 min-h-[36px] bg-[#E5B85C] text-[#101A18] text-xs font-semibold inline-flex items-center gap-1.5 shrink-0 rounded-sm self-start sm:self-center"
         >
           <Eye className="w-3.5 h-3.5" aria-hidden="true" />
           <span>Revelar criterios</span>
@@ -91,30 +91,30 @@ export const SimulatorClinicalPanel: React.FC<SimulatorClinicalPanelProps> = ({
   return (
     <section
       aria-label="Criterios electrocardiográficos y comentarios clínicos"
-      className="border border-[#192A37] bg-[#0A131A] divide-y divide-[#192A37]"
+      className="border border-[#263B35] bg-[#192824] divide-y divide-[#263B35]"
     >
       {/* Header & Section Switcher */}
       <div className="px-3.5 sm:px-4 py-3 bg-[#081017] flex flex-col lg:flex-row lg:items-center justify-between gap-3">
         <div className="min-w-0 space-y-1">
           <div className="flex flex-wrap items-center gap-2 text-[11px] font-mono-tabular">
-            <span className="text-[#00F068] font-semibold uppercase tracking-wider">
+            <span className="text-[#20D69A] font-semibold uppercase tracking-wider">
               {rhythm.subcategory ?? rhythm.category}
             </span>
-            <span className="text-[#4B6372]">·</span>
-            <span className="text-[#38BDF8]">{rhythm.level}</span>
-            <span className="text-[#4B6372]">·</span>
-            <span className="text-[#839BA8] truncate">{rhythm.guidelineReference}</span>
+            <span className="text-[#6A827A]">·</span>
+            <span className="text-[#B8F3D9]">{rhythm.level}</span>
+            <span className="text-[#6A827A]">·</span>
+            <span className="text-[#8FA89F] leading-snug break-words">{rhythm.guidelineReference}</span>
           </div>
-          <h3 className="text-sm sm:text-base font-bold text-[#E6EFF4] leading-snug break-words">
+          <h3 className="text-sm sm:text-base font-bold text-[#EAF3EF] leading-snug break-words">
             {rhythm.name}
           </h3>
           {sheet?.classification && (
-            <p className="text-xs text-[#839BA8] leading-snug">{sheet.classification}</p>
+            <p className="text-xs text-[#8FA89F] leading-snug">{sheet.classification}</p>
           )}
         </div>
 
         <div className="flex flex-wrap items-center gap-2 shrink-0">
-          <div className="flex items-center border border-[#192A37] bg-[#050A0E] divide-x divide-[#192A37]">
+          <div className="flex items-center border border-[#263B35] bg-[#101A18] divide-x divide-[#263B35]">
             {([
               { id: 'all', label: 'Todo' },
               { id: 'criteria', label: 'Criterios ECG' },
@@ -126,8 +126,8 @@ export const SimulatorClinicalPanel: React.FC<SimulatorClinicalPanelProps> = ({
                 onClick={() => setActiveTab(tab.id)}
                 className={`px-2.5 min-h-[34px] text-xs font-medium transition-colors whitespace-nowrap ${
                   activeTab === tab.id
-                    ? 'bg-[#0F1B24] text-[#00F068]'
-                    : 'text-[#839BA8] hover:text-[#E6EFF4]'
+                    ? 'bg-[#1F322D] text-[#20D69A]'
+                    : 'text-[#8FA89F] hover:text-[#EAF3EF]'
                 }`}
               >
                 {tab.label}
@@ -138,7 +138,7 @@ export const SimulatorClinicalPanel: React.FC<SimulatorClinicalPanelProps> = ({
           <button
             type="button"
             onClick={() => onOpenInLibrary(rhythm.id)}
-            className="px-2.5 min-h-[34px] border border-[#192A37] bg-[#050A0E] hover:border-[#38BDF8] text-xs font-medium text-[#38BDF8] inline-flex items-center gap-1.5 transition-colors rounded-sm whitespace-nowrap"
+            className="px-2.5 min-h-[34px] border border-[#263B35] bg-[#101A18] hover:border-[#B8F3D9] text-xs font-medium text-[#B8F3D9] inline-flex items-center gap-1.5 transition-colors rounded-sm whitespace-nowrap"
           >
             <BookOpen className="w-3.5 h-3.5" aria-hidden="true" />
             <span>Ficha completa</span>
@@ -151,15 +151,15 @@ export const SimulatorClinicalPanel: React.FC<SimulatorClinicalPanelProps> = ({
         <div className="p-3.5 sm:p-4 space-y-3.5">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2">
-              <ClipboardList className="w-4 h-4 text-[#00F068]" aria-hidden="true" />
-              <h4 className="text-xs font-semibold uppercase tracking-wider text-[#E6EFF4]">
+              <ClipboardList className="w-4 h-4 text-[#20D69A]" aria-hidden="true" />
+              <h4 className="text-xs font-semibold uppercase tracking-wider text-[#EAF3EF]">
                 Criterios Electrocardiográficos
               </h4>
             </div>
 
             {/* Interactive Best Leads Selector */}
             <div className="flex flex-wrap items-center gap-1">
-              <span className="text-[10px] font-mono-tabular text-[#839BA8] uppercase mr-1">
+              <span className="text-[10px] font-mono-tabular text-[#8FA89F] uppercase mr-1">
                 Derivaciones clave:
               </span>
               {bestLeads.map((lead) => {
@@ -172,8 +172,8 @@ export const SimulatorClinicalPanel: React.FC<SimulatorClinicalPanelProps> = ({
                     title={`Enfocar derivación ${lead} en el monitor`}
                     className={`px-2 py-0.5 border text-[11px] font-mono-tabular font-semibold transition-colors rounded-sm ${
                       isSelected
-                        ? 'bg-[#00F068]/15 border-[#00F068] text-[#00F068]'
-                        : 'bg-[#050A0E] border-[#192A37] text-[#38BDF8] hover:border-[#38BDF8]'
+                        ? 'bg-[#20D69A]/15 border-[#20D69A] text-[#20D69A]'
+                        : 'bg-[#101A18] border-[#263B35] text-[#B8F3D9] hover:border-[#B8F3D9]'
                     }`}
                   >
                     {lead}
@@ -184,7 +184,7 @@ export const SimulatorClinicalPanel: React.FC<SimulatorClinicalPanelProps> = ({
           </div>
 
           {/* 8-Parameter ECG Waveform Matrix */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-px bg-[#192A37] border border-[#192A37]">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-px bg-[#263B35] border border-[#263B35]">
             <CriteriaCell label="Frecuencia" value={rhythm.rateRange} />
             <CriteriaCell label="Regularidad" value={rhythm.regularity} />
             <CriteriaCell label="Onda P" value={rhythm.pWaves} />
@@ -197,15 +197,15 @@ export const SimulatorClinicalPanel: React.FC<SimulatorClinicalPanelProps> = ({
 
           {/* Diagnostic Checklist + Characteristic Morphology */}
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-3">
-            <div className="lg:col-span-7 border border-[#192A37] bg-[#070E14] p-3 space-y-2">
-              <div className="text-[11px] font-mono-tabular uppercase tracking-wider text-[#00F068]">
+            <div className="lg:col-span-7 border border-[#263B35] bg-[#13201D] p-3 space-y-2">
+              <div className="text-[11px] font-mono-tabular uppercase tracking-wider text-[#20D69A]">
                 Criterios diagnósticos clave
               </div>
               <ul className="space-y-1.5">
                 {diagnosticCriteria.map((criterion, idx) => (
-                  <li key={idx} className="flex items-start gap-2 text-xs text-[#E6EFF4] leading-relaxed">
+                  <li key={idx} className="flex items-start gap-2 text-xs text-[#EAF3EF] leading-relaxed">
                     <CheckCircle2
-                      className="w-3.5 h-3.5 text-[#00F068] shrink-0 mt-0.5"
+                      className="w-3.5 h-3.5 text-[#20D69A] shrink-0 mt-0.5"
                       aria-hidden="true"
                     />
                     <span>{criterion}</span>
@@ -214,19 +214,19 @@ export const SimulatorClinicalPanel: React.FC<SimulatorClinicalPanelProps> = ({
               </ul>
             </div>
 
-            <div className="lg:col-span-5 border border-[#192A37] bg-[#070E14] p-3 space-y-2">
-              <div className="text-[11px] font-mono-tabular uppercase tracking-wider text-[#38BDF8]">
+            <div className="lg:col-span-5 border border-[#263B35] bg-[#13201D] p-3 space-y-2">
+              <div className="text-[11px] font-mono-tabular uppercase tracking-wider text-[#B8F3D9]">
                 Morfología y rasgos distintivos
               </div>
               {sheet?.characteristicMorphology && (
-                <p className="text-xs text-[#E6EFF4] leading-relaxed">
+                <p className="text-xs text-[#EAF3EF] leading-relaxed">
                   {sheet.characteristicMorphology}
                 </p>
               )}
               {rhythm.characteristics.length > 0 && (
-                <ul className="space-y-1 pt-1 border-t border-[#192A37]">
+                <ul className="space-y-1 pt-1 border-t border-[#263B35]">
                   {rhythm.characteristics.map((item, idx) => (
-                    <li key={idx} className="text-[11px] text-[#9BB0BC] leading-relaxed">
+                    <li key={idx} className="text-[11px] text-[#A2B9B0] leading-relaxed">
                       • {item}
                     </li>
                   ))}
@@ -239,37 +239,37 @@ export const SimulatorClinicalPanel: React.FC<SimulatorClinicalPanelProps> = ({
 
       {/* Section 2: Pathology Clinical Commentary */}
       {showCommentary && (
-        <div className="p-3.5 sm:p-4 space-y-3.5 bg-[#070E14]/60">
+        <div className="p-3.5 sm:p-4 space-y-3.5 bg-[#13201D]/60">
           <div className="flex items-center gap-2">
-            <Stethoscope className="w-4 h-4 text-[#38BDF8]" aria-hidden="true" />
-            <h4 className="text-xs font-semibold uppercase tracking-wider text-[#E6EFF4]">
+            <Stethoscope className="w-4 h-4 text-[#B8F3D9]" aria-hidden="true" />
+            <h4 className="text-xs font-semibold uppercase tracking-wider text-[#EAF3EF]">
               Comentarios sobre la Patología y Correlación Clínica
             </h4>
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
             {/* Definition & Mechanism */}
-            <div className="border border-[#192A37] bg-[#070E14] p-3 space-y-2">
-              <div className="text-[11px] font-mono-tabular uppercase tracking-wider text-[#38BDF8]">
+            <div className="border border-[#263B35] bg-[#13201D] p-3 space-y-2">
+              <div className="text-[11px] font-mono-tabular uppercase tracking-wider text-[#B8F3D9]">
                 Definición y mecanismo electrofisiológico
               </div>
               {sheet?.definition && (
-                <p className="text-xs text-[#E6EFF4] leading-relaxed">{sheet.definition}</p>
+                <p className="text-xs text-[#EAF3EF] leading-relaxed">{sheet.definition}</p>
               )}
-              <p className="text-xs text-[#9BB0BC] leading-relaxed">
+              <p className="text-xs text-[#A2B9B0] leading-relaxed">
                 {sheet?.electrophysiologicalMechanism || rhythm.physiologicalExplanation}
               </p>
             </div>
 
             {/* Clinical Relevance & Management */}
-            <div className="border border-[#192A37] bg-[#070E14] p-3 space-y-2">
-              <div className="text-[11px] font-mono-tabular uppercase tracking-wider text-[#00F068]">
+            <div className="border border-[#263B35] bg-[#13201D] p-3 space-y-2">
+              <div className="text-[11px] font-mono-tabular uppercase tracking-wider text-[#20D69A]">
                 Relevancia clínica y enfoque educativo
               </div>
-              <p className="text-xs text-[#E6EFF4] leading-relaxed">{rhythm.clinicalRelevance}</p>
+              <p className="text-xs text-[#EAF3EF] leading-relaxed">{rhythm.clinicalRelevance}</p>
               {sheet?.educationalManagement && (
-                <p className="text-xs text-[#9BB0BC] leading-relaxed border-t border-[#192A37] pt-2">
-                  <strong className="text-[#E6EFF4] font-semibold">Conducta: </strong>
+                <p className="text-xs text-[#A2B9B0] leading-relaxed border-t border-[#263B35] pt-2">
+                  <strong className="text-[#EAF3EF] font-semibold">Conducta: </strong>
                   {sheet.educationalManagement}
                 </p>
               )}
@@ -278,27 +278,27 @@ export const SimulatorClinicalPanel: React.FC<SimulatorClinicalPanelProps> = ({
 
           {/* Causes, Clinical Manifestations & Warnings/Pitfalls */}
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-            <div className="border border-[#192A37] bg-[#070E14] p-3 space-y-2.5">
+            <div className="border border-[#263B35] bg-[#13201D] p-3 space-y-2.5">
               <div>
-                <div className="text-[11px] font-mono-tabular uppercase tracking-wider text-[#839BA8] mb-1">
+                <div className="text-[11px] font-mono-tabular uppercase tracking-wider text-[#8FA89F] mb-1">
                   Causas frecuentes
                 </div>
                 <ul className="space-y-1">
                   {(sheet?.commonCauses ?? []).map((cause, idx) => (
-                    <li key={idx} className="text-xs text-[#E6EFF4]/90 leading-relaxed">
+                    <li key={idx} className="text-xs text-[#EAF3EF]/90 leading-relaxed">
                       • {cause}
                     </li>
                   ))}
                 </ul>
               </div>
               {sheet?.clinicalManifestations && sheet.clinicalManifestations.length > 0 && (
-                <div className="border-t border-[#192A37] pt-2">
-                  <div className="text-[11px] font-mono-tabular uppercase tracking-wider text-[#839BA8] mb-1">
+                <div className="border-t border-[#263B35] pt-2">
+                  <div className="text-[11px] font-mono-tabular uppercase tracking-wider text-[#8FA89F] mb-1">
                     Presentación clínica habitual
                   </div>
                   <ul className="space-y-1">
                     {sheet.clinicalManifestations.map((manifest, idx) => (
-                      <li key={idx} className="text-xs text-[#9BB0BC] leading-relaxed">
+                      <li key={idx} className="text-xs text-[#A2B9B0] leading-relaxed">
                         • {manifest}
                       </li>
                     ))}
@@ -307,26 +307,26 @@ export const SimulatorClinicalPanel: React.FC<SimulatorClinicalPanelProps> = ({
               )}
             </div>
 
-            <div className="border border-[#F59E0B]/35 bg-[#F59E0B]/[0.04] p-3 space-y-2.5">
-              <div className="flex items-center gap-1.5 text-[11px] font-mono-tabular uppercase tracking-wider text-[#F59E0B]">
+            <div className="border border-[#E5B85C]/35 bg-[#E5B85C]/[0.04] p-3 space-y-2.5">
+              <div className="flex items-center gap-1.5 text-[11px] font-mono-tabular uppercase tracking-wider text-[#E5B85C]">
                 <AlertTriangle className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                 <span>Alertas clínicas y errores frecuentes</span>
               </div>
               {sheet?.severitySigns && sheet.severitySigns.length > 0 && (
                 <ul className="space-y-1">
                   {sheet.severitySigns.map((sign, idx) => (
-                    <li key={idx} className="text-xs text-[#E6EFF4] leading-relaxed">
-                      <span className="text-[#FB7185] font-semibold">Gravedad: </span>
+                    <li key={idx} className="text-xs text-[#EAF3EF] leading-relaxed">
+                      <span className="text-[#E87176] font-semibold">Gravedad: </span>
                       {sign}
                     </li>
                   ))}
                 </ul>
               )}
               {sheet?.commonPitfalls && sheet.commonPitfalls.length > 0 && (
-                <ul className="space-y-1 border-t border-[#F59E0B]/20 pt-2">
+                <ul className="space-y-1 border-t border-[#E5B85C]/20 pt-2">
                   {sheet.commonPitfalls.map((pitfall, idx) => (
                     <li key={idx} className="text-xs text-[#FCD34D]/90 leading-relaxed">
-                      <span className="font-semibold text-[#F59E0B]">Trampa ECG: </span>
+                      <span className="font-semibold text-[#E5B85C]">Trampa ECG: </span>
                       {pitfall}
                     </li>
                   ))}
@@ -336,9 +336,9 @@ export const SimulatorClinicalPanel: React.FC<SimulatorClinicalPanelProps> = ({
           </div>
 
           {/* Differential Diagnosis & Direct Pattern Comparison */}
-          <div className="border border-[#192A37] bg-[#070E14] p-3 space-y-2.5">
+          <div className="border border-[#263B35] bg-[#13201D] p-3 space-y-2.5">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="flex items-center gap-1.5 text-[11px] font-mono-tabular uppercase tracking-wider text-[#38BDF8]">
+              <div className="flex items-center gap-1.5 text-[11px] font-mono-tabular uppercase tracking-wider text-[#B8F3D9]">
                 <GitCompare className="w-3.5 h-3.5" aria-hidden="true" />
                 <span>Diagnóstico diferencial y comparación rápida en monitor</span>
               </div>
@@ -347,7 +347,7 @@ export const SimulatorClinicalPanel: React.FC<SimulatorClinicalPanelProps> = ({
               {rhythm.differentialDiagnosis.map((dx, idx) => (
                 <span
                   key={idx}
-                  className="px-2 py-1 border border-[#192A37] bg-[#050A0E] text-[11px] text-[#9BB0BC]"
+                  className="px-2 py-1 border border-[#263B35] bg-[#101A18] text-[11px] text-[#A2B9B0]"
                 >
                   {dx}
                 </span>
@@ -355,8 +355,8 @@ export const SimulatorClinicalPanel: React.FC<SimulatorClinicalPanelProps> = ({
             </div>
 
             {relatedRhythms.length > 0 && (
-              <div className="pt-2 border-t border-[#192A37] flex flex-wrap items-center gap-1.5">
-                <span className="text-[10px] font-mono-tabular uppercase text-[#839BA8] mr-1">
+              <div className="pt-2 border-t border-[#263B35] flex flex-wrap items-center gap-1.5">
+                <span className="text-[10px] font-mono-tabular uppercase text-[#8FA89F] mr-1">
                   Cargar diferencial:
                 </span>
                 {relatedRhythms.map((rel) => (
@@ -364,7 +364,7 @@ export const SimulatorClinicalPanel: React.FC<SimulatorClinicalPanelProps> = ({
                     key={rel.id}
                     type="button"
                     onClick={() => onSelectRhythm(rel.id)}
-                    className="px-2.5 py-1 border border-[#192A37] bg-[#0A131A] hover:border-[#00F068] hover:text-[#00F068] text-[11px] font-medium text-[#E6EFF4] transition-colors rounded-sm"
+                    className="px-2.5 py-1 border border-[#263B35] bg-[#192824] hover:border-[#20D69A] hover:text-[#20D69A] text-[11px] font-medium text-[#EAF3EF] transition-colors rounded-sm"
                   >
                     {rel.name}
                   </button>
@@ -373,14 +373,14 @@ export const SimulatorClinicalPanel: React.FC<SimulatorClinicalPanelProps> = ({
             )}
 
             {resolvedCitations.length > 0 && (
-              <div className="pt-2 border-t border-[#192A37] flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-[#839BA8]">
-                <span className="font-mono-tabular uppercase text-[10px] text-[#4B6372]">
+              <div className="pt-2 border-t border-[#263B35] flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-[#8FA89F]">
+                <span className="font-mono-tabular uppercase text-[10px] text-[#6A827A]">
                   Referencias:
                 </span>
                 {resolvedCitations.map((cite, idx) => (
                   <span key={`${cite.sourceId}-${idx}`}>
                     {cite.source?.author ? `${cite.source.author} — ` : ''}
-                    <span className="text-[#9BB0BC]">{cite.chapter}</span>
+                    <span className="text-[#A2B9B0]">{cite.chapter}</span>
                   </span>
                 ))}
               </div>
@@ -398,10 +398,10 @@ interface CriteriaCellProps {
 }
 
 const CriteriaCell: React.FC<CriteriaCellProps> = ({ label, value }) => (
-  <div className="bg-[#070E14] px-3 py-2 space-y-0.5">
-    <div className="text-[10px] font-mono-tabular uppercase tracking-wider text-[#839BA8]">
+  <div className="bg-[#13201D] px-3 py-2 space-y-0.5">
+    <div className="text-[10px] font-mono-tabular uppercase tracking-wider text-[#8FA89F]">
       {label}
     </div>
-    <div className="text-xs text-[#E6EFF4] leading-snug">{value}</div>
+    <div className="text-xs text-[#EAF3EF] leading-snug">{value}</div>
   </div>
 );

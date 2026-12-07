@@ -52,10 +52,16 @@ interface AppState {
   labCompareEnabled: boolean;
   labLead: LeadName;
 
+  // Deep-link to a specific 500 ECG training mode (e.g. Casos Clínicos)
+  pendingTraining500Mode: 'examen' | 'aleatorio' | 'casos' | 'emergencias' | 'experto' | 'rapido' | null;
+
   // Navigation & actions
   initPersistence: () => Promise<void>;
   setActiveModule: (module: ModuleId) => void;
   setSimulatorMode: (mode: 'monitor' | 'lab') => void;
+  openTwelveLeadViewer: () => void;
+  openClinicalCases: () => void;
+  clearPendingTraining500Mode: () => void;
   openRhythmInLibrary: (rhythmId: RhythmId) => void;
   openMegaCategoryInLibrary: (megaCategory: 'all' | MegaCategoryId) => void;
   setSimRunning: (running: boolean) => void;
@@ -124,6 +130,7 @@ export const useAppStore = create<AppState>((set, get) => ({
   labParamsB: { ...getRhythmById('rbbb').defaultParams },
   labCompareEnabled: true,
   labLead: 'II',
+  pendingTraining500Mode: null,
 
   initPersistence: async () => {
     const { data, storageMode } = await loadPersistedData();
@@ -180,6 +187,44 @@ export const useAppStore = create<AppState>((set, get) => ({
   },
 
   setSimulatorMode: (mode) => set({ simulatorMode: mode }),
+
+  openTwelveLeadViewer: () => {
+    set((state) => {
+      const nextPersisted: PersistedUserData = {
+        ...state.persisted,
+        lastModule: 'simulador',
+        lastActivityLabel: 'Visor ECG de 12 derivaciones',
+      };
+      persistHelper(nextPersisted);
+      return {
+        activeModule: 'simulador',
+        simulatorMode: 'monitor',
+        monitorSettings: {
+          ...state.monitorSettings,
+          viewMode: 'twelve',
+        },
+        persisted: nextPersisted,
+      };
+    });
+  },
+
+  openClinicalCases: () => {
+    set((state) => {
+      const nextPersisted: PersistedUserData = {
+        ...state.persisted,
+        lastModule: 'evaluaciones',
+        lastActivityLabel: 'Entrenamiento en Casos Clínicos',
+      };
+      persistHelper(nextPersisted);
+      return {
+        activeModule: 'evaluaciones',
+        pendingTraining500Mode: 'casos',
+        persisted: nextPersisted,
+      };
+    });
+  },
+
+  clearPendingTraining500Mode: () => set({ pendingTraining500Mode: null }),
 
   openRhythmInLibrary: (rhythmId) => {
     const def = getRhythmById(rhythmId);

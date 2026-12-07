@@ -59,22 +59,22 @@ export const LabView: React.FC<LabViewProps> = ({ embedded = false }) => {
 
   return (
     <div className="space-y-3 sm:space-y-4">
-      <section className="border border-[#192A37] bg-[#0A131A] divide-y divide-[#192A37]">
+      <section className="border border-[#263B35] bg-[#192824] divide-y divide-[#263B35]">
         <div className="px-3.5 sm:px-4 py-2.5 flex flex-wrap items-center justify-between gap-2.5">
           {!embedded ? (
             <div className="flex items-center gap-2">
-              <FlaskConical className="w-4 h-4 text-[#38BDF8] shrink-0" aria-hidden="true" />
+              <FlaskConical className="w-4 h-4 text-[#B8F3D9] shrink-0" aria-hidden="true" />
               <div>
-                <h2 className="text-sm sm:text-base font-semibold text-[#E6EFF4]">
+                <h2 className="text-sm sm:text-base font-semibold text-[#EAF3EF]">
                   Laboratorio de Experimentación ECG
                 </h2>
-                <p className="text-[11px] sm:text-xs text-[#839BA8]">
+                <p className="text-[11px] sm:text-xs text-[#8FA89F]">
                   Modifica intervalos, inyecta ectopias y compara dos señales superpuestas.
                 </p>
               </div>
             </div>
           ) : (
-            <p className="text-xs text-[#839BA8]">
+            <p className="text-xs text-[#8FA89F]">
               Modifica intervalos, inyecta ectopias y superpone Señal A + Señal B en tiempo real.
             </p>
           )}
@@ -83,7 +83,7 @@ export const LabView: React.FC<LabViewProps> = ({ embedded = false }) => {
             <button
               type="button"
               onClick={() => setRunning((r) => !r)}
-              className="min-h-[38px] px-3 py-1.5 bg-[#0F1B24] hover:bg-[#162734] border border-[#192A37] text-xs font-medium text-[#E6EFF4] inline-flex items-center gap-1.5 rounded-sm"
+              className="min-h-[38px] px-3 py-1.5 bg-[#1F322D] hover:bg-[#253B35] border border-[#263B35] text-xs font-medium text-[#EAF3EF] inline-flex items-center gap-1.5 rounded-sm"
             >
               {running ? <Pause className="w-3.5 h-3.5" /> : <Play className="w-3.5 h-3.5" />}
               <span>{running ? 'Pausar' : 'Reanudar'}</span>
@@ -94,8 +94,8 @@ export const LabView: React.FC<LabViewProps> = ({ embedded = false }) => {
               onClick={() => setLabCompareEnabled(!labCompareEnabled)}
               className={`min-h-[38px] px-3 py-1.5 border text-xs font-medium transition-colors rounded-sm ${
                 labCompareEnabled
-                  ? 'bg-[#38BDF8]/15 border-[#38BDF8] text-[#38BDF8]'
-                  : 'bg-[#050A0E] border-[#192A37] text-[#839BA8] hover:text-[#E6EFF4]'
+                  ? 'bg-[#B8F3D9]/15 border-[#B8F3D9] text-[#B8F3D9]'
+                  : 'bg-[#101A18] border-[#263B35] text-[#8FA89F] hover:text-[#EAF3EF]'
               }`}
             >
               {labCompareEnabled ? 'Comparando A + B' : 'Comparar B'}
@@ -106,8 +106,8 @@ export const LabView: React.FC<LabViewProps> = ({ embedded = false }) => {
               onClick={() => setHeightRulerActive((v) => !v)}
               className={`min-h-[38px] px-3 py-1.5 border text-xs font-medium inline-flex items-center gap-1.5 transition-colors rounded-sm ${
                 heightRulerActive
-                  ? 'bg-[#F59E0B]/15 border-[#F59E0B] text-[#F59E0B]'
-                  : 'bg-[#050A0E] border-[#192A37] text-[#839BA8] hover:text-[#E6EFF4]'
+                  ? 'bg-[#E5B85C]/15 border-[#E5B85C] text-[#E5B85C]'
+                  : 'bg-[#101A18] border-[#263B35] text-[#8FA89F] hover:text-[#EAF3EF]'
               }`}
             >
               <ArrowUpDown className="w-3.5 h-3.5" aria-hidden="true" />
@@ -152,14 +152,14 @@ export const LabView: React.FC<LabViewProps> = ({ embedded = false }) => {
         <div
           className={`px-3.5 sm:px-4 py-2.5 text-xs flex items-start gap-2 ${
             coherenceA.isPhysiological
-              ? 'bg-[#00F068]/8 text-[#E6EFF4]'
-              : 'bg-[#F59E0B]/12 text-[#F59E0B]'
+              ? 'bg-[#20D69A]/8 text-[#EAF3EF]'
+              : 'bg-[#E5B85C]/12 text-[#E5B85C]'
           }`}
         >
           {coherenceA.isPhysiological ? (
-            <CheckCircle2 className="w-4 h-4 text-[#00F068] shrink-0 mt-0.5" aria-hidden="true" />
+            <CheckCircle2 className="w-4 h-4 text-[#20D69A] shrink-0 mt-0.5" aria-hidden="true" />
           ) : (
-            <AlertTriangle className="w-4 h-4 text-[#F59E0B] shrink-0 mt-0.5" aria-hidden="true" />
+            <AlertTriangle className="w-4 h-4 text-[#E5B85C] shrink-0 mt-0.5" aria-hidden="true" />
           )}
           <div className="space-y-0.5">
             <div className="font-semibold font-mono-tabular">
@@ -173,15 +173,15 @@ export const LabView: React.FC<LabViewProps> = ({ embedded = false }) => {
         </div>
       </section>
 
-      <div className="border border-[#192A37] bg-[#0A131A] grid grid-cols-1 lg:grid-cols-12 divide-y lg:divide-y-0 lg:divide-x divide-[#192A37]">
-        <section className="lg:col-span-7 divide-y divide-[#192A37]">
-          <div className="px-3.5 sm:px-4 py-3 flex flex-wrap items-center justify-between gap-2 bg-[#070E14]">
-            <div className="grid grid-cols-2 sm:flex items-center border border-[#192A37] bg-[#050A0E] divide-x divide-[#192A37] w-full sm:w-auto">
+      <div className="border border-[#263B35] bg-[#192824] grid grid-cols-1 lg:grid-cols-12 divide-y lg:divide-y-0 lg:divide-x divide-[#263B35]">
+        <section className="lg:col-span-7 divide-y divide-[#263B35]">
+          <div className="px-3.5 sm:px-4 py-3 flex flex-wrap items-center justify-between gap-2 bg-[#13201D]">
+            <div className="grid grid-cols-2 sm:flex items-center border border-[#263B35] bg-[#101A18] divide-x divide-[#263B35] w-full sm:w-auto">
               <button
                 type="button"
                 onClick={() => setEditingSignal('A')}
                 className={`min-h-[38px] px-3 py-1.5 text-xs font-semibold transition-colors ${
-                  editingSignal === 'A' ? 'bg-[#00F068]/15 text-[#00F068]' : 'text-[#839BA8]'
+                  editingSignal === 'A' ? 'bg-[#20D69A]/15 text-[#20D69A]' : 'text-[#8FA89F]'
                 }`}
               >
                 Señal A (Verde)
@@ -190,7 +190,7 @@ export const LabView: React.FC<LabViewProps> = ({ embedded = false }) => {
                 type="button"
                 onClick={() => setEditingSignal('B')}
                 className={`min-h-[38px] px-3 py-1.5 text-xs font-semibold transition-colors ${
-                  editingSignal === 'B' ? 'bg-[#38BDF8]/15 text-[#38BDF8]' : 'text-[#839BA8]'
+                  editingSignal === 'B' ? 'bg-[#B8F3D9]/15 text-[#B8F3D9]' : 'text-[#8FA89F]'
                 }`}
               >
                 Señal B (Azul)
@@ -285,9 +285,9 @@ export const LabView: React.FC<LabViewProps> = ({ embedded = false }) => {
             />
           </div>
 
-          <div className="px-3.5 sm:px-4 py-3 flex flex-wrap items-center justify-between gap-2 text-xs bg-[#070E14]">
+          <div className="px-3.5 sm:px-4 py-3 flex flex-wrap items-center justify-between gap-2 text-xs bg-[#13201D]">
             <div className="flex flex-wrap items-center gap-2">
-              <span className="text-[#839BA8]">Eventos ectópicos:</span>
+              <span className="text-[#8FA89F]">Eventos ectópicos:</span>
               {([
                 { id: 'none', label: 'Ninguno' },
                 { id: 'pvc', label: 'Inyectar EV (QRS ancho)' },
@@ -304,8 +304,8 @@ export const LabView: React.FC<LabViewProps> = ({ embedded = false }) => {
                   }
                   className={`min-h-[38px] px-3 py-1.5 border transition-colors rounded-sm ${
                     activeParams.ectopicType === item.id
-                      ? 'bg-[#00F068]/15 border-[#00F068] text-[#00F068]'
-                      : 'bg-[#050A0E] border-[#192A37] text-[#E6EFF4]'
+                      ? 'bg-[#20D69A]/15 border-[#20D69A] text-[#20D69A]'
+                      : 'bg-[#101A18] border-[#263B35] text-[#EAF3EF]'
                   }`}
                 >
                   {item.label}
@@ -315,14 +315,14 @@ export const LabView: React.FC<LabViewProps> = ({ embedded = false }) => {
           </div>
         </section>
 
-        <section className="lg:col-span-5 divide-y divide-[#192A37]">
+        <section className="lg:col-span-5 divide-y divide-[#263B35]">
           <div className="p-4 space-y-3">
-            <h3 className="text-xs font-semibold uppercase tracking-wider text-[#839BA8]">
+            <h3 className="text-xs font-semibold uppercase tracking-wider text-[#8FA89F]">
               Guardar y recuperar configuraciones
             </h3>
             <form onSubmit={handleSave} className="space-y-3">
               <div>
-                <label htmlFor="lab-preset-name" className="block text-xs text-[#839BA8] mb-1">
+                <label htmlFor="lab-preset-name" className="block text-xs text-[#8FA89F] mb-1">
                   Nombre de la simulación
                 </label>
                 <input
@@ -331,11 +331,11 @@ export const LabView: React.FC<LabViewProps> = ({ embedded = false }) => {
                   value={presetName}
                   onChange={(e) => setPresetName(e.target.value)}
                   placeholder="Ej. EV frecuentes sobre bradicardia"
-                  className="w-full min-h-[40px] bg-[#050A0E] border border-[#192A37] px-3 py-2 text-xs text-[#E6EFF4] focus:outline-none focus:border-[#38BDF8] rounded-sm"
+                  className="w-full min-h-[40px] bg-[#101A18] border border-[#263B35] px-3 py-2 text-xs text-[#EAF3EF] focus:outline-none focus:border-[#B8F3D9] rounded-sm"
                 />
               </div>
               <div>
-                <label htmlFor="lab-preset-notes" className="block text-xs text-[#839BA8] mb-1">
+                <label htmlFor="lab-preset-notes" className="block text-xs text-[#8FA89F] mb-1">
                   Notas docentes (opcional)
                 </label>
                 <input
@@ -344,40 +344,40 @@ export const LabView: React.FC<LabViewProps> = ({ embedded = false }) => {
                   value={presetNotes}
                   onChange={(e) => setPresetNotes(e.target.value)}
                   placeholder="Observaciones sobre intervalos o morfología"
-                  className="w-full min-h-[40px] bg-[#050A0E] border border-[#192A37] px-3 py-2 text-xs text-[#E6EFF4] focus:outline-none focus:border-[#38BDF8] rounded-sm"
+                  className="w-full min-h-[40px] bg-[#101A18] border border-[#263B35] px-3 py-2 text-xs text-[#EAF3EF] focus:outline-none focus:border-[#B8F3D9] rounded-sm"
                 />
               </div>
               <button
                 type="submit"
-                className="w-full min-h-[42px] px-4 py-2 bg-[#00F068] text-[#041008] hover:bg-[#19F87C] text-xs font-semibold inline-flex items-center justify-center gap-2 transition-colors rounded-sm"
+                className="w-full min-h-[42px] px-4 py-2 bg-[#20D69A] text-[#071611] hover:bg-[#2CE2A6] text-xs font-semibold inline-flex items-center justify-center gap-2 transition-colors rounded-sm"
               >
                 <Save className="w-3.5 h-3.5" aria-hidden="true" />
                 <span>Guardar configuración</span>
               </button>
               {saveMessage && (
-                <div className="text-xs text-[#38BDF8]">{saveMessage}</div>
+                <div className="text-xs text-[#B8F3D9]">{saveMessage}</div>
               )}
             </form>
           </div>
 
           <div className="p-4 space-y-2.5">
-            <h4 className="text-xs font-semibold uppercase tracking-wider text-[#839BA8]">
+            <h4 className="text-xs font-semibold uppercase tracking-wider text-[#8FA89F]">
               Configuraciones guardadas ({presets.length})
             </h4>
             {presets.length === 0 ? (
-              <p className="text-xs text-[#839BA8]">
+              <p className="text-xs text-[#8FA89F]">
                 No hay simulaciones guardadas todavía. Guarda tus parámetros actuales para compararlos más tarde.
               </p>
             ) : (
-              <div className="border border-[#192A37] divide-y divide-[#192A37] max-h-64 overflow-y-auto">
+              <div className="border border-[#263B35] divide-y divide-[#263B35] max-h-64 overflow-y-auto">
                 {presets.map((p) => (
                   <div
                     key={p.id}
-                    className="bg-[#050A0E] px-3 py-2.5 flex items-center justify-between gap-2"
+                    className="bg-[#101A18] px-3 py-2.5 flex items-center justify-between gap-2"
                   >
                     <div className="min-w-0">
-                      <div className="text-xs font-semibold text-[#E6EFF4] leading-snug break-words">{p.name}</div>
-                      <div className="text-[11px] font-mono-tabular text-[#839BA8] leading-snug break-words">
+                      <div className="text-xs font-semibold text-[#EAF3EF] leading-snug break-words">{p.name}</div>
+                      <div className="text-[11px] font-mono-tabular text-[#8FA89F] leading-snug break-words">
                         {p.paramsA.heartRate} lpm · QRS {p.paramsA.qrsDurationMs} ms
                         {p.notes ? ` · ${p.notes}` : ''}
                       </div>
@@ -386,7 +386,7 @@ export const LabView: React.FC<LabViewProps> = ({ embedded = false }) => {
                       <button
                         type="button"
                         onClick={() => loadLabPreset(p)}
-                        className="min-h-[34px] px-2.5 py-1 bg-[#0F1B24] border border-[#192A37] text-[11px] text-[#00F068] hover:border-[#00F068] rounded-sm"
+                        className="min-h-[34px] px-2.5 py-1 bg-[#1F322D] border border-[#263B35] text-[11px] text-[#20D69A] hover:border-[#20D69A] rounded-sm"
                       >
                         Cargar
                       </button>
@@ -394,7 +394,7 @@ export const LabView: React.FC<LabViewProps> = ({ embedded = false }) => {
                         type="button"
                         onClick={() => deleteLabPreset(p.id)}
                         aria-label={`Eliminar configuración ${p.name}`}
-                        className="min-h-[34px] p-1.5 bg-[#0F1B24] border border-[#192A37] text-[#839BA8] hover:text-[#EF4444] rounded-sm"
+                        className="min-h-[34px] p-1.5 bg-[#1F322D] border border-[#263B35] text-[#8FA89F] hover:text-[#E34F55] rounded-sm"
                       >
                         <Trash2 className="w-3.5 h-3.5" />
                       </button>

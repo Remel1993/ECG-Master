@@ -130,7 +130,7 @@ function strokeFixedIndexSlice(
   gainPxPerMv: number,
   lineWidth: number,
   alpha: number,
-  strokeColor = '#00F068'
+  strokeColor = '#20D69A'
 ): void {
   if (endPx <= startPx || spanW <= 1 || buf.length < 2) return;
   const maxIdx = buf.length - 1;
@@ -750,7 +750,7 @@ export const Ecg6LeadView: React.FC<Ecg6LeadViewProps> = ({
       <div
         ref={containerRef}
         data-testid="ecg-6lead-container"
-        className="w-full overflow-hidden border border-[#192A37] bg-[#03080C]"
+        className="w-full overflow-hidden border border-[#263B35] bg-[#0C1412]"
       >
         <canvas
           ref={canvasRef}
@@ -762,12 +762,12 @@ export const Ecg6LeadView: React.FC<Ecg6LeadViewProps> = ({
         />
       </div>
 
-      <div className="border border-[#192A37] bg-[#0A131A] p-3 flex flex-wrap items-center justify-between gap-3">
+      <div className="border border-[#263B35] bg-[#192824] p-3 flex flex-wrap items-center justify-between gap-3">
         <div className="space-y-0.5">
-          <div className="text-xs font-semibold text-[#E6EFF4]">
+          <div className="text-xs font-semibold text-[#EAF3EF]">
             Plano Frontal (6 Derivaciones de Miembros) + Tira de Ritmo
           </div>
-          <div className="text-[11px] text-[#839BA8] font-mono-tabular">
+          <div className="text-[11px] text-[#8FA89F] font-mono-tabular">
             Einthoven: II = I + III · Goldberger: aVR + aVL + aVF = 0 · QTc: {coherence.qtcBazettMs || '—'} ms
           </div>
         </div>
@@ -779,8 +779,8 @@ export const Ecg6LeadView: React.FC<Ecg6LeadViewProps> = ({
               onClick={() => onSelectLead?.(lead)}
               className={`px-2.5 py-1.5 text-xs font-mono-tabular font-medium border transition-colors rounded-sm ${
                 settings.activeLead === lead
-                  ? 'bg-[#00F068]/15 border-[#00F068] text-[#00F068]'
-                  : 'bg-[#0F1B24] border-[#192A37] text-[#E6EFF4] hover:border-[#38BDF8]'
+                  ? 'bg-[#20D69A]/15 border-[#20D69A] text-[#20D69A]'
+                  : 'bg-[#1F322D] border-[#263B35] text-[#EAF3EF] hover:border-[#B8F3D9]'
               }`}
             >
               {lead}

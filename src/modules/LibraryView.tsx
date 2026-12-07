@@ -125,15 +125,15 @@ export const LibraryView: React.FC = () => {
       {/* Top Library Workspace Tabs */}
       <nav
         aria-label="Vistas de Biblioteca ECG"
-        className="border border-[#192A37] bg-[#070E14] p-1.5 flex items-center gap-1.5 overflow-x-auto no-scrollbar sm:flex-wrap"
+        className="border border-[#263B35] bg-[#13201D] p-1.5 flex items-center gap-1.5 overflow-x-auto no-scrollbar sm:flex-wrap"
       >
         <button
           type="button"
           onClick={() => setWorkspaceTab('archivo500')}
           className={`min-h-[38px] px-3.5 py-1.5 text-xs font-semibold rounded-sm border transition-colors whitespace-nowrap shrink-0 ${
             workspaceTab === 'archivo500'
-              ? 'bg-[#00F068]/15 border-[#00F068] text-[#00F068]'
-              : 'bg-[#050A0E] border-[#192A37] text-[#839BA8] hover:text-[#E6EFF4]'
+              ? 'bg-[#20D69A]/15 border-[#20D69A] text-[#20D69A]'
+              : 'bg-[#101A18] border-[#263B35] text-[#8FA89F] hover:text-[#EAF3EF]'
           }`}
         >
           Archivo {ECG_500_CATALOG.length} ECG (8 Categorías)
@@ -143,8 +143,8 @@ export const LibraryView: React.FC = () => {
           onClick={() => setWorkspaceTab('evoluciones')}
           className={`min-h-[38px] px-3.5 py-1.5 text-xs font-semibold rounded-sm border transition-colors whitespace-nowrap shrink-0 ${
             workspaceTab === 'evoluciones'
-              ? 'bg-[#38BDF8]/15 border-[#38BDF8] text-[#38BDF8]'
-              : 'bg-[#050A0E] border-[#192A37] text-[#839BA8] hover:text-[#E6EFF4]'
+              ? 'bg-[#B8F3D9]/15 border-[#B8F3D9] text-[#B8F3D9]'
+              : 'bg-[#101A18] border-[#263B35] text-[#8FA89F] hover:text-[#EAF3EF]'
           }`}
         >
           Evolución Temporal ECG
@@ -154,8 +154,8 @@ export const LibraryView: React.FC = () => {
           onClick={() => setWorkspaceTab('base124')}
           className={`min-h-[38px] px-3.5 py-1.5 text-xs font-semibold rounded-sm border transition-colors whitespace-nowrap shrink-0 ${
             workspaceTab === 'base124'
-              ? 'bg-[#00F068]/15 border-[#00F068] text-[#00F068]'
-              : 'bg-[#050A0E] border-[#192A37] text-[#839BA8] hover:text-[#E6EFF4]'
+              ? 'bg-[#20D69A]/15 border-[#20D69A] text-[#20D69A]'
+              : 'bg-[#101A18] border-[#263B35] text-[#8FA89F] hover:text-[#EAF3EF]'
           }`}
         >
           Modelos Base A–J ({RHYTHM_CATALOG.length})
@@ -169,22 +169,22 @@ export const LibraryView: React.FC = () => {
         <>
           {/* Header, Smart Clinical Search & Mega-Categories A-J */}
           <section
-            className={`border border-[#192A37] bg-[#0A131A] divide-y divide-[#192A37] ${
+            className={`border border-[#263B35] bg-[#192824] divide-y divide-[#263B35] ${
               mobileShowDetail ? 'hidden lg:block' : 'block'
             }`}
           >
             <div className="p-3.5 sm:p-4 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
           <div>
-            <h2 className="text-sm sm:text-base font-semibold text-[#E6EFF4]">
+            <h2 className="text-sm sm:text-base font-semibold text-[#EAF3EF]">
               Megabiblioteca Científica ECG ({RHYTHM_CATALOG.length} Patrones)
             </h2>
-            <p className="text-xs text-[#839BA8]">
+            <p className="text-xs text-[#8FA89F]">
               Búsqueda clínica inteligente por morfología, intervalos o patología con trazado sintético educativo en 12 derivaciones y fuentes trazables.
             </p>
           </div>
           <div className="relative w-full lg:w-96">
             <Search
-              className="w-4 h-4 text-[#839BA8] absolute left-3 top-1/2 -translate-y-1/2"
+              className="w-4 h-4 text-[#8FA89F] absolute left-3 top-1/2 -translate-y-1/2"
               aria-hidden="true"
             />
             <input
@@ -193,14 +193,14 @@ export const LibraryView: React.FC = () => {
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder='Ej: "QRS ancho y ritmo irregular", "Wellens", "Onda U"...'
-              className="w-full min-h-[40px] pl-9 pr-3 py-2 bg-[#050A0E] border border-[#192A37] text-xs text-[#E6EFF4] focus:outline-none focus:border-[#38BDF8] rounded-sm"
+              className="w-full min-h-[40px] pl-9 pr-3 py-2 bg-[#101A18] border border-[#263B35] text-xs text-[#EAF3EF] focus:outline-none focus:border-[#B8F3D9] rounded-sm"
             />
           </div>
         </div>
 
         {/* Quick Clinical Criteria Chips */}
-        <div className="px-3 sm:px-4 py-2 bg-[#060C11] flex items-center gap-1.5 overflow-x-auto no-scrollbar sm:flex-wrap">
-          <span className="text-[10px] font-mono-tabular text-[#38BDF8] inline-flex items-center gap-1 shrink-0 mr-1">
+        <div className="px-3 sm:px-4 py-2 bg-[#0D1614] flex items-center gap-1.5 overflow-x-auto no-scrollbar sm:flex-wrap">
+          <span className="text-[10px] font-mono-tabular text-[#B8F3D9] inline-flex items-center gap-1 shrink-0 mr-1">
             <Sparkles className="w-3 h-3" aria-hidden="true" />
             CRITERIOS:
           </span>
@@ -211,8 +211,8 @@ export const LibraryView: React.FC = () => {
               onClick={() => setSearchQuery(q)}
               className={`px-2 py-1 text-[11px] border whitespace-nowrap shrink-0 rounded-sm transition-colors ${
                 searchQuery.toLowerCase() === q.toLowerCase()
-                  ? 'bg-[#38BDF8]/15 border-[#38BDF8] text-[#38BDF8]'
-                  : 'bg-[#050A0E] border-[#192A37] text-[#839BA8] hover:text-[#E6EFF4]'
+                  ? 'bg-[#B8F3D9]/15 border-[#B8F3D9] text-[#B8F3D9]'
+                  : 'bg-[#101A18] border-[#263B35] text-[#8FA89F] hover:text-[#EAF3EF]'
               }`}
             >
               {q}
@@ -222,7 +222,7 @@ export const LibraryView: React.FC = () => {
             <button
               type="button"
               onClick={() => setSearchQuery('')}
-              className="px-2 py-1 text-[11px] border border-[#192A37] text-[#F59E0B] hover:border-[#F59E0B] whitespace-nowrap shrink-0 rounded-sm"
+              className="px-2 py-1 text-[11px] border border-[#263B35] text-[#E5B85C] hover:border-[#E5B85C] whitespace-nowrap shrink-0 rounded-sm"
             >
               Limpiar filtro
             </button>
@@ -230,14 +230,14 @@ export const LibraryView: React.FC = () => {
         </div>
 
         {/* Mega-Categories A-J */}
-        <div className="px-3 sm:px-4 py-2.5 flex items-center gap-1.5 overflow-x-auto no-scrollbar sm:flex-wrap bg-[#070E14]">
+        <div className="px-3 sm:px-4 py-2.5 flex items-center gap-1.5 overflow-x-auto no-scrollbar sm:flex-wrap bg-[#13201D]">
           <button
             type="button"
             onClick={() => setSelectedMegaCategory('all')}
             className={`min-h-[34px] px-2.5 py-1 border text-xs font-medium transition-colors whitespace-nowrap shrink-0 rounded-sm ${
               selectedMegaCategory === 'all'
-                ? 'bg-[#00F068]/15 border-[#00F068] text-[#00F068]'
-                : 'bg-[#050A0E] border-[#192A37] text-[#839BA8] hover:text-[#E6EFF4]'
+                ? 'bg-[#20D69A]/15 border-[#20D69A] text-[#20D69A]'
+                : 'bg-[#101A18] border-[#263B35] text-[#8FA89F] hover:text-[#EAF3EF]'
             }`}
           >
             Todas ({RHYTHM_CATALOG.length})
@@ -251,8 +251,8 @@ export const LibraryView: React.FC = () => {
                 onClick={() => setSelectedMegaCategory(cat.id)}
                 className={`min-h-[34px] px-2.5 py-1 border text-xs font-medium transition-colors whitespace-nowrap shrink-0 rounded-sm ${
                   selectedMegaCategory === cat.id
-                    ? 'bg-[#00F068]/15 border-[#00F068] text-[#00F068]'
-                    : 'bg-[#050A0E] border-[#192A37] text-[#839BA8] hover:text-[#E6EFF4]'
+                    ? 'bg-[#20D69A]/15 border-[#20D69A] text-[#20D69A]'
+                    : 'bg-[#101A18] border-[#263B35] text-[#8FA89F] hover:text-[#EAF3EF]'
                 }`}
               >
                 {cat.code}. {cat.shortLabel} ({count})
@@ -263,16 +263,16 @@ export const LibraryView: React.FC = () => {
       </section>
 
       {/* Master-Detail Workstation */}
-      <div className="border border-[#192A37] bg-[#0A131A] grid grid-cols-1 lg:grid-cols-12 divide-y lg:divide-y-0 lg:divide-x divide-[#192A37] items-stretch">
+      <div className="border border-[#263B35] bg-[#192824] grid grid-cols-1 lg:grid-cols-12 divide-y lg:divide-y-0 lg:divide-x divide-[#263B35] items-stretch">
         {/* Directory List */}
         <div
           ref={listContainerRef}
-          className={`lg:col-span-5 divide-y divide-[#192A37] lg:max-h-[920px] lg:overflow-y-auto bg-[#070E14] ${
+          className={`lg:col-span-5 divide-y divide-[#263B35] lg:max-h-[920px] lg:overflow-y-auto bg-[#13201D] ${
             mobileShowDetail ? 'hidden lg:block' : 'block'
           }`}
         >
           {searchHits.length === 0 ? (
-            <div className="p-6 text-center text-xs text-[#839BA8]">
+            <div className="p-6 text-center text-xs text-[#8FA89F]">
               No se encontraron ritmos que coincidan con tu búsqueda clínica.
             </div>
           ) : (
@@ -288,19 +288,19 @@ export const LibraryView: React.FC = () => {
                   onClick={() => handleSelectRhythm(r.id)}
                   className={`w-full min-h-[58px] text-left px-3.5 sm:px-4 py-3 transition-colors flex items-center justify-between gap-3 ${
                     isSelected
-                      ? 'bg-[#0F1B24] lg:border-l-2 lg:border-l-[#00F068]'
-                      : 'hover:bg-[#0A131A]'
+                      ? 'bg-[#1F322D] lg:border-l-2 lg:border-l-[#20D69A]'
+                      : 'hover:bg-[#192824]'
                   }`}
                 >
                   <div className="min-w-0 space-y-1">
                     <div
                       className={`text-sm font-semibold leading-snug break-words ${
-                        isSelected ? 'text-[#00F068]' : 'text-[#E6EFF4]'
+                        isSelected ? 'text-[#20D69A]' : 'text-[#EAF3EF]'
                       }`}
                     >
                       {r.name}
                     </div>
-                    <div className="text-[11px] font-mono-tabular text-[#839BA8] leading-snug">
+                    <div className="text-[11px] font-mono-tabular text-[#8FA89F] leading-snug">
                       {r.subcategory ?? r.category} · {r.level} · {r.rateRange}
                     </div>
                     {hit.matchedReasons.length > 0 && (
@@ -308,7 +308,7 @@ export const LibraryView: React.FC = () => {
                         {hit.matchedReasons.slice(0, 3).map((reason) => (
                           <span
                             key={reason}
-                            className="px-1.5 py-0.5 bg-[#38BDF8]/10 border border-[#38BDF8]/30 text-[10px] text-[#38BDF8]"
+                            className="px-1.5 py-0.5 bg-[#B8F3D9]/10 border border-[#B8F3D9]/30 text-[10px] text-[#B8F3D9]"
                           >
                             {reason}
                           </span>
@@ -318,9 +318,9 @@ export const LibraryView: React.FC = () => {
                   </div>
                   <div className="flex items-center gap-2 shrink-0">
                     {mastered && (
-                      <CheckCircle2 className="w-4 h-4 text-[#00F068]" aria-label="Dominado" />
+                      <CheckCircle2 className="w-4 h-4 text-[#20D69A]" aria-label="Dominado" />
                     )}
-                    <ChevronRight className="w-4 h-4 text-[#839BA8] lg:hidden" aria-hidden="true" />
+                    <ChevronRight className="w-4 h-4 text-[#8FA89F] lg:hidden" aria-hidden="true" />
                   </div>
                 </button>
               );
@@ -331,21 +331,21 @@ export const LibraryView: React.FC = () => {
         {/* Full 22-Field Educational Dossier */}
         <section
           ref={detailContainerRef}
-          className={`lg:col-span-7 divide-y divide-[#192A37] ${
+          className={`lg:col-span-7 divide-y divide-[#263B35] ${
             mobileShowDetail ? 'block' : 'hidden lg:block'
           }`}
         >
           {/* Mobile Back Header */}
-          <div className="lg:hidden px-3 py-2.5 bg-[#070E14] flex items-center justify-between gap-2">
+          <div className="lg:hidden px-3 py-2.5 bg-[#13201D] flex items-center justify-between gap-2">
             <button
               type="button"
               onClick={() => setMobileShowDetail(false)}
-              className="min-h-[36px] px-2.5 py-1 bg-[#0F1B24] border border-[#192A37] text-xs font-medium text-[#E6EFF4] inline-flex items-center gap-1.5 rounded-sm"
+              className="min-h-[36px] px-2.5 py-1 bg-[#1F322D] border border-[#263B35] text-xs font-medium text-[#EAF3EF] inline-flex items-center gap-1.5 rounded-sm"
             >
-              <ArrowLeft className="w-3.5 h-3.5 text-[#38BDF8]" />
+              <ArrowLeft className="w-3.5 h-3.5 text-[#B8F3D9]" />
               <span>Catálogo ({searchHits.length})</span>
             </button>
-            <span className="text-[11px] font-mono-tabular text-[#839BA8]">
+            <span className="text-[11px] font-mono-tabular text-[#8FA89F]">
               {activeMegaMeta ? `${activeMegaMeta.code}. ${activeMegaMeta.shortLabel}` : selectedRhythm.category}
             </span>
           </div>
@@ -353,16 +353,16 @@ export const LibraryView: React.FC = () => {
           {/* Header */}
           <div className="p-4 sm:p-5 flex flex-wrap items-start justify-between gap-3">
             <div className="space-y-1">
-              <div className="text-xs font-mono-tabular text-[#38BDF8]">
+              <div className="text-xs font-mono-tabular text-[#B8F3D9]">
                 {activeMegaMeta ? `Sección ${activeMegaMeta.code} · ${activeMegaMeta.shortLabel}` : selectedRhythm.category}{' '}
                 · {selectedRhythm.subcategory ?? selectedRhythm.category} · Nivel {selectedRhythm.level}
               </div>
-              <h3 className="text-lg sm:text-xl font-bold text-[#E6EFF4]">{selectedRhythm.name}</h3>
+              <h3 className="text-lg sm:text-xl font-bold text-[#EAF3EF]">{selectedRhythm.name}</h3>
               {sheet && (
-                <div className="text-xs text-[#839BA8]">{sheet.classification}</div>
+                <div className="text-xs text-[#8FA89F]">{sheet.classification}</div>
               )}
               {practiceStats && (
-                <div className="text-[11px] font-mono-tabular text-[#00F068]">
+                <div className="text-[11px] font-mono-tabular text-[#20D69A]">
                   Práctica registrada: {practiceStats.correct}/{practiceStats.attempts} aciertos
                 </div>
               )}
@@ -370,7 +370,7 @@ export const LibraryView: React.FC = () => {
             <button
               type="button"
               onClick={() => loadRhythmInSimulator(selectedRhythm.id, true)}
-              className="w-full sm:w-auto min-h-[40px] px-4 py-2 bg-[#00F068] text-[#041008] hover:bg-[#19F87C] text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition-colors whitespace-nowrap rounded-sm"
+              className="w-full sm:w-auto min-h-[40px] px-4 py-2 bg-[#20D69A] text-[#071611] hover:bg-[#2CE2A6] text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition-colors whitespace-nowrap rounded-sm"
             >
               <Activity className="w-3.5 h-3.5" aria-hidden="true" />
               <span>Abrir en Simulador</span>
@@ -378,10 +378,10 @@ export const LibraryView: React.FC = () => {
           </div>
 
           {/* Synthetic ECG Preview + Best Leads */}
-          <div className="p-3 sm:p-4 bg-[#050A0E] space-y-2.5">
+          <div className="p-3 sm:p-4 bg-[#101A18] space-y-2.5">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex flex-wrap items-center gap-1.5">
-                <span className="text-[11px] font-mono-tabular text-[#839BA8]">
+                <span className="text-[11px] font-mono-tabular text-[#8FA89F]">
                   DERIVACIONES ÓPTIMAS:
                 </span>
                 {(sheet?.bestLeads ?? ['II']).map((lead) => (
@@ -391,8 +391,8 @@ export const LibraryView: React.FC = () => {
                     onClick={() => setStripLead(lead)}
                     className={`px-2 py-0.5 text-[11px] font-mono-tabular border rounded-sm ${
                       stripLead === lead
-                        ? 'bg-[#00F068]/15 border-[#00F068] text-[#00F068]'
-                        : 'bg-[#0A131A] border-[#192A37] text-[#38BDF8] hover:border-[#38BDF8]'
+                        ? 'bg-[#20D69A]/15 border-[#20D69A] text-[#20D69A]'
+                        : 'bg-[#192824] border-[#263B35] text-[#B8F3D9] hover:border-[#B8F3D9]'
                     }`}
                   >
                     {lead}
@@ -421,8 +421,8 @@ export const LibraryView: React.FC = () => {
             />
 
             {activeHit && searchQuery.trim() && (
-              <div className="border border-[#38BDF8]/30 bg-[#0A131A] px-3 py-2 text-xs text-[#D4E2EA]">
-                <strong className="text-[#38BDF8]">Nota comparativa:</strong> {activeHit.clinicalComparisonNote}
+              <div className="border border-[#B8F3D9]/30 bg-[#192824] px-3 py-2 text-xs text-[#CFE0D9]">
+                <strong className="text-[#B8F3D9]">Nota comparativa:</strong> {activeHit.clinicalComparisonNote}
               </div>
             )}
           </div>
@@ -431,57 +431,57 @@ export const LibraryView: React.FC = () => {
           {sheet && (
             <div className="p-4 sm:p-5 space-y-3 text-xs leading-relaxed">
               <div>
-                <h4 className="font-semibold text-[#E6EFF4] mb-1">Definición clínica</h4>
-                <p className="text-[#D4E2EA]">{sheet.definition}</p>
+                <h4 className="font-semibold text-[#EAF3EF] mb-1">Definición clínica</h4>
+                <p className="text-[#CFE0D9]">{sheet.definition}</p>
               </div>
               <div>
-                <h4 className="font-semibold text-[#E6EFF4] mb-1">Mecanismo electrofisiológico</h4>
-                <p className="text-[#839BA8]">{sheet.electrophysiologicalMechanism}</p>
+                <h4 className="font-semibold text-[#EAF3EF] mb-1">Mecanismo electrofisiológico</h4>
+                <p className="text-[#8FA89F]">{sheet.electrophysiologicalMechanism}</p>
               </div>
             </div>
           )}
 
           {/* Waveform & Interval Parameters Grid */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 divide-y sm:divide-y-0 sm:divide-x divide-[#192A37] text-xs">
-            <div className="divide-y divide-[#192A37]">
+          <div className="grid grid-cols-1 sm:grid-cols-2 divide-y sm:divide-y-0 sm:divide-x divide-[#263B35] text-xs">
+            <div className="divide-y divide-[#263B35]">
               <div className="p-3.5">
-                <div className="text-[11px] font-mono-tabular text-[#839BA8]">FRECUENCIA</div>
-                <div className="text-[#E6EFF4] font-medium mt-0.5">{selectedRhythm.rateRange}</div>
+                <div className="text-[11px] font-mono-tabular text-[#8FA89F]">FRECUENCIA</div>
+                <div className="text-[#EAF3EF] font-medium mt-0.5">{selectedRhythm.rateRange}</div>
               </div>
               <div className="p-3.5">
-                <div className="text-[11px] font-mono-tabular text-[#839BA8]">ONDAS P</div>
-                <div className="text-[#E6EFF4] font-medium mt-0.5">{selectedRhythm.pWaves}</div>
+                <div className="text-[11px] font-mono-tabular text-[#8FA89F]">ONDAS P</div>
+                <div className="text-[#EAF3EF] font-medium mt-0.5">{selectedRhythm.pWaves}</div>
               </div>
               <div className="p-3.5">
-                <div className="text-[11px] font-mono-tabular text-[#839BA8]">COMPLEJO QRS</div>
-                <div className="text-[#E6EFF4] font-medium mt-0.5">{selectedRhythm.qrsComplex}</div>
+                <div className="text-[11px] font-mono-tabular text-[#8FA89F]">COMPLEJO QRS</div>
+                <div className="text-[#EAF3EF] font-medium mt-0.5">{selectedRhythm.qrsComplex}</div>
               </div>
               {sheet && (
                 <div className="p-3.5">
-                  <div className="text-[11px] font-mono-tabular text-[#839BA8]">SEGMENTO ST</div>
-                  <div className="text-[#E6EFF4] font-medium mt-0.5">{sheet.stSegment}</div>
+                  <div className="text-[11px] font-mono-tabular text-[#8FA89F]">SEGMENTO ST</div>
+                  <div className="text-[#EAF3EF] font-medium mt-0.5">{sheet.stSegment}</div>
                 </div>
               )}
             </div>
 
-            <div className="divide-y divide-[#192A37]">
+            <div className="divide-y divide-[#263B35]">
               <div className="p-3.5">
-                <div className="text-[11px] font-mono-tabular text-[#839BA8]">REGULARIDAD</div>
-                <div className="text-[#E6EFF4] font-medium mt-0.5">{selectedRhythm.regularity}</div>
+                <div className="text-[11px] font-mono-tabular text-[#8FA89F]">REGULARIDAD</div>
+                <div className="text-[#EAF3EF] font-medium mt-0.5">{selectedRhythm.regularity}</div>
               </div>
               <div className="p-3.5">
-                <div className="text-[11px] font-mono-tabular text-[#839BA8]">INTERVALO PR</div>
-                <div className="text-[#E6EFF4] font-medium mt-0.5">{selectedRhythm.prInterval}</div>
+                <div className="text-[11px] font-mono-tabular text-[#8FA89F]">INTERVALO PR</div>
+                <div className="text-[#EAF3EF] font-medium mt-0.5">{selectedRhythm.prInterval}</div>
               </div>
               {sheet && (
                 <>
                   <div className="p-3.5">
-                    <div className="text-[11px] font-mono-tabular text-[#839BA8]">ONDA T</div>
-                    <div className="text-[#E6EFF4] font-medium mt-0.5">{sheet.tWave}</div>
+                    <div className="text-[11px] font-mono-tabular text-[#8FA89F]">ONDA T</div>
+                    <div className="text-[#EAF3EF] font-medium mt-0.5">{sheet.tWave}</div>
                   </div>
                   <div className="p-3.5">
-                    <div className="text-[11px] font-mono-tabular text-[#839BA8]">INTERVALO QT / QTc</div>
-                    <div className="text-[#E6EFF4] font-medium mt-0.5">{sheet.qtInterval}</div>
+                    <div className="text-[11px] font-mono-tabular text-[#8FA89F]">INTERVALO QT / QTc</div>
+                    <div className="text-[#EAF3EF] font-medium mt-0.5">{sheet.qtInterval}</div>
                   </div>
                 </>
               )}
@@ -492,23 +492,23 @@ export const LibraryView: React.FC = () => {
           <div className="p-4 sm:p-5 space-y-4 text-xs leading-relaxed">
             {sheet && (
               <div>
-                <h4 className="font-semibold text-[#E6EFF4] mb-1">Morfología característica</h4>
-                <p className="text-[#D4E2EA]">{sheet.characteristicMorphology}</p>
+                <h4 className="font-semibold text-[#EAF3EF] mb-1">Morfología característica</h4>
+                <p className="text-[#CFE0D9]">{sheet.characteristicMorphology}</p>
               </div>
             )}
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
-                <h4 className="font-semibold text-[#00F068] mb-1">Criterios diagnósticos clave</h4>
-                <ul className="list-disc pl-4 space-y-1 text-[#D4E2EA]">
+                <h4 className="font-semibold text-[#20D69A] mb-1">Criterios diagnósticos clave</h4>
+                <ul className="list-disc pl-4 space-y-1 text-[#CFE0D9]">
                   {(sheet?.diagnosticCriteria ?? selectedRhythm.characteristics).map((c) => (
                     <li key={c}>{c}</li>
                   ))}
                 </ul>
               </div>
               <div>
-                <h4 className="font-semibold text-[#E6EFF4] mb-1">Diagnóstico diferencial</h4>
-                <ul className="list-disc pl-4 space-y-1 text-[#839BA8]">
+                <h4 className="font-semibold text-[#EAF3EF] mb-1">Diagnóstico diferencial</h4>
+                <ul className="list-disc pl-4 space-y-1 text-[#8FA89F]">
                   {selectedRhythm.differentialDiagnosis.map((d) => (
                     <li key={d}>{d}</li>
                   ))}
@@ -520,16 +520,16 @@ export const LibraryView: React.FC = () => {
               <>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div>
-                    <h4 className="font-semibold text-[#E6EFF4] mb-1">Causas frecuentes</h4>
-                    <ul className="list-disc pl-4 space-y-1 text-[#839BA8]">
+                    <h4 className="font-semibold text-[#EAF3EF] mb-1">Causas frecuentes</h4>
+                    <ul className="list-disc pl-4 space-y-1 text-[#8FA89F]">
                       {sheet.commonCauses.map((c) => (
                         <li key={c}>{c}</li>
                       ))}
                     </ul>
                   </div>
                   <div>
-                    <h4 className="font-semibold text-[#E6EFF4] mb-1">Manifestaciones clínicas</h4>
-                    <ul className="list-disc pl-4 space-y-1 text-[#839BA8]">
+                    <h4 className="font-semibold text-[#EAF3EF] mb-1">Manifestaciones clínicas</h4>
+                    <ul className="list-disc pl-4 space-y-1 text-[#8FA89F]">
                       {sheet.clinicalManifestations.map((m) => (
                         <li key={m}>{m}</li>
                       ))}
@@ -538,20 +538,20 @@ export const LibraryView: React.FC = () => {
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                  <div className="border border-[#EF4444]/30 bg-[#EF4444]/8 p-3 space-y-1">
-                    <h4 className="font-semibold text-[#EF4444] inline-flex items-center gap-1.5">
+                  <div className="border border-[#E34F55]/30 bg-[#E34F55]/8 p-3 space-y-1">
+                    <h4 className="font-semibold text-[#E34F55] inline-flex items-center gap-1.5">
                       <AlertTriangle className="w-3.5 h-3.5" aria-hidden="true" />
                       <span>Signos de gravedad / alarma</span>
                     </h4>
-                    <ul className="list-disc pl-4 space-y-1 text-[#D4E2EA]">
+                    <ul className="list-disc pl-4 space-y-1 text-[#CFE0D9]">
                       {sheet.severitySigns.map((s) => (
                         <li key={s}>{s}</li>
                       ))}
                     </ul>
                   </div>
-                  <div className="border border-[#F59E0B]/30 bg-[#F59E0B]/8 p-3 space-y-1">
-                    <h4 className="font-semibold text-[#F59E0B]">Errores frecuentes de lectura</h4>
-                    <ul className="list-disc pl-4 space-y-1 text-[#D4E2EA]">
+                  <div className="border border-[#E5B85C]/30 bg-[#E5B85C]/8 p-3 space-y-1">
+                    <h4 className="font-semibold text-[#E5B85C]">Errores frecuentes de lectura</h4>
+                    <ul className="list-disc pl-4 space-y-1 text-[#CFE0D9]">
                       {sheet.commonPitfalls.map((p) => (
                         <li key={p}>{p}</li>
                       ))}
@@ -560,18 +560,18 @@ export const LibraryView: React.FC = () => {
                 </div>
 
                 <div>
-                  <h4 className="font-semibold text-[#38BDF8] mb-1">Enfoque educativo y conducta clínica</h4>
-                  <p className="text-[#D4E2EA]">{sheet.educationalManagement}</p>
+                  <h4 className="font-semibold text-[#B8F3D9] mb-1">Enfoque educativo y conducta clínica</h4>
+                  <p className="text-[#CFE0D9]">{sheet.educationalManagement}</p>
                 </div>
 
                 {sheet.subtypes && sheet.subtypes.length > 0 && (
                   <div>
-                    <h4 className="font-semibold text-[#E6EFF4] mb-1">Subtipos o variantes relacionadas</h4>
+                    <h4 className="font-semibold text-[#EAF3EF] mb-1">Subtipos o variantes relacionadas</h4>
                     <div className="flex flex-wrap gap-1.5">
                       {sheet.subtypes.map((sub) => (
                         <span
                           key={sub}
-                          className="px-2 py-1 bg-[#050A0E] border border-[#192A37] text-[11px] text-[#D4E2EA]"
+                          className="px-2 py-1 bg-[#101A18] border border-[#263B35] text-[11px] text-[#CFE0D9]"
                         >
                           {sub}
                         </span>
@@ -582,7 +582,7 @@ export const LibraryView: React.FC = () => {
 
                 {sheet.relatedRhythmIds && sheet.relatedRhythmIds.length > 0 && (
                   <div>
-                    <h4 className="font-semibold text-[#E6EFF4] mb-1.5">
+                    <h4 className="font-semibold text-[#EAF3EF] mb-1.5">
                       Comparar directamente en Biblioteca
                     </h4>
                     <div className="flex flex-wrap gap-1.5">
@@ -593,7 +593,7 @@ export const LibraryView: React.FC = () => {
                             key={relId}
                             type="button"
                             onClick={() => handleSelectRhythm(relId)}
-                            className="px-2.5 py-1 bg-[#050A0E] border border-[#192A37] hover:border-[#38BDF8] text-[11px] text-[#38BDF8] rounded-sm"
+                            className="px-2.5 py-1 bg-[#101A18] border border-[#263B35] hover:border-[#B8F3D9] text-[11px] text-[#B8F3D9] rounded-sm"
                           >
                             {rel.name}
                           </button>
@@ -606,16 +606,16 @@ export const LibraryView: React.FC = () => {
             )}
 
             {/* Verifiable Citations */}
-            <div className="border-t border-[#192A37] pt-3 space-y-2">
+            <div className="border-t border-[#263B35] pt-3 space-y-2">
               <div className="flex items-center justify-between gap-2">
-                <h4 className="font-semibold text-[#38BDF8] inline-flex items-center gap-1.5">
+                <h4 className="font-semibold text-[#B8F3D9] inline-flex items-center gap-1.5">
                   <BookMarked className="w-3.5 h-3.5" aria-hidden="true" />
                   <span>Bibliografía vinculada</span>
                 </h4>
                 <button
                   type="button"
                   onClick={() => setActiveModule('bibliografia')}
-                  className="text-[11px] text-[#00F068] hover:underline"
+                  className="text-[11px] text-[#20D69A] hover:underline"
                 >
                   Abrir módulo Bibliografía
                 </button>
@@ -627,13 +627,13 @@ export const LibraryView: React.FC = () => {
                   return (
                     <div
                       key={`${cite.sourceId}_${idx}`}
-                      className="border border-[#192A37] bg-[#050A0E] p-2.5 space-y-0.5 text-[11px]"
+                      className="border border-[#263B35] bg-[#101A18] p-2.5 space-y-0.5 text-[11px]"
                     >
-                      <div className="font-semibold text-[#E6EFF4]">{src.title}</div>
-                      <div className="text-[#839BA8]">
+                      <div className="font-semibold text-[#EAF3EF]">{src.title}</div>
+                      <div className="text-[#8FA89F]">
                         {src.author} · {src.edition}
                       </div>
-                      <div className="text-[#38BDF8]">Sección: {cite.chapter}</div>
+                      <div className="text-[#B8F3D9]">Sección: {cite.chapter}</div>
                     </div>
                   );
                 })}
@@ -642,19 +642,19 @@ export const LibraryView: React.FC = () => {
           </div>
 
           {/* Recognition Mini-Quiz */}
-          <div className="p-4 sm:p-5 bg-[#070E14] space-y-3">
-            <div className="text-xs font-semibold text-[#E6EFF4]">
+          <div className="p-4 sm:p-5 bg-[#13201D] space-y-3">
+            <div className="text-xs font-semibold text-[#EAF3EF]">
               Ejercicio de reconocimiento: {selectedRhythm.exercise.question}
             </div>
-            <div className="border border-[#192A37] divide-y divide-[#192A37]">
+            <div className="border border-[#263B35] divide-y divide-[#263B35]">
               {selectedRhythm.exercise.options.map((opt, idx) => {
                 const isSelected = exerciseChoice === idx;
                 const isCorrect = idx === selectedRhythm.exercise.correctIndex;
-                let style = 'bg-[#050A0E] text-[#E6EFF4] hover:bg-[#0F1B24]';
+                let style = 'bg-[#101A18] text-[#EAF3EF] hover:bg-[#1F322D]';
                 if (exerciseChoice !== null) {
-                  if (isCorrect) style = 'bg-[#00F068]/12 text-[#00F068]';
-                  else if (isSelected) style = 'bg-[#EF4444]/12 text-[#EF4444]';
-                  else style = 'bg-[#050A0E] text-[#839BA8]';
+                  if (isCorrect) style = 'bg-[#20D69A]/12 text-[#20D69A]';
+                  else if (isSelected) style = 'bg-[#E34F55]/12 text-[#E34F55]';
+                  else style = 'bg-[#101A18] text-[#8FA89F]';
                 }
                 return (
                   <button
@@ -670,7 +670,7 @@ export const LibraryView: React.FC = () => {
               })}
             </div>
             {exerciseChoice !== null && (
-              <p className="text-xs text-[#839BA8] pt-1">
+              <p className="text-xs text-[#8FA89F] pt-1">
                 {selectedRhythm.exercise.explanation}
               </p>
             )}

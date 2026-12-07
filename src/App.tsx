@@ -6,6 +6,7 @@ import { DashboardView } from './modules/DashboardView';
 import { EmergenciesView } from './modules/EmergenciesView';
 import { EvaluationsView } from './modules/EvaluationsView';
 import { LibraryView } from './modules/LibraryView';
+import { ProfileView } from './modules/ProfileView';
 import { ProgressView } from './modules/ProgressView';
 import { SettingsView } from './modules/SettingsView';
 import { SimulatorView } from './modules/SimulatorView';
@@ -38,6 +39,8 @@ export default function App() {
         return <EvaluationsView />;
       case 'progreso':
         return <ProgressView />;
+      case 'perfil':
+        return <ProfileView />;
       case 'configuracion':
         return <SettingsView />;
     }

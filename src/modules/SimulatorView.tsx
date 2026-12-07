@@ -130,15 +130,15 @@ export const SimulatorView: React.FC = () => {
   return (
     <div className="space-y-3 sm:space-y-4">
       {/* Unified Simulator / Lab Header & Global Display Controls */}
-      <div className="border border-[#192A37] bg-[#0A131A] px-2.5 sm:px-3.5 py-2 flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-center border border-[#192A37] bg-[#050A0E] divide-x divide-[#192A37]">
+      <div className="border border-[#263B35] bg-[#192824] px-2.5 sm:px-3.5 py-2 flex flex-wrap items-center justify-between gap-2">
+        <div className="flex items-center border border-[#263B35] bg-[#101A18] divide-x divide-[#263B35]">
           <button
             type="button"
             onClick={() => setSimulatorMode('monitor')}
             className={`min-h-[36px] px-3 py-1.5 text-xs font-semibold inline-flex items-center gap-1.5 transition-colors ${
               simulatorMode === 'monitor'
-                ? 'bg-[#0F1B24] text-[#00F068]'
-                : 'text-[#839BA8] hover:text-[#E6EFF4]'
+                ? 'bg-[#1F322D] text-[#20D69A]'
+                : 'text-[#8FA89F] hover:text-[#EAF3EF]'
             }`}
           >
             <Activity className="w-3.5 h-3.5" aria-hidden="true" />
@@ -149,8 +149,8 @@ export const SimulatorView: React.FC = () => {
             onClick={() => setSimulatorMode('lab')}
             className={`min-h-[36px] px-3 py-1.5 text-xs font-semibold inline-flex items-center gap-1.5 transition-colors ${
               simulatorMode === 'lab'
-                ? 'bg-[#0F1B24] text-[#38BDF8]'
-                : 'text-[#839BA8] hover:text-[#E6EFF4]'
+                ? 'bg-[#1F322D] text-[#B8F3D9]'
+                : 'text-[#8FA89F] hover:text-[#EAF3EF]'
             }`}
           >
             <FlaskConical className="w-3.5 h-3.5" aria-hidden="true" />
@@ -164,8 +164,8 @@ export const SimulatorView: React.FC = () => {
             onClick={toggleDisplayTheme}
             className={`min-h-[36px] px-2.5 py-1.5 border text-xs font-medium inline-flex items-center gap-1.5 transition-colors rounded-sm ${
               displayTheme === 'paper'
-                ? 'bg-[#FFF1EE] border-[#EF4444]/60 text-[#B91C1C]'
-                : 'bg-[#050A0E] border-[#192A37] text-[#E6EFF4] hover:border-[#38BDF8]'
+                ? 'bg-[#FFF1EE] border-[#E34F55]/60 text-[#B91C1C]'
+                : 'bg-[#101A18] border-[#263B35] text-[#EAF3EF] hover:border-[#B8F3D9]'
             }`}
           >
             {displayTheme === 'paper' ? (
@@ -175,7 +175,7 @@ export const SimulatorView: React.FC = () => {
               </>
             ) : (
               <>
-                <Monitor className="w-3.5 h-3.5 text-[#00F068]" aria-hidden="true" />
+                <Monitor className="w-3.5 h-3.5 text-[#20D69A]" aria-hidden="true" />
                 <span>Monitor OLED</span>
               </>
             )}
@@ -187,8 +187,8 @@ export const SimulatorView: React.FC = () => {
             aria-pressed={audioBeepEnabled}
             className={`min-h-[36px] px-2.5 py-1.5 border text-xs font-medium inline-flex items-center gap-1.5 transition-colors rounded-sm ${
               audioBeepEnabled
-                ? 'bg-[#00F068]/15 border-[#00F068] text-[#00F068]'
-                : 'bg-[#050A0E] border-[#192A37] text-[#839BA8] hover:text-[#E6EFF4]'
+                ? 'bg-[#20D69A]/15 border-[#20D69A] text-[#20D69A]'
+                : 'bg-[#101A18] border-[#263B35] text-[#8FA89F] hover:text-[#EAF3EF]'
             }`}
           >
             {audioBeepEnabled ? (
@@ -206,8 +206,8 @@ export const SimulatorView: React.FC = () => {
               aria-pressed={blindMode}
               className={`min-h-[36px] px-2.5 py-1.5 border text-xs font-medium inline-flex items-center gap-1.5 transition-colors rounded-sm ${
                 blindMode
-                  ? 'bg-[#F59E0B]/15 border-[#F59E0B] text-[#F59E0B]'
-                  : 'bg-[#050A0E] border-[#192A37] text-[#839BA8] hover:text-[#E6EFF4]'
+                  ? 'bg-[#E5B85C]/15 border-[#E5B85C] text-[#E5B85C]'
+                  : 'bg-[#101A18] border-[#263B35] text-[#8FA89F] hover:text-[#EAF3EF]'
               }`}
             >
               {blindMode ? (
@@ -223,9 +223,9 @@ export const SimulatorView: React.FC = () => {
             type="button"
             onClick={handleExportPng}
             aria-label="Exportar trazo ECG en PNG"
-            className="min-h-[36px] px-2.5 py-1.5 border border-[#192A37] bg-[#050A0E] hover:border-[#38BDF8] text-xs font-medium text-[#E6EFF4] inline-flex items-center gap-1.5 transition-colors rounded-sm"
+            className="min-h-[36px] px-2.5 py-1.5 border border-[#263B35] bg-[#101A18] hover:border-[#B8F3D9] text-xs font-medium text-[#EAF3EF] inline-flex items-center gap-1.5 transition-colors rounded-sm"
           >
-            <Camera className="w-3.5 h-3.5 text-[#38BDF8]" aria-hidden="true" />
+            <Camera className="w-3.5 h-3.5 text-[#B8F3D9]" aria-hidden="true" />
             <span className="hidden sm:inline">Exportar PNG</span>
           </button>
         </div>
@@ -237,25 +237,25 @@ export const SimulatorView: React.FC = () => {
         <div className="grid grid-cols-1 xl:grid-cols-12 gap-3 sm:gap-4 items-start">
           {/* Bedside / Handheld Monitor Console + ECG Criteria & Pathology Commentary */}
           <div className="xl:col-span-8 space-y-3 sm:space-y-4">
-          <div className="border border-[#192A37] bg-[#070E14]">
+          <div className="border border-[#263B35] bg-[#13201D]">
             {/* Mobile Compact Vital Telemetry Strip (above trace for instant scan) */}
-            <div className="md:hidden px-3 py-2 border-b border-[#192A37] bg-[#060C11] space-y-1.5">
+            <div className="md:hidden px-3 py-2 border-b border-[#263B35] bg-[#0D1614] space-y-1.5">
               <div className="flex items-center justify-between gap-3">
                 <div className="flex items-baseline gap-2">
-                  <span className="text-3xl font-bold font-mono-tabular text-[#00F068] leading-none">
+                  <span className="text-3xl font-bold font-mono-tabular text-[#20D69A] leading-none">
                     {displayedHr}
                   </span>
-                  <span className="text-[10px] font-mono-tabular text-[#839BA8] leading-none">
+                  <span className="text-[10px] font-mono-tabular text-[#8FA89F] leading-none">
                     {blindMode ? 'MODO CIEGO' : 'FC (lpm)'}
                   </span>
                 </div>
 
                 {!blindMode ? (
                   <div className="text-right font-mono-tabular text-[11px] shrink-0 space-y-0.5">
-                    <div className="text-[#E6EFF4]">
+                    <div className="text-[#EAF3EF]">
                       PR {ecgParams.pWaveMv <= 0.01 ? '—' : ecgParams.prIntervalMs} · QRS {ecgParams.qrsDurationMs}
                     </div>
-                    <div className="text-[#38BDF8]">
+                    <div className="text-[#B8F3D9]">
                       QTc {coherence.qtcBazettMs || '—'} · ST{' '}
                       {ecgParams.stDeviationMv >= 0
                         ? `+${ecgParams.stDeviationMv.toFixed(2)}`
@@ -263,7 +263,7 @@ export const SimulatorView: React.FC = () => {
                     </div>
                   </div>
                 ) : (
-                  <div className="text-right font-mono-tabular text-[11px] text-[#F59E0B]">
+                  <div className="text-right font-mono-tabular text-[11px] text-[#E5B85C]">
                     Usa calibrador para medir
                   </div>
                 )}
@@ -271,7 +271,7 @@ export const SimulatorView: React.FC = () => {
             </div>
 
             {/* Primary Instrument Control Bar (single clean row on mobile, full bar on desktop) */}
-            <div className="px-2.5 sm:px-3 py-2 border-b border-[#192A37] bg-[#0A131A] space-y-2">
+            <div className="px-2.5 sm:px-3 py-2 border-b border-[#263B35] bg-[#192824] space-y-2">
             <div className="flex flex-wrap items-center justify-between gap-1.5">
               <div className="flex items-center gap-1.5">
                 <button
@@ -279,8 +279,8 @@ export const SimulatorView: React.FC = () => {
                   onClick={() => setSimRunning(!simRunning)}
                   className={`px-2.5 sm:px-3 min-h-[36px] text-xs font-semibold inline-flex items-center gap-1.5 transition-colors whitespace-nowrap rounded-sm border ${
                     simRunning
-                      ? 'bg-[#F59E0B]/12 border-[#F59E0B]/50 text-[#F59E0B]'
-                      : 'bg-[#00F068] border-[#00F068] text-[#041008]'
+                      ? 'bg-[#E5B85C]/12 border-[#E5B85C]/50 text-[#E5B85C]'
+                      : 'bg-[#20D69A] border-[#20D69A] text-[#071611]'
                   }`}
                 >
                   {simRunning ? (
@@ -300,20 +300,20 @@ export const SimulatorView: React.FC = () => {
                   type="button"
                   onClick={triggerSimReset}
                   aria-label="Reiniciar trazado"
-                  className="px-2.5 min-h-[36px] bg-[#0F1B24] hover:bg-[#162734] border border-[#192A37] text-xs font-medium text-[#E6EFF4] inline-flex items-center gap-1.5 transition-colors whitespace-nowrap rounded-sm"
+                  className="px-2.5 min-h-[36px] bg-[#1F322D] hover:bg-[#253B35] border border-[#263B35] text-xs font-medium text-[#EAF3EF] inline-flex items-center gap-1.5 transition-colors whitespace-nowrap rounded-sm"
                 >
                   <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
                   <span className="hidden sm:inline">Reiniciar</span>
                 </button>
 
-                <div className="flex items-center border border-[#192A37] bg-[#050A0E] divide-x divide-[#192A37] min-h-[36px]">
+                <div className="flex items-center border border-[#263B35] bg-[#101A18] divide-x divide-[#263B35] min-h-[36px]">
                   <button
                     type="button"
                     onClick={() => updateMonitorSettings({ viewMode: 'single' })}
                     className={`px-2 sm:px-2.5 h-9 text-xs font-medium transition-colors whitespace-nowrap ${
                       monitorSettings.viewMode === 'single'
-                        ? 'bg-[#0F1B24] text-[#00F068]'
-                        : 'text-[#839BA8] hover:text-[#E6EFF4]'
+                        ? 'bg-[#1F322D] text-[#20D69A]'
+                        : 'text-[#8FA89F] hover:text-[#EAF3EF]'
                     }`}
                   >
                     1 Deriv.
@@ -323,8 +323,8 @@ export const SimulatorView: React.FC = () => {
                     onClick={() => updateMonitorSettings({ viewMode: 'six' })}
                     className={`px-2 sm:px-2.5 h-9 text-xs font-medium transition-colors whitespace-nowrap ${
                       monitorSettings.viewMode === 'six'
-                        ? 'bg-[#0F1B24] text-[#00F068]'
-                        : 'text-[#839BA8] hover:text-[#E6EFF4]'
+                        ? 'bg-[#1F322D] text-[#20D69A]'
+                        : 'text-[#8FA89F] hover:text-[#EAF3EF]'
                     }`}
                   >
                     6 Deriv.
@@ -334,8 +334,8 @@ export const SimulatorView: React.FC = () => {
                     onClick={() => updateMonitorSettings({ viewMode: 'twelve' })}
                     className={`px-2 sm:px-2.5 h-9 text-xs font-medium transition-colors whitespace-nowrap ${
                       monitorSettings.viewMode === 'twelve'
-                        ? 'bg-[#0F1B24] text-[#00F068]'
-                        : 'text-[#839BA8] hover:text-[#E6EFF4]'
+                        ? 'bg-[#1F322D] text-[#20D69A]'
+                        : 'text-[#8FA89F] hover:text-[#EAF3EF]'
                     }`}
                   >
                     12 Deriv.
@@ -358,8 +358,8 @@ export const SimulatorView: React.FC = () => {
                       aria-label="Calibrador de tiempo"
                       className={`px-2.5 min-h-[36px] border text-xs font-medium inline-flex items-center gap-1 rounded-sm ${
                         monitorSettings.caliperActive
-                          ? 'bg-[#38BDF8]/15 border-[#38BDF8] text-[#38BDF8]'
-                          : 'bg-[#050A0E] border-[#192A37] text-[#839BA8]'
+                          ? 'bg-[#B8F3D9]/15 border-[#B8F3D9] text-[#B8F3D9]'
+                          : 'bg-[#101A18] border-[#263B35] text-[#8FA89F]'
                       }`}
                     >
                       <Ruler className="w-3.5 h-3.5" />
@@ -375,8 +375,8 @@ export const SimulatorView: React.FC = () => {
                       aria-label="Regla de altura desde línea basal"
                       className={`px-2.5 min-h-[36px] border text-xs font-medium inline-flex items-center gap-1 rounded-sm ${
                         monitorSettings.heightRulerActive
-                          ? 'bg-[#F59E0B]/15 border-[#F59E0B] text-[#F59E0B]'
-                          : 'bg-[#050A0E] border-[#192A37] text-[#839BA8]'
+                          ? 'bg-[#E5B85C]/15 border-[#E5B85C] text-[#E5B85C]'
+                          : 'bg-[#101A18] border-[#263B35] text-[#8FA89F]'
                       }`}
                     >
                       <ArrowUpDown className="w-3.5 h-3.5" />
@@ -389,8 +389,8 @@ export const SimulatorView: React.FC = () => {
                   aria-expanded={mobileToolsOpen}
                   className={`px-2.5 min-h-[36px] border text-xs font-mono-tabular inline-flex items-center gap-1.5 rounded-sm ${
                     mobileToolsOpen
-                      ? 'bg-[#38BDF8]/15 border-[#38BDF8] text-[#38BDF8]'
-                      : 'bg-[#050A0E] border-[#192A37] text-[#E6EFF4]'
+                      ? 'bg-[#B8F3D9]/15 border-[#B8F3D9] text-[#B8F3D9]'
+                      : 'bg-[#101A18] border-[#263B35] text-[#EAF3EF]'
                   }`}
                 >
                   <SlidersHorizontal className="w-3.5 h-3.5" />
@@ -400,7 +400,7 @@ export const SimulatorView: React.FC = () => {
 
               {/* Desktop inline calibration controls */}
               <div className="hidden md:flex flex-wrap items-center gap-1.5">
-                <div className="flex items-center border border-[#192A37] bg-[#050A0E] divide-x divide-[#192A37] text-xs">
+                <div className="flex items-center border border-[#263B35] bg-[#101A18] divide-x divide-[#263B35] text-xs">
                   {([25, 50] as const).map((spd) => (
                     <button
                       key={spd}
@@ -408,8 +408,8 @@ export const SimulatorView: React.FC = () => {
                       onClick={() => updateMonitorSettings({ speedMmPerSec: spd })}
                       className={`px-2 py-1.5 font-mono-tabular transition-colors whitespace-nowrap ${
                         monitorSettings.speedMmPerSec === spd
-                          ? 'bg-[#00F068]/15 text-[#00F068] font-semibold'
-                          : 'text-[#839BA8] hover:text-[#E6EFF4]'
+                          ? 'bg-[#20D69A]/15 text-[#20D69A] font-semibold'
+                          : 'text-[#8FA89F] hover:text-[#EAF3EF]'
                       }`}
                     >
                       {spd} mm/s
@@ -417,7 +417,7 @@ export const SimulatorView: React.FC = () => {
                   ))}
                 </div>
 
-                <div className="flex items-center border border-[#192A37] bg-[#050A0E] divide-x divide-[#192A37] text-xs">
+                <div className="flex items-center border border-[#263B35] bg-[#101A18] divide-x divide-[#263B35] text-xs">
                   {([5, 10, 20] as const).map((g) => (
                     <button
                       key={g}
@@ -425,8 +425,8 @@ export const SimulatorView: React.FC = () => {
                       onClick={() => updateMonitorSettings({ gainMmPerMv: g })}
                       className={`px-2 py-1.5 font-mono-tabular transition-colors whitespace-nowrap ${
                         monitorSettings.gainMmPerMv === g
-                          ? 'bg-[#00F068]/15 text-[#00F068] font-semibold'
-                          : 'text-[#839BA8] hover:text-[#E6EFF4]'
+                          ? 'bg-[#20D69A]/15 text-[#20D69A] font-semibold'
+                          : 'text-[#8FA89F] hover:text-[#EAF3EF]'
                       }`}
                     >
                       {g} mm/mV
@@ -440,7 +440,7 @@ export const SimulatorView: React.FC = () => {
                     updateMonitorSettings({ zoom: Math.max(0.75, Number((monitorSettings.zoom - 0.15).toFixed(2))) })
                   }
                   aria-label="Reducir zoom del trazado"
-                  className="p-1.5 bg-[#050A0E] border border-[#192A37] text-[#E6EFF4] hover:border-[#38BDF8]"
+                  className="p-1.5 bg-[#101A18] border border-[#263B35] text-[#EAF3EF] hover:border-[#B8F3D9]"
                 >
                   <Minimize2 className="w-3.5 h-3.5" />
                 </button>
@@ -450,7 +450,7 @@ export const SimulatorView: React.FC = () => {
                     updateMonitorSettings({ zoom: Math.min(1.8, Number((monitorSettings.zoom + 0.15).toFixed(2))) })
                   }
                   aria-label="Ampliar zoom del trazado"
-                  className="p-1.5 bg-[#050A0E] border border-[#192A37] text-[#E6EFF4] hover:border-[#38BDF8]"
+                  className="p-1.5 bg-[#101A18] border border-[#263B35] text-[#EAF3EF] hover:border-[#B8F3D9]"
                 >
                   <Maximize2 className="w-3.5 h-3.5" />
                 </button>
@@ -460,8 +460,8 @@ export const SimulatorView: React.FC = () => {
                   aria-label="Alternar cuadrícula milimétrica"
                   className={`p-1.5 border text-xs transition-colors ${
                     monitorSettings.showGrid
-                      ? 'bg-[#38BDF8]/15 border-[#38BDF8]/60 text-[#38BDF8]'
-                      : 'bg-[#050A0E] border-[#192A37] text-[#839BA8]'
+                      ? 'bg-[#B8F3D9]/15 border-[#B8F3D9]/60 text-[#B8F3D9]'
+                      : 'bg-[#101A18] border-[#263B35] text-[#8FA89F]'
                   }`}
                 >
                   <Grid className="w-3.5 h-3.5" />
@@ -479,8 +479,8 @@ export const SimulatorView: React.FC = () => {
                       }
                       className={`px-2.5 py-1.5 border text-xs font-medium inline-flex items-center gap-1 transition-colors whitespace-nowrap ${
                         monitorSettings.caliperActive
-                          ? 'bg-[#38BDF8]/15 border-[#38BDF8] text-[#38BDF8]'
-                          : 'bg-[#050A0E] border-[#192A37] text-[#839BA8] hover:text-[#E6EFF4]'
+                          ? 'bg-[#B8F3D9]/15 border-[#B8F3D9] text-[#B8F3D9]'
+                          : 'bg-[#101A18] border-[#263B35] text-[#8FA89F] hover:text-[#EAF3EF]'
                       }`}
                     >
                       <Ruler className="w-3.5 h-3.5" aria-hidden="true" />
@@ -496,8 +496,8 @@ export const SimulatorView: React.FC = () => {
                       }
                       className={`px-2.5 py-1.5 border text-xs font-medium inline-flex items-center gap-1 transition-colors whitespace-nowrap ${
                         monitorSettings.heightRulerActive
-                          ? 'bg-[#F59E0B]/15 border-[#F59E0B] text-[#F59E0B]'
-                          : 'bg-[#050A0E] border-[#192A37] text-[#839BA8] hover:text-[#E6EFF4]'
+                          ? 'bg-[#E5B85C]/15 border-[#E5B85C] text-[#E5B85C]'
+                          : 'bg-[#101A18] border-[#263B35] text-[#8FA89F] hover:text-[#EAF3EF]'
                       }`}
                     >
                       <ArrowUpDown className="w-3.5 h-3.5" aria-hidden="true" />
@@ -510,8 +510,8 @@ export const SimulatorView: React.FC = () => {
 
             {/* Mobile Expanded Paper / Gain / Sampling Drawer */}
             {mobileToolsOpen && (
-              <div className="md:hidden pt-2 border-t border-[#192A37] flex flex-wrap items-center gap-2 text-xs">
-                <div className="flex items-center border border-[#192A37] bg-[#050A0E] divide-x divide-[#192A37]">
+              <div className="md:hidden pt-2 border-t border-[#263B35] flex flex-wrap items-center gap-2 text-xs">
+                <div className="flex items-center border border-[#263B35] bg-[#101A18] divide-x divide-[#263B35]">
                   {([25, 50] as const).map((spd) => (
                     <button
                       key={spd}
@@ -519,8 +519,8 @@ export const SimulatorView: React.FC = () => {
                       onClick={() => updateMonitorSettings({ speedMmPerSec: spd })}
                       className={`px-2.5 py-1.5 font-mono-tabular ${
                         monitorSettings.speedMmPerSec === spd
-                          ? 'bg-[#00F068]/15 text-[#00F068] font-semibold'
-                          : 'text-[#839BA8]'
+                          ? 'bg-[#20D69A]/15 text-[#20D69A] font-semibold'
+                          : 'text-[#8FA89F]'
                       }`}
                     >
                       {spd} mm/s
@@ -528,7 +528,7 @@ export const SimulatorView: React.FC = () => {
                   ))}
                 </div>
 
-                <div className="flex items-center border border-[#192A37] bg-[#050A0E] divide-x divide-[#192A37]">
+                <div className="flex items-center border border-[#263B35] bg-[#101A18] divide-x divide-[#263B35]">
                   {([5, 10, 20] as const).map((g) => (
                     <button
                       key={g}
@@ -536,8 +536,8 @@ export const SimulatorView: React.FC = () => {
                       onClick={() => updateMonitorSettings({ gainMmPerMv: g })}
                       className={`px-2.5 py-1.5 font-mono-tabular ${
                         monitorSettings.gainMmPerMv === g
-                          ? 'bg-[#00F068]/15 text-[#00F068] font-semibold'
-                          : 'text-[#839BA8]'
+                          ? 'bg-[#20D69A]/15 text-[#20D69A] font-semibold'
+                          : 'text-[#8FA89F]'
                       }`}
                     >
                       {g} mm/mV
@@ -550,8 +550,8 @@ export const SimulatorView: React.FC = () => {
                   onClick={() => updateMonitorSettings({ showGrid: !monitorSettings.showGrid })}
                   className={`px-2.5 py-1.5 border ${
                     monitorSettings.showGrid
-                      ? 'bg-[#38BDF8]/15 border-[#38BDF8] text-[#38BDF8]'
-                      : 'bg-[#050A0E] border-[#192A37] text-[#839BA8]'
+                      ? 'bg-[#B8F3D9]/15 border-[#B8F3D9] text-[#B8F3D9]'
+                      : 'bg-[#101A18] border-[#263B35] text-[#8FA89F]'
                   }`}
                 >
                   Cuadrícula
@@ -560,27 +560,27 @@ export const SimulatorView: React.FC = () => {
             )}
 
             {/* Active Simulator Pattern Quick Switcher (Anterior / Siguiente patrón) */}
-            <div className="pt-2 border-t border-[#192A37] flex flex-wrap items-center justify-between gap-2">
+            <div className="pt-2 border-t border-[#263B35] flex flex-wrap items-center justify-between gap-2">
               <div className="min-w-0 flex items-center gap-2 text-xs">
-                <span className="text-[11px] font-mono-tabular text-[#38BDF8] shrink-0">
+                <span className="text-[11px] font-mono-tabular text-[#B8F3D9] shrink-0">
                   Patrón {activeRhythmIdx + 1}/{RHYTHM_CATALOG.length}
                 </span>
                 {blindMode ? (
-                  <span className="font-semibold text-[#F59E0B] leading-snug">
+                  <span className="font-semibold text-[#E5B85C] leading-snug">
                     Diagnóstico oculto · Modo ciego
                   </span>
                 ) : (
-                  <span className="font-semibold text-[#00F068] leading-snug break-words">
+                  <span className="font-semibold text-[#20D69A] leading-snug break-words">
                     {activeRhythm.name}
                   </span>
                 )}
               </div>
-              <div className="flex items-center border border-[#192A37] bg-[#050A0E] divide-x divide-[#192A37] shrink-0">
+              <div className="flex items-center border border-[#263B35] bg-[#101A18] divide-x divide-[#263B35] shrink-0">
                 <button
                   type="button"
                   onClick={() => stepPattern(-1)}
                   aria-label="Anterior patrón"
-                  className="px-2.5 min-h-[34px] text-xs font-medium text-[#E6EFF4] hover:text-[#00F068] hover:bg-[#0F1B24] inline-flex items-center gap-1 transition-colors whitespace-nowrap"
+                  className="px-2.5 min-h-[34px] text-xs font-medium text-[#EAF3EF] hover:text-[#20D69A] hover:bg-[#1F322D] inline-flex items-center gap-1 transition-colors whitespace-nowrap"
                 >
                   <ChevronLeft className="w-3.5 h-3.5" aria-hidden="true" />
                   <span>Anterior patrón</span>
@@ -589,7 +589,7 @@ export const SimulatorView: React.FC = () => {
                   type="button"
                   onClick={() => stepPattern(1)}
                   aria-label="Siguiente patrón"
-                  className="px-2.5 min-h-[34px] text-xs font-medium text-[#E6EFF4] hover:text-[#00F068] hover:bg-[#0F1B24] inline-flex items-center gap-1 transition-colors whitespace-nowrap"
+                  className="px-2.5 min-h-[34px] text-xs font-medium text-[#EAF3EF] hover:text-[#20D69A] hover:bg-[#1F322D] inline-flex items-center gap-1 transition-colors whitespace-nowrap"
                 >
                   <span>Siguiente patrón</span>
                   <ChevronRight className="w-3.5 h-3.5" aria-hidden="true" />
@@ -614,45 +614,45 @@ export const SimulatorView: React.FC = () => {
                 </div>
 
                 {/* Desktop Integrated Multiparameter Telemetry Column */}
-                <div className="hidden md:grid md:col-span-3 md:border-l border-[#192A37] bg-[#060C11] divide-y divide-[#192A37] grid-cols-1">
+                <div className="hidden md:grid md:col-span-3 md:border-l border-[#263B35] bg-[#0D1614] divide-y divide-[#263B35] grid-cols-1">
                   <div className="p-3.5 flex flex-col justify-between">
-                    <div className="flex items-center justify-between text-[11px] font-mono-tabular text-[#839BA8]">
+                    <div className="flex items-center justify-between text-[11px] font-mono-tabular text-[#8FA89F]">
                       <span>FC</span>
                       <span>lpm</span>
                     </div>
-                    <div className="text-4xl font-bold font-mono-tabular text-[#00F068] tracking-tight my-1">
+                    <div className="text-4xl font-bold font-mono-tabular text-[#20D69A] tracking-tight my-1">
                       {displayedHr}
                     </div>
-                    <div className="text-[11px] font-mono-tabular text-[#839BA8]">
+                    <div className="text-[11px] font-mono-tabular text-[#8FA89F]">
                       {blindMode ? 'Lectura oculta' : `R-R ${coherence.rrIntervalMs} ms`}
                     </div>
                   </div>
 
                   <div className="p-3.5 space-y-2">
                     <div>
-                      <div className="text-[11px] font-mono-tabular text-[#839BA8]">PR / QRS</div>
-                      <div className="text-base font-semibold font-mono-tabular text-[#E6EFF4]">
+                      <div className="text-[11px] font-mono-tabular text-[#8FA89F]">PR / QRS</div>
+                      <div className="text-base font-semibold font-mono-tabular text-[#EAF3EF]">
                         {blindMode
                           ? '— / —'
                           : `${ecgParams.pWaveMv <= 0.01 ? '—' : ecgParams.prIntervalMs} / ${ecgParams.qrsDurationMs}`}{' '}
-                        <span className="text-[11px] text-[#839BA8] font-normal">ms</span>
+                        <span className="text-[11px] text-[#8FA89F] font-normal">ms</span>
                       </div>
                     </div>
                     <div>
-                      <div className="text-[11px] font-mono-tabular text-[#839BA8]">QT / QTc (Bazett)</div>
-                      <div className="text-base font-semibold font-mono-tabular text-[#38BDF8]">
+                      <div className="text-[11px] font-mono-tabular text-[#8FA89F]">QT / QTc (Bazett)</div>
+                      <div className="text-base font-semibold font-mono-tabular text-[#B8F3D9]">
                         {blindMode
                           ? '— / —'
                           : `${ecgParams.qtIntervalMs} / ${coherence.qtcBazettMs || '—'}`}{' '}
-                        <span className="text-[11px] text-[#839BA8] font-normal">ms</span>
+                        <span className="text-[11px] text-[#8FA89F] font-normal">ms</span>
                       </div>
                     </div>
                   </div>
 
                   <div className="p-3.5 flex flex-col justify-between gap-2 text-xs">
                     <div>
-                      <span className="text-[11px] font-mono-tabular text-[#839BA8] block">Segmento ST</span>
-                      <span className="font-mono-tabular font-semibold text-[#E6EFF4]">
+                      <span className="text-[11px] font-mono-tabular text-[#8FA89F] block">Segmento ST</span>
+                      <span className="font-mono-tabular font-semibold text-[#EAF3EF]">
                         {blindMode
                           ? '— mV'
                           : `${
@@ -663,8 +663,8 @@ export const SimulatorView: React.FC = () => {
                       </span>
                     </div>
                     <div>
-                      <span className="text-[11px] font-mono-tabular text-[#839BA8] block">Eje frontal</span>
-                      <span className="font-mono-tabular font-semibold text-[#E6EFF4]">
+                      <span className="text-[11px] font-mono-tabular text-[#8FA89F] block">Eje frontal</span>
+                      <span className="font-mono-tabular font-semibold text-[#EAF3EF]">
                         {blindMode ? '—' : `${ecgParams.axisDegrees}°`}
                       </span>
                     </div>
@@ -673,9 +673,9 @@ export const SimulatorView: React.FC = () => {
               </div>
 
               {/* Single-Row Scrollable Lead Strip on Mobile, Wrapped on Desktop */}
-              <div className="px-2.5 sm:px-3 py-2 border-t border-[#192A37] bg-[#0A131A] flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+              <div className="px-2.5 sm:px-3 py-2 border-t border-[#263B35] bg-[#192824] flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                 <div className="flex items-center gap-1 overflow-x-auto no-scrollbar pb-0.5 sm:pb-0 sm:flex-wrap">
-                  <span className="text-[10px] font-mono-tabular text-[#839BA8] mr-1 shrink-0">
+                  <span className="text-[10px] font-mono-tabular text-[#8FA89F] mr-1 shrink-0">
                     DERIV.
                   </span>
                   {ALL_LEADS.map((lead) => (
@@ -685,8 +685,8 @@ export const SimulatorView: React.FC = () => {
                       onClick={() => updateMonitorSettings({ activeLead: lead })}
                       className={`min-w-[38px] h-9 sm:h-auto sm:px-2 sm:py-1 text-xs font-mono-tabular font-medium border transition-colors shrink-0 rounded-sm ${
                         monitorSettings.activeLead === lead
-                          ? 'bg-[#00F068]/15 border-[#00F068] text-[#00F068]'
-                          : 'bg-[#050A0E] border-[#192A37] text-[#E6EFF4] hover:border-[#38BDF8]'
+                          ? 'bg-[#20D69A]/15 border-[#20D69A] text-[#20D69A]'
+                          : 'bg-[#101A18] border-[#263B35] text-[#EAF3EF] hover:border-[#B8F3D9]'
                       }`}
                     >
                       {lead}
@@ -706,13 +706,13 @@ export const SimulatorView: React.FC = () => {
               </div>
             </>
           ) : monitorSettings.viewMode === 'six' ? (
-            <div className="p-2.5 sm:p-3 space-y-2.5 bg-[#050A0E]">
+            <div className="p-2.5 sm:p-3 space-y-2.5 bg-[#101A18]">
               {!blindMode && (
-                <div className="hidden md:flex flex-wrap items-center justify-end gap-3 px-1 text-xs font-mono-tabular text-[#839BA8]">
-                  <span>PR: <strong className="text-[#E6EFF4]">{ecgParams.pWaveMv <= 0.01 ? '—' : `${ecgParams.prIntervalMs} ms`}</strong></span>
-                  <span>QRS: <strong className="text-[#E6EFF4]">{ecgParams.qrsDurationMs} ms</strong></span>
-                  <span>QTc: <strong className="text-[#38BDF8]">{coherence.qtcBazettMs || '—'} ms</strong></span>
-                  <span>Eje: <strong className="text-[#E6EFF4]">{ecgParams.axisDegrees}°</strong></span>
+                <div className="hidden md:flex flex-wrap items-center justify-end gap-3 px-1 text-xs font-mono-tabular text-[#8FA89F]">
+                  <span>PR: <strong className="text-[#EAF3EF]">{ecgParams.pWaveMv <= 0.01 ? '—' : `${ecgParams.prIntervalMs} ms`}</strong></span>
+                  <span>QRS: <strong className="text-[#EAF3EF]">{ecgParams.qrsDurationMs} ms</strong></span>
+                  <span>QTc: <strong className="text-[#B8F3D9]">{coherence.qtcBazettMs || '—'} ms</strong></span>
+                  <span>Eje: <strong className="text-[#EAF3EF]">{ecgParams.axisDegrees}°</strong></span>
                 </div>
               )}
               <Ecg6LeadView
@@ -728,13 +728,13 @@ export const SimulatorView: React.FC = () => {
               />
             </div>
           ) : (
-            <div className="p-2.5 sm:p-3 space-y-2.5 bg-[#050A0E]">
+            <div className="p-2.5 sm:p-3 space-y-2.5 bg-[#101A18]">
               {!blindMode && (
-                <div className="hidden md:flex flex-wrap items-center justify-end gap-3 px-1 text-xs font-mono-tabular text-[#839BA8]">
-                  <span>PR: <strong className="text-[#E6EFF4]">{ecgParams.pWaveMv <= 0.01 ? '—' : `${ecgParams.prIntervalMs} ms`}</strong></span>
-                  <span>QRS: <strong className="text-[#E6EFF4]">{ecgParams.qrsDurationMs} ms</strong></span>
-                  <span>QTc: <strong className="text-[#38BDF8]">{coherence.qtcBazettMs || '—'} ms</strong></span>
-                  <span>Eje: <strong className="text-[#E6EFF4]">{ecgParams.axisDegrees}°</strong></span>
+                <div className="hidden md:flex flex-wrap items-center justify-end gap-3 px-1 text-xs font-mono-tabular text-[#8FA89F]">
+                  <span>PR: <strong className="text-[#EAF3EF]">{ecgParams.pWaveMv <= 0.01 ? '—' : `${ecgParams.prIntervalMs} ms`}</strong></span>
+                  <span>QRS: <strong className="text-[#EAF3EF]">{ecgParams.qrsDurationMs} ms</strong></span>
+                  <span>QTc: <strong className="text-[#B8F3D9]">{coherence.qtcBazettMs || '—'} ms</strong></span>
+                  <span>Eje: <strong className="text-[#EAF3EF]">{ecgParams.axisDegrees}°</strong></span>
                 </div>
               )}
               <Ecg12LeadView
@@ -767,18 +767,18 @@ export const SimulatorView: React.FC = () => {
           </div>
 
         {/* Clinical Instrument Parameter Rack (Tabbed on Mobile, Full Stack on Desktop) */}
-        <aside className="xl:col-span-4 border border-[#192A37] bg-[#0A131A] divide-y divide-[#192A37]">
+        <aside className="xl:col-span-4 border border-[#263B35] bg-[#192824] divide-y divide-[#263B35]">
           <div className="px-3.5 sm:px-4 py-3 flex items-center justify-between">
             <div className="flex items-center gap-2">
-              <Sliders className="w-4 h-4 text-[#00F068]" aria-hidden="true" />
-              <h3 className="text-xs font-semibold uppercase tracking-wider text-[#E6EFF4]">
+              <Sliders className="w-4 h-4 text-[#20D69A]" aria-hidden="true" />
+              <h3 className="text-xs font-semibold uppercase tracking-wider text-[#EAF3EF]">
                 Parámetros Eléctricos
               </h3>
             </div>
             <button
               type="button"
               onClick={() => loadRhythmInSimulator(ecgParams.rhythmId, false)}
-              className="text-xs text-[#38BDF8] hover:underline"
+              className="text-xs text-[#B8F3D9] hover:underline"
             >
               Restaurar patrón
             </button>
@@ -786,17 +786,17 @@ export const SimulatorView: React.FC = () => {
 
           <div className="p-3.5 sm:p-4 space-y-3">
             {blindMode ? (
-              <div className="border border-[#F59E0B]/40 bg-[#F59E0B]/10 p-3 space-y-2">
-                <div className="text-xs font-semibold text-[#F59E0B]">
+              <div className="border border-[#E5B85C]/40 bg-[#E5B85C]/10 p-3 space-y-2">
+                <div className="text-xs font-semibold text-[#E5B85C]">
                   Modo de evaluación ciega activo
                 </div>
-                <p className="text-[11px] text-[#E6EFF4]/85 leading-snug">
+                <p className="text-[11px] text-[#EAF3EF]/85 leading-snug">
                   El nombre del ritmo, las guías y las mediciones automáticas están ocultos. Interpreta el trazo con el calibrador o la regla de altura.
                 </p>
                 <button
                   type="button"
                   onClick={() => updateMonitorSettings({ blindMode: false })}
-                  className="px-2.5 py-1 bg-[#F59E0B] text-[#050A0E] text-[11px] font-semibold rounded-sm"
+                  className="px-2.5 py-1 bg-[#E5B85C] text-[#101A18] text-[11px] font-semibold rounded-sm"
                 >
                   Revelar diagnóstico
                 </button>
@@ -810,11 +810,11 @@ export const SimulatorView: React.FC = () => {
                   onChange={(rId: RhythmId) => loadRhythmInSimulator(rId, false)}
                 />
 
-                <div className="border border-[#192A37] bg-[#070E14] px-2.5 py-2 space-y-1">
-                  <div className="text-[11px] font-mono-tabular text-[#38BDF8]">
+                <div className="border border-[#263B35] bg-[#13201D] px-2.5 py-2 space-y-1">
+                  <div className="text-[11px] font-mono-tabular text-[#B8F3D9]">
                     {activeRhythm.guidelineReference}
                   </div>
-                  <p className="text-[11px] text-[#839BA8] leading-snug">
+                  <p className="text-[11px] text-[#8FA89F] leading-snug">
                     {activeRhythm.characteristics[0]}
                   </p>
                 </div>
@@ -822,7 +822,7 @@ export const SimulatorView: React.FC = () => {
             )}
 
             {/* Mobile Categorized Parameter Switcher */}
-            <div className="xl:hidden grid grid-cols-4 border border-[#192A37] bg-[#050A0E] divide-x divide-[#192A37]">
+            <div className="xl:hidden grid grid-cols-4 border border-[#263B35] bg-[#101A18] divide-x divide-[#263B35]">
               {([
                 { id: 'rhythm', label: 'Ritmo' },
                 { id: 'waves', label: 'Ondas' },
@@ -835,8 +835,8 @@ export const SimulatorView: React.FC = () => {
                   onClick={() => setMobileParamTab(tab.id)}
                   className={`py-2 text-xs font-medium transition-colors ${
                     mobileParamTab === tab.id
-                      ? 'bg-[#0F1B24] text-[#00F068]'
-                      : 'text-[#839BA8]'
+                      ? 'bg-[#1F322D] text-[#20D69A]'
+                      : 'text-[#8FA89F]'
                   }`}
                 >
                   {tab.label}
@@ -895,14 +895,14 @@ export const SimulatorView: React.FC = () => {
                 />
                 <div className="space-y-1.5">
                   <div className="flex items-center justify-between gap-2">
-                    <span className="text-[#839BA8]">Inyección de extrasístoles</span>
-                    <span className="font-mono-tabular text-[#38BDF8]">
+                    <span className="text-[#8FA89F]">Inyección de extrasístoles</span>
+                    <span className="font-mono-tabular text-[#B8F3D9]">
                       {ecgParams.ectopicType === 'none'
                         ? 'Desactivado'
                         : `${ecgParams.ectopicType.toUpperCase()} (${Math.round(ecgParams.ectopicRate * 100)}%)`}
                     </span>
                   </div>
-                  <div className="grid grid-cols-3 border border-[#192A37] bg-[#050A0E] divide-x divide-[#192A37]">
+                  <div className="grid grid-cols-3 border border-[#263B35] bg-[#101A18] divide-x divide-[#263B35]">
                     {([
                       { id: 'none', label: 'Sin ectopia' },
                       { id: 'pac', label: 'EA (PAC)' },
@@ -919,8 +919,8 @@ export const SimulatorView: React.FC = () => {
                         }
                         className={`py-1.5 text-[11px] font-medium transition-colors ${
                           ecgParams.ectopicType === opt.id
-                            ? 'bg-[#00F068]/15 text-[#00F068]'
-                            : 'text-[#839BA8] hover:text-[#E6EFF4]'
+                            ? 'bg-[#20D69A]/15 text-[#20D69A]'
+                            : 'text-[#8FA89F] hover:text-[#EAF3EF]'
                         }`}
                       >
                         {opt.label}
@@ -1001,8 +1001,8 @@ export const SimulatorView: React.FC = () => {
 
             <div className={`space-y-3.5 ${mobileParamTab === 'noise' || mobileParamTab === 'all' ? 'block' : 'hidden xl:block'}`}>
               <div className="flex items-center justify-between gap-2 text-xs">
-                <span className="text-[#839BA8]">Perfil de artefacto clínico</span>
-                <span className="font-mono-tabular text-[#00F068]">Trazado clínico realista</span>
+                <span className="text-[#8FA89F]">Perfil de artefacto clínico</span>
+                <span className="font-mono-tabular text-[#20D69A]">Trazado clínico realista</span>
               </div>
               <SliderControl
                 label="Ruido muscular / 60 Hz"
@@ -1106,8 +1106,8 @@ export const SliderControl: React.FC<SliderControlProps> = ({
   return (
     <div className="space-y-1.5 select-none" data-slider-control={label}>
       <div className="flex items-center justify-between gap-2">
-        <span className="text-[#839BA8]">{label}</span>
-        <span className="font-mono-tabular font-semibold text-[#E6EFF4]">
+        <span className="text-[#8FA89F]">{label}</span>
+        <span className="font-mono-tabular font-semibold text-[#EAF3EF]">
           {formattedValue} {unit}
         </span>
       </div>
@@ -1121,7 +1121,7 @@ export const SliderControl: React.FC<SliderControlProps> = ({
           className="relative w-full h-1.5 rounded-full bg-[#1C2E3C]"
         >
           <div
-            className="absolute inset-y-0 left-0 rounded-full bg-[#00F068]/55 pointer-events-none"
+            className="absolute inset-y-0 left-0 rounded-full bg-[#20D69A]/55 pointer-events-none"
             style={{ width: `${percent}%` }}
           />
           <div
@@ -1142,13 +1142,13 @@ export const SliderControl: React.FC<SliderControlProps> = ({
             className="absolute top-1/2 -translate-x-1/2 -translate-y-1/2 w-9 h-9 flex items-center justify-center touch-none cursor-grab active:cursor-grabbing focus:outline-none group"
           >
             <span
-              className={`w-5 h-5 rounded-full bg-[#00F068] border-2 border-[#050A0E] flex items-center justify-center transition-transform ${
+              className={`w-5 h-5 rounded-full bg-[#20D69A] border-2 border-[#101A18] flex items-center justify-center transition-transform ${
                 isDragging
                   ? 'scale-125 shadow-[0_0_12px_rgba(0,240,104,0.65)]'
-                  : 'shadow-[0_0_0_1px_rgba(0,240,104,0.45)] group-focus-visible:ring-2 group-focus-visible:ring-[#38BDF8]'
+                  : 'shadow-[0_0_0_1px_rgba(0,240,104,0.45)] group-focus-visible:ring-2 group-focus-visible:ring-[#B8F3D9]'
               }`}
             >
-              <span className="w-1.5 h-1.5 rounded-full bg-[#041008]" />
+              <span className="w-1.5 h-1.5 rounded-full bg-[#071611]" />
             </span>
           </div>
         </div>

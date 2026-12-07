@@ -8,10 +8,15 @@ import {
   BookOpen,
   ClipboardCheck,
   Home,
+  Layers,
   Library,
   LogOut,
   Menu,
+  PanelLeftClose,
+  PanelLeftOpen,
   Settings,
+  Stethoscope,
+  User,
   X,
 } from 'lucide-react';
 import { useAppStore } from '../../store/useAppStore';
@@ -24,22 +29,24 @@ export interface NavItem {
   id: ModuleId;
   label: string;
   shortLabel: string;
+  group: 'principal' | 'entrenamiento' | 'cuenta';
   icon: React.ComponentType<{ className?: string }>;
 }
 
 export const NAV_ITEMS: NavItem[] = [
-  { id: 'inicio', label: 'Inicio', shortLabel: 'Inicio', icon: Home },
-  { id: 'academia', label: 'Academia ECG', shortLabel: 'Academia', icon: BookOpen },
-  { id: 'simulador', label: 'Simulador y Lab ECG', shortLabel: 'Simulador', icon: Activity },
-  { id: 'biblioteca', label: 'Biblioteca de Arritmias', shortLabel: 'Biblioteca', icon: Library },
-  { id: 'bibliografia', label: 'Bibliografía y Documentos', shortLabel: 'Bibliografía', icon: BookMarked },
-  { id: 'emergencias', label: 'Emergencias Cardiovasculares', shortLabel: 'Emergencias', icon: AlertTriangle },
-  { id: 'evaluaciones', label: 'Evaluaciones', shortLabel: 'Exámenes', icon: ClipboardCheck },
-  { id: 'progreso', label: 'Progreso y Estadísticas', shortLabel: 'Progreso', icon: BarChart3 },
-  { id: 'configuracion', label: 'Configuración', shortLabel: 'Ajustes', icon: Settings },
+  { id: 'inicio', label: 'Inicio', shortLabel: 'Inicio', group: 'principal', icon: Home },
+  { id: 'biblioteca', label: 'Biblioteca 500 ECG', shortLabel: 'Biblioteca', group: 'principal', icon: Library },
+  { id: 'simulador', label: 'Simulador ECG', shortLabel: 'Simulador', group: 'principal', icon: Activity },
+  { id: 'academia', label: 'Modo Aprendizaje', shortLabel: 'Academia', group: 'entrenamiento', icon: BookOpen },
+  { id: 'evaluaciones', label: 'Modo Examen', shortLabel: 'Exámenes', group: 'entrenamiento', icon: ClipboardCheck },
+  { id: 'emergencias', label: 'Emergencias ACLS', shortLabel: 'Emergencias', group: 'entrenamiento', icon: AlertTriangle },
+  { id: 'bibliografia', label: 'Bibliografía Clínica', shortLabel: 'Bibliografía', group: 'entrenamiento', icon: BookMarked },
+  { id: 'progreso', label: 'Estadísticas y Progreso', shortLabel: 'Progreso', group: 'cuenta', icon: BarChart3 },
+  { id: 'perfil', label: 'Perfil de Usuario', shortLabel: 'Perfil', group: 'cuenta', icon: User },
+  { id: 'configuracion', label: 'Configuración', shortLabel: 'Ajustes', group: 'cuenta', icon: Settings },
 ];
 
-const MOBILE_PRIMARY_IDS: ModuleId[] = ['inicio', 'simulador', 'academia', 'evaluaciones'];
+const MOBILE_PRIMARY_IDS: ModuleId[] = ['inicio', 'biblioteca', 'simulador', 'perfil'];
 
 interface AppShellProps {
   children: React.ReactNode;
@@ -51,8 +58,12 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
   const librarySelectedRhythmId = useAppStore((s) => s.librarySelectedRhythmId);
   const librarySelectedMegaCategory = useAppStore((s) => s.librarySelectedMegaCategory);
   const setActiveModule = useAppStore((s) => s.setActiveModule);
+  const openTwelveLeadViewer = useAppStore((s) => s.openTwelveLeadViewer);
+  const openClinicalCases = useAppStore((s) => s.openClinicalCases);
   const profile = useAppStore((s) => s.persisted.profile);
+
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [exitModalOpen, setExitModalOpen] = useState(false);
   const mainRef = useRef<HTMLElement>(null);
 
@@ -166,7 +177,6 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
     window.close();
     window.history.go(-2);
 
-    // If browser/iframe stayed open (no previous page in stack), re-arm guard
     window.setTimeout(() => {
       allowExitRef.current = false;
       const st = window.history.state as { ecgMaster?: string } | null;
@@ -187,135 +197,251 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
     setMobileMenuOpen(false);
   };
 
+  const handleOpen12Lead = () => {
+    openTwelveLeadViewer();
+    setMobileMenuOpen(false);
+  };
+
+  const handleOpenCases = () => {
+    openClinicalCases();
+    setMobileMenuOpen(false);
+  };
+
+  const renderDesktopGroup = (title: string, group: NavItem['group']) => {
+    const items = NAV_ITEMS.filter((item) => item.group === group);
+    return (
+      <div key={group} className="py-1.5">
+        {!sidebarCollapsed && (
+          <div className="px-4 pb-1 pt-1.5 text-[11px] font-medium text-[#8FA89F]">
+            {title}
+          </div>
+        )}
+        {items.map((item) => {
+          const Icon = item.icon;
+          const isActive = activeModule === item.id;
+          return (
+            <button
+              key={item.id}
+              type="button"
+              onClick={() => handleSelect(item.id)}
+              title={sidebarCollapsed ? item.label : undefined}
+              aria-label={item.label}
+              aria-current={isActive ? 'page' : undefined}
+              className={`w-full flex items-center ${
+                sidebarCollapsed ? 'justify-center px-0' : 'gap-3 px-4'
+              } min-h-[40px] py-2 text-[13px] font-medium transition-colors text-left border-y border-transparent ${
+                isActive
+                  ? 'bg-[#1F322D] text-[#20D69A] border-y-[#263B35]'
+                  : 'text-[#8FA89F] hover:text-[#EAF3EF] hover:bg-[#192824]'
+              }`}
+            >
+              <Icon className="w-4 h-4 shrink-0" aria-hidden="true" />
+              {!sidebarCollapsed && <span className="leading-snug">{item.label}</span>}
+            </button>
+          );
+        })}
+      </div>
+    );
+  };
+
   return (
-    <div className="min-h-screen bg-[#050A0E] text-[#E6EFF4] flex flex-col lg:flex-row">
-      {/* Desktop Clinical Workstation Sidebar */}
+    <div className="min-h-screen bg-[#101A18] text-[#EAF3EF] flex flex-col lg:flex-row">
+      {/* Desktop Adaptable Sidebar */}
       <aside
         aria-label="Navegación principal"
-        className="hidden lg:flex lg:flex-col lg:w-68 lg:shrink-0 border-r border-[#192A37] bg-[#070E14] sticky top-0 h-screen"
+        className={`hidden lg:flex lg:flex-col shrink-0 border-r border-[#263B35] bg-[#13201D] sticky top-0 h-screen transition-[width] duration-200 ${
+          sidebarCollapsed ? 'lg:w-16' : 'lg:w-68'
+        }`}
       >
-        <div className="px-4 py-4 border-b border-[#192A37] flex items-center gap-2.5">
-          <div className="w-7 h-7 rounded bg-[#00F068]/10 border border-[#00F068]/40 flex items-center justify-center shrink-0">
-            <Activity className="w-4 h-4 text-[#00F068]" aria-hidden="true" />
-          </div>
-          <div className="min-w-0">
-            <div className="text-sm font-bold tracking-tight text-[#E6EFF4] whitespace-nowrap">
-              ECG MASTER
+        <div
+          className={`px-3.5 py-3.5 border-b border-[#263B35] flex items-center ${
+            sidebarCollapsed ? 'justify-center' : 'justify-between gap-2'
+          }`}
+        >
+          <div className="flex items-center gap-2.5 min-w-0">
+            <div className="w-8 h-8 rounded-sm bg-[#20D69A]/15 border border-[#20D69A]/45 flex items-center justify-center shrink-0">
+              <Activity className="w-4 h-4 text-[#20D69A]" aria-hidden="true" />
             </div>
-            <div className="text-[11px] text-[#839BA8] whitespace-nowrap">
-              Aprende. Interpreta. Responde.
-            </div>
+            {!sidebarCollapsed && (
+              <div className="min-w-0">
+                <div className="text-[13px] font-bold tracking-tight text-[#EAF3EF] whitespace-nowrap">
+                  ECG PROFESSIONAL
+                </div>
+                <div className="text-[11px] text-[#8FA89F] whitespace-nowrap">
+                  Simulador Clínico
+                </div>
+              </div>
+            )}
           </div>
+
+          {!sidebarCollapsed && (
+            <button
+              type="button"
+              onClick={() => setSidebarCollapsed(true)}
+              aria-label="Contraer barra lateral"
+              title="Contraer barra lateral"
+              className="p-1.5 text-[#8FA89F] hover:text-[#EAF3EF] hover:bg-[#192824] rounded-sm transition-colors"
+            >
+              <PanelLeftClose className="w-4 h-4" aria-hidden="true" />
+            </button>
+          )}
         </div>
 
-        <nav className="flex-1 overflow-y-auto py-2">
-          {NAV_ITEMS.map((item) => {
-            const Icon = item.icon;
-            const isActive = activeModule === item.id;
-            return (
-              <button
-                key={item.id}
-                type="button"
-                onClick={() => handleSelect(item.id)}
-                aria-current={isActive ? 'page' : undefined}
-                className={`w-full flex items-center gap-3 px-4 py-2.5 text-[13px] font-medium transition-colors text-left border-y border-transparent ${
-                  isActive
-                    ? 'bg-[#0F1B24] text-[#00F068] border-y-[#192A37]'
-                    : 'text-[#839BA8] hover:text-[#E6EFF4] hover:bg-[#0A131A]'
-                }`}
-              >
-                <Icon className="w-4 h-4 shrink-0" aria-hidden="true" />
-                <span className="leading-snug">{item.label}</span>
-              </button>
-            );
-          })}
+        <nav className="flex-1 overflow-y-auto divide-y divide-[#263B35]/60">
+          {renderDesktopGroup('Estación Principal', 'principal')}
+          <div className="py-1.5">
+            {!sidebarCollapsed && (
+              <div className="px-4 pb-1 pt-1.5 text-[11px] font-medium text-[#8FA89F]">
+                Accesos Directos
+              </div>
+            )}
+            <button
+              type="button"
+              onClick={handleOpen12Lead}
+              title={sidebarCollapsed ? 'Visor 12 Derivaciones' : undefined}
+              aria-label="Visor 12 Derivaciones"
+              className={`w-full flex items-center ${
+                sidebarCollapsed ? 'justify-center px-0' : 'gap-3 px-4'
+              } min-h-[38px] py-2 text-[13px] font-medium text-[#B8F3D9] hover:text-[#20D69A] hover:bg-[#192824] transition-colors text-left`}
+            >
+              <Layers className="w-4 h-4 shrink-0" aria-hidden="true" />
+              {!sidebarCollapsed && <span className="leading-snug">Visor 12 Derivaciones</span>}
+            </button>
+            <button
+              type="button"
+              onClick={handleOpenCases}
+              title={sidebarCollapsed ? 'Casos Clínicos' : undefined}
+              aria-label="Casos Clínicos"
+              className={`w-full flex items-center ${
+                sidebarCollapsed ? 'justify-center px-0' : 'gap-3 px-4'
+              } min-h-[38px] py-2 text-[13px] font-medium text-[#B8F3D9] hover:text-[#20D69A] hover:bg-[#192824] transition-colors text-left`}
+            >
+              <Stethoscope className="w-4 h-4 shrink-0" aria-hidden="true" />
+              {!sidebarCollapsed && <span className="leading-snug">Casos Clínicos</span>}
+            </button>
+          </div>
+          {renderDesktopGroup('Formación Clínica', 'entrenamiento')}
+          {renderDesktopGroup('Usuario y Sistema', 'cuenta')}
         </nav>
 
-        <div className="p-4 border-t border-[#192A37] space-y-2 bg-[#060B10]">
-          <div className="text-xs space-y-0.5">
-            <div className="font-medium text-[#E6EFF4] leading-snug break-words">{profile.name}</div>
-            <div className="text-[11px] font-mono-tabular text-[#839BA8] leading-snug">
-              {profile.learningLevel} · Racha {profile.dailyStreak} d
+        <div className="p-3.5 border-t border-[#263B35] bg-[#0D1614]">
+          {sidebarCollapsed ? (
+            <button
+              type="button"
+              onClick={() => setSidebarCollapsed(false)}
+              aria-label="Expandir barra lateral"
+              title="Expandir barra lateral"
+              className="w-full min-h-[36px] flex items-center justify-center text-[#8FA89F] hover:text-[#EAF3EF] hover:bg-[#192824] rounded-sm transition-colors"
+            >
+              <PanelLeftOpen className="w-4 h-4" aria-hidden="true" />
+            </button>
+          ) : (
+            <div className="space-y-2">
+              <button
+                type="button"
+                onClick={() => handleSelect('perfil')}
+                className="w-full text-left p-2 -mx-1 hover:bg-[#192824] rounded-sm transition-colors space-y-0.5"
+              >
+                <div className="text-xs font-semibold text-[#EAF3EF] leading-snug break-words">
+                  {profile.name}
+                </div>
+                <div className="text-[11px] font-mono-tabular text-[#8FA89F] leading-snug">
+                  {profile.learningLevel} · Racha {profile.dailyStreak} d
+                </div>
+              </button>
+              <p className="text-[11px] leading-relaxed text-[#8FA89F]">
+                Simulación electrocardiográfica educativa. No es un dispositivo médico certificado.
+              </p>
             </div>
-          </div>
-          <p className="text-[11px] leading-relaxed text-[#839BA8]">
-            Plataforma educativa de simulación sintética. No es un dispositivo médico certificado.
-          </p>
+          )}
         </div>
       </aside>
 
       {/* Mobile Compact App Header */}
-      <header className="lg:hidden sticky top-0 z-30 min-h-[48px] px-3 py-1.5 flex items-center justify-between gap-2 bg-[#070E14] border-b border-[#192A37]">
-        <div className="flex items-center gap-1.5 min-w-0">
+      <header className="lg:hidden mobile-landscape-header sticky top-0 z-30 min-h-[48px] px-3 py-1.5 flex items-center justify-between gap-2 bg-[#13201D] border-b border-[#263B35]">
+        <div className="flex items-center gap-2 min-w-0">
           {activeModule !== 'inicio' && (
             <button
               type="button"
               onClick={() => handleSelect('inicio')}
               aria-label="Volver a inicio"
-              className="w-7 h-7 rounded-sm border border-[#192A37] bg-[#0A131A] text-[#E6EFF4] hover:border-[#38BDF8] flex items-center justify-center shrink-0"
+              className="w-8 h-8 rounded-sm border border-[#263B35] bg-[#192824] text-[#EAF3EF] hover:border-[#20D69A] flex items-center justify-center shrink-0 transition-colors"
             >
-              <ArrowLeft className="w-3.5 h-3.5" aria-hidden="true" />
+              <ArrowLeft className="w-4 h-4" aria-hidden="true" />
             </button>
           )}
-          <div className="w-6 h-6 rounded bg-[#00F068]/10 border border-[#00F068]/40 flex items-center justify-center shrink-0">
-            <Activity className="w-3.5 h-3.5 text-[#00F068]" aria-hidden="true" />
+          <div className="w-6 h-6 rounded-sm bg-[#20D69A]/15 border border-[#20D69A]/45 flex items-center justify-center shrink-0">
+            <Activity className="w-3.5 h-3.5 text-[#20D69A]" aria-hidden="true" />
           </div>
-          <span className="text-xs font-bold tracking-tight text-[#E6EFF4] whitespace-nowrap shrink-0">
-            ECG MASTER
-          </span>
-          <span className="text-[#839BA8] text-xs shrink-0" aria-hidden="true">·</span>
-          <span className="text-xs font-medium text-[#38BDF8] leading-tight truncate">{activeItem.shortLabel}</span>
+          <div className="flex items-baseline gap-1.5 min-w-0 flex-wrap">
+            <span className="text-xs font-bold tracking-tight text-[#EAF3EF] whitespace-nowrap">
+              {activeModule === 'inicio' ? 'ECG PROFESSIONAL' : activeItem.shortLabel}
+            </span>
+          </div>
         </div>
 
         <div className="flex items-center gap-1.5 shrink-0">
           <PWAInstallButton />
-          {activeModule !== 'simulador' && (
-            <button
-              type="button"
-              onClick={() => handleSelect('simulador')}
-              className="px-2 py-1.5 bg-[#00F068] text-[#041008] text-[11px] font-semibold rounded-sm whitespace-nowrap"
-            >
-              Simulador
-            </button>
-          )}
           <button
             type="button"
             onClick={() => setMobileMenuOpen((v) => !v)}
             aria-label={mobileMenuOpen ? 'Cerrar menú de módulos' : 'Abrir menú de módulos'}
             aria-expanded={mobileMenuOpen}
-            className="px-2 py-1.5 border border-[#192A37] bg-[#0A131A] text-xs font-medium text-[#E6EFF4] flex items-center gap-1 whitespace-nowrap rounded-sm"
+            className="min-h-[36px] px-2.5 py-1.5 border border-[#263B35] bg-[#192824] text-xs font-medium text-[#EAF3EF] flex items-center gap-1.5 whitespace-nowrap rounded-sm transition-colors"
           >
-            {mobileMenuOpen ? <X className="w-3.5 h-3.5" /> : <Menu className="w-3.5 h-3.5" />}
-            <span className="hidden min-[400px]:inline">Módulos</span>
+            {mobileMenuOpen ? <X className="w-4 h-4" /> : <Menu className="w-4 h-4" />}
+            <span>Menú</span>
           </button>
         </div>
       </header>
 
-      {/* Mobile Thumb-Reachable Bottom Sheet Drawer */}
+      {/* Mobile Bottom Sheet Drawer (All 12 Screens) */}
       {mobileMenuOpen && (
         <div className="lg:hidden fixed inset-0 z-40 flex flex-col justify-end">
           <button
             type="button"
             aria-label="Cerrar menú"
             onClick={() => setMobileMenuOpen(false)}
-            className="absolute inset-0 bg-[#020508]/80"
+            className="absolute inset-0 bg-[#080E0C]/80"
           />
-          <div className="relative z-10 bg-[#070E14] border-t border-[#192A37] max-h-[82vh] flex flex-col">
-            <div className="h-12 px-4 flex items-center justify-between border-b border-[#192A37] shrink-0">
+          <div className="relative z-10 bg-[#13201D] border-t border-[#263B35] max-h-[84vh] flex flex-col">
+            <div className="min-h-[52px] px-4 py-2.5 flex items-center justify-between border-b border-[#263B35] shrink-0">
               <div>
-                <div className="text-xs font-semibold text-[#E6EFF4]">Módulos ECG MASTER</div>
-                <div className="text-[11px] text-[#839BA8]">Simulación educativa · Uso no diagnóstico</div>
+                <div className="text-xs font-bold text-[#EAF3EF]">ECG PROFESSIONAL</div>
+                <div className="text-[11px] text-[#8FA89F]">Todas las pantallas y modos clínicos</div>
               </div>
               <button
                 type="button"
                 onClick={() => setMobileMenuOpen(false)}
                 aria-label="Cerrar menú"
-                className="p-2 text-[#839BA8] hover:text-[#E6EFF4]"
+                className="w-9 h-9 flex items-center justify-center text-[#8FA89F] hover:text-[#EAF3EF] border border-[#263B35] bg-[#192824] rounded-sm"
               >
                 <X className="w-4 h-4" />
               </button>
             </div>
-            <nav className="flex-1 overflow-y-auto divide-y divide-[#192A37]">
+            <nav className="flex-1 overflow-y-auto divide-y divide-[#263B35]">
+              <button
+                type="button"
+                onClick={handleOpen12Lead}
+                className="w-full min-h-[48px] flex items-center justify-between px-4 py-3 text-sm font-medium text-left bg-[#13201D] text-[#B8F3D9] active:bg-[#192824]"
+              >
+                <span className="flex items-center gap-3">
+                  <Layers className="w-4 h-4 shrink-0" aria-hidden="true" />
+                  <span>Visor ECG 12 Derivaciones</span>
+                </span>
+                <span className="text-[11px] font-mono-tabular text-[#8FA89F]">Directo</span>
+              </button>
+              <button
+                type="button"
+                onClick={handleOpenCases}
+                className="w-full min-h-[48px] flex items-center justify-between px-4 py-3 text-sm font-medium text-left bg-[#13201D] text-[#B8F3D9] active:bg-[#192824]"
+              >
+                <span className="flex items-center gap-3">
+                  <Stethoscope className="w-4 h-4 shrink-0" aria-hidden="true" />
+                  <span>Casos Clínicos</span>
+                </span>
+                <span className="text-[11px] font-mono-tabular text-[#8FA89F]">500 ECG</span>
+              </button>
               {NAV_ITEMS.map((item) => {
                 const Icon = item.icon;
                 const isActive = activeModule === item.id;
@@ -326,8 +452,8 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
                     onClick={() => handleSelect(item.id)}
                     className={`w-full min-h-[48px] flex items-center justify-between px-4 py-3 text-sm font-medium text-left transition-colors ${
                       isActive
-                        ? 'bg-[#0F1B24] text-[#00F068]'
-                        : 'bg-[#070E14] text-[#E6EFF4] active:bg-[#0A131A]'
+                        ? 'bg-[#1F322D] text-[#20D69A]'
+                        : 'bg-[#13201D] text-[#EAF3EF] active:bg-[#192824]'
                     }`}
                   >
                     <span className="flex items-center gap-3">
@@ -335,7 +461,7 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
                       <span>{item.label}</span>
                     </span>
                     {isActive && (
-                      <span className="text-[11px] font-mono-tabular text-[#00F068]">Activo</span>
+                      <span className="text-[11px] font-mono-tabular text-[#20D69A]">Activo</span>
                     )}
                   </button>
                 );
@@ -347,21 +473,21 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
 
       {/* Main Content Area */}
       <div className="flex-1 min-w-0 flex flex-col pb-18 lg:pb-0">
-        {/* Desktop Clinical Top Ribbon */}
-        <div className="hidden lg:flex items-center justify-between gap-6 px-5 h-11 border-b border-[#192A37] bg-[#070E14]">
-          <div className="flex items-center gap-2.5 min-w-0">
+        {/* Desktop Top Ribbon */}
+        <div className="hidden lg:flex items-center justify-between gap-6 px-5 h-12 border-b border-[#263B35] bg-[#13201D]">
+          <div className="flex items-center gap-3 min-w-0">
             {activeModule !== 'inicio' && (
               <button
                 type="button"
                 onClick={() => handleSelect('inicio')}
                 aria-label="Volver a inicio"
-                className="px-2 py-1 border border-[#192A37] bg-[#0A131A] hover:border-[#38BDF8] text-[#839BA8] hover:text-[#E6EFF4] text-xs font-medium inline-flex items-center gap-1 rounded-sm transition-colors"
+                className="px-2.5 py-1.5 border border-[#263B35] bg-[#192824] hover:border-[#20D69A] text-[#8FA89F] hover:text-[#EAF3EF] text-xs font-medium inline-flex items-center gap-1.5 rounded-sm transition-colors whitespace-nowrap shrink-0"
               >
                 <ArrowLeft className="w-3.5 h-3.5" aria-hidden="true" />
                 <span>Inicio</span>
               </button>
             )}
-            <h1 className="text-sm font-semibold text-[#E6EFF4] whitespace-nowrap">
+            <h1 className="text-sm font-semibold text-[#EAF3EF] whitespace-nowrap">
               {activeItem.label}
             </h1>
           </div>
@@ -371,7 +497,7 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
               <button
                 type="button"
                 onClick={() => handleSelect('simulador')}
-                className="px-3 py-1 bg-[#00F068] text-[#041008] hover:bg-[#19F87C] text-xs font-semibold transition-colors whitespace-nowrap rounded-sm"
+                className="px-3.5 py-1.5 bg-[#20D69A] text-[#071611] hover:bg-[#2CE2A6] text-xs font-semibold transition-colors whitespace-nowrap rounded-sm"
               >
                 Abrir Simulador
               </button>
@@ -381,16 +507,16 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
 
         <main
           ref={mainRef}
-          className="flex-1 min-w-0 p-2.5 sm:p-4 lg:p-5 max-w-[1440px] w-full mx-auto"
+          className="flex-1 min-w-0 p-3 sm:p-4 lg:p-5 max-w-[1440px] w-full mx-auto"
         >
           {children}
         </main>
       </div>
 
-      {/* Mobile Bottom Thumb-Zone Navigation */}
+      {/* Mobile Bottom Navigation: Inicio, Biblioteca, Simulador, Perfil + Más */}
       <nav
-        aria-label="Navegación rápida móvil"
-        className="lg:hidden fixed bottom-0 inset-x-0 z-30 h-14 pb-[env(safe-area-inset-bottom)] bg-[#070E14] border-t border-[#192A37] grid grid-cols-5"
+        aria-label="Navegación principal móvil"
+        className="lg:hidden mobile-landscape-nav fixed bottom-0 inset-x-0 z-30 h-15 pb-[env(safe-area-inset-bottom)] bg-[#13201D] border-t border-[#263B35] grid grid-cols-5"
       >
         {MOBILE_PRIMARY_IDS.map((id) => {
           const item = NAV_ITEMS.find((n) => n.id === id)!;
@@ -402,14 +528,16 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
               type="button"
               onClick={() => handleSelect(id)}
               aria-current={isActive ? 'page' : undefined}
-              className={`flex flex-col items-center justify-center gap-0.5 text-[11px] font-medium transition-colors border-t-2 ${
+              className={`flex flex-col items-center justify-center gap-0.5 font-medium transition-colors border-t-2 ${
                 isActive
-                  ? 'text-[#00F068] border-t-[#00F068] bg-[#0A131A]'
-                  : 'text-[#839BA8] border-t-transparent'
+                  ? 'text-[#20D69A] border-t-[#20D69A] bg-[#192824]'
+                  : 'text-[#8FA89F] border-t-transparent active:bg-[#192824]'
               }`}
             >
-              <Icon className="w-4 h-4" aria-hidden="true" />
-              <span className="text-[10px] sm:text-[11px] leading-tight text-center">{item.shortLabel}</span>
+              <Icon className="w-4 h-4 shrink-0" aria-hidden="true" />
+              <span className="mobile-landscape-nav-label text-[11px] leading-tight text-center whitespace-nowrap">
+                {item.shortLabel}
+              </span>
             </button>
           );
         })}
@@ -417,14 +545,16 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
           type="button"
           onClick={() => setMobileMenuOpen(true)}
           aria-label="Más módulos"
-          className={`flex flex-col items-center justify-center gap-0.5 text-[11px] font-medium transition-colors border-t-2 ${
+          className={`flex flex-col items-center justify-center gap-0.5 font-medium transition-colors border-t-2 ${
             !MOBILE_PRIMARY_IDS.includes(activeModule)
-              ? 'text-[#38BDF8] border-t-[#38BDF8] bg-[#0A131A]'
-              : 'text-[#839BA8] border-t-transparent'
+              ? 'text-[#B8F3D9] border-t-[#B8F3D9] bg-[#192824]'
+              : 'text-[#8FA89F] border-t-transparent active:bg-[#192824]'
           }`}
         >
-          <Menu className="w-4 h-4" aria-hidden="true" />
-          <span>Más</span>
+          <Menu className="w-4 h-4 shrink-0" aria-hidden="true" />
+          <span className="mobile-landscape-nav-label text-[11px] leading-tight text-center whitespace-nowrap">
+            Más
+          </span>
         </button>
       </nav>
       <OfflineIndicator />
@@ -441,34 +571,34 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
             type="button"
             aria-label="Cancelar salida"
             onClick={() => setExitModalOpen(false)}
-            className="absolute inset-0 bg-[#020508]/80 backdrop-blur-[1px]"
+            className="absolute inset-0 bg-[#080E0C]/80 backdrop-blur-[1px]"
           />
-          <div className="relative z-10 w-full max-w-sm border border-[#192A37] bg-[#070E14] shadow-2xl divide-y divide-[#192A37]">
-            <div className="p-4 flex items-start gap-3">
-              <div className="w-9 h-9 rounded-sm bg-[#EF4444]/10 border border-[#EF4444]/40 flex items-center justify-center shrink-0 mt-0.5">
-                <LogOut className="w-4 h-4 text-[#EF4444]" aria-hidden="true" />
+          <div className="relative z-10 w-full max-w-sm border border-[#263B35] bg-[#192824] shadow-2xl divide-y divide-[#263B35]">
+            <div className="p-5 flex items-start gap-3.5">
+              <div className="w-10 h-10 rounded-sm bg-[#E34F55]/15 border border-[#E34F55]/45 flex items-center justify-center shrink-0 mt-0.5">
+                <LogOut className="w-4 h-4 text-[#E34F55]" aria-hidden="true" />
               </div>
-              <div className="space-y-1 min-w-0">
-                <h2 id="exit-modal-title" className="text-sm font-bold text-[#E6EFF4]">
-                  ¿Salir de ECG MASTER?
+              <div className="space-y-1.5 min-w-0">
+                <h2 id="exit-modal-title" className="text-sm font-bold text-[#EAF3EF]">
+                  ¿Salir de ECG PROFESSIONAL?
                 </h2>
-                <p className="text-xs text-[#839BA8] leading-relaxed">
-                  Tu progreso y puntuaciones guardadas permanecerán almacenados en este dispositivo.
+                <p className="text-xs text-[#8FA89F] leading-relaxed">
+                  Tu progreso y puntuaciones guardadas permanecerán almacenados de forma segura en este dispositivo.
                 </p>
               </div>
             </div>
-            <div className="p-3 bg-[#050A0E] flex items-center justify-end gap-2">
+            <div className="p-3.5 bg-[#101A18] flex items-center justify-end gap-2.5">
               <button
                 type="button"
                 onClick={() => setExitModalOpen(false)}
-                className="min-h-[38px] px-4 py-1.5 bg-[#0F1B24] border border-[#192A37] hover:border-[#38BDF8] text-xs font-medium text-[#E6EFF4] rounded-sm transition-colors"
+                className="min-h-[40px] px-4 py-2 bg-[#1F322D] border border-[#263B35] hover:border-[#20D69A] text-xs font-medium text-[#EAF3EF] rounded-sm transition-colors"
               >
                 Cancelar
               </button>
               <button
                 type="button"
                 onClick={handleConfirmExit}
-                className="min-h-[38px] px-4 py-1.5 bg-[#EF4444] hover:bg-[#DC2626] text-xs font-semibold text-white rounded-sm transition-colors"
+                className="min-h-[40px] px-4 py-2 bg-[#E34F55] hover:bg-[#CF4147] text-xs font-semibold text-white rounded-sm transition-colors"
               >
                 Salir
               </button>

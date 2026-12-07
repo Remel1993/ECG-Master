@@ -142,7 +142,7 @@ function strokeFixedIndexSlice(
   gainPxPerMv: number,
   lineWidth: number,
   alpha: number,
-  strokeColor = '#00F068'
+  strokeColor = '#20D69A'
 ): void {
   if (endPx <= startPx || spanW <= 1 || buf.length < 2) return;
   const maxIdx = buf.length - 1;
@@ -850,32 +850,32 @@ export const Ecg12LeadView: React.FC<Ecg12LeadViewProps> = ({
   return (
     <div className="space-y-3">
       {!hideSummaryCards && (
-        <div className="grid grid-cols-2 sm:grid-cols-5 border border-[#192A37] bg-[#0A131A] divide-y sm:divide-y-0 sm:divide-x divide-[#192A37]">
+        <div className="grid grid-cols-2 sm:grid-cols-5 border border-[#263B35] bg-[#192824] divide-y sm:divide-y-0 sm:divide-x divide-[#263B35]">
           <div className="px-3 py-2">
-            <div className="text-[11px] text-[#839BA8]">Frecuencia</div>
-            <div className="text-base font-semibold font-mono-tabular text-[#00F068]">
+            <div className="text-[11px] text-[#8FA89F]">Frecuencia</div>
+            <div className="text-base font-semibold font-mono-tabular text-[#20D69A]">
               {params.rhythmId === 'asystole' || params.rhythmId === 'vfib' ? '—' : `${params.heartRate} lpm`}
             </div>
           </div>
           <div className="px-3 py-2">
-            <div className="text-[11px] text-[#839BA8]">Intervalo PR</div>
-            <div className="text-base font-semibold font-mono-tabular text-[#E6EFF4]">
+            <div className="text-[11px] text-[#8FA89F]">Intervalo PR</div>
+            <div className="text-base font-semibold font-mono-tabular text-[#EAF3EF]">
               {params.pWaveMv <= 0.01 ? 'N/A' : `${params.prIntervalMs} ms`}
             </div>
           </div>
           <div className="px-3 py-2">
-            <div className="text-[11px] text-[#839BA8]">Duración QRS</div>
-            <div className="text-base font-semibold font-mono-tabular text-[#E6EFF4]">{params.qrsDurationMs} ms</div>
+            <div className="text-[11px] text-[#8FA89F]">Duración QRS</div>
+            <div className="text-base font-semibold font-mono-tabular text-[#EAF3EF]">{params.qrsDurationMs} ms</div>
           </div>
           <div className="px-3 py-2">
-            <div className="text-[11px] text-[#839BA8]">QT / QTc (Bazett)</div>
-            <div className="text-base font-semibold font-mono-tabular text-[#38BDF8]">
+            <div className="text-[11px] text-[#8FA89F]">QT / QTc (Bazett)</div>
+            <div className="text-base font-semibold font-mono-tabular text-[#B8F3D9]">
               {params.qtIntervalMs} / {coherence.qtcBazettMs || '—'} ms
             </div>
           </div>
           <div className="px-3 py-2 col-span-2 sm:col-span-1">
-            <div className="text-[11px] text-[#839BA8]">Eje Frontal</div>
-            <div className="text-base font-semibold font-mono-tabular text-[#E6EFF4]">{params.axisDegrees}°</div>
+            <div className="text-[11px] text-[#8FA89F]">Eje Frontal</div>
+            <div className="text-base font-semibold font-mono-tabular text-[#EAF3EF]">{params.axisDegrees}°</div>
           </div>
         </div>
       )}
@@ -883,7 +883,7 @@ export const Ecg12LeadView: React.FC<Ecg12LeadViewProps> = ({
       <div
         ref={containerRef}
         data-testid="ecg-12lead-container"
-        className="w-full overflow-hidden border border-[#192A37] bg-[#03080C]"
+        className="w-full overflow-hidden border border-[#263B35] bg-[#0C1412]"
       >
         <canvas
           ref={canvasRef}
@@ -896,13 +896,13 @@ export const Ecg12LeadView: React.FC<Ecg12LeadViewProps> = ({
       </div>
 
       {/* Hairline-divided clinical lead inspection & overlay comparator */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 border border-[#192A37] bg-[#0A131A] divide-y lg:divide-y-0 lg:divide-x divide-[#192A37]">
+      <div className="grid grid-cols-1 lg:grid-cols-2 border border-[#263B35] bg-[#192824] divide-y lg:divide-y-0 lg:divide-x divide-[#263B35]">
         <div className="p-3.5">
           <div className="flex items-center justify-between gap-2 mb-2.5">
-            <h4 className="text-xs font-semibold text-[#E6EFF4]">
+            <h4 className="text-xs font-semibold text-[#EAF3EF]">
               Aislar derivación en monitor continuo
             </h4>
-            <span className="text-[11px] text-[#839BA8] font-mono-tabular whitespace-nowrap shrink-0">
+            <span className="text-[11px] text-[#8FA89F] font-mono-tabular whitespace-nowrap shrink-0">
               Einthoven: II = I + III
             </span>
           </div>
@@ -914,8 +914,8 @@ export const Ecg12LeadView: React.FC<Ecg12LeadViewProps> = ({
                 onClick={() => onSelectLead?.(lead)}
                 className={`px-2 py-1.5 text-xs font-mono-tabular font-medium border transition-colors ${
                   settings.activeLead === lead
-                    ? 'bg-[#00F068]/15 border-[#00F068] text-[#00F068]'
-                    : 'bg-[#0F1B24] border-[#192A37] text-[#E6EFF4] hover:border-[#38BDF8]'
+                    ? 'bg-[#20D69A]/15 border-[#20D69A] text-[#20D69A]'
+                    : 'bg-[#1F322D] border-[#263B35] text-[#EAF3EF] hover:border-[#B8F3D9]'
                 }`}
               >
                 {lead}
@@ -926,7 +926,7 @@ export const Ecg12LeadView: React.FC<Ecg12LeadViewProps> = ({
 
         <div className="p-3.5">
           <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
-            <h4 className="text-xs font-semibold text-[#E6EFF4]">Superponer morfologías</h4>
+            <h4 className="text-xs font-semibold text-[#EAF3EF]">Superponer morfologías</h4>
             <div className="flex flex-wrap items-center gap-2 text-xs">
               <ClinicalLeadSelector
                 label="A:"
@@ -948,7 +948,7 @@ export const Ecg12LeadView: React.FC<Ecg12LeadViewProps> = ({
           </div>
           <canvas
             ref={compareCanvasRef}
-            className="w-full h-[104px] border border-[#192A37] bg-[#03080C]"
+            className="w-full h-[104px] border border-[#263B35] bg-[#0C1412]"
           />
         </div>
       </div>

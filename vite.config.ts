@@ -18,12 +18,12 @@ export default defineConfig(() => {
         includeAssets: ['icon.svg', 'apple-touch-icon.png', 'pwa-192x192.png', 'pwa-512x512.png'],
         manifest: {
           id: base,
-          name: 'ECG MASTER — Simulador Electrocardiográfico',
-          short_name: 'ECG MASTER',
+          name: 'ECG PROFESSIONAL — Simulador Electrocardiográfico',
+          short_name: 'ECG PRO',
           description:
-            'Plataforma profesional de simulación, entrenamiento e interpretación electrocardiográfica. Aprende. Interpreta. Responde.',
-          theme_color: '#050A0E',
-          background_color: '#050A0E',
+            'Plataforma profesional de simulación, entrenamiento e interpretación electrocardiográfica de 12 derivaciones. Aprende. Interpreta. Responde.',
+          theme_color: '#101A18',
+          background_color: '#101A18',
           display: 'standalone',
           orientation: 'any',
           start_url: base,

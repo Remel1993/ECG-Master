@@ -16,7 +16,7 @@ export const MEGA_CATEGORY_META: MegaCategoryMeta[] = [
     label: 'Ritmos Sinusales y Disfunción del Nodo SA',
     shortLabel: 'Sinusales',
     description: 'Automatismo fisiológico del nodo sinoauricular, arritmia respiratoria, pausas, bloqueos de salida y enfermedad del seno.',
-    accentColor: '#00F068',
+    accentColor: '#20D69A',
   },
   {
     id: 'supraventriculares',
@@ -24,7 +24,7 @@ export const MEGA_CATEGORY_META: MegaCategoryMeta[] = [
     label: 'Arritmias Auriculares y Supraventriculares',
     shortLabel: 'Supraventriculares',
     description: 'Ectopias auriculares, taquicardias focales y multifocales, flutter típico/atípico, fibrilación auricular, TRNAV, TRAV y ritmos de la unión.',
-    accentColor: '#38BDF8',
+    accentColor: '#B8F3D9',
   },
   {
     id: 'ventriculares',
@@ -32,7 +32,7 @@ export const MEGA_CATEGORY_META: MegaCategoryMeta[] = [
     label: 'Arritmias Ventriculares',
     shortLabel: 'Ventriculares',
     description: 'Extrasístoles aisladas, bigeminismo, trigeminismo, dupletas, TV monomórfica/polimórfica, Torsades de Pointes, FV, RIVA y escape.',
-    accentColor: '#EF4444',
+    accentColor: '#E34F55',
   },
   {
     id: 'bloqueos_av',
@@ -40,7 +40,7 @@ export const MEGA_CATEGORY_META: MegaCategoryMeta[] = [
     label: 'Bloqueos Auriculoventriculares',
     shortLabel: 'Bloqueos AV',
     description: 'Retardo nodal AV de primer grado, Mobitz I (Wenckebach), Mobitz II, bloqueo avanzado 3:1 y bloqueo AV completo de tercer grado.',
-    accentColor: '#F59E0B',
+    accentColor: '#E5B85C',
   },
   {
     id: 'conduccion_ramas',
@@ -56,7 +56,7 @@ export const MEGA_CATEGORY_META: MegaCategoryMeta[] = [
     label: 'Síndromes Coronarios e Isquemia Miocárdica',
     shortLabel: 'Isquemia / SCA',
     description: 'Isquemia subendocárdica, IAMCEST anterior/anterolateral/lateral alto/inferior/inferolateral/posterior y del VD, IAM subagudo, SCASEST, Prinzmetal, reperfusión, Wellens, De Winter y T hiperagudas.',
-    accentColor: '#FB7185',
+    accentColor: '#E87176',
   },
   {
     id: 'sindromes_especiales',
@@ -72,7 +72,7 @@ export const MEGA_CATEGORY_META: MegaCategoryMeta[] = [
     label: 'Alteraciones Electrolíticas, Metabólicas y Fármacos',
     shortLabel: 'Electrolitos',
     description: 'Hiper e hipopotasemia, hiper e hipocalcemia, hipomagnesemia, onda J de Osborn en hipotermia y efecto digitálico.',
-    accentColor: '#FBBF24',
+    accentColor: '#ECC778',
   },
   {
     id: 'paro_marcapasos',

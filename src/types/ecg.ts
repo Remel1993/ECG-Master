@@ -8,6 +8,7 @@ export type ModuleId =
   | 'evaluaciones'
   | 'laboratorio'
   | 'progreso'
+  | 'perfil'
   | 'configuracion';
 
 export type DisplayTheme = 'monitor' | 'paper';

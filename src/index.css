@@ -6,22 +6,24 @@
     --font-sans: 'IBM Plex Sans', system-ui, -apple-system, sans-serif;
     --font-mono: 'IBM Plex Mono', ui-monospace, SFMono-Regular, monospace;
 
-    --bg-canvas: #050A0E;
-    --bg-panel: #0A131A;
-    --bg-surface: #0F1B24;
-    --border-hairline: #192A37;
-    --text-primary: #E6EFF4;
-    --text-secondary: #839BA8;
-    --ecg-green: #00F068;
-    --clinical-blue: #38BDF8;
-    --clinical-amber: #F59E0B;
-    --clinical-red: #EF4444;
+    --bg-canvas: #101A18;
+    --bg-shell: #13201D;
+    --bg-panel: #192824;
+    --bg-surface: #1F322D;
+    --border-hairline: #263B35;
+    --text-primary: #EAF3EF;
+    --text-secondary: #8FA89F;
+    --ecg-green: #20D69A;
+    --ecg-green-soft: #B8F3D9;
+    --clinical-amber: #E5B85C;
+    --clinical-red: #E34F55;
   }
 
   html, body {
     font-family: var(--font-sans);
     background-color: var(--bg-canvas);
     color: var(--text-primary);
+    max-width: 100%;
     overflow-x: clip;
     overflow-anchor: none;
     overscroll-behavior-y: contain;
@@ -39,10 +41,19 @@
     user-select: none;
   }
 
-  input, textarea {
+  input, textarea, select {
     -webkit-touch-callout: default;
     -webkit-user-select: text;
     user-select: text;
+  }
+
+  button:focus-visible,
+  a:focus-visible,
+  input:focus-visible,
+  select:focus-visible,
+  textarea:focus-visible {
+    outline: 2px solid #20D69A;
+    outline-offset: 2px;
   }
 
   .font-mono-tabular {
@@ -64,13 +75,27 @@
   height: 6px;
 }
 ::-webkit-scrollbar-track {
-  background: #050A0E;
+  background: #101A18;
 }
 ::-webkit-scrollbar-thumb {
-  background: #192A37;
+  background: #263B35;
 }
 ::-webkit-scrollbar-thumb:hover {
-  background: #274054;
+  background: #345149;
+}
+
+@media (max-height: 500px) and (orientation: landscape) {
+  .mobile-landscape-header {
+    min-height: 40px;
+    padding-top: 0.25rem;
+    padding-bottom: 0.25rem;
+  }
+  .mobile-landscape-nav {
+    height: 44px;
+  }
+  .mobile-landscape-nav-label {
+    display: none;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

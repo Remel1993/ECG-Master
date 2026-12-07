@@ -9,7 +9,7 @@ export const ECG_500_CATEGORIES: Ecg500CategoryMeta[] = [
     targetCount: 45,
     description:
       'Ritmo sinusal normal, bradicardia y taquicardia sinusal en distintos rangos, arritmia sinusal respiratoria y no respiratoria, pausas, paro, bloqueos sinoauriculares, marcapasos migratorio, ritmo auricular ectópico, unión y escape.',
-    accentColor: '#00F068',
+    accentColor: '#20D69A',
   },
   {
     id: 'supraventriculares',
@@ -19,7 +19,7 @@ export const ECG_500_CATEGORIES: Ecg500CategoryMeta[] = [
     targetCount: 75,
     description:
       'Fibrilación auricular con respuesta controlada, rápida, lenta y preexcitada; flutter típico y atípico con distintos grados de conducción AV; TRNAV, TRAV, TSV paroxística, taquicardia auricular focal/multifocal/con bloqueo, extrasístoles, bigeminismo y trigeminismo auricular.',
-    accentColor: '#38BDF8',
+    accentColor: '#B8F3D9',
   },
   {
     id: 'ventriculares',
@@ -29,7 +29,7 @@ export const ECG_500_CATEGORIES: Ecg500CategoryMeta[] = [
     targetCount: 75,
     description:
       'Extrasístoles ventriculares unifocales y multifocales, bigeminismo, trigeminismo, parejas, tripletas, fenómeno R-sobre-T, TV monomórfica sostenida y no sostenida, TV polimórfica, Torsades de Pointes, fibrilación ventricular, ritmo idioventricular, RIVA y escape ventricular.',
-    accentColor: '#EF4444',
+    accentColor: '#E34F55',
   },
   {
     id: 'conduccion',
@@ -39,7 +39,7 @@ export const ECG_500_CATEGORIES: Ecg500CategoryMeta[] = [
     targetCount: 55,
     description:
       'Bloqueos AV de 1.º, 2.º grado (Mobitz I, Mobitz II, 2:1, alto grado) y 3.º grado; disociación AV; BRD completo e incompleto, BRI completo, hemibloqueos anterior y posterior, bloqueos bifasciculares y trifasciculares, retrasos intraventriculares y síndrome de WPW.',
-    accentColor: '#F59E0B',
+    accentColor: '#E5B85C',
   },
   {
     id: 'isquemia',
@@ -49,7 +49,7 @@ export const ECG_500_CATEGORIES: Ecg500CategoryMeta[] = [
     targetCount: 90,
     description:
       'Isquemia subendocárdica y transmural, IAMCEST en todos los territorios coronarios (septal, anterior, anterolateral, lateral alto/bajo, inferior, inferolateral, posterior y VD), evolución temporal del IAM, SCASEST, ondas Q, cambios recíprocos, Wellens, De Winter y pseudonormalización.',
-    accentColor: '#FB7185',
+    accentColor: '#E87176',
   },
   {
     id: 'electrolitos',
@@ -59,7 +59,7 @@ export const ECG_500_CATEGORIES: Ecg500CategoryMeta[] = [
     targetCount: 45,
     description:
       'Progresión de hiperpotasemia (leve, moderada, grave y onda sinusoidal), hipopotasemia con onda U, hipo e hipercalcemia, hipomagnesemia, alteraciones del QT, hipotermia con onda J de Osborn, efectos metabólicos y toxicidad farmacológica.',
-    accentColor: '#FBBF24',
+    accentColor: '#ECC778',
   },
   {
     id: 'sindromes',

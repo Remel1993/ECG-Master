@@ -291,7 +291,7 @@ export const MiniEcgStrip: React.FC<MiniEcgStripProps> = ({
   ]);
 
   return (
-    <div ref={containerRef} className="w-full overflow-hidden border border-[#192A37] bg-[#03080C]">
+    <div ref={containerRef} className="w-full overflow-hidden border border-[#263B35] bg-[#0C1412]">
       <canvas ref={canvasRef} data-ecg-export="true" style={{ height: `${height}px` }} className="block w-full" />
     </div>
   );

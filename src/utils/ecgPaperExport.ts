@@ -135,7 +135,7 @@ export function renderEcgPaperCanvas(options: Omit<EcgPaperExportOptions, 'filen
 
   ctx.fillStyle = PAPER_PALETTE.textAccent;
   ctx.font = '700 18px "IBM Plex Mono", monospace';
-  ctx.fillText('ECG MASTER · REGISTRO ELECTROCARDIOGRÁFICO', 24, 30);
+  ctx.fillText('ECG PROFESSIONAL · REGISTRO ELECTROCARDIOGRÁFICO', 24, 30);
 
   ctx.fillStyle = PAPER_PALETTE.textPrimary;
   ctx.font = '600 16px "IBM Plex Sans", system-ui, sans-serif';
