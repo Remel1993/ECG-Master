@@ -33,6 +33,7 @@ import { getDisplayedHeartRate, validateEcgCoherence } from '../engine/ecgMath';
 import { useIsMobile } from '../hooks/useIsMobile';
 import { useAppStore } from '../store/useAppStore';
 import { ALL_LEADS, RhythmId } from '../types/ecg';
+import { sharePngDataUrl } from '../utils/ecgCanvasTheme';
 import { exportEcgPaperPng } from '../utils/ecgPaperExport';
 import { unlockMonitorAudio } from '../utils/monitorAudio';
 import {
@@ -101,6 +102,7 @@ export const SimulatorView: React.FC = () => {
   };
 
   const [exportStatus, setExportStatus] = useState<string | null>(null);
+  const [lastCapture, setLastCapture] = useState<{ url: string; filename: string } | null>(null);
   const [exportPreview, setExportPreview] = useState<{ url: string; filename: string } | null>(null);
   const [exportingPng, setExportingPng] = useState(false);
 
@@ -138,10 +140,13 @@ export const SimulatorView: React.FC = () => {
         filename,
       });
       setExportStatus(res.message);
+      if (res.previewDataUrl) {
+        setLastCapture({ url: res.previewDataUrl, filename });
+      }
       if (res.method === 'preview' && res.previewDataUrl) {
         setExportPreview({ url: res.previewDataUrl, filename });
       }
-      window.setTimeout(() => setExportStatus(null), 4500);
+      window.setTimeout(() => setExportStatus(null), 6500);
     } catch {
       setExportStatus('No se pudo exportar la imagen del trazado.');
       window.setTimeout(() => setExportStatus(null), 4000);
@@ -261,13 +266,33 @@ export const SimulatorView: React.FC = () => {
           className="border border-[#20D69A]/40 bg-[#192824] px-3.5 py-2 text-xs text-[#B8F3D9] flex flex-wrap items-center justify-between gap-2"
         >
           <span>{exportStatus}</span>
-          <button
-            type="button"
-            onClick={() => setExportStatus(null)}
-            className="text-[#8FA89F] hover:text-[#EAF3EF] font-medium"
-          >
-            Cerrar
-          </button>
+          <div className="flex items-center gap-2 shrink-0">
+            {lastCapture && (
+              <>
+                <button
+                  type="button"
+                  onClick={() => setExportPreview(lastCapture)}
+                  className="px-2 py-1 border border-[#263B35] bg-[#101A18] hover:border-[#20D69A] text-[#EAF3EF] font-medium rounded-sm"
+                >
+                  Ver
+                </button>
+                <button
+                  type="button"
+                  onClick={() => void sharePngDataUrl(lastCapture.url, lastCapture.filename)}
+                  className="px-2 py-1 border border-[#263B35] bg-[#101A18] hover:border-[#B8F3D9] text-[#B8F3D9] font-medium rounded-sm"
+                >
+                  Compartir
+                </button>
+              </>
+            )}
+            <button
+              type="button"
+              onClick={() => setExportStatus(null)}
+              className="text-[#8FA89F] hover:text-[#EAF3EF] font-medium"
+            >
+              Cerrar
+            </button>
+          </div>
         </div>
       )}
 

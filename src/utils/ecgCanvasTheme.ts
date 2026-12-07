@@ -174,21 +174,24 @@ export async function saveCanvasAsPng(
   const base64Data = dataUrl.includes(',') ? dataUrl.split(',')[1] : dataUrl;
   const { isNative, filesystem, share } = getCapacitorPlugins();
 
-  // 1. Native Android/iOS Capacitor APK path (WebView ignores <a download>)
+  // 1. Native Android/iOS Capacitor APK: save directly to Documents/ECG-PROFESSIONAL
   if (isNative) {
     if (filesystem?.writeFile) {
-      let savedUri: string | null = null;
-      let savedToDocuments = false;
       try {
-        const res = await filesystem.writeFile({
+        await filesystem.writeFile({
           path: `ECG-PROFESSIONAL/${filename}`,
           data: base64Data,
           directory: 'DOCUMENTS',
           recursive: true,
         });
-        savedUri = res.uri;
-        savedToDocuments = true;
+        return {
+          ok: true,
+          method: 'capacitor',
+          message: `Imagen guardada en Documentos/ECG-PROFESSIONAL/${filename}.`,
+          previewDataUrl: dataUrl,
+        };
       } catch {
+        // Fallback to Cache + Share only if direct save to Documents is blocked
         try {
           const res = await filesystem.writeFile({
             path: filename,
@@ -196,102 +199,41 @@ export async function saveCanvasAsPng(
             directory: 'CACHE',
             recursive: true,
           });
-          savedUri = res.uri;
-        } catch {
-          savedUri = null;
-        }
-      }
-
-      if (savedUri) {
-        if (share?.share) {
-          try {
+          if (share?.share) {
             await share.share({
               title: filename,
               text: 'Registro ECG — ECG PROFESSIONAL',
-              url: savedUri,
+              url: res.uri,
               dialogTitle: 'Guardar o compartir imagen ECG',
             });
             return {
               ok: true,
               method: 'capacitor',
-              message: savedToDocuments
-                ? `Imagen guardada en Documentos/ECG-PROFESSIONAL/${filename}.`
-                : `Imagen lista: ${filename}.`,
+              message: `Imagen lista: ${filename}.`,
               previewDataUrl: dataUrl,
             };
-          } catch {
-            // User dismissed share sheet; if saved to Documents it's still saved!
-            if (savedToDocuments) {
-              return {
-                ok: true,
-                method: 'capacitor',
-                message: `Guardado en Documentos/ECG-PROFESSIONAL/${filename}.`,
-                previewDataUrl: dataUrl,
-              };
-            }
           }
-        }
-        if (savedToDocuments) {
-          return {
-            ok: true,
-            method: 'capacitor',
-            message: `Guardado en Documentos/ECG-PROFESSIONAL/${filename}.`,
-            previewDataUrl: dataUrl,
-          };
+        } catch {
+          // fall through to preview modal
         }
       }
     }
 
-    // Native WebView fallback when Filesystem plugin isn't installed yet: open preview modal
     return {
       ok: true,
       method: 'preview',
-      message: 'Vista previa lista. Mantén presionada la imagen para guardarla o actualiza el APK.',
+      message: 'Vista previa lista. Mantén presionada la imagen para guardarla.',
       previewDataUrl: dataUrl,
     };
   }
 
-  // 2. Web / PWA path: convert to Blob (avoids mobile data: URL size limits)
+  // 2. Web / PWA (Desktop & Mobile): download PNG directly via Blob URL
   const blob = await canvasToBlob(canvas);
-  const isTouchStandalone =
-    typeof window !== 'undefined' &&
-    (window.matchMedia?.('(display-mode: standalone)').matches ||
-      /Android|iPhone|iPad|iPod/i.test(navigator.userAgent));
-
-  if (blob && isTouchStandalone && typeof navigator !== 'undefined' && navigator.share && navigator.canShare) {
-    try {
-      const file = new File([blob], filename, { type: 'image/png' });
-      if (navigator.canShare({ files: [file] })) {
-        await navigator.share({
-          files: [file],
-          title: filename,
-          text: 'Registro ECG — ECG PROFESSIONAL',
-        });
-        return {
-          ok: true,
-          method: 'webshare',
-          message: `Imagen compartida/guardada: ${filename}.`,
-          previewDataUrl: dataUrl,
-        };
-      }
-    } catch (err) {
-      // If user canceled the share dialog, don't force an unwanted error
-      if (err instanceof DOMException && err.name === 'AbortError') {
-        return {
-          ok: true,
-          method: 'preview',
-          message: 'Captura lista para descargar o guardar.',
-          previewDataUrl: dataUrl,
-        };
-      }
-    }
-  }
-
   if (blob && triggerBlobDownload(blob, filename)) {
     return {
       ok: true,
       method: 'download',
-      message: `Descarga iniciada: ${filename}.`,
+      message: `Imagen descargada: ${filename}.`,
       previewDataUrl: dataUrl,
     };
   }
@@ -299,9 +241,53 @@ export async function saveCanvasAsPng(
   return {
     ok: true,
     method: 'preview',
-    message: 'Captura generada. Mantén presionada la imagen para guardarla.',
+    message: 'Captura generada. Toca Descargar o mantén presionada la imagen para guardarla.',
     previewDataUrl: dataUrl,
   };
+}
+
+export async function sharePngDataUrl(dataUrl: string, filename: string): Promise<boolean> {
+  const { isNative, filesystem, share } = getCapacitorPlugins();
+  if (isNative && filesystem?.writeFile && share?.share) {
+    try {
+      const base64Data = dataUrl.includes(',') ? dataUrl.split(',')[1] : dataUrl;
+      const res = await filesystem.writeFile({
+        path: filename,
+        data: base64Data,
+        directory: 'CACHE',
+        recursive: true,
+      });
+      await share.share({
+        title: filename,
+        text: 'Registro ECG — ECG PROFESSIONAL',
+        url: res.uri,
+        dialogTitle: 'Compartir imagen ECG',
+      });
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  if (typeof navigator !== 'undefined' && navigator.share && navigator.canShare) {
+    try {
+      const resp = await fetch(dataUrl);
+      const blob = await resp.blob();
+      const file = new File([blob], filename, { type: 'image/png' });
+      if (navigator.canShare({ files: [file] })) {
+        await navigator.share({
+          files: [file],
+          title: filename,
+          text: 'Registro ECG — ECG PROFESSIONAL',
+        });
+        return true;
+      }
+    } catch {
+      return false;
+    }
+  }
+
+  return false;
 }
 
 export async function saveTextFile(
