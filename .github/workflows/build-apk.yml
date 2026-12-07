@@ -5,6 +5,9 @@ on:
     branches: [main]
   workflow_dispatch:
 
+permissions:
+  contents: write
+
 jobs:
   build-apk:
     runs-on: ubuntu-latest
@@ -76,9 +79,17 @@ jobs:
       - name: Run unit tests
         run: npx tsx --test src/engine/ecgMath.test.ts src/utils/*.test.ts
 
+      - name: Compute app version
+        run: |
+          echo "APP_VERSION_CODE=${GITHUB_RUN_NUMBER}" >> "$GITHUB_ENV"
+          echo "APP_VERSION_NAME=1.0.${GITHUB_RUN_NUMBER}" >> "$GITHUB_ENV"
+
       - name: Build web bundle for offline APK
         env:
           VITE_BASE_PATH: '/'
+          VITE_APP_VERSION: ${{ env.APP_VERSION_NAME }}
+          VITE_APP_BUILD_NUMBER: ${{ env.APP_VERSION_CODE }}
+          VITE_GITHUB_REPO: ${{ github.repository }}
         run: npm run build
 
       - name: Install Capacitor Android tooling
@@ -96,6 +107,7 @@ jobs:
 
           import android.content.ContentResolver;
           import android.content.ContentValues;
+          import android.content.Intent;
           import android.media.MediaScannerConnection;
           import android.net.Uri;
           import android.os.Build;
@@ -287,6 +299,23 @@ jobs:
                 call.reject("Failed to save download: " + e.getMessage(), e);
               }
             }
+
+            @PluginMethod
+            public void openExternalUrl(PluginCall call) {
+              String url = call.getString("url");
+              if (url == null || (!url.startsWith("https://") && !url.startsWith("http://"))) {
+                call.reject("Invalid URL");
+                return;
+              }
+              try {
+                Intent intent = new Intent(Intent.ACTION_VIEW, Uri.parse(url));
+                intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                getContext().startActivity(intent);
+                call.resolve();
+              } catch (Exception e) {
+                call.reject("Could not open URL: " + e.getMessage(), e);
+              }
+            }
           }
           EOF
 
@@ -310,18 +339,68 @@ jobs:
             sed -i 's|<uses-permission android:name="android.permission.INTERNET" />|<uses-permission android:name="android.permission.INTERNET" />\n    <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="28" />|' "$MANIFEST"
           fi
 
-      - name: Build Debug APK
-        run: |
-          cd android
-          chmod +x gradlew
-          ./gradlew assembleDebug --no-daemon
+          # Stamp monotonically increasing versionCode & versionName so Android allows in-place updates
+          GRADLE_FILE="android/app/build.gradle"
+          sed -i "s/versionCode [0-9]\+/versionCode ${APP_VERSION_CODE}/" "$GRADLE_FILE"
+          sed -i "s/versionName \"[^\"]*\"/versionName \"${APP_VERSION_NAME}\"/" "$GRADLE_FILE"
 
-      - name: Rename APK for download
-        run: cp android/app/build/outputs/apk/debug/app-debug.apk ECG-MASTER-offline.apk
+      - name: Build APK (Signed Release if keystore secret exists, else Debug)
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          if [ -n "$ANDROID_KEYSTORE_BASE64" ] && [ -n "$ANDROID_KEYSTORE_PASSWORD" ] && [ -n "$ANDROID_KEY_ALIAS" ] && [ -n "$ANDROID_KEY_PASSWORD" ]; then
+            echo "Building signed release APK v${APP_VERSION_NAME} (code ${APP_VERSION_CODE})..."
+            echo "$ANDROID_KEYSTORE_BASE64" | base64 --decode > android/app/release.keystore
+            cat <<'EOF' >> android/app/build.gradle
+
+          android {
+              signingConfigs {
+                  release {
+                      storeFile file("release.keystore")
+                      storePassword System.getenv("ANDROID_KEYSTORE_PASSWORD")
+                      keyAlias System.getenv("ANDROID_KEY_ALIAS")
+                      keyPassword System.getenv("ANDROID_KEY_PASSWORD")
+                  }
+              }
+              buildTypes {
+                  release {
+                      signingConfig signingConfigs.release
+                      minifyEnabled false
+                  }
+              }
+          }
+          EOF
+            (cd android && chmod +x gradlew && ./gradlew assembleRelease --no-daemon)
+            OUT_NAME="ECG-PROFESSIONAL-v${APP_VERSION_NAME}.apk"
+            cp android/app/build/outputs/apk/release/app-release.apk "$OUT_NAME"
+            echo "APK_SIGNED=true" >> "$GITHUB_ENV"
+          else
+            echo "Keystore secrets not configured; building debug APK v${APP_VERSION_NAME} (code ${APP_VERSION_CODE})..."
+            (cd android && chmod +x gradlew && ./gradlew assembleDebug --no-daemon)
+            OUT_NAME="ECG-PROFESSIONAL-v${APP_VERSION_NAME}-debug.apk"
+            cp android/app/build/outputs/apk/debug/app-debug.apk "$OUT_NAME"
+            echo "APK_SIGNED=false" >> "$GITHUB_ENV"
+          fi
+          echo "APK_FILENAME=${OUT_NAME}" >> "$GITHUB_ENV"
+
+      - name: Publish GitHub Release with direct APK download
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v${{ env.APP_VERSION_NAME }}
+          name: ECG PROFESSIONAL v${{ env.APP_VERSION_NAME }}
+          make_latest: true
+          body: |
+            Compilación #${{ env.APP_VERSION_CODE }} (`${{ env.APK_FILENAME }}`).
+            - Firma fija configurada: `${{ env.APK_SIGNED }}`
+            - Descarga el archivo `.apk` directamente desde los assets de este release o desde **Configuración → Buscar actualización** dentro de la app.
+          files: ${{ env.APK_FILENAME }}
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
-          name: ECG-MASTER-offline-apk
-          path: ECG-MASTER-offline.apk
+          name: ECG-PROFESSIONAL-apk-v${{ env.APP_VERSION_NAME }}
+          path: ${{ env.APK_FILENAME }}
           if-no-files-found: error

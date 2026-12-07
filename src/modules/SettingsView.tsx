@@ -1,8 +1,25 @@
 import React, { useState } from 'react';
-import { Database, Download, RotateCcw, Save, Upload } from 'lucide-react';
+import {
+  CheckCircle2,
+  Database,
+  Download,
+  ExternalLink,
+  RefreshCw,
+  RotateCcw,
+  Save,
+  Upload,
+} from 'lucide-react';
 import { PWAInstallButton } from '../components/pwa/PWAInstallButton';
 import { useAppStore } from '../store/useAppStore';
 import { DisplayTheme } from '../types/ecg';
+import {
+  AppUpdateCheckResult,
+  CURRENT_APP_VERSION,
+  CURRENT_BUILD_NUMBER,
+  checkForAppUpdate,
+  formatBytes,
+  openUpdateDownloadUrl,
+} from '../utils/appUpdater';
 import { saveTextFile } from '../utils/ecgCanvasTheme';
 import { unlockMonitorAudio } from '../utils/monitorAudio';
 
@@ -18,6 +35,19 @@ export const SettingsView: React.FC = () => {
   const [role, setRole] = useState(persisted.profile.role);
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
   const [confirmReset, setConfirmReset] = useState(false);
+  const [checkingUpdate, setCheckingUpdate] = useState(false);
+  const [updateResult, setUpdateResult] = useState<AppUpdateCheckResult | null>(null);
+
+  const handleCheckUpdate = async () => {
+    if (checkingUpdate) return;
+    setCheckingUpdate(true);
+    try {
+      const res = await checkForAppUpdate();
+      setUpdateResult(res);
+    } finally {
+      setCheckingUpdate(false);
+    }
+  };
 
   const handleSaveProfile = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -54,6 +84,106 @@ export const SettingsView: React.FC = () => {
           Instalación como App Nativa
         </h2>
         <PWAInstallButton variant="card" />
+      </section>
+
+      {/* In-App APK Updates (GitHub Releases) */}
+      <section className="p-5 space-y-3 text-xs">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 className="text-sm font-semibold uppercase tracking-wider text-[#8FA89F]">
+              Actualizaciones de la App (APK)
+            </h2>
+            <p className="text-[#8FA89F] mt-1">
+              Versión instalada:{' '}
+              <span className="font-mono-tabular text-[#EAF3EF] font-semibold">
+                v{CURRENT_APP_VERSION}
+              </span>
+              {CURRENT_BUILD_NUMBER > 0 && (
+                <span className="font-mono-tabular text-[#8FA89F]">
+                  {' '}
+                  (compilación #{CURRENT_BUILD_NUMBER})
+                </span>
+              )}
+            </p>
+          </div>
+          <button
+            type="button"
+            disabled={checkingUpdate}
+            onClick={() => void handleCheckUpdate()}
+            className="min-h-[38px] px-3.5 py-2 bg-[#1F322D] hover:bg-[#253B35] disabled:opacity-60 border border-[#263B35] hover:border-[#20D69A] text-[#EAF3EF] font-medium inline-flex items-center gap-2 rounded-sm"
+          >
+            <RefreshCw
+              className={`w-3.5 h-3.5 text-[#20D69A] ${checkingUpdate ? 'animate-spin' : ''}`}
+              aria-hidden="true"
+            />
+            <span>{checkingUpdate ? 'Buscando...' : 'Buscar actualización'}</span>
+          </button>
+        </div>
+
+        {updateResult && (
+          <div
+            role="status"
+            className={`border p-3.5 space-y-2.5 rounded-sm ${
+              updateResult.status === 'update-available'
+                ? 'border-[#20D69A]/50 bg-[#101A18]'
+                : updateResult.status === 'up-to-date'
+                ? 'border-[#263B35] bg-[#13201D]'
+                : 'border-[#E5B85C]/40 bg-[#13201D]'
+            }`}
+          >
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="inline-flex items-center gap-2 font-semibold text-[#EAF3EF]">
+                {updateResult.status === 'up-to-date' && (
+                  <CheckCircle2 className="w-4 h-4 text-[#20D69A] shrink-0" aria-hidden="true" />
+                )}
+                <span>{updateResult.message}</span>
+              </div>
+              {updateResult.publishedAt && (
+                <span className="text-[11px] font-mono-tabular text-[#8FA89F]">
+                  {new Date(updateResult.publishedAt).toLocaleDateString('es-ES', {
+                    day: '2-digit',
+                    month: 'short',
+                    year: 'numeric',
+                  })}
+                </span>
+              )}
+            </div>
+
+            {updateResult.status === 'update-available' && (
+              <p className="text-[#8FA89F] leading-relaxed">
+                {updateResult.isSignedRelease
+                  ? 'Al descargar este APK firmado podrás instalarlo encima sin desinstalar y conservando todas tus puntuaciones.'
+                  : 'APK en modo debug: si Android no te deja instalar encima, configura el keystore fijo en los Secrets de GitHub.'}
+              </p>
+            )}
+
+            <div className="flex flex-wrap items-center gap-2">
+              {updateResult.apkDownloadUrl && updateResult.status === 'update-available' && (
+                <button
+                  type="button"
+                  onClick={() => void openUpdateDownloadUrl(updateResult.apkDownloadUrl!)}
+                  className="min-h-[38px] px-4 py-2 bg-[#20D69A] hover:bg-[#2CE2A6] text-[#071611] font-semibold inline-flex items-center gap-2 rounded-sm"
+                >
+                  <Download className="w-3.5 h-3.5" aria-hidden="true" />
+                  <span>
+                    Descargar APK
+                    {updateResult.apkSizeBytes ? ` (${formatBytes(updateResult.apkSizeBytes)})` : ''}
+                  </span>
+                </button>
+              )}
+              {updateResult.releasePageUrl && (
+                <button
+                  type="button"
+                  onClick={() => void openUpdateDownloadUrl(updateResult.releasePageUrl!)}
+                  className="min-h-[38px] px-3 py-2 border border-[#263B35] bg-[#192824] hover:border-[#B8F3D9] text-[#B8F3D9] font-medium inline-flex items-center gap-1.5 rounded-sm"
+                >
+                  <ExternalLink className="w-3.5 h-3.5" aria-hidden="true" />
+                  <span>Ver en GitHub Releases</span>
+                </button>
+              )}
+            </div>
+          </div>
+        )}
       </section>
 
       {/* User Profile */}
