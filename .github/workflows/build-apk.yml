@@ -90,6 +90,226 @@ jobs:
           npx cap add android
           npx cap sync android
 
+          PKG_DIR="android/app/src/main/java/com/ecgmaster/app"
+          cat <<'EOF' > "$PKG_DIR/EcgMediaPlugin.java"
+          package com.ecgmaster.app;
+
+          import android.content.ContentResolver;
+          import android.content.ContentValues;
+          import android.media.MediaScannerConnection;
+          import android.net.Uri;
+          import android.os.Build;
+          import android.os.Environment;
+          import android.provider.MediaStore;
+          import android.util.Base64;
+          import com.getcapacitor.JSObject;
+          import com.getcapacitor.Plugin;
+          import com.getcapacitor.PluginCall;
+          import com.getcapacitor.PluginMethod;
+          import com.getcapacitor.annotation.CapacitorPlugin;
+          import java.io.File;
+          import java.io.FileOutputStream;
+          import java.io.IOException;
+          import java.io.OutputStream;
+          import java.nio.charset.StandardCharsets;
+
+          @CapacitorPlugin(name = "EcgMedia")
+          public class EcgMediaPlugin extends Plugin {
+
+            @PluginMethod
+            public void saveImage(PluginCall call) {
+              String base64 = call.getString("base64");
+              String filename = call.getString("filename", "ecg-capture.png");
+              String mimeType = call.getString("mimeType", "image/png");
+              String album = call.getString("album", "ECG-PROFESSIONAL");
+
+              if (base64 == null || base64.isEmpty()) {
+                call.reject("Missing base64 image data");
+                return;
+              }
+              int comma = base64.indexOf(',');
+              if (comma >= 0) {
+                base64 = base64.substring(comma + 1);
+              }
+
+              byte[] bytes;
+              try {
+                bytes = Base64.decode(base64, Base64.DEFAULT);
+              } catch (IllegalArgumentException e) {
+                call.reject("Invalid base64 image data", e);
+                return;
+              }
+
+              try {
+                Uri savedUri;
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                  ContentResolver resolver = getContext().getContentResolver();
+                  ContentValues values = new ContentValues();
+                  values.put(MediaStore.Images.Media.DISPLAY_NAME, filename);
+                  values.put(MediaStore.Images.Media.MIME_TYPE, mimeType);
+                  values.put(
+                    MediaStore.Images.Media.RELATIVE_PATH,
+                    Environment.DIRECTORY_PICTURES + File.separator + album
+                  );
+                  values.put(MediaStore.Images.Media.IS_PENDING, 1);
+
+                  savedUri = resolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values);
+                  if (savedUri == null) {
+                    call.reject("Could not create MediaStore image entry");
+                    return;
+                  }
+                  try (OutputStream out = resolver.openOutputStream(savedUri)) {
+                    if (out == null) {
+                      throw new IOException("Could not open image output stream");
+                    }
+                    out.write(bytes);
+                    out.flush();
+                  } catch (IOException e) {
+                    resolver.delete(savedUri, null, null);
+                    throw e;
+                  }
+                  values.clear();
+                  values.put(MediaStore.Images.Media.IS_PENDING, 0);
+                  resolver.update(savedUri, values, null, null);
+                } else {
+                  File dir = new File(
+                    Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_PICTURES),
+                    album
+                  );
+                  if (!dir.exists() && !dir.mkdirs()) {
+                    call.reject("Could not create Pictures directory");
+                    return;
+                  }
+                  File outFile = new File(dir, filename);
+                  try (FileOutputStream out = new FileOutputStream(outFile)) {
+                    out.write(bytes);
+                    out.flush();
+                  }
+                  MediaScannerConnection.scanFile(
+                    getContext(),
+                    new String[] { outFile.getAbsolutePath() },
+                    new String[] { mimeType },
+                    null
+                  );
+                  savedUri = Uri.fromFile(outFile);
+                }
+
+                JSObject ret = new JSObject();
+                ret.put("uri", savedUri.toString());
+                ret.put("location", "tu Galería (Imágenes/" + album + "/" + filename + ")");
+                call.resolve(ret);
+              } catch (Exception e) {
+                call.reject("Failed to save image to gallery: " + e.getMessage(), e);
+              }
+            }
+
+            @PluginMethod
+            public void saveDownload(PluginCall call) {
+              String base64 = call.getString("base64");
+              String text = call.getString("text");
+              String filename = call.getString("filename", "ecg-file.bin");
+              String mimeType = call.getString("mimeType", "application/octet-stream");
+              String folder = call.getString("folder", "ECG-PROFESSIONAL");
+
+              byte[] bytes;
+              if (base64 != null && !base64.isEmpty()) {
+                int comma = base64.indexOf(',');
+                if (comma >= 0) {
+                  base64 = base64.substring(comma + 1);
+                }
+                bytes = Base64.decode(base64, Base64.DEFAULT);
+              } else if (text != null) {
+                bytes = text.getBytes(StandardCharsets.UTF_8);
+              } else {
+                call.reject("Missing file content");
+                return;
+              }
+
+              try {
+                Uri savedUri;
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                  ContentResolver resolver = getContext().getContentResolver();
+                  ContentValues values = new ContentValues();
+                  values.put(MediaStore.Downloads.DISPLAY_NAME, filename);
+                  values.put(MediaStore.Downloads.MIME_TYPE, mimeType);
+                  values.put(
+                    MediaStore.Downloads.RELATIVE_PATH,
+                    Environment.DIRECTORY_DOWNLOADS + File.separator + folder
+                  );
+                  values.put(MediaStore.Downloads.IS_PENDING, 1);
+
+                  savedUri = resolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values);
+                  if (savedUri == null) {
+                    call.reject("Could not create MediaStore download entry");
+                    return;
+                  }
+                  try (OutputStream out = resolver.openOutputStream(savedUri)) {
+                    if (out == null) {
+                      throw new IOException("Could not open download output stream");
+                    }
+                    out.write(bytes);
+                    out.flush();
+                  } catch (IOException e) {
+                    resolver.delete(savedUri, null, null);
+                    throw e;
+                  }
+                  values.clear();
+                  values.put(MediaStore.Downloads.IS_PENDING, 0);
+                  resolver.update(savedUri, values, null, null);
+                } else {
+                  File dir = new File(
+                    Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS),
+                    folder
+                  );
+                  if (!dir.exists() && !dir.mkdirs()) {
+                    call.reject("Could not create Downloads directory");
+                    return;
+                  }
+                  File outFile = new File(dir, filename);
+                  try (FileOutputStream out = new FileOutputStream(outFile)) {
+                    out.write(bytes);
+                    out.flush();
+                  }
+                  MediaScannerConnection.scanFile(
+                    getContext(),
+                    new String[] { outFile.getAbsolutePath() },
+                    new String[] { mimeType },
+                    null
+                  );
+                  savedUri = Uri.fromFile(outFile);
+                }
+
+                JSObject ret = new JSObject();
+                ret.put("uri", savedUri.toString());
+                ret.put("location", "Descargas/" + folder + "/" + filename);
+                call.resolve(ret);
+              } catch (Exception e) {
+                call.reject("Failed to save download: " + e.getMessage(), e);
+              }
+            }
+          }
+          EOF
+
+          cat <<'EOF' > "$PKG_DIR/MainActivity.java"
+          package com.ecgmaster.app;
+
+          import android.os.Bundle;
+          import com.getcapacitor.BridgeActivity;
+
+          public class MainActivity extends BridgeActivity {
+            @Override
+            public void onCreate(Bundle savedInstanceState) {
+              registerPlugin(EcgMediaPlugin.class);
+              super.onCreate(savedInstanceState);
+            }
+          }
+          EOF
+
+          MANIFEST="android/app/src/main/AndroidManifest.xml"
+          if ! grep -q 'WRITE_EXTERNAL_STORAGE' "$MANIFEST"; then
+            sed -i 's|<uses-permission android:name="android.permission.INTERNET" />|<uses-permission android:name="android.permission.INTERNET" />\n    <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="28" />|' "$MANIFEST"
+          fi
+
       - name: Build Debug APK
         run: |
           cd android

@@ -92,12 +92,29 @@ type CapacitorSharePlugin = {
   }) => Promise<unknown>;
 };
 
+type CapacitorEcgMediaPlugin = {
+  saveImage?: (opts: {
+    base64: string;
+    filename: string;
+    mimeType?: string;
+    album?: string;
+  }) => Promise<{ uri: string; location?: string }>;
+  saveDownload?: (opts: {
+    base64?: string;
+    text?: string;
+    filename: string;
+    mimeType?: string;
+    folder?: string;
+  }) => Promise<{ uri: string; location?: string }>;
+};
+
 type CapacitorWindow = {
   Capacitor?: {
     isNativePlatform?: () => boolean;
     Plugins?: {
       Filesystem?: CapacitorFilesystemPlugin;
       Share?: CapacitorSharePlugin;
+      EcgMedia?: CapacitorEcgMediaPlugin;
     };
     registerPlugin?: <T>(name: string) => T;
   };
@@ -107,6 +124,7 @@ function getCapacitorPlugins(): {
   isNative: boolean;
   filesystem?: CapacitorFilesystemPlugin;
   share?: CapacitorSharePlugin;
+  ecgMedia?: CapacitorEcgMediaPlugin;
 } {
   if (typeof window === 'undefined') return { isNative: false };
   const cap = (window as unknown as CapacitorWindow).Capacitor;
@@ -118,7 +136,10 @@ function getCapacitorPlugins(): {
   const share =
     cap.Plugins?.Share ??
     (isNative ? cap.registerPlugin?.<CapacitorSharePlugin>('Share') : undefined);
-  return { isNative, filesystem, share };
+  const ecgMedia =
+    cap.Plugins?.EcgMedia ??
+    (isNative ? cap.registerPlugin?.<CapacitorEcgMediaPlugin>('EcgMedia') : undefined);
+  return { isNative, filesystem, share, ecgMedia };
 }
 
 function canvasToBlob(canvas: HTMLCanvasElement): Promise<Blob | null> {
@@ -129,6 +150,22 @@ function canvasToBlob(canvas: HTMLCanvasElement): Promise<Blob | null> {
       resolve(null);
     }
   });
+}
+
+function dataUrlToBlob(dataUrl: string, fallbackMime = 'image/png'): Blob | null {
+  try {
+    const parts = dataUrl.split(',');
+    const mimeMatch = parts[0]?.match(/data:([^;]+);base64/);
+    const mime = mimeMatch?.[1] ?? fallbackMime;
+    const binary = atob(parts[1] ?? '');
+    const bytes = new Uint8Array(binary.length);
+    for (let i = 0; i < binary.length; i += 1) {
+      bytes[i] = binary.charCodeAt(i);
+    }
+    return new Blob([bytes], { type: mime });
+  } catch {
+    return null;
+  }
 }
 
 function triggerBlobDownload(blob: Blob, filename: string): boolean {
@@ -156,26 +193,58 @@ function triggerBlobDownload(blob: Blob, filename: string): boolean {
   }
 }
 
-export async function saveCanvasAsPng(
-  canvas: HTMLCanvasElement | null,
-  filename: string
+export async function savePngDataUrl(
+  dataUrl: string,
+  filename: string,
+  precomputedBlob?: Blob | null
 ): Promise<ExportFileResult> {
-  if (!canvas || typeof document === 'undefined') {
+  if (!dataUrl || typeof document === 'undefined') {
     return { ok: false, method: 'error', message: 'No se pudo generar la imagen del trazado.' };
   }
 
-  let dataUrl = '';
-  try {
-    dataUrl = canvas.toDataURL('image/png');
-  } catch {
-    return { ok: false, method: 'error', message: 'Error al capturar el lienzo ECG.' };
-  }
-
   const base64Data = dataUrl.includes(',') ? dataUrl.split(',')[1] : dataUrl;
-  const { isNative, filesystem, share } = getCapacitorPlugins();
+  const { isNative, filesystem, share, ecgMedia } = getCapacitorPlugins();
 
-  // 1. Native Android/iOS Capacitor APK: save directly to Documents/ECG-PROFESSIONAL
+  // 1. Native Android/iOS Capacitor APK: save directly into Android Gallery (MediaStore) first
   if (isNative) {
+    if (ecgMedia?.saveImage) {
+      try {
+        const res = await ecgMedia.saveImage({
+          base64: base64Data,
+          filename,
+          mimeType: 'image/png',
+          album: 'ECG-PROFESSIONAL',
+        });
+        return {
+          ok: true,
+          method: 'capacitor',
+          message: `Imagen guardada en ${res.location ?? `tu Galería (Imágenes/ECG-PROFESSIONAL/${filename})`}.`,
+          previewDataUrl: dataUrl,
+        };
+      } catch {
+        // Try MediaStore Downloads next
+      }
+    }
+
+    if (ecgMedia?.saveDownload) {
+      try {
+        const res = await ecgMedia.saveDownload({
+          base64: base64Data,
+          filename,
+          mimeType: 'image/png',
+          folder: 'ECG-PROFESSIONAL',
+        });
+        return {
+          ok: true,
+          method: 'capacitor',
+          message: `Imagen guardada en ${res.location ?? `Descargas/ECG-PROFESSIONAL/${filename}`}.`,
+          previewDataUrl: dataUrl,
+        };
+      } catch {
+        // Fallback to Capacitor Filesystem
+      }
+    }
+
     if (filesystem?.writeFile) {
       try {
         await filesystem.writeFile({
@@ -187,11 +256,11 @@ export async function saveCanvasAsPng(
         return {
           ok: true,
           method: 'capacitor',
-          message: `Imagen guardada en Documentos/ECG-PROFESSIONAL/${filename}.`,
+          message: `Imagen guardada en Archivos → Documentos/ECG-PROFESSIONAL/${filename}.`,
           previewDataUrl: dataUrl,
         };
       } catch {
-        // Fallback to Cache + Share only if direct save to Documents is blocked
+        // Fallback to Cache + Share only if direct save is blocked
         try {
           const res = await filesystem.writeFile({
             path: filename,
@@ -222,13 +291,13 @@ export async function saveCanvasAsPng(
     return {
       ok: true,
       method: 'preview',
-      message: 'Vista previa lista. Mantén presionada la imagen para guardarla.',
+      message: 'Vista previa lista. Usa Compartir para guardar la imagen en tu teléfono.',
       previewDataUrl: dataUrl,
     };
   }
 
   // 2. Web / PWA (Desktop & Mobile): download PNG directly via Blob URL
-  const blob = await canvasToBlob(canvas);
+  const blob = precomputedBlob ?? dataUrlToBlob(dataUrl, 'image/png');
   if (blob && triggerBlobDownload(blob, filename)) {
     return {
       ok: true,
@@ -241,9 +310,29 @@ export async function saveCanvasAsPng(
   return {
     ok: true,
     method: 'preview',
-    message: 'Captura generada. Toca Descargar o mantén presionada la imagen para guardarla.',
+    message: 'Captura generada. Toca Descargar PNG para guardarla.',
     previewDataUrl: dataUrl,
   };
+}
+
+export async function saveCanvasAsPng(
+  canvas: HTMLCanvasElement | null,
+  filename: string
+): Promise<ExportFileResult> {
+  if (!canvas || typeof document === 'undefined') {
+    return { ok: false, method: 'error', message: 'No se pudo generar la imagen del trazado.' };
+  }
+
+  let dataUrl = '';
+  try {
+    dataUrl = canvas.toDataURL('image/png');
+  } catch {
+    return { ok: false, method: 'error', message: 'Error al capturar el lienzo ECG.' };
+  }
+
+  const { isNative } = getCapacitorPlugins();
+  const blob = isNative ? null : await canvasToBlob(canvas);
+  return savePngDataUrl(dataUrl, filename, blob);
 }
 
 export async function sharePngDataUrl(dataUrl: string, filename: string): Promise<boolean> {
@@ -295,28 +384,35 @@ export async function saveTextFile(
   filename: string,
   mimeType = 'application/json'
 ): Promise<ExportFileResult> {
-  const { isNative, filesystem, share } = getCapacitorPlugins();
+  const { isNative, filesystem, share, ecgMedia } = getCapacitorPlugins();
+
+  if (isNative && ecgMedia?.saveDownload) {
+    try {
+      const res = await ecgMedia.saveDownload({
+        text: content,
+        filename,
+        mimeType,
+        folder: 'ECG-PROFESSIONAL',
+      });
+      return {
+        ok: true,
+        method: 'capacitor',
+        message: `Respaldo guardado en ${res.location ?? `Descargas/ECG-PROFESSIONAL/${filename}`}.`,
+      };
+    } catch {
+      // fall through to Filesystem
+    }
+  }
 
   if (isNative && filesystem?.writeFile) {
     try {
-      const res = await filesystem.writeFile({
+      await filesystem.writeFile({
         path: `ECG-PROFESSIONAL/${filename}`,
         data: content,
         directory: 'DOCUMENTS',
         encoding: 'utf8',
         recursive: true,
       });
-      if (share?.share) {
-        try {
-          await share.share({
-            title: filename,
-            url: res.uri,
-            dialogTitle: 'Exportar respaldo ECG PROFESSIONAL',
-          });
-        } catch {
-          // ignore share cancel; file is already in Documents
-        }
-      }
       return {
         ok: true,
         method: 'capacitor',

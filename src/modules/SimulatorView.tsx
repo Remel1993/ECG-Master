@@ -33,7 +33,7 @@ import { getDisplayedHeartRate, validateEcgCoherence } from '../engine/ecgMath';
 import { useIsMobile } from '../hooks/useIsMobile';
 import { useAppStore } from '../store/useAppStore';
 import { ALL_LEADS, RhythmId } from '../types/ecg';
-import { sharePngDataUrl } from '../utils/ecgCanvasTheme';
+import { savePngDataUrl, sharePngDataUrl } from '../utils/ecgCanvasTheme';
 import { exportEcgPaperPng } from '../utils/ecgPaperExport';
 import { unlockMonitorAudio } from '../utils/monitorAudio';
 import {
@@ -105,15 +105,36 @@ export const SimulatorView: React.FC = () => {
   const [lastCapture, setLastCapture] = useState<{ url: string; filename: string } | null>(null);
   const [exportPreview, setExportPreview] = useState<{ url: string; filename: string } | null>(null);
   const [exportingPng, setExportingPng] = useState(false);
+  const [modalSavingPng, setModalSavingPng] = useState(false);
+  const [modalSaveStatus, setModalSaveStatus] = useState<string | null>(null);
+
+  const handleModalDownloadPng = async () => {
+    if (!exportPreview || modalSavingPng) return;
+    setModalSavingPng(true);
+    setModalSaveStatus(null);
+    try {
+      const res = await savePngDataUrl(exportPreview.url, exportPreview.filename);
+      setModalSaveStatus(res.message);
+      setExportStatus(res.message);
+    } catch {
+      setModalSaveStatus('No se pudo guardar la imagen.');
+    } finally {
+      setModalSavingPng(false);
+    }
+  };
 
   const handleExportPng = async () => {
     if (exportingPng) return;
     setExportingPng(true);
     setExportStatus(null);
+    setModalSaveStatus(null);
     const isLab = simulatorMode === 'lab';
     const tag = isLab ? 'laboratorio' : blindMode ? 'patron-oculto' : ecgParams.rhythmId;
     const viewSuffix = isLab ? 'single' : monitorSettings.viewMode;
-    const filename = `ecg-professional-${tag}-${viewSuffix}.png`;
+    const now = new Date();
+    const pad2 = (n: number) => String(n).padStart(2, '0');
+    const stamp = `${now.getFullYear()}${pad2(now.getMonth() + 1)}${pad2(now.getDate())}-${pad2(now.getHours())}${pad2(now.getMinutes())}${pad2(now.getSeconds())}`;
+    const filename = `ecg-professional-${tag}-${viewSuffix}-${stamp}.png`;
     try {
       const res = await exportEcgPaperPng({
         params: isLab ? labParamsA : ecgParams,
@@ -271,7 +292,10 @@ export const SimulatorView: React.FC = () => {
               <>
                 <button
                   type="button"
-                  onClick={() => setExportPreview(lastCapture)}
+                  onClick={() => {
+                    setModalSaveStatus(null);
+                    setExportPreview(lastCapture);
+                  }}
                   className="px-2 py-1 border border-[#263B35] bg-[#101A18] hover:border-[#20D69A] text-[#EAF3EF] font-medium rounded-sm"
                 >
                   Ver
@@ -333,16 +357,27 @@ export const SimulatorView: React.FC = () => {
               />
             </div>
             <div className="px-4 py-3 bg-[#13201D] flex flex-wrap items-center justify-between gap-2 text-xs">
-              <span className="text-[#8FA89F]">
-                En móvil también puedes mantener presionada la imagen para guardarla en tu galería.
+              <span className={modalSaveStatus ? 'text-[#B8F3D9]' : 'text-[#8FA89F]'}>
+                {modalSaveStatus ??
+                  'Guarda la imagen directamente en tu galería o compártela con otra app.'}
               </span>
-              <a
-                href={exportPreview.url}
-                download={exportPreview.filename}
-                className="min-h-[38px] px-4 py-2 bg-[#20D69A] hover:bg-[#2CE2A6] text-[#071611] font-semibold rounded-sm inline-flex items-center justify-center"
-              >
-                Descargar PNG
-              </a>
+              <div className="flex flex-wrap items-center gap-2 shrink-0">
+                <button
+                  type="button"
+                  onClick={() => void sharePngDataUrl(exportPreview.url, exportPreview.filename)}
+                  className="min-h-[38px] px-3.5 py-2 border border-[#263B35] bg-[#101A18] hover:border-[#B8F3D9] text-[#B8F3D9] font-medium rounded-sm inline-flex items-center justify-center"
+                >
+                  Compartir
+                </button>
+                <button
+                  type="button"
+                  disabled={modalSavingPng}
+                  onClick={() => void handleModalDownloadPng()}
+                  className="min-h-[38px] px-4 py-2 bg-[#20D69A] hover:bg-[#2CE2A6] disabled:opacity-60 text-[#071611] font-semibold rounded-sm inline-flex items-center justify-center"
+                >
+                  {modalSavingPng ? 'Guardando...' : 'Descargar PNG'}
+                </button>
+              </div>
             </div>
           </div>
         </div>
