@@ -124,6 +124,9 @@ export const SimulatorView: React.FC = () => {
 
   const handleModalDownloadPng = async () => {
     if (!exportPreview || modalSavingPng) return;
+    if (uiSoundEnabled) {
+      playCaptureShutterSound();
+    }
     setModalSavingPng(true);
     setModalSaveStatus(null);
     try {

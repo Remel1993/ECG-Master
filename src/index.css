@@ -126,3 +126,88 @@
     transition-duration: 0.01ms !important;
   }
 }
+
+/* Clinical Light Mode (preserves ECG canvas monitor/paper rendering) */
+html.theme-light {
+  color-scheme: light;
+  --bg-canvas: #F1F6F4;
+  --bg-shell: #E6EFEA;
+  --bg-panel: #FFFFFF;
+  --bg-surface: #E2EEE8;
+  --border-hairline: #C5D7CF;
+  --text-primary: #0F221C;
+  --text-secondary: #446057;
+  --ecg-green: #0B8F65;
+  --ecg-green-soft: #0E6E50;
+  --clinical-amber: #9A670E;
+  --clinical-red: #C62832;
+}
+
+html.theme-light,
+html.theme-light body {
+  background-color: #F1F6F4;
+  color: #0F221C;
+}
+
+/* Surfaces */
+html.theme-light .bg-\[\#101A18\] { background-color: #F1F6F4 !important; }
+html.theme-light .bg-\[\#13201D\] { background-color: #E6EFEA !important; }
+html.theme-light .bg-\[\#0D1614\] { background-color: #DDE9E3 !important; }
+html.theme-light .bg-\[\#0C1412\] { background-color: #DCE8E2 !important; }
+html.theme-light .bg-\[\#192824\] { background-color: #FFFFFF !important; }
+html.theme-light .bg-\[\#1F322D\] { background-color: #E2EEE8 !important; }
+html.theme-light .bg-\[\#253B35\] { background-color: #D4E4DC !important; }
+html.theme-light .bg-\[\#080E0C\]\/85,
+html.theme-light .bg-\[\#080E0C\]\/80 { background-color: rgba(15, 34, 28, 0.52) !important; }
+
+/* Hover / active surfaces */
+html.theme-light .hover\:bg-\[\#192824\]:hover { background-color: #FFFFFF !important; }
+html.theme-light .hover\:bg-\[\#1F322D\]:hover { background-color: #D8E7E0 !important; }
+html.theme-light .hover\:bg-\[\#253B35\]:hover { background-color: #CBE0D6 !important; }
+html.theme-light .active\:bg-\[\#192824\]:active { background-color: #D8E7E0 !important; }
+
+/* Borders & dividers */
+html.theme-light .border-\[\#263B35\],
+html.theme-light .border-\[\#263B35\]\/60,
+html.theme-light .border-t-\[\#263B35\],
+html.theme-light .border-b-\[\#263B35\],
+html.theme-light .border-r-\[\#263B35\],
+html.theme-light .border-y-\[\#263B35\] { border-color: #C5D7CF !important; }
+html.theme-light .border-\[\#345149\] { border-color: #A5BFB4 !important; }
+html.theme-light .divide-\[\#263B35\] > :not(:last-child),
+html.theme-light .divide-\[\#263B35\]\/60 > :not(:last-child) { border-color: #C5D7CF !important; }
+
+/* Typography */
+html.theme-light .text-\[\#EAF3EF\] { color: #0F221C !important; }
+html.theme-light .text-\[\#CFE0D9\] { color: #1E3931 !important; }
+html.theme-light .text-\[\#8FA89F\] { color: #446057 !important; }
+html.theme-light .text-\[\#20D69A\] { color: #0B8F65 !important; }
+html.theme-light .text-\[\#B8F3D9\] { color: #0E6E50 !important; }
+html.theme-light .text-\[\#E5B85C\] { color: #9A670E !important; }
+html.theme-light .text-\[\#E34F55\] { color: #C62832 !important; }
+html.theme-light .hover\:text-\[\#EAF3EF\]:hover { color: #0F221C !important; }
+html.theme-light .hover\:text-\[\#20D69A\]:hover { color: #087A55 !important; }
+html.theme-light .placeholder\:text-\[\#8FA89F\]::placeholder { color: #5B786F !important; }
+
+/* Primary green CTA buttons stay crisp & high-contrast */
+html.theme-light .bg-\[\#20D69A\] {
+  background-color: #12B882 !important;
+  color: #FFFFFF !important;
+}
+html.theme-light .hover\:bg-\[\#2CE2A6\]:hover {
+  background-color: #0FA473 !important;
+}
+
+/* Soft tinted badges / active tabs */
+html.theme-light .bg-\[\#20D69A\]\/15 { background-color: rgba(18, 184, 130, 0.14) !important; }
+html.theme-light .bg-\[\#20D69A\]\/10 { background-color: rgba(18, 184, 130, 0.1) !important; }
+html.theme-light .bg-\[\#B8F3D9\]\/15 { background-color: rgba(14, 110, 80, 0.12) !important; }
+html.theme-light .bg-\[\#E5B85C\]\/15 { background-color: rgba(154, 103, 14, 0.12) !important; }
+html.theme-light .bg-\[\#E34F55\]\/12,
+html.theme-light .bg-\[\#E34F55\]\/15 { background-color: rgba(198, 40, 50, 0.1) !important; }
+
+/* Scrollbars in light mode */
+html.theme-light ::-webkit-scrollbar-track { background: #E6EFEA; }
+html.theme-light ::-webkit-scrollbar-thumb { background: #ADC4BA; }
+html.theme-light ::-webkit-scrollbar-thumb:hover { background: #8BA89B; }
+

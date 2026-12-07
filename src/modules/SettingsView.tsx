@@ -317,6 +317,29 @@ export const SettingsView: React.FC = () => {
               ))}
             </div>
           </div>
+
+          <div className="space-y-1.5">
+            <span className="text-[#8FA89F] block">Tema de la aplicación</span>
+            <div className="grid grid-cols-2 border border-[#263B35] bg-[#101A18] divide-x divide-[#263B35]">
+              {([
+                { id: 'dark', label: 'Modo Oscuro' },
+                { id: 'light', label: 'Modo Luz' },
+              ] as const).map((opt) => (
+                <button
+                  key={opt.id}
+                  type="button"
+                  onClick={() => void updateAppSettings({ uiTheme: opt.id })}
+                  className={`py-2 px-2 transition-colors ${
+                    (persisted.settings.uiTheme ?? 'dark') === opt.id
+                      ? 'bg-[#20D69A]/15 text-[#20D69A] font-semibold'
+                      : 'text-[#8FA89F] hover:text-[#EAF3EF]'
+                  }`}
+                >
+                  {opt.label}
+                </button>
+              ))}
+            </div>
+          </div>
         </div>
 
         <div className="flex flex-wrap gap-5 pt-2">

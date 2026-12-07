@@ -12,10 +12,12 @@ import {
   Library,
   LogOut,
   Menu,
+  Moon,
   PanelLeftClose,
   PanelLeftOpen,
   Settings,
   Stethoscope,
+  Sun,
   User,
   X,
 } from 'lucide-react';
@@ -65,7 +67,24 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
   const goBack = useAppStore((s) => s.goBack);
   const openTwelveLeadViewer = useAppStore((s) => s.openTwelveLeadViewer);
   const openClinicalCases = useAppStore((s) => s.openClinicalCases);
+  const updateAppSettings = useAppStore((s) => s.updateAppSettings);
   const profile = useAppStore((s) => s.persisted.profile);
+  const uiTheme = useAppStore((s) => s.persisted.settings.uiTheme ?? 'dark');
+
+  const toggleUiTheme = () => {
+    const next = uiTheme === 'light' ? 'dark' : 'light';
+    void updateAppSettings({ uiTheme: next });
+  };
+
+  useEffect(() => {
+    if (typeof document === 'undefined') return;
+    const isLight = uiTheme === 'light';
+    document.documentElement.classList.toggle('theme-light', isLight);
+    const metaTheme = document.querySelector('meta[name="theme-color"]');
+    if (metaTheme) {
+      metaTheme.setAttribute('content', isLight ? '#E6EFEA' : '#101A18');
+    }
+  }, [uiTheme]);
 
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
@@ -518,6 +537,19 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
           <PWAInstallButton />
           <button
             type="button"
+            onClick={toggleUiTheme}
+            aria-label={uiTheme === 'light' ? 'Cambiar a modo oscuro' : 'Cambiar a modo luz'}
+            title={uiTheme === 'light' ? 'Modo oscuro' : 'Modo luz'}
+            className="w-9 h-9 border border-[#263B35] bg-[#192824] text-[#EAF3EF] hover:border-[#20D69A] flex items-center justify-center rounded-sm transition-colors"
+          >
+            {uiTheme === 'light' ? (
+              <Moon className="w-4 h-4 text-[#0E6E50]" aria-hidden="true" />
+            ) : (
+              <Sun className="w-4 h-4 text-[#E5B85C]" aria-hidden="true" />
+            )}
+          </button>
+          <button
+            type="button"
             onClick={() => setMobileMenuOpen((v) => !v)}
             aria-label={mobileMenuOpen ? 'Cerrar menú de módulos' : 'Abrir menú de módulos'}
             aria-expanded={mobileMenuOpen}
@@ -625,8 +657,26 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
               {activeItem.label}
             </h1>
           </div>
-          <div className="flex items-center gap-3 shrink-0">
+          <div className="flex items-center gap-2.5 shrink-0">
             <PWAInstallButton />
+            <button
+              type="button"
+              onClick={toggleUiTheme}
+              aria-label={uiTheme === 'light' ? 'Cambiar a modo oscuro' : 'Cambiar a modo luz'}
+              className="px-2.5 py-1.5 border border-[#263B35] bg-[#192824] hover:border-[#20D69A] text-[#EAF3EF] text-xs font-medium inline-flex items-center gap-1.5 rounded-sm transition-colors whitespace-nowrap"
+            >
+              {uiTheme === 'light' ? (
+                <>
+                  <Moon className="w-3.5 h-3.5" aria-hidden="true" />
+                  <span>Oscuro</span>
+                </>
+              ) : (
+                <>
+                  <Sun className="w-3.5 h-3.5 text-[#E5B85C]" aria-hidden="true" />
+                  <span>Luz</span>
+                </>
+              )}
+            </button>
             {activeModule !== 'simulador' && (
               <button
                 type="button"

@@ -31,6 +31,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   sweepEffect: true,
   audioBeepEnabled: false,
   uiSoundEnabled: true,
+  uiTheme: 'dark',
   noisePreset: 'intense',
   displayTheme: 'monitor',
 };

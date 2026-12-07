@@ -568,6 +568,7 @@ export interface AppSettings {
   sweepEffect: boolean;
   audioBeepEnabled: boolean;
   uiSoundEnabled?: boolean;
+  uiTheme?: 'dark' | 'light';
   noisePreset: NoisePreset;
   displayTheme: DisplayTheme;
 }
