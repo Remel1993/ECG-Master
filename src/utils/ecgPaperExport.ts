@@ -96,7 +96,8 @@ export function renderEcgPaperCanvas(options: Omit<EcgPaperExportOptions, 'filen
   const pxPerSec = speedMmPerSec * pxPerMm;
   const pxPerMv = gainMmPerMv * pxPerMm;
   const totalDurationSec = traceWidthPx / pxPerSec;
-  const hz = 500;
+  const hz = 1000;
+  const exportScale = 2; // 2x HD supersampling (~4256px wide, hospital print sharpness)
 
   const viewMode = secondaryParams ? 'single' : settings.viewMode;
   const headerH = 88;
@@ -108,10 +109,13 @@ export function renderEcgPaperCanvas(options: Omit<EcgPaperExportOptions, 'filen
   const height = headerH + gridHeight + footerH;
 
   const canvas = document.createElement('canvas');
-  canvas.width = width;
-  canvas.height = height;
+  canvas.width = width * exportScale;
+  canvas.height = height * exportScale;
   const ctx = canvas.getContext('2d');
   if (!ctx) return null;
+  ctx.scale(exportScale, exportScale);
+  ctx.imageSmoothingEnabled = true;
+  ctx.imageSmoothingQuality = 'high';
 
   // 1. Paper base background
   ctx.fillStyle = PAPER_PALETTE.bg;
@@ -157,7 +161,7 @@ export function renderEcgPaperCanvas(options: Omit<EcgPaperExportOptions, 'filen
   ctx.fillStyle = PAPER_PALETTE.textMuted;
   ctx.font = '500 13px "IBM Plex Mono", monospace';
   ctx.fillText(
-    `${viewLabel}${compareInfo}  ·  ${speedMmPerSec} mm/s  ·  ${gainMmPerMv} mm/mV  ·  Duración íntegra: ${totalDurationSec.toFixed(1)} s  ·  500 Hz`,
+    `${viewLabel}${compareInfo}  ·  ${speedMmPerSec} mm/s  ·  ${gainMmPerMv} mm/mV  ·  Duración íntegra: ${totalDurationSec.toFixed(1)} s  ·  1000 Hz HD`,
     24,
     76
   );
@@ -211,8 +215,8 @@ export function renderEcgPaperCanvas(options: Omit<EcgPaperExportOptions, 'filen
     ctx.stroke();
   };
 
-  drawGridLines(pxPerMm, PAPER_PALETTE.gridMinor, 0.75);
-  drawGridLines(pxPerMm * 5, PAPER_PALETTE.gridMajor, 1.35);
+  drawGridLines(pxPerMm, 'rgba(220, 52, 52, 0.25)', 0.65);
+  drawGridLines(pxPerMm * 5, 'rgba(185, 28, 28, 0.52)', 1.25);
 
   const pulseStartX = 24;
 

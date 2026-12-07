@@ -16,6 +16,7 @@ import {
 } from 'lucide-react';
 import { Ecg12LeadView } from '../components/canvas/Ecg12LeadView';
 import { MiniEcgStrip } from '../components/canvas/MiniEcgStrip';
+import { ClinicalSelect } from '../components/ui/ClinicalSelect';
 import {
   ECG_500_CATEGORIES,
   Ecg500QuizQuestion,
@@ -298,50 +299,53 @@ export const Ecg500TrainingPane: React.FC = () => {
         {/* Session Configuration Filters */}
         <section className="border border-[#263B35] bg-[#192824] p-3.5 sm:p-4 space-y-3">
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
-            <label className="space-y-1">
+            <div className="space-y-1">
               <span className="text-[11px] font-mono-tabular text-[#8FA89F]">CATEGORÍA (500 ECG)</span>
-              <select
+              <ClinicalSelect<Ecg500CategoryId | 'todas'>
                 value={categoryFilter}
-                onChange={(e) => setCategoryFilter(e.target.value as Ecg500CategoryId | 'todas')}
-                className="w-full min-h-[38px] px-2.5 bg-[#101A18] border border-[#263B35] text-[#EAF3EF] rounded-sm"
-              >
-                <option value="todas">Todas las categorías (500)</option>
-                {ECG_500_CATEGORIES.map((c) => (
-                  <option key={c.id} value={c.id}>
-                    {c.code}. {c.shortTitle} ({c.targetCount})
-                  </option>
-                ))}
-              </select>
-            </label>
+                onChange={(val) => setCategoryFilter(val)}
+                title="Categoría del Archivo (500 ECG)"
+                options={[
+                  { value: 'todas', label: 'Todas las categorías (500)' },
+                  ...ECG_500_CATEGORIES.map((c) => ({
+                    value: c.id,
+                    label: `${c.code}. ${c.shortTitle} (${c.targetCount})`,
+                  })),
+                ]}
+              />
+            </div>
 
-            <label className="space-y-1">
+            <div className="space-y-1">
               <span className="text-[11px] font-mono-tabular text-[#8FA89F]">NIVEL DE DIFICULTAD</span>
-              <select
+              <ClinicalSelect<DifficultyLevel | 'todos'>
                 value={levelFilter}
-                onChange={(e) => setLevelFilter(e.target.value as DifficultyLevel | 'todos')}
-                className="w-full min-h-[38px] px-2.5 bg-[#101A18] border border-[#263B35] text-[#EAF3EF] rounded-sm"
-              >
-                <option value="todos">Todos los niveles</option>
-                <option value="Básico">Básico</option>
-                <option value="Intermedio">Intermedio</option>
-                <option value="Avanzado">Avanzado</option>
-                <option value="Experto">Experto</option>
-              </select>
-            </label>
+                onChange={(val) => setLevelFilter(val)}
+                title="Nivel de dificultad"
+                options={[
+                  { value: 'todos', label: 'Todos los niveles' },
+                  { value: 'Básico', label: 'Básico' },
+                  { value: 'Intermedio', label: 'Intermedio' },
+                  { value: 'Avanzado', label: 'Avanzado' },
+                  { value: 'Experto', label: 'Experto' },
+                ]}
+              />
+            </div>
 
-            <label className="space-y-1">
+            <div className="space-y-1">
               <span className="text-[11px] font-mono-tabular text-[#8FA89F]">TRAZADOS POR SESIÓN</span>
-              <select
+              <ClinicalSelect<number>
                 value={questionCount}
-                onChange={(e) => setQuestionCount(Number(e.target.value))}
-                className="w-full min-h-[38px] px-2.5 bg-[#101A18] border border-[#263B35] text-[#EAF3EF] rounded-sm"
-              >
-                <option value={5}>5 trazados</option>
-                <option value={8}>8 trazados</option>
-                <option value={10}>10 trazados</option>
-                <option value={15}>15 trazados</option>
-              </select>
-            </label>
+                onChange={(val) => setQuestionCount(val)}
+                title="Trazados por sesión"
+                layout="grid"
+                options={[
+                  { value: 5, label: '5', hint: 'trazados' },
+                  { value: 8, label: '8', hint: 'trazados' },
+                  { value: 10, label: '10', hint: 'trazados' },
+                  { value: 15, label: '15', hint: 'trazados' },
+                ]}
+              />
+            </div>
 
             <div className="space-y-1 flex flex-col justify-end">
               <button

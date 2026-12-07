@@ -12,6 +12,7 @@ import {
   Trash2,
   Upload,
 } from 'lucide-react';
+import { ClinicalSelect } from '../components/ui/ClinicalSelect';
 import {
   BIBLIOGRAPHY_CLINICAL_RULES,
   BIBLIOGRAPHY_SOURCES,
@@ -568,20 +569,15 @@ export const BibliographyView: React.FC = () => {
                   className="w-full min-h-[38px] px-3 py-1.5 bg-[#101A18] border border-[#263B35] text-[#EAF3EF] focus:outline-none focus:border-[#B8F3D9] rounded-sm"
                 />
               </label>
-              <label className="space-y-1 block">
+              <div className="space-y-1 block">
                 <span className="text-[#8FA89F]">Clasificación documental</span>
-                <select
+                <ClinicalSelect<BibliographySourceType>
                   value={metaSourceType}
-                  onChange={(e) => setMetaSourceType(e.target.value as BibliographySourceType)}
-                  className="w-full min-h-[38px] px-2.5 py-1.5 bg-[#101A18] border border-[#263B35] text-[#EAF3EF] focus:outline-none focus:border-[#B8F3D9] rounded-sm"
-                >
-                  {SOURCE_TYPES.map((t) => (
-                    <option key={t} value={t}>
-                      {t}
-                    </option>
-                  ))}
-                </select>
-              </label>
+                  onChange={(val) => setMetaSourceType(val)}
+                  title="Clasificación documental"
+                  options={SOURCE_TYPES.map((t) => ({ value: t, label: t }))}
+                />
+              </div>
             </div>
 
             <div className="flex flex-wrap items-center gap-3">

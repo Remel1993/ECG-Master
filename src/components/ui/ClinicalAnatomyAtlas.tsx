@@ -666,9 +666,9 @@ export const ClinicalAnatomyAtlas: React.FC<ClinicalAnatomyAtlasProps> = ({
 
   return (
     <section className="border border-[#263B35] bg-[#192824] divide-y divide-[#263B35]">
-      {/* Header & Controls */}
-      <div className="p-3.5 sm:p-4 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
-        <div>
+      {/* Header & Utility Controls */}
+      <div className="p-3.5 sm:p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div className="min-w-0">
           <h3 className="text-sm sm:text-base font-semibold text-[#EAF3EF]">
             Atlas Anatómico Interactivo ECG
           </h3>
@@ -677,108 +677,118 @@ export const ClinicalAnatomyAtlas: React.FC<ClinicalAnatomyAtlasProps> = ({
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
-          {/* Sub-tab switch */}
-          <div className="flex items-center border border-[#263B35] bg-[#101A18] divide-x divide-[#263B35]">
-            <button
-              type="button"
-              onClick={() => setTab('electrodes')}
-              className={`min-h-[36px] px-3 py-1.5 text-xs font-medium inline-flex items-center gap-1.5 transition-colors ${
-                tab === 'electrodes'
-                  ? 'bg-[#20D69A]/15 text-[#20D69A]'
-                  : 'text-[#8FA89F] hover:text-[#EAF3EF]'
-              }`}
-            >
-              <Stethoscope className="w-3.5 h-3.5" aria-hidden="true" />
-              Electrodos (12 Deriv.)
-            </button>
-            <button
-              type="button"
-              onClick={() => setTab('conduction')}
-              className={`min-h-[36px] px-3 py-1.5 text-xs font-medium inline-flex items-center gap-1.5 transition-colors ${
-                tab === 'conduction'
-                  ? 'bg-[#20D69A]/15 text-[#20D69A]'
-                  : 'text-[#8FA89F] hover:text-[#EAF3EF]'
-              }`}
-            >
-              <HeartPulse className="w-3.5 h-3.5" aria-hidden="true" />
-              Sistema de Conducción
-            </button>
-            <button
-              type="button"
-              onClick={() => setTab('measurements')}
-              className={`min-h-[36px] px-3 py-1.5 text-xs font-medium inline-flex items-center gap-1.5 transition-colors ${
-                tab === 'measurements'
-                  ? 'bg-[#20D69A]/15 text-[#20D69A]'
-                  : 'text-[#8FA89F] hover:text-[#EAF3EF]'
-              }`}
-            >
-              <Ruler className="w-3.5 h-3.5" aria-hidden="true" />
-              Medidas P–QRS–T
-            </button>
-            <button
-              type="button"
-              onClick={() => setTab('hexaxial')}
-              className={`min-h-[36px] px-3 py-1.5 text-xs font-medium inline-flex items-center gap-1.5 transition-colors ${
-                tab === 'hexaxial'
-                  ? 'bg-[#20D69A]/15 text-[#20D69A]'
-                  : 'text-[#8FA89F] hover:text-[#EAF3EF]'
-              }`}
-            >
-              <Compass className="w-3.5 h-3.5" aria-hidden="true" />
-              Sistema Hexaxial
-            </button>
-          </div>
+        {(tab === 'electrodes' || tab === 'conduction') && (
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
+            {/* IEC / AHA standard toggle (only for electrodes) */}
+            {tab === 'electrodes' && (
+              <div className="flex items-center border border-[#263B35] bg-[#101A18] divide-x divide-[#263B35]">
+                <button
+                  type="button"
+                  onClick={() => setStandard('iec')}
+                  className={`min-h-[34px] px-2.5 py-1 text-[11px] font-mono-tabular font-semibold transition-colors ${
+                    standard === 'iec'
+                      ? 'bg-[#1F322D] text-[#B8F3D9]'
+                      : 'text-[#8FA89F] hover:text-[#EAF3EF]'
+                  }`}
+                >
+                  IEC
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setStandard('aha')}
+                  className={`min-h-[34px] px-2.5 py-1 text-[11px] font-mono-tabular font-semibold transition-colors ${
+                    standard === 'aha'
+                      ? 'bg-[#1F322D] text-[#B8F3D9]'
+                      : 'text-[#8FA89F] hover:text-[#EAF3EF]'
+                  }`}
+                >
+                  AHA
+                </button>
+              </div>
+            )}
 
-          {/* IEC / AHA standard toggle (only for electrodes) */}
-          {tab === 'electrodes' && (
-            <div className="flex items-center border border-[#263B35] bg-[#101A18] divide-x divide-[#263B35]">
-              <button
-                type="button"
-                onClick={() => setStandard('iec')}
-                className={`min-h-[36px] px-2.5 py-1 text-[11px] font-mono-tabular font-semibold transition-colors ${
-                  standard === 'iec'
-                    ? 'bg-[#1F322D] text-[#B8F3D9]'
-                    : 'text-[#8FA89F] hover:text-[#EAF3EF]'
-                }`}
-              >
-                IEC
-              </button>
-              <button
-                type="button"
-                onClick={() => setStandard('aha')}
-                className={`min-h-[36px] px-2.5 py-1 text-[11px] font-mono-tabular font-semibold transition-colors ${
-                  standard === 'aha'
-                    ? 'bg-[#1F322D] text-[#B8F3D9]'
-                    : 'text-[#8FA89F] hover:text-[#EAF3EF]'
-                }`}
-              >
-                AHA
-              </button>
-            </div>
-          )}
-
-          {/* Clean artwork toggle */}
-          {(tab === 'electrodes' || tab === 'conduction') && (
+            {/* Clean artwork toggle */}
             <button
               type="button"
               onClick={() => setShowMarkers((v) => !v)}
-              className="min-h-[36px] px-2.5 py-1.5 border border-[#263B35] bg-[#101A18] hover:bg-[#1F322D] text-[11px] font-medium text-[#CFE0D9] inline-flex items-center gap-1.5 transition-colors"
+              className="min-h-[34px] px-2.5 py-1.5 border border-[#263B35] bg-[#101A18] hover:bg-[#1F322D] text-[11px] font-medium text-[#CFE0D9] inline-flex items-center gap-1.5 whitespace-nowrap transition-colors"
             >
               {showMarkers ? (
                 <>
-                  <EyeOff className="w-3.5 h-3.5 text-[#8FA89F]" aria-hidden="true" />
+                  <EyeOff className="w-3.5 h-3.5 text-[#8FA89F] shrink-0" aria-hidden="true" />
                   Ocultar marcas
                 </>
               ) : (
                 <>
-                  <Eye className="w-3.5 h-3.5 text-[#20D69A]" aria-hidden="true" />
+                  <Eye className="w-3.5 h-3.5 text-[#20D69A] shrink-0" aria-hidden="true" />
                   Mostrar marcas
                 </>
               )}
             </button>
-          )}
-        </div>
+          </div>
+        )}
+      </div>
+
+      {/* Responsive 2x2 (mobile) / 4-column (desktop) Atlas Tab Bar */}
+      <div
+        role="tablist"
+        aria-label="Láminas del Atlas Anatómico"
+        className="grid grid-cols-2 sm:grid-cols-4 bg-[#13201D]"
+      >
+        {(
+          [
+            {
+              id: 'electrodes' as const,
+              shortLabel: 'Electrodos (12D)',
+              fullLabel: 'Electrodos (12 Deriv.)',
+              icon: Stethoscope,
+            },
+            {
+              id: 'conduction' as const,
+              shortLabel: 'Conducción',
+              fullLabel: 'Sistema de Conducción',
+              icon: HeartPulse,
+            },
+            {
+              id: 'measurements' as const,
+              shortLabel: 'Medidas P–QRS–T',
+              fullLabel: 'Medidas P–QRS–T',
+              icon: Ruler,
+            },
+            {
+              id: 'hexaxial' as const,
+              shortLabel: 'Eje Hexaxial',
+              fullLabel: 'Sistema Hexaxial',
+              icon: Compass,
+            },
+          ]
+        ).map((item, idx) => {
+          const Icon = item.icon;
+          const active = tab === item.id;
+          const borderClasses = [
+            idx % 2 === 0 ? 'border-r border-[#263B35]' : '',
+            idx < 2 ? 'border-b border-[#263B35] sm:border-b-0' : '',
+            idx < 3 ? 'sm:border-r sm:border-[#263B35]' : '',
+          ].join(' ');
+          return (
+            <button
+              key={item.id}
+              type="button"
+              role="tab"
+              aria-selected={active}
+              onClick={() => setTab(item.id)}
+              className={`min-h-[44px] px-2.5 sm:px-3 py-2 text-xs font-semibold flex items-center justify-center gap-1.5 text-center transition-colors min-w-0 ${borderClasses} ${
+                active
+                  ? 'bg-[#1F322D] text-[#20D69A] shadow-[inset_0_-2px_0_0_#20D69A]'
+                  : 'text-[#8FA89F] hover:text-[#EAF3EF] hover:bg-[#192824]'
+              }`}
+            >
+              <Icon className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+              <span className="truncate md:hidden">{item.shortLabel}</span>
+              <span className="truncate hidden md:inline">{item.fullLabel}</span>
+            </button>
+          );
+        })}
       </div>
 
       {tab === 'measurements' ? (

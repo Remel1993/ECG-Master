@@ -15,9 +15,11 @@ import {
   Maximize2,
   Minimize2,
   PenTool,
+  Radio,
   Redo2,
   Ruler,
   Search,
+  Shuffle,
   Trash2,
   Type,
   Undo2,
@@ -28,6 +30,7 @@ import {
 } from 'lucide-react';
 import torsoCleanImg from '../assets/images/ecg_torso_clean_1796634185360.jpg';
 import conductionSystemImg from '../assets/images/cardiac_conduction_system_1796634056969.jpg';
+import { ClinicalSelect } from '../components/ui/ClinicalSelect';
 import { EcgWaveMeasurementsCard } from '../components/ui/EcgWaveMeasurementsCard';
 import { ECG_500_CATALOG } from '../data/ecg500';
 import { RHYTHM_CATALOG, getRhythmById } from '../data/rhythms';
@@ -45,9 +48,11 @@ import { playCaptureShutterSound } from '../utils/monitorAudio';
 
 const WORLD_W = 1600;
 const WORLD_H = 960;
+const BG_SCALE = 2; // 3200x1920 native high-definition ECG & Atlas buffer for crisp zoom
 
 type DrawTool =
   | 'pen'
+  | 'laser'
   | 'highlighter'
   | 'arrow'
   | 'circle'
@@ -617,16 +622,24 @@ export const WhiteboardView: React.FC = () => {
     };
   }, [bgKind, customImageUrl]);
 
-  // Render high-res offscreen background (1600x960)
+  // Render high-res offscreen background (3200x1920 via BG_SCALE = 2)
   useEffect(() => {
     if (!bgCanvasRef.current) {
       bgCanvasRef.current = document.createElement('canvas');
-      bgCanvasRef.current.width = WORLD_W;
-      bgCanvasRef.current.height = WORLD_H;
     }
     const bgCanvas = bgCanvasRef.current;
+    const targetW = WORLD_W * BG_SCALE;
+    const targetH = WORLD_H * BG_SCALE;
+    if (bgCanvas.width !== targetW || bgCanvas.height !== targetH) {
+      bgCanvas.width = targetW;
+      bgCanvas.height = targetH;
+    }
     const ctx = bgCanvas.getContext('2d');
     if (!ctx) return;
+
+    ctx.setTransform(BG_SCALE, 0, 0, BG_SCALE, 0, 0);
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = 'high';
 
     const palette = getEcgPalette(boardTheme);
     const mergedParams = applyNoisePreset(
@@ -836,8 +849,8 @@ export const WhiteboardView: React.FC = () => {
       ctx.lineTo(traceStartX, baseline);
       ctx.stroke();
 
-      // Waveform (6.0 seconds at 500 Hz)
-      const samples = generateLeadSeries(selectedLead, mergedParams, 6.0, 500, 0);
+      // Waveform (6.0 seconds at 1000 Hz HD sampling for razor-sharp R/S peaks)
+      const samples = generateLeadSeries(selectedLead, mergedParams, 6.0, 1000, 0);
       const denom = Math.max(1, samples.length - 1);
       ctx.beginPath();
       ctx.lineJoin = 'round';
@@ -964,7 +977,7 @@ export const WhiteboardView: React.FC = () => {
       TWELVE_LEAD_GRID[rIdx].forEach((leadName, cIdx) => {
         const startX = leftPad + cIdx * colW;
         const startSec = cIdx * 2.5;
-        const samples = generateLeadSeries(leadName, mergedParams, 2.5, 400, startSec);
+        const samples = generateLeadSeries(leadName, mergedParams, 2.5, 1000, startSec);
         const denom = Math.max(1, samples.length - 1);
 
         // Separator notch between columns
@@ -1002,7 +1015,7 @@ export const WhiteboardView: React.FC = () => {
     ctx.font = '700 18px "IBM Plex Mono", monospace';
     ctx.fillStyle = palette.textPrimary;
     ctx.fillText('II (Tira de ritmo · 10 s)', leftPad + 8, rhythmBaseline - 68);
-    const rhythmSamples = generateLeadSeries('II', mergedParams, 10.0, 400, 0);
+    const rhythmSamples = generateLeadSeries('II', mergedParams, 10.0, 1000, 0);
     const rDenom = Math.max(1, rhythmSamples.length - 1);
     ctx.beginPath();
     ctx.lineJoin = 'round';
@@ -1067,7 +1080,7 @@ export const WhiteboardView: React.FC = () => {
     const bg = bgCanvasRef.current;
     if (!canvas || !stage || !bg) return;
 
-    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const dpr = Math.min(window.devicePixelRatio || 1, 3);
     const cw = Math.max(200, stage.clientWidth);
     const ch = Math.max(200, stage.clientHeight);
     if (canvas.width !== Math.floor(cw * dpr) || canvas.height !== Math.floor(ch * dpr)) {
@@ -1079,6 +1092,8 @@ export const WhiteboardView: React.FC = () => {
 
     ctx.save();
     ctx.scale(dpr, dpr);
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = 'high';
     // Clean writable white whiteboard background beyond the central ECG/atlas plate
     ctx.fillStyle = '#FFFFFF';
     ctx.fillRect(0, 0, cw, ch);
@@ -1123,8 +1138,84 @@ export const WhiteboardView: React.FC = () => {
       renderAnnotationToCtx(ctx, draftAnn, activePxPerMm);
     }
 
+    // Draw temporary fading laser pointer trail (never saved to annotations or PNG)
+    const now = performance.now();
+    const trail = laserTrailRef.current;
+    const LASER_TTL_MS = 1100;
+    while (trail.length > 0 && now - trail[0].t > LASER_TTL_MS) {
+      trail.shift();
+    }
+    if (trail.length > 0) {
+      ctx.save();
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+      for (let i = 1; i < trail.length; i++) {
+        const prev = trail[i - 1];
+        const curr = trail[i];
+        const age = (now - curr.t) / LASER_TTL_MS;
+        const alpha = Math.max(0, 1 - age);
+        if (alpha <= 0.01) continue;
+
+        // Soft outer laser glow
+        ctx.strokeStyle = `rgba(239, 68, 68, ${(alpha * 0.35).toFixed(3)})`;
+        ctx.lineWidth = Math.max(4, 16 * alpha);
+        ctx.beginPath();
+        ctx.moveTo(prev.x, prev.y);
+        ctx.lineTo(curr.x, curr.y);
+        ctx.stroke();
+
+        // Crisp core beam
+        ctx.strokeStyle = `rgba(255, 92, 92, ${(alpha * 0.95).toFixed(3)})`;
+        ctx.lineWidth = Math.max(2, 6 * alpha);
+        ctx.beginPath();
+        ctx.moveTo(prev.x, prev.y);
+        ctx.lineTo(curr.x, curr.y);
+        ctx.stroke();
+      }
+      const head = trail[trail.length - 1];
+      const headAlpha = Math.max(0, 1 - (now - head.t) / LASER_TTL_MS);
+      if (headAlpha > 0.05) {
+        ctx.beginPath();
+        ctx.arc(head.x, head.y, 13, 0, Math.PI * 2);
+        ctx.fillStyle = `rgba(239, 68, 68, ${(headAlpha * 0.32).toFixed(3)})`;
+        ctx.fill();
+        ctx.beginPath();
+        ctx.arc(head.x, head.y, 6, 0, Math.PI * 2);
+        ctx.fillStyle = `rgba(255, 255, 255, ${headAlpha.toFixed(3)})`;
+        ctx.fill();
+        ctx.strokeStyle = `rgba(239, 68, 68, ${headAlpha.toFixed(3)})`;
+        ctx.lineWidth = 2.5;
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+
     ctx.restore();
   }, [annotations, draftAnn, activePxPerMm, getViewTransform]);
+
+  const laserTrailRef = useRef<Array<{ x: number; y: number; t: number }>>([]);
+  const laserRafRef = useRef<number>(0);
+  const redrawRef = useRef(redrawDisplay);
+  redrawRef.current = redrawDisplay;
+
+  const scheduleLaserFadeLoop = useCallback(() => {
+    if (laserRafRef.current) return;
+    const tick = () => {
+      redrawRef.current();
+      if (laserTrailRef.current.length > 0) {
+        laserRafRef.current = requestAnimationFrame(tick);
+      } else {
+        laserRafRef.current = 0;
+      }
+    };
+    laserRafRef.current = requestAnimationFrame(tick);
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      if (laserRafRef.current) cancelAnimationFrame(laserRafRef.current);
+    };
+  }, []);
 
   useEffect(() => {
     redrawDisplay();
@@ -1215,6 +1306,13 @@ export const WhiteboardView: React.FC = () => {
     if (tool === 'text') {
       setPendingTextPt(wp);
       setPendingTextValue('');
+      return;
+    }
+
+    if (tool === 'laser') {
+      isDrawingRef.current = true;
+      laserTrailRef.current.push({ x: wp.x, y: wp.y, t: performance.now() });
+      scheduleLaserFadeLoop();
       return;
     }
 
@@ -1347,6 +1445,18 @@ export const WhiteboardView: React.FC = () => {
     if (!isDrawingRef.current) return;
     const wp = clientToWorld(e.clientX, e.clientY);
 
+    if (tool === 'laser') {
+      const now = performance.now();
+      const trail = laserTrailRef.current;
+      const last = trail[trail.length - 1];
+      if (!last || Math.hypot(wp.x - last.x, wp.y - last.y) >= 2.2) {
+        trail.push({ x: wp.x, y: wp.y, t: now });
+        if (trail.length > 90) trail.shift();
+      }
+      scheduleLaserFadeLoop();
+      return;
+    }
+
     if (tool === 'eraser') {
       setAnnotations((prev) => prev.filter((a) => !hitTestAnnotation(a, wp, 24 / Math.max(1, zoomRef.current * 0.6))));
       return;
@@ -1441,6 +1551,8 @@ export const WhiteboardView: React.FC = () => {
       setTimeout(() => setConfirmClear(false), 3200);
       return;
     }
+    pinnedCaliperRef.current = null;
+    setDraftAnn(null);
     setAnnotations([]);
     setRedoStack([]);
     setConfirmClear(false);
@@ -1470,11 +1582,11 @@ export const WhiteboardView: React.FC = () => {
       if (a.end) expand(a.end.x, a.end.y, 60);
     });
 
-    // Cap dimensions safely to avoid huge memory allocations on mobile WebViews
+    // Export at 2x HD sharpness (capped at 3840px max side for safe mobile memory)
     const rawW = Math.ceil(maxX - minX);
     const rawH = Math.ceil(maxY - minY);
-    const maxDim = 2600;
-    const scaleOut = Math.min(1, maxDim / Math.max(rawW, rawH));
+    const maxDim = 3840;
+    const scaleOut = Math.min(BG_SCALE, maxDim / Math.max(rawW, rawH));
 
     const exportCanvas = document.createElement('canvas');
     exportCanvas.width = Math.max(1, Math.round(rawW * scaleOut));
@@ -1482,13 +1594,15 @@ export const WhiteboardView: React.FC = () => {
     const ctx = exportCanvas.getContext('2d');
     if (!ctx) return;
 
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = 'high';
     ctx.fillStyle = '#FFFFFF';
     ctx.fillRect(0, 0, exportCanvas.width, exportCanvas.height);
 
     ctx.save();
     ctx.scale(scaleOut, scaleOut);
     ctx.translate(-minX, -minY);
-    ctx.drawImage(bg, 0, 0);
+    ctx.drawImage(bg, 0, 0, WORLD_W, WORLD_H);
     for (let i = 0; i < annotations.length; i++) {
       renderAnnotationToCtx(ctx, annotations[i], activePxPerMm);
     }
@@ -1553,6 +1667,37 @@ export const WhiteboardView: React.FC = () => {
 
   const isEcgBg = bgKind === 'ecg_strip' || bgKind === 'ecg_12lead';
 
+  const handleLoadRandomCase = () => {
+    if (ECG_500_CATALOG.length === 0) return;
+    let pick = ECG_500_CATALOG[Math.floor(Math.random() * ECG_500_CATALOG.length)];
+    for (let tries = 0; tries < 6 && pick.diagnosisName === ecgSource.title; tries++) {
+      pick = ECG_500_CATALOG[Math.floor(Math.random() * ECG_500_CATALOG.length)];
+    }
+    setEcgSource({
+      title: pick.diagnosisName,
+      subtitle: `${pick.id} · ${pick.categoryLabel}`,
+      params: { ...DEFAULT_ECG_PARAMS, ...pick.params },
+      findings: pick.characteristicFindings?.slice(0, 3) ?? [],
+      prLabel: pick.measurements.prDisplay,
+      qrsLabel: pick.measurements.qrsDisplay,
+      qtcLabel: pick.measurements.qtcBazettMs
+        ? `${pick.measurements.qtcBazettMs} ms`
+        : pick.measurements.qtDisplay,
+      sourceKind: 'archive500',
+    });
+    if (!isEcgBg) setBgKind('ecg_strip');
+    setBlindMode(true);
+    setRevealed(false);
+    pinnedCaliperRef.current = null;
+    setDraftAnn(null);
+    setAnnotations([]);
+    setRedoStack([]);
+    setConfirmClear(false);
+    resetView();
+    setStatusMsg('Caso aleatorio cargado en modo ciego. Toca "Revelar" para mostrar el diagnóstico.');
+    setTimeout(() => setStatusMsg(null), 3500);
+  };
+
   const toolsMeta: Array<{
     id: DrawTool;
     label: string;
@@ -1560,6 +1705,7 @@ export const WhiteboardView: React.FC = () => {
   }> = [
     { id: 'pen', label: 'Lápiz', icon: PenTool },
     { id: 'eraser', label: 'Borrar', icon: Eraser },
+    { id: 'laser', label: 'Láser', icon: Radio },
     { id: 'highlighter', label: 'Resaltar', icon: Highlighter },
     { id: 'arrow', label: 'Flecha', icon: ArrowUpRight },
     { id: 'circle', label: 'Círculo', icon: Circle },
@@ -1583,7 +1729,7 @@ export const WhiteboardView: React.FC = () => {
           fullscreen ? 'border-x-0 border-t-0 shrink-0' : ''
         }`}
       >
-        <div className="flex items-center gap-2 min-w-0">
+        <div className="flex items-center gap-1.5 min-w-0">
           <button
             type="button"
             onClick={() => setPickerOpen(true)}
@@ -1591,6 +1737,16 @@ export const WhiteboardView: React.FC = () => {
           >
             <Layers className="w-3.5 h-3.5" aria-hidden="true" />
             Elegir ECG / Fondo
+          </button>
+
+          <button
+            type="button"
+            onClick={handleLoadRandomCase}
+            title="Cargar un ECG aleatorio en modo ciego para preguntar"
+            className="min-h-[36px] px-2.5 py-1.5 bg-[#101A18] hover:bg-[#1F322D] border border-[#263B35] hover:border-[#E5B85C] text-[#E5B85C] text-xs font-semibold inline-flex items-center gap-1.5 shrink-0 transition-colors"
+          >
+            <Shuffle className="w-3.5 h-3.5" aria-hidden="true" />
+            <span>Al azar</span>
           </button>
 
           <div className="min-w-0 hidden md:block">
@@ -1651,18 +1807,32 @@ export const WhiteboardView: React.FC = () => {
               </div>
 
               {bgKind === 'ecg_strip' && (
-                <select
-                  aria-label="Seleccionar derivación"
+                <ClinicalSelect<LeadName>
                   value={selectedLead}
-                  onChange={(e) => setSelectedLead(e.target.value as LeadName)}
-                  className="min-h-[34px] px-2 bg-[#101A18] border border-[#263B35] text-[11px] font-mono-tabular font-semibold text-[#EAF3EF] focus:outline-none focus:border-[#20D69A]"
-                >
-                  {ALL_LEADS.map((l) => (
-                    <option key={l} value={l}>
-                      {l}
-                    </option>
-                  ))}
-                </select>
+                  onChange={(lead) => setSelectedLead(lead)}
+                  title="Seleccionar derivación (Tira 6 s)"
+                  ariaLabel="Seleccionar derivación"
+                  prefixLabel="Deriv."
+                  layout="grid"
+                  compact
+                  options={ALL_LEADS.map((l) => {
+                    const hintMap: Record<LeadName, string> = {
+                      I: 'Lat. alta',
+                      II: 'Inferior',
+                      III: 'Inferior',
+                      aVR: 'Cavidad',
+                      aVL: 'Lat. alta',
+                      aVF: 'Inferior',
+                      V1: 'Septal',
+                      V2: 'Septal',
+                      V3: 'Anterior',
+                      V4: 'Anterior',
+                      V5: 'Lat. baja',
+                      V6: 'Lat. baja',
+                    };
+                    return { value: l, label: l, hint: hintMap[l] };
+                  })}
+                />
               )}
             </>
           )}
@@ -1900,17 +2070,17 @@ export const WhiteboardView: React.FC = () => {
           <button
             type="button"
             onClick={handleClearAll}
-            disabled={annotations.length === 0}
-            aria-label="Limpiar anotaciones"
-            title="Limpiar todo"
-            className={`min-h-[34px] px-2 border text-[10px] font-medium inline-flex items-center gap-1 disabled:opacity-40 transition-colors ${
+            disabled={annotations.length === 0 && !draftAnn}
+            aria-label="Limpiar pantalla"
+            title="Limpiar todas las anotaciones"
+            className={`min-h-[34px] px-2.5 border text-[11px] font-semibold inline-flex items-center gap-1 whitespace-nowrap disabled:opacity-40 transition-colors ${
               confirmClear
                 ? 'bg-[#E34F55]/20 border-[#E34F55] text-[#E34F55]'
-                : 'bg-[#101A18] border-[#263B35] text-[#8FA89F] hover:text-[#E34F55]'
+                : 'bg-[#101A18] border-[#263B35] text-[#CFE0D9] hover:border-[#E34F55] hover:text-[#E34F55]'
             }`}
           >
-            <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
-            {confirmClear && <span>Confirmar</span>}
+            <Trash2 className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+            <span>{confirmClear ? '¿Confirmar?' : 'Limpiar'}</span>
           </button>
         </div>
 
