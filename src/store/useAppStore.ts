@@ -7,9 +7,11 @@ import {
 import { getRhythmById } from '../data/rhythms';
 import {
   INITIAL_PERSISTED_DATA,
+  applyModeScoreAttempt,
   loadPersistedData,
   mergeWithDefaults,
   resetPersistedData,
+  resolveExamModeKey,
   savePersistedData,
 } from '../persistence/db';
 import {
@@ -403,9 +405,28 @@ export const useAppStore = create<AppState>((set, get) => ({
 
   recordExamResult: async (result) => {
     const state = get();
+    const { modeKey, group, cleanLabel } = resolveExamModeKey(result);
+    const enrichedResult: ExamResultRecord = {
+      ...result,
+      modeKey,
+    };
+    const nextModeScore = applyModeScoreAttempt(state.persisted.modeScores[modeKey], {
+      modeKey,
+      group,
+      modeLabel: cleanLabel,
+      correct: result.correctCount,
+      total: result.totalQuestions,
+      percent: result.percentage,
+      timeSec: result.elapsedSec,
+      timestamp: result.timestamp,
+    });
     const nextPersisted: PersistedUserData = {
       ...state.persisted,
-      examHistory: [result, ...state.persisted.examHistory].slice(0, 50),
+      examHistory: [enrichedResult, ...state.persisted.examHistory].slice(0, 50),
+      modeScores: {
+        ...state.persisted.modeScores,
+        [modeKey]: nextModeScore,
+      },
       lastActivityLabel: `Evaluación (${result.modeLabel}): ${result.percentage}%`,
     };
     set({ persisted: nextPersisted });
@@ -414,9 +435,24 @@ export const useAppStore = create<AppState>((set, get) => ({
 
   recordScenarioAttempt: async (attempt) => {
     const state = get();
+    const modeKey = `emergency:${attempt.scenarioId}`;
+    const nextModeScore = applyModeScoreAttempt(state.persisted.modeScores[modeKey], {
+      modeKey,
+      group: 'emergency',
+      modeLabel: attempt.scenarioTitle,
+      correct: attempt.optimalDecisions,
+      total: attempt.totalDecisions,
+      percent: attempt.scorePercent,
+      timeSec: null,
+      timestamp: attempt.timestamp,
+    });
     const nextPersisted: PersistedUserData = {
       ...state.persisted,
       scenarioHistory: [attempt, ...state.persisted.scenarioHistory].slice(0, 50),
+      modeScores: {
+        ...state.persisted.modeScores,
+        [modeKey]: nextModeScore,
+      },
       lastActivityLabel: `Escenario clínico: ${attempt.scenarioTitle} (${attempt.scorePercent}%)`,
     };
     set({ persisted: nextPersisted });

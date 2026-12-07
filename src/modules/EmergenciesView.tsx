@@ -8,6 +8,7 @@ import {
   HeartPulse,
   Monitor,
   RotateCcw,
+  Trophy,
   Volume2,
   VolumeX,
   XCircle,
@@ -85,6 +86,7 @@ export const EmergenciesView: React.FC = () => {
   const updateMonitorSettings = useAppStore((s) => s.updateMonitorSettings);
   const updateAppSettings = useAppStore((s) => s.updateAppSettings);
   const recordScenarioAttempt = useAppStore((s) => s.recordScenarioAttempt);
+  const modeScores = useAppStore((s) => s.persisted.modeScores);
 
   const resolvedEcgParams = useMemo<EcgParameters>(() => {
     const baseRhythmId = ecgState.rhythmId ?? 'nsr';
@@ -353,6 +355,7 @@ export const EmergenciesView: React.FC = () => {
         <div className="flex overflow-x-auto no-scrollbar lg:grid lg:grid-cols-4 divide-x divide-[#192A37] bg-[#070E14]">
           {EMERGENCY_SCENARIOS.map((sc) => {
             const active = sc.id === selectedScenario.id;
+            const saved = modeScores[`emergency:${sc.id}`];
             return (
               <button
                 key={sc.id}
@@ -365,8 +368,16 @@ export const EmergenciesView: React.FC = () => {
                 }`}
               >
                 <div className="text-xs font-semibold leading-snug">{sc.title}</div>
-                <div className="text-[11px] font-mono-tabular opacity-80">
-                  {sc.category} · {sc.difficulty}
+                <div className="flex items-center justify-between gap-2 text-[11px] font-mono-tabular opacity-85 mt-0.5">
+                  <span>
+                    {sc.category} · {sc.difficulty}
+                  </span>
+                  {saved && (
+                    <span className="inline-flex items-center gap-0.5 text-[#00F068] font-semibold shrink-0">
+                      <Trophy className="w-3 h-3" aria-hidden="true" />
+                      {saved.bestPercent}%
+                    </span>
+                  )}
                 </div>
               </button>
             );
@@ -776,7 +787,17 @@ export const EmergenciesView: React.FC = () => {
           ) : (
             <div className="p-4 sm:p-5 space-y-4">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <h4 className="text-base font-bold text-[#00F068]">Evaluación final del escenario</h4>
+                <div>
+                  <h4 className="text-base font-bold text-[#00F068]">Evaluación final del escenario</h4>
+                  <div className="text-[11px] font-mono-tabular text-[#38BDF8]">
+                    Puntuación guardada
+                    {modeScores[`emergency:${selectedScenario.id}`]
+                      ? ` · Mejor: ${modeScores[`emergency:${selectedScenario.id}`].bestPercent}% (${modeScores[`emergency:${selectedScenario.id}`].attempts} ${
+                          modeScores[`emergency:${selectedScenario.id}`].attempts === 1 ? 'intento' : 'intentos'
+                        })`
+                      : ''}
+                  </div>
+                </div>
                 <span className="font-mono-tabular text-sm font-semibold text-[#E6EFF4]">
                   {decisionLog.filter((l) => l.optimal).length} / {decisionLog.length} decisiones óptimas
                 </span>

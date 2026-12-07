@@ -492,6 +492,7 @@ export interface ExamResultRecord {
   id: string;
   timestamp: number;
   mode: ExamModeId;
+  modeKey?: string;
   modeLabel: string;
   totalQuestions: number;
   correctCount: number;
@@ -500,6 +501,26 @@ export interface ExamResultRecord {
   elapsedSec: number;
   categoryBreakdown: Record<string, { correct: number; total: number }>;
   incorrectTopics: string[];
+}
+
+export type ModeScoreGroup = 'ecg500' | 'classic' | 'emergency';
+
+export interface ModeScoreRecord {
+  modeKey: string;
+  group: ModeScoreGroup;
+  modeLabel: string;
+  attempts: number;
+  bestPercent: number;
+  bestCorrect: number;
+  bestTotal: number;
+  lastPercent: number;
+  lastCorrect: number;
+  lastTotal: number;
+  bestTimeSec: number | null;
+  lastTimeSec: number | null;
+  totalCorrect: number;
+  totalQuestions: number;
+  lastPlayedAt: number;
 }
 
 export interface LabPreset {
@@ -557,6 +578,7 @@ export interface PersistedUserData {
   rhythmPractice: Record<string, RhythmPracticeRecord>;
   examHistory: ExamResultRecord[];
   scenarioHistory: ScenarioAttemptRecord[];
+  modeScores: Record<string, ModeScoreRecord>;
   labPresets: LabPreset[];
   lastActivityLabel: string;
   lastModule: ModuleId;

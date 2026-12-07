@@ -1,4 +1,12 @@
-import { AppSettings, PersistedUserData, UserProfile } from '../types/ecg';
+import {
+  AppSettings,
+  ExamResultRecord,
+  ModeScoreGroup,
+  ModeScoreRecord,
+  PersistedUserData,
+  ScenarioAttemptRecord,
+  UserProfile,
+} from '../types/ecg';
 
 const DB_NAME = 'ecg_master_db';
 const DB_VERSION = 1;
@@ -34,10 +42,139 @@ export const INITIAL_PERSISTED_DATA: PersistedUserData = {
   rhythmPractice: {},
   examHistory: [],
   scenarioHistory: [],
+  modeScores: {},
   labPresets: [],
   lastActivityLabel: 'Inicio de sesión de entrenamiento',
   lastModule: 'inicio',
 };
+
+const ECG500_LABEL_PREFIX_TO_KEY: Array<[string, string, string]> = [
+  ['Modo Examen 500', 'ecg500:examen', 'Modo Examen 500'],
+  ['Modo Aleatorio', 'ecg500:aleatorio', 'Modo Aleatorio'],
+  ['Casos Clínicos', 'ecg500:casos', 'Casos Clínicos'],
+  ['Emergencias y Reanimación', 'ecg500:emergencias', 'Emergencias y Reanimación'],
+  ['Modo Experto', 'ecg500:experto', 'Modo Experto'],
+  ['Reconocimiento Rápido', 'ecg500:rapido', 'Reconocimiento Rápido'],
+];
+
+export function resolveExamModeKey(exam: Pick<ExamResultRecord, 'id' | 'mode' | 'modeKey' | 'modeLabel'>): {
+  modeKey: string;
+  group: ModeScoreGroup;
+  cleanLabel: string;
+} {
+  if (exam.modeKey) {
+    const group: ModeScoreGroup = exam.modeKey.startsWith('ecg500:')
+      ? 'ecg500'
+      : exam.modeKey.startsWith('emergency:')
+      ? 'emergency'
+      : 'classic';
+    const cleanLabel = exam.modeLabel.replace(/\s*\(\d+\s+trazados\)\s*$/i, '').trim();
+    return { modeKey: exam.modeKey, group, cleanLabel };
+  }
+
+  if (exam.id.startsWith('ecg500_')) {
+    for (const [prefix, key, label] of ECG500_LABEL_PREFIX_TO_KEY) {
+      if (exam.modeLabel.startsWith(prefix)) {
+        return { modeKey: key, group: 'ecg500', cleanLabel: label };
+      }
+    }
+  }
+
+  return {
+    modeKey: `classic:${exam.mode}`,
+    group: 'classic',
+    cleanLabel: exam.modeLabel,
+  };
+}
+
+export function applyModeScoreAttempt(
+  prev: ModeScoreRecord | undefined,
+  params: {
+    modeKey: string;
+    group: ModeScoreGroup;
+    modeLabel: string;
+    correct: number;
+    total: number;
+    percent: number;
+    timeSec: number | null;
+    timestamp: number;
+  }
+): ModeScoreRecord {
+  const isBetterScore =
+    !prev ||
+    params.percent > prev.bestPercent ||
+    (params.percent === prev.bestPercent && params.correct > prev.bestCorrect) ||
+    (params.percent === prev.bestPercent &&
+      params.correct === prev.bestCorrect &&
+      params.timeSec !== null &&
+      (prev.bestTimeSec === null || params.timeSec < prev.bestTimeSec));
+
+  const isLatest = !prev || params.timestamp >= prev.lastPlayedAt;
+
+  return {
+    modeKey: params.modeKey,
+    group: params.group,
+    modeLabel: params.modeLabel,
+    attempts: (prev?.attempts ?? 0) + 1,
+    bestPercent: isBetterScore ? params.percent : prev.bestPercent,
+    bestCorrect: isBetterScore ? params.correct : prev.bestCorrect,
+    bestTotal: isBetterScore ? params.total : prev.bestTotal,
+    bestTimeSec:
+      params.timeSec !== null
+        ? isBetterScore
+          ? params.timeSec
+          : prev.bestTimeSec
+        : prev?.bestTimeSec ?? null,
+    lastPercent: isLatest ? params.percent : prev.lastPercent,
+    lastCorrect: isLatest ? params.correct : prev.lastCorrect,
+    lastTotal: isLatest ? params.total : prev.lastTotal,
+    lastTimeSec: isLatest ? params.timeSec : prev.lastTimeSec,
+    totalCorrect: (prev?.totalCorrect ?? 0) + params.correct,
+    totalQuestions: (prev?.totalQuestions ?? 0) + params.total,
+    lastPlayedAt: isLatest ? params.timestamp : prev.lastPlayedAt,
+  };
+}
+
+function backfillModeScores(
+  existing: Record<string, ModeScoreRecord> | undefined,
+  examHistory: ExamResultRecord[],
+  scenarioHistory: ScenarioAttemptRecord[]
+): Record<string, ModeScoreRecord> {
+  if (existing && Object.keys(existing).length > 0) {
+    return { ...existing };
+  }
+  const map: Record<string, ModeScoreRecord> = {};
+
+  for (const ex of [...examHistory].sort((a, b) => a.timestamp - b.timestamp)) {
+    const { modeKey, group, cleanLabel } = resolveExamModeKey(ex);
+    map[modeKey] = applyModeScoreAttempt(map[modeKey], {
+      modeKey,
+      group,
+      modeLabel: cleanLabel,
+      correct: ex.correctCount,
+      total: ex.totalQuestions,
+      percent: ex.percentage,
+      timeSec: ex.elapsedSec ?? null,
+      timestamp: ex.timestamp,
+    });
+  }
+
+  for (const sc of [...scenarioHistory].sort((a, b) => a.timestamp - b.timestamp)) {
+    const modeKey = `emergency:${sc.scenarioId}`;
+    map[modeKey] = applyModeScoreAttempt(map[modeKey], {
+      modeKey,
+      group: 'emergency',
+      modeLabel: sc.scenarioTitle,
+      correct: sc.optimalDecisions,
+      total: sc.totalDecisions,
+      percent: sc.scorePercent,
+      timeSec: null,
+      timestamp: sc.timestamp,
+    });
+  }
+
+  return map;
+}
 
 function openDatabase(): Promise<IDBDatabase> {
   return new Promise((resolve, reject) => {
@@ -71,6 +208,16 @@ export async function loadPersistedData(): Promise<{ data: PersistedUserData; st
             storageMode: 'indexeddb',
           });
         } else {
+          try {
+            const raw = window.localStorage.getItem(LS_FALLBACK_KEY);
+            if (raw) {
+              const parsed = JSON.parse(raw) as Partial<PersistedUserData>;
+              resolve({ data: mergeWithDefaults(parsed), storageMode: 'indexeddb' });
+              return;
+            }
+          } catch {
+            // ignore localStorage read failure
+          }
           resolve({ data: { ...INITIAL_PERSISTED_DATA }, storageMode: 'indexeddb' });
         }
       };
@@ -91,6 +238,15 @@ export async function loadPersistedData(): Promise<{ data: PersistedUserData; st
 }
 
 export async function savePersistedData(data: PersistedUserData): Promise<void> {
+  // Always mirror synchronously to localStorage so scores survive abrupt tab/app exits
+  try {
+    if (typeof window !== 'undefined' && window.localStorage) {
+      window.localStorage.setItem(LS_FALLBACK_KEY, JSON.stringify(data));
+    }
+  } catch {
+    // ignore quota / private mode failures
+  }
+
   try {
     const db = await openDatabase();
     await new Promise<void>((resolve, reject) => {
@@ -101,11 +257,7 @@ export async function savePersistedData(data: PersistedUserData): Promise<void> 
       req.onerror = () => reject(req.error);
     });
   } catch {
-    try {
-      window.localStorage.setItem(LS_FALLBACK_KEY, JSON.stringify(data));
-    } catch {
-      // silent fallback
-    }
+    // localStorage mirror already written above
   }
 }
 
@@ -116,6 +268,8 @@ export async function resetPersistedData(): Promise<PersistedUserData> {
 }
 
 export function mergeWithDefaults(partial: Partial<PersistedUserData>): PersistedUserData {
+  const examHistory = Array.isArray(partial.examHistory) ? partial.examHistory : [];
+  const scenarioHistory = Array.isArray(partial.scenarioHistory) ? partial.scenarioHistory : [];
   return {
     ...INITIAL_PERSISTED_DATA,
     ...partial,
@@ -125,8 +279,9 @@ export function mergeWithDefaults(partial: Partial<PersistedUserData>): Persiste
     completedLessons: Array.isArray(partial.completedLessons) ? partial.completedLessons : [],
     lessonScores: partial.lessonScores ?? {},
     rhythmPractice: partial.rhythmPractice ?? {},
-    examHistory: Array.isArray(partial.examHistory) ? partial.examHistory : [],
-    scenarioHistory: Array.isArray(partial.scenarioHistory) ? partial.scenarioHistory : [],
+    examHistory,
+    scenarioHistory,
+    modeScores: backfillModeScores(partial.modeScores, examHistory, scenarioHistory),
     labPresets: Array.isArray(partial.labPresets) ? partial.labPresets : [],
   };
 }

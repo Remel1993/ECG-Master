@@ -1,5 +1,5 @@
-import React, { useEffect, useLayoutEffect, useState } from 'react';
-import { CheckCircle2, ClipboardCheck, Clock, RotateCcw, XCircle } from 'lucide-react';
+import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { CheckCircle2, ClipboardCheck, Clock, RotateCcw, Trophy, XCircle } from 'lucide-react';
 import { Ecg12LeadView } from '../components/canvas/Ecg12LeadView';
 import { MiniEcgStrip } from '../components/canvas/MiniEcgStrip';
 import {
@@ -19,6 +19,7 @@ export const EvaluationsView: React.FC = () => {
   const isMobile = useIsMobile(768);
   const recordExamResult = useAppStore((s) => s.recordExamResult);
   const examHistory = useAppStore((s) => s.persisted.examHistory);
+  const modeScores = useAppStore((s) => s.persisted.modeScores);
   const noisePreset = useAppStore((s) => s.persisted.settings.noisePreset);
 
   const [evalTab, setEvalTab] = useState<'training500' | 'classic'>('training500');
@@ -28,6 +29,16 @@ export const EvaluationsView: React.FC = () => {
   const [answers, setAnswers] = useState<Record<string, number>>({});
   const [elapsedSec, setElapsedSec] = useState(0);
   const [result, setResult] = useState<ExamResultRecord | null>(null);
+  const [isNewRecord, setIsNewRecord] = useState(false);
+
+  const answersRef = useRef(answers);
+  const questionsRef = useRef(questions);
+  const activeModeRef = useRef(activeMode);
+  const resultRef = useRef(result);
+  answersRef.current = answers;
+  questionsRef.current = questions;
+  activeModeRef.current = activeMode;
+  resultRef.current = result;
 
   const modeMeta = EXAM_MODE_INFO.find((m) => m.id === activeMode);
 
@@ -35,46 +46,32 @@ export const EvaluationsView: React.FC = () => {
     resetScrollToTop();
   }, [activeMode, currentIdx, result, evalTab]);
 
-  useEffect(() => {
-    if (!activeMode || result) return;
-    const timer = window.setInterval(() => {
-      setElapsedSec((prev) => {
-        const next = prev + 1;
-        if (modeMeta?.timeLimitSec && next >= modeMeta.timeLimitSec) {
-          void finalizeExam(next);
-        }
-        return next;
-      });
-    }, 1000);
-    return () => window.clearInterval(timer);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [activeMode, result]);
-
-  const startExam = (mode: ExamModeId) => {
-    const qs = buildRandomizedExam(mode);
-    setActiveMode(mode);
-    setQuestions(qs);
-    setCurrentIdx(0);
-    setAnswers({});
-    setElapsedSec(0);
-    setResult(null);
-  };
-
-  const finalizeExam = async (finalTimeSec?: number) => {
-    if (!activeMode || result) return;
-    const info = EXAM_MODE_INFO.find((m) => m.id === activeMode)!;
+  const finalizeExam = async (finalTimeSec?: number, answeredOnly = false) => {
+    const mode = activeModeRef.current;
+    if (!mode || resultRef.current) return;
+    const info = EXAM_MODE_INFO.find((m) => m.id === mode)!;
     const usedSec = finalTimeSec ?? elapsedSec;
+    const curAnswers = answersRef.current;
+    const allQuestions = questionsRef.current;
+    const evaluatedQuestions = answeredOnly
+      ? allQuestions.filter((q) => curAnswers[q.id] !== undefined)
+      : allQuestions;
+
+    if (evaluatedQuestions.length === 0) {
+      setActiveMode(null);
+      return;
+    }
 
     let correctCount = 0;
     const breakdown: Record<string, { correct: number; total: number }> = {};
     const incorrectTopics: string[] = [];
 
-    for (const q of questions) {
+    for (const q of evaluatedQuestions) {
       const cat = q.category;
       if (!breakdown[cat]) breakdown[cat] = { correct: 0, total: 0 };
       breakdown[cat].total += 1;
 
-      if (answers[q.id] === q.correctIndex) {
+      if (curAnswers[q.id] === q.correctIndex) {
         correctCount += 1;
         breakdown[cat].correct += 1;
       } else {
@@ -82,13 +79,20 @@ export const EvaluationsView: React.FC = () => {
       }
     }
 
-    const total = questions.length;
+    const total = evaluatedQuestions.length;
     const percentage = total > 0 ? Math.round((correctCount / total) * 100) : 0;
+    const modeKey = `classic:${mode}`;
+    const prevBest = modeScores[modeKey];
+    const beatRecord =
+      !prevBest ||
+      percentage > prevBest.bestPercent ||
+      (percentage === prevBest.bestPercent && correctCount > prevBest.bestCorrect);
 
     const record: ExamResultRecord = {
       id: `exam_${Date.now()}`,
       timestamp: Date.now(),
-      mode: activeMode,
+      mode,
+      modeKey,
       modeLabel: info.title,
       totalQuestions: total,
       correctCount,
@@ -99,8 +103,38 @@ export const EvaluationsView: React.FC = () => {
       incorrectTopics,
     };
 
+    resultRef.current = record;
+    setIsNewRecord(beatRecord);
     setResult(record);
     await recordExamResult(record);
+  };
+
+  useEffect(() => {
+    if (!activeMode || result) return;
+    const limit = modeMeta?.timeLimitSec;
+    const timer = window.setInterval(() => {
+      setElapsedSec((prev) => {
+        const next = prev + 1;
+        if (limit && next >= limit) {
+          void finalizeExam(next, false);
+        }
+        return next;
+      });
+    }, 1000);
+    return () => window.clearInterval(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [activeMode, result, modeMeta?.timeLimitSec]);
+
+  const startExam = (mode: ExamModeId) => {
+    const qs = buildRandomizedExam(mode);
+    setActiveMode(mode);
+    setQuestions(qs);
+    setCurrentIdx(0);
+    setAnswers({});
+    setElapsedSec(0);
+    setResult(null);
+    setIsNewRecord(false);
+    resultRef.current = null;
   };
 
   if (!activeMode) {
@@ -145,29 +179,48 @@ export const EvaluationsView: React.FC = () => {
           <Ecg500TrainingPane />
         ) : (
           <div className="border border-[#192A37] bg-[#192A37] grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-px">
-            {EXAM_MODE_INFO.map((m) => (
-              <div
-                key={m.id}
-                className="p-4 flex flex-col justify-between gap-3.5 bg-[#0A131A]"
-              >
-                <div className="space-y-1">
-                  <div className="text-sm font-semibold text-[#E6EFF4]">{m.title}</div>
-                  <p className="text-xs text-[#839BA8] leading-relaxed">{m.description}</p>
-                </div>
-                <div className="space-y-2.5">
-                  <div className="text-[11px] font-mono-tabular text-[#38BDF8]">
-                    {m.questionCount} preguntas{m.timeLimitSec ? ` · Límite ${m.timeLimitSec} s` : ''}
+            {EXAM_MODE_INFO.map((m) => {
+              const saved = modeScores[`classic:${m.id}`];
+              return (
+                <div
+                  key={m.id}
+                  className="p-4 flex flex-col justify-between gap-3.5 bg-[#0A131A]"
+                >
+                  <div className="space-y-1">
+                    <div className="text-sm font-semibold text-[#E6EFF4]">{m.title}</div>
+                    <p className="text-xs text-[#839BA8] leading-relaxed">{m.description}</p>
                   </div>
-                  <button
-                    type="button"
-                    onClick={() => startExam(m.id)}
-                    className="w-full min-h-[42px] px-3.5 py-2 bg-[#00F068] text-[#041008] hover:bg-[#19F87C] text-xs font-semibold transition-colors rounded-sm"
-                  >
-                    Comenzar evaluación
-                  </button>
+                  <div className="space-y-2.5">
+                    <div className="text-[11px] font-mono-tabular text-[#38BDF8]">
+                      {m.questionCount} preguntas{m.timeLimitSec ? ` · Límite ${m.timeLimitSec} s` : ''}
+                    </div>
+                    {saved ? (
+                      <div className="px-2.5 py-1.5 bg-[#050A0E] border border-[#192A37] flex items-center justify-between gap-2 text-[11px] font-mono-tabular">
+                        <span className="inline-flex items-center gap-1 text-[#00F068] font-semibold">
+                          <Trophy className="w-3 h-3 shrink-0" aria-hidden="true" />
+                          Mejor {saved.bestPercent}% ({saved.bestCorrect}/{saved.bestTotal})
+                        </span>
+                        <span className="text-[#839BA8]">
+                          Últ. {saved.lastPercent}% · {saved.attempts}{' '}
+                          {saved.attempts === 1 ? 'vez' : 'veces'}
+                        </span>
+                      </div>
+                    ) : (
+                      <div className="text-[11px] font-mono-tabular text-[#839BA8]/80">
+                        Sin puntuación guardada
+                      </div>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => startExam(m.id)}
+                      className="w-full min-h-[42px] px-3.5 py-2 bg-[#00F068] text-[#041008] hover:bg-[#19F87C] text-xs font-semibold transition-colors rounded-sm"
+                    >
+                      Comenzar evaluación
+                    </button>
+                  </div>
                 </div>
-              </div>
-            ))}
+              );
+            })}
           </div>
         )}
 
@@ -215,7 +268,12 @@ export const EvaluationsView: React.FC = () => {
         <section className="border border-[#192A37] bg-[#0A131A] divide-y divide-[#192A37]">
           <div className="p-4 sm:p-5 flex flex-wrap items-center justify-between gap-3">
             <div>
-              <div className="text-xs font-mono-tabular text-[#38BDF8]">{result.modeLabel}</div>
+              <div className="flex flex-wrap items-center gap-2 text-xs font-mono-tabular">
+                <span className="text-[#38BDF8]">{result.modeLabel}</span>
+                <span className="text-[#00F068]">
+                  · {isNewRecord ? '¡Nuevo récord guardado!' : 'Puntuación guardada'}
+                </span>
+              </div>
               <h2 className="text-lg sm:text-xl font-bold text-[#E6EFF4]">Resultados de la Evaluación</h2>
             </div>
             <div className="flex items-center gap-2 w-full sm:w-auto">
@@ -328,11 +386,20 @@ export const EvaluationsView: React.FC = () => {
           </span>
         </div>
 
-        <div className="flex items-center gap-3 text-xs font-mono-tabular">
+        <div className="flex flex-wrap items-center gap-2 text-xs font-mono-tabular">
           <span className="inline-flex items-center gap-1 text-[#38BDF8]">
             <Clock className="w-3.5 h-3.5" aria-hidden="true" />
             {remainingSec !== null ? `${remainingSec} s` : `${elapsedSec} s`}
           </span>
+          {Object.keys(answers).length > 0 && (
+            <button
+              type="button"
+              onClick={() => void finalizeExam(elapsedSec, true)}
+              className="px-2 py-1 border border-[#00F068]/50 bg-[#00F068]/10 text-[#00F068] hover:bg-[#00F068]/20 rounded-sm"
+            >
+              Guardar y salir
+            </button>
+          )}
           <button
             type="button"
             onClick={() => setActiveMode(null)}

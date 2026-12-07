@@ -1,13 +1,15 @@
-import React, { useLayoutEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import {
   Activity,
   AlertTriangle,
+  ArrowLeft,
   BarChart3,
   BookMarked,
   BookOpen,
   ClipboardCheck,
   Home,
   Library,
+  LogOut,
   Menu,
   Settings,
   X,
@@ -51,7 +53,128 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
   const setActiveModule = useAppStore((s) => s.setActiveModule);
   const profile = useAppStore((s) => s.persisted.profile);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [exitModalOpen, setExitModalOpen] = useState(false);
   const mainRef = useRef<HTMLElement>(null);
+
+  const activeModuleRef = useRef<ModuleId>(activeModule);
+  const mobileMenuOpenRef = useRef(mobileMenuOpen);
+  const exitModalOpenRef = useRef(exitModalOpen);
+  const allowExitRef = useRef(false);
+
+  activeModuleRef.current = activeModule;
+  mobileMenuOpenRef.current = mobileMenuOpen;
+  exitModalOpenRef.current = exitModalOpen;
+
+  const handleBackAction = useCallback(() => {
+    if (exitModalOpenRef.current) {
+      setExitModalOpen(false);
+      return;
+    }
+    if (mobileMenuOpenRef.current) {
+      setMobileMenuOpen(false);
+      return;
+    }
+    if (activeModuleRef.current !== 'inicio') {
+      setActiveModule('inicio');
+      return;
+    }
+    setExitModalOpen(true);
+  }, [setActiveModule]);
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+
+    const currentState = window.history.state as { ecgMaster?: string } | null;
+    if (currentState?.ecgMaster !== 'guard') {
+      window.history.replaceState({ ...(currentState ?? {}), ecgMaster: 'root' }, '');
+      window.history.pushState({ ecgMaster: 'guard' }, '');
+    }
+
+    const onPopState = () => {
+      if (allowExitRef.current) return;
+      handleBackAction();
+      window.history.pushState({ ecgMaster: 'guard' }, '');
+    };
+
+    const onDocumentBackButton = (event: Event) => {
+      event.preventDefault();
+      handleBackAction();
+    };
+
+    window.addEventListener('popstate', onPopState);
+    document.addEventListener('backbutton', onDocumentBackButton, false);
+
+    type CapacitorAppPlugin = {
+      addListener?: (
+        eventName: 'backButton',
+        listenerFunc: () => void
+      ) => Promise<{ remove: () => Promise<void> | void }> | { remove: () => Promise<void> | void };
+      exitApp?: () => Promise<void> | void;
+    };
+    const capApp = (window as unknown as { Capacitor?: { Plugins?: { App?: CapacitorAppPlugin } } })
+      .Capacitor?.Plugins?.App;
+    let removeCapListener: (() => void) | null = null;
+    if (capApp?.addListener) {
+      const handleOrPromise = capApp.addListener('backButton', () => {
+        handleBackAction();
+      });
+      if (handleOrPromise && typeof (handleOrPromise as Promise<unknown>).then === 'function') {
+        void (handleOrPromise as Promise<{ remove: () => Promise<void> | void }>).then((h) => {
+          removeCapListener = () => {
+            void h.remove();
+          };
+        });
+      } else if (handleOrPromise && 'remove' in handleOrPromise) {
+        removeCapListener = () => {
+          void handleOrPromise.remove();
+        };
+      }
+    }
+
+    return () => {
+      window.removeEventListener('popstate', onPopState);
+      document.removeEventListener('backbutton', onDocumentBackButton, false);
+      removeCapListener?.();
+    };
+  }, [handleBackAction]);
+
+  useEffect(() => {
+    if (!exitModalOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setExitModalOpen(false);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [exitModalOpen]);
+
+  const handleConfirmExit = () => {
+    setExitModalOpen(false);
+    const capApp = (
+      window as unknown as {
+        Capacitor?: { Plugins?: { App?: { exitApp?: () => Promise<void> | void } } };
+      }
+    ).Capacitor?.Plugins?.App;
+
+    if (capApp?.exitApp) {
+      void capApp.exitApp();
+      return;
+    }
+
+    allowExitRef.current = true;
+    window.close();
+    window.history.go(-2);
+
+    // If browser/iframe stayed open (no previous page in stack), re-arm guard
+    window.setTimeout(() => {
+      allowExitRef.current = false;
+      const st = window.history.state as { ecgMaster?: string } | null;
+      if (st?.ecgMaster !== 'guard') {
+        window.history.pushState({ ecgMaster: 'guard' }, '');
+      }
+    }, 600);
+  };
 
   useLayoutEffect(() => {
     resetScrollToTop([mainRef.current]);
@@ -124,6 +247,16 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
       {/* Mobile Compact App Header */}
       <header className="lg:hidden sticky top-0 z-30 min-h-[48px] px-3 py-1.5 flex items-center justify-between gap-2 bg-[#070E14] border-b border-[#192A37]">
         <div className="flex items-center gap-1.5 min-w-0">
+          {activeModule !== 'inicio' && (
+            <button
+              type="button"
+              onClick={() => handleSelect('inicio')}
+              aria-label="Volver a inicio"
+              className="w-7 h-7 rounded-sm border border-[#192A37] bg-[#0A131A] text-[#E6EFF4] hover:border-[#38BDF8] flex items-center justify-center shrink-0"
+            >
+              <ArrowLeft className="w-3.5 h-3.5" aria-hidden="true" />
+            </button>
+          )}
           <div className="w-6 h-6 rounded bg-[#00F068]/10 border border-[#00F068]/40 flex items-center justify-center shrink-0">
             <Activity className="w-3.5 h-3.5 text-[#00F068]" aria-hidden="true" />
           </div>
@@ -131,7 +264,7 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
             ECG MASTER
           </span>
           <span className="text-[#839BA8] text-xs shrink-0" aria-hidden="true">·</span>
-          <span className="text-xs font-medium text-[#38BDF8] leading-tight">{activeItem.shortLabel}</span>
+          <span className="text-xs font-medium text-[#38BDF8] leading-tight truncate">{activeItem.shortLabel}</span>
         </div>
 
         <div className="flex items-center gap-1.5 shrink-0">
@@ -217,6 +350,17 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
         {/* Desktop Clinical Top Ribbon */}
         <div className="hidden lg:flex items-center justify-between gap-6 px-5 h-11 border-b border-[#192A37] bg-[#070E14]">
           <div className="flex items-center gap-2.5 min-w-0">
+            {activeModule !== 'inicio' && (
+              <button
+                type="button"
+                onClick={() => handleSelect('inicio')}
+                aria-label="Volver a inicio"
+                className="px-2 py-1 border border-[#192A37] bg-[#0A131A] hover:border-[#38BDF8] text-[#839BA8] hover:text-[#E6EFF4] text-xs font-medium inline-flex items-center gap-1 rounded-sm transition-colors"
+              >
+                <ArrowLeft className="w-3.5 h-3.5" aria-hidden="true" />
+                <span>Inicio</span>
+              </button>
+            )}
             <h1 className="text-sm font-semibold text-[#E6EFF4] whitespace-nowrap">
               {activeItem.label}
             </h1>
@@ -284,6 +428,54 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
         </button>
       </nav>
       <OfflineIndicator />
+
+      {/* Exit Confirmation Modal */}
+      {exitModalOpen && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="exit-modal-title"
+          className="fixed inset-0 z-50 flex items-center justify-center p-4"
+        >
+          <button
+            type="button"
+            aria-label="Cancelar salida"
+            onClick={() => setExitModalOpen(false)}
+            className="absolute inset-0 bg-[#020508]/80 backdrop-blur-[1px]"
+          />
+          <div className="relative z-10 w-full max-w-sm border border-[#192A37] bg-[#070E14] shadow-2xl divide-y divide-[#192A37]">
+            <div className="p-4 flex items-start gap-3">
+              <div className="w-9 h-9 rounded-sm bg-[#EF4444]/10 border border-[#EF4444]/40 flex items-center justify-center shrink-0 mt-0.5">
+                <LogOut className="w-4 h-4 text-[#EF4444]" aria-hidden="true" />
+              </div>
+              <div className="space-y-1 min-w-0">
+                <h2 id="exit-modal-title" className="text-sm font-bold text-[#E6EFF4]">
+                  ¿Salir de ECG MASTER?
+                </h2>
+                <p className="text-xs text-[#839BA8] leading-relaxed">
+                  Tu progreso y puntuaciones guardadas permanecerán almacenados en este dispositivo.
+                </p>
+              </div>
+            </div>
+            <div className="p-3 bg-[#050A0E] flex items-center justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setExitModalOpen(false)}
+                className="min-h-[38px] px-4 py-1.5 bg-[#0F1B24] border border-[#192A37] hover:border-[#38BDF8] text-xs font-medium text-[#E6EFF4] rounded-sm transition-colors"
+              >
+                Cancelar
+              </button>
+              <button
+                type="button"
+                onClick={handleConfirmExit}
+                className="min-h-[38px] px-4 py-1.5 bg-[#EF4444] hover:bg-[#DC2626] text-xs font-semibold text-white rounded-sm transition-colors"
+              >
+                Salir
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 };
