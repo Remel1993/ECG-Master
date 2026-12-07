@@ -45,6 +45,8 @@ const CLINICAL_CRITERIA: ClinicalCriterionMatcher[] = [
       r.id === 'pjc' ||
       r.id === 'pvc' ||
       r.id === 'pvc_polymorphic' ||
+      r.id === 'pvc_r_on_t' ||
+      r.id === 'ashman_phenomenon' ||
       r.id === 'sinus_pause' ||
       r.id === 'sinoatrial_block' ||
       r.id === 'avb_2_mobitz1' ||
@@ -171,6 +173,8 @@ const CLINICAL_CRITERIA: ClinicalCriterionMatcher[] = [
       /prinzmetal/,
       /vasoespasm/,
       /sudafrica/,
+      /lapida/,
+      /tombston/,
       /anterolateral/,
       /inferolateral/,
       /subagud/,
@@ -181,9 +185,15 @@ const CLINICAL_CRITERIA: ClinicalCriterionMatcher[] = [
   },
   {
     label: 'Trastorno electrolítico / fármaco / tóxico',
-    patterns: [/hiperpotasemia/, /hipopotasemia/, /hipercalcemia/, /hipocalcemia/, /hipomagnesemia/, /hipotermia/, /osborn/, /digital/, /triciclic/, /amitriptilina/, /bicarbonato/],
+    patterns: [/hiperpotasemia/, /sinusoidal/, /hipopotasemia/, /hipercalcemia/, /hipocalcemia/, /hipomagnesemia/, /hipotermia/, /osborn/, /digital/, /triciclic/, /amitriptilina/, /bicarbonato/],
     test: (r) => r.megaCategory === 'electrolitos_metabolicos' || r.id === 'bidirectional_vt',
     boost: 12,
+  },
+  {
+    label: 'Aberrancia de Ashman / Fenómeno R-sobre-T',
+    patterns: [/ashman/, /aberranci/, /largo[\s-]+corto/, /r[\s-]+sobre[\s-]+t/, /r[\s-]+on[\s-]+t/],
+    test: (r) => r.id === 'ashman_phenomenon' || r.id === 'pvc_r_on_t',
+    boost: 14,
   },
   {
     label: 'Artefacto, dextrocardia o error técnico',

@@ -30,7 +30,8 @@ export function synthesizeBeatStSegment(
 
   const isHypokalemia = rId === 'hypokalemia';
   const isHypoK = isHypokalemia || rId === 'hypomagnesemia';
-  const isStemiAnt = rId === 'stemi_anterior' || rId === 'stemi_anterolateral';
+  const isTombstone = rId === 'stemi_tombstone';
+  const isStemiAnt = rId === 'stemi_anterior' || rId === 'stemi_anterolateral' || isTombstone;
   const isStemiAntLat = rId === 'stemi_anterolateral';
   const isStemiHighLat = rId === 'stemi_high_lateral';
   const isStemiInf =
@@ -135,17 +136,21 @@ export function synthesizeBeatStSegment(
 
   if (isStemiAnt) {
     const stemiScale = Math.max(0.4, (params.stDeviationMv || 0.28) / 0.28) * respAmp;
-    const inBlend = smoothstep(qrsCenter - 0.002, jPoint + 0.008, localT);
-    const dome = skewWave(localT, jPoint + 0.064, 0.058, 0.068);
-    acc.stAnteriorMv += 0.50 * stemiScale * inBlend * dome;
-    if (isStemiAntLat) {
-      acc.stLateralMv += 0.42 * stemiScale * inBlend * dome;
+    const inBlend = smoothstep(isTombstone ? qrsCenter - 0.008 : qrsCenter - 0.002, jPoint + 0.006, localT);
+    const dome = isTombstone
+      ? skewWave(localT, jPoint + 0.062, 0.056, 0.092)
+      : skewWave(localT, jPoint + 0.070, 0.052, 0.082);
+    acc.stAnteriorMv +=
+      (isTombstone ? 0.82 : isStemiAntLat ? 0.66 : 0.60) * stemiScale * inBlend * dome;
+    if (isStemiAntLat || isTombstone) {
+      acc.stLateralMv += (isTombstone ? 0.22 : 0.36) * stemiScale * inBlend * dome;
+      acc.stHighLatV2Mv += (isTombstone ? 0.18 : 0.14) * stemiScale * inBlend * dome;
     }
     acc.stReciprocalMv +=
-      -(isStemiAntLat ? 0.16 : 0.20) *
+      -(isTombstone ? 0.28 : isStemiAntLat ? 0.24 : 0.22) *
       stemiScale *
-      smoothstep(jPoint - 0.018, jPoint + 0.016, localT) *
-      skewWave(localT, jPoint + 0.068, 0.048, 0.052);
+      smoothstep(jPoint - 0.016, jPoint + 0.014, localT) *
+      skewWave(localT, jPoint + 0.072, 0.048, 0.056);
   }
   if (isStemiHighLat) {
     const stemiScale = Math.max(0.4, (params.stDeviationMv || 0.26) / 0.26) * respAmp;

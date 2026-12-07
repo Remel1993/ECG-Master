@@ -141,7 +141,7 @@ export function synthesizeContinuousAtrialActivity(
   let pWavePrecordial = acc.pWaveVal;
   let pWaveV1 = acc.pWaveV1Val;
 
-  if (rId === 'afib' || rId === 'wpw_afib') {
+  if (rId === 'afib' || rId === 'wpw_afib' || rId === 'ashman_phenomenon') {
     const fBurst = 0.28 + 0.72 * Math.abs(chaoticSpline(tSec, 1.25, 881));
     const fWaveBase =
       fBurst *

@@ -198,7 +198,7 @@ test('Pacemaker rhythms (AAI, DDD, failure to capture, undersensing) synthesize 
 });
 
 test('Expanded A-J patterns exhibit distinct textbook electrophysiological signatures', () => {
-  assert.equal(RHYTHM_CATALOG.length, 112, 'Catalog must contain all 112 rhythms across sections A-J');
+  assert.equal(RHYTHM_CATALOG.length, 116, 'Catalog must contain all 116 rhythms across sections A-J');
 
   // LA/RA lead reversal flips Lead I negative while keeping V5 upright
   const reversal = RHYTHM_CATALOG.find((r) => r.id === 'lead_reversal_la_ra')!.defaultParams;
@@ -486,10 +486,44 @@ test('ClinicalValidationEngine and ECGCalibrationEngine enforce 8-point physiolo
   const badLbbb = sanitizeClinicalEcgParams({ ...DEFAULT_ECG_PARAMS, rhythmId: 'lbbb', qrsDurationMs: 80 });
   assert.ok(badLbbb.correctedParams.qrsDurationMs >= 120);
 
-  // All 112 catalog rhythms pass the 8-point clinical validation report cleanly
+  // All 116 catalog rhythms pass the 8-point clinical validation report cleanly
   for (const r of RHYTHM_CATALOG) {
     const report = validateClinicalEcg(r.defaultParams);
     assert.equal(report.valid, true, `Clinical validation failed for ${r.id}: ${report.checks.filter((c) => !c.passed).map((c) => c.id).join(', ')}`);
     assert.equal(report.checks.length, 8);
   }
+});
+
+test('Newly added clinical rhythms (sinusoidal hyperkalemia, tombstone STEMI, Ashman, R-on-T) render accurate electrophysiology', () => {
+  // 1. Pure sinusoidal hyperkalemia: smooth continuous oscillation across positive and negative swings without flat baseline
+  const sineP = RHYTHM_CATALOG.find((r) => r.id === 'hyperkalemia_sine_wave')!.defaultParams;
+  const sineSeries = Array.from(generateLeadSeries('II', { ...sineP, noiseLevel: 0, baselineWander: 0 }, 2.4, 500, 0));
+  assert.ok(Math.max(...sineSeries) > 0.45 && Math.min(...sineSeries) < -0.45, 'Expected bidirectional sinusoidal swings');
+  const nearZeroFraction = sineSeries.filter((v) => Math.abs(v) < 0.03).length / sineSeries.length;
+  assert.ok(nearZeroFraction < 0.08, `Expected continuous sine wave without flat baseline, nearZero=${nearZeroFraction.toFixed(3)}`);
+
+  // Dynamic morphing in standard hyperkalemia when QRS >= 200 ms produces continuous sinusoidal pattern
+  const hkMorph = RHYTHM_CATALOG.find((r) => r.id === 'hyperkalemia')!.defaultParams;
+  const hkSineSeries = Array.from(generateLeadSeries('II', { ...hkMorph, qrsDurationMs: 210, noiseLevel: 0, baselineWander: 0 }, 2.4, 500, 0));
+  assert.ok(Math.min(...hkSineSeries) < -0.40 && Math.max(...hkSineSeries) > 0.40, 'Expected hyperkalemia QRS>=200ms to morph into sinusoidal wave');
+
+  // 2. Tombstone anterior STEMI: huge convex ST dome in V2-V3 + marked inferior reciprocal depression in III
+  const tomb = RHYTHM_CATALOG.find((r) => r.id === 'stemi_tombstone')!.defaultParams;
+  const tombV3 = Array.from(generateLeadSeries('V3', { ...tomb, noiseLevel: 0, baselineWander: 0 }, 0.8, 500, 0));
+  const tombIii = Array.from(generateLeadSeries('III', { ...tomb, noiseLevel: 0, baselineWander: 0 }, 0.8, 500, 0));
+  assert.ok(Math.max(...tombV3.slice(120, 220)) > 0.75, 'Expected massive tombstone dome in V3');
+  assert.ok(Math.min(...tombIii.slice(120, 220)) < -0.22, 'Expected deep reciprocal ST depression in III');
+
+  // 3. Ashman phenomenon: irregular AFib with transient RBBB rSR' aberrancy in V1 on post-long-short beat
+  const ashman = RHYTHM_CATALOG.find((r) => r.id === 'ashman_phenomenon')!.defaultParams;
+  const ashmanV1 = Array.from(generateLeadSeries('V1', { ...ashman, noiseLevel: 0, baselineWander: 0 }, 6.0, 500, 0));
+  assert.ok(Math.max(...ashmanV1) > 0.45 && Math.min(...ashmanV1) < -0.50, 'Expected both RBBB rSR\' aberrant positivity and narrow basal negativity in V1 for Ashman');
+
+  // 4. R-on-T PVC: ultra-early coupled PVC beat (< 0.48 * baseRr) landing on preceding T wave
+  const rOnT = RHYTHM_CATALOG.find((r) => r.id === 'pvc_r_on_t')!.defaultParams;
+  const rOnTPeaks = getQrsPeakTimesInRange(0, 12, { ...rOnT, noiseLevel: 0, baselineWander: 0 });
+  const rOnTRrs: number[] = [];
+  for (let i = 1; i < rOnTPeaks.length; i++) rOnTRrs.push(rOnTPeaks[i] - rOnTPeaks[i - 1]);
+  const ultraEarlyRrs = rOnTRrs.filter((rr) => rr < (60 / rOnT.heartRate) * 0.48);
+  assert.ok(ultraEarlyRrs.length >= 1, `Expected ultra-early R-on-T coupling (< 0.48 * baseRr), min RR=${Math.min(...rOnTRrs).toFixed(3)}s`);
 });

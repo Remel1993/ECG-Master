@@ -27,9 +27,9 @@ function countRPeaks(series: Float32Array, sampleRate: number, thresholdMv = 0.4
   return peaks;
 }
 
-test('Automated rhythm catalog quality audit passes with zero errors across all 112 patterns', () => {
+test('Automated rhythm catalog quality audit passes with zero errors across all 116 patterns', () => {
   const report = auditRhythmCatalog(RHYTHM_CATALOG);
-  assert.equal(report.totalCount, 112, `Expected 112 rhythms, got ${report.totalCount}`);
+  assert.equal(report.totalCount, 116, `Expected 116 rhythms, got ${report.totalCount}`);
   assert.deepEqual(report.errors, [], `Quality audit found errors: ${report.errors.join(' | ')}`);
   assert.equal(report.valid, true);
 });

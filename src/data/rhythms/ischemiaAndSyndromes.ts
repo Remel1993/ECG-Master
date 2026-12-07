@@ -133,6 +133,70 @@ export const ISCHEMIA_AND_SYNDROME_RHYTHMS: RhythmDefinition[] = [
 
   buildRhythmWithSheet(
     {
+      id: 'stemi_tombstone',
+      name: 'IAMCEST en Lápida ("Tombstoning" Anterior)',
+      category: 'Otros',
+      level: 'Experto',
+      rateRange: '75 – 125 lpm',
+      regularity: 'Regular',
+      pWaves: 'Sinusales presentes',
+      prInterval: '120 – 200 ms',
+      qrsComplex: 'Onda R muy reducida/amputada cuyo descenso se fusiona sin transición con una elevación masiva convexa del ST',
+      characteristics: [
+        'Elevación extrema convexa del segmento ST (> 5–10 mm) en V1–V4 que iguala o supera la altura de la onda R residual ("patrón en lápida" o "tombstone").',
+        'Borramiento completo del punto J: la rama descendente de la onda R no desciende a la línea isoeléctrica y forma un gran domo monofásico con la onda T.',
+        'Marcado infradesnivel recíproco en cara inferior (II, III, aVF); indica oclusión muy proximal de la DA con gran área de miocardio en riesgo (ESC 2023 ACS).',
+      ],
+      differentialDiagnosis: ['IAMCEST anterior clásico menos extenso', 'Patrón de Brugada tipo 1', 'Hiperpotasemia severa (en V1–V2 con pseudoinfarto)'],
+      physiologicalExplanation:
+        'Oclusión trombótica súbita y extensa de la arteria descendente anterior proximal sin circulación colateral previa, generando una corriente de lesión transmural masiva que eleva el potencial diastólico y fusiona despolarización con repolarización.',
+      clinicalRelevance:
+        'Asociado a mayor tamaño de infarto, disfunción sistólica severa, arritmias malignas tempranas y choque cardiogénico si no se logra reperfusión inmediata.',
+      guidelineReference: 'ESC 2023 ACS Guidelines · Castellano · Vélez',
+      defaultParams: makeParams({ rhythmId: 'stemi_tombstone', heartRate: 96, stDeviationMv: 0.36, tWaveMv: 0.48 }),
+      exercise: {
+        question: '¿Qué rasgo define al patrón "en lápida" (tombstoning) dentro de un IAMCEST anterior?',
+        options: [
+          'Supradesnivel convexo masivo del ST que nace directamente desde una R amputada y supera en altura al QRS, borrando el punto J',
+          'Descenso cóncavo del ST exclusivo en V5–V6 con onda U prominente',
+          'Onda P picuda > 3 mm con QRS estrecho y ST isoeléctrico',
+          'Elevación cóncava leve de 1 mm sin cambios recíprocos ni depresión en II, III, aVF',
+        ],
+        correctIndex: 0,
+        explanation: 'En el patrón en lápida la corriente de lesión es tan intensa que oblitera la onda S, reduce la R y crea una cúpula monofásica gigante continua sobre V1–V4 con marcado espejo inferior.',
+      },
+    },
+    {
+      megaCategory: 'coronarios_isquemia',
+      subcategory: 'IAMCEST de Alto Riesgo',
+      citations: [
+        { sourceId: 'esc_acs_2023', chapter: 'IAMCEST y equivalentes de oclusión coronaria aguda' },
+        { sourceId: 'castellano', chapter: 'Cardiopatía isquémica y síndromes coronarios' },
+      ],
+      classification: 'IAMCEST hiperagudo/transmural masivo en lápida',
+      definition: 'Variante de extrema gravedad del IAMCEST anterior caracterizada por elevación convexa gigante del segmento ST cuya amplitud supera la onda R y fusiona QRS, ST y onda T en una sola cúpula.',
+      electrophysiologicalMechanism: 'Lesión transmural masiva de pared anterior extensa con ausencia de flujo colateral que reduce el voltaje R local y crea una corriente de lesión sistólica gigante.',
+      stSegment: 'Elevación convexa masiva (> 4–8+ mm) en V1–V4 (y frecuentemente I/aVL) sin retorno a línea basal tras la onda R.',
+      tWave: 'Completamente absorbida dentro del domo monofásico en lápida.',
+      qtInterval: 'Difícil de delimitar por fusión QRS–ST–T.',
+      characteristicMorphology: 'Onda R diminuta seguida de un arco convexo gigante en V2–V4 ("lápida sepulcral") acompañado de profundo infradesnivel recíproco en II, III y aVF.',
+      bestLeads: ['V2', 'V3', 'V4', 'V1', 'II', 'III', 'aVF'],
+      diagnosticCriteria: [
+        'Elevación masiva convexa del ST que supera la amplitud de la onda R precedente en V1–V4.',
+        'Ausencia de segmento descendente neto de R hacia línea isoeléctrica (punto J obliterado).',
+        'Infradesnivel recíproco marcado en cara inferior (II, III, aVF).',
+      ],
+      commonCauses: ['Oclusión aguda trombótica proximal de arteria descendente anterior (DA) sin precondicionamiento isquémico ni colaterales'],
+      clinicalManifestations: ['Angor intenso, diaforesis profusa, hipotensión incipiente, disnea por fallo ventricular agudo'],
+      severitySigns: ['Choque cardiogénico, bloqueo bifascicular agudo o arritmias ventriculares primarias (FV/TV)'],
+      educationalManagement: 'Prioridad máxima de angioplastia primaria inmediata ("código infarto"), preparación de soporte hemodinámico/desfibrilador y terapia antitrombótica completa sin retrasos.',
+      commonPitfalls: ['Confundir un gran patrón en lápida con artefacto o bloqueo de rama sin valorar la clínica y los cambios especulares inferiores.'],
+      relatedRhythmIds: ['stemi_anterior', 'stemi_anterolateral', 'hyperacute_t'],
+    }
+  ),
+
+  buildRhythmWithSheet(
+    {
       id: 'stemi_inferior',
       name: 'IAMCEST Inferior (Elevación ST II, III, aVF)',
       category: 'Otros',
@@ -658,7 +722,7 @@ export const ISCHEMIA_AND_SYNDROME_RHYTHMS: RhythmDefinition[] = [
       clinicalRelevance:
         'Realizar ECG seriados cada 10–15 minutos permite capturar la progresión hacia elevación del ST y acelerar la reperfusión.',
       guidelineReference: 'ESC 2023 ACS · Vélez · Castellano',
-      defaultParams: makeParams({ rhythmId: 'hyperacute_t', heartRate: 88, stDeviationMv: 0.06, tWaveMv: 0.80 }),
+      defaultParams: makeParams({ rhythmId: 'hyperacute_t', heartRate: 64, stDeviationMv: 0.08, tWaveMv: 0.86 }),
       exercise: {
         question: '¿Cómo se diferencian morfológicamente las ondas T hiperagudas isquémicas de las ondas T picudas de la hiperpotasemia?',
         options: [

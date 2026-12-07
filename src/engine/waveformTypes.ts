@@ -7,6 +7,7 @@ export interface BeatEvent {
   isPac: boolean;
   isPjc?: boolean;
   isPostEctopic?: boolean;
+  isAshmanAberrant?: boolean;
   ectopicFocusIndex?: number;
   prMs: number;
   pacemakerSpike: boolean;
@@ -43,6 +44,7 @@ export interface BeatContribution {
   stRvV1Mv: number;
   tAnteriorInvMv: number;
   tWellensV23Mv: number;
+  tHyperacutePrecMv: number;
   osbornJMv: number;
   normalJTakeoffMv: number;
   rvhLatSMv: number;
@@ -89,6 +91,7 @@ export interface DipoleSample {
   stRvV1Mv: number;
   tAnteriorInvMv: number;
   tWellensV23Mv: number;
+  tHyperacutePrecMv: number;
   osbornJMv: number;
   normalJTakeoffMv: number;
   rvhLatSMv: number;

@@ -54,6 +54,7 @@ export function projectToLead(lead: LeadName, d: DipoleSample): number {
     stRvV1Mv,
     tAnteriorInvMv,
     tWellensV23Mv,
+    tHyperacutePrecMv,
     osbornJMv,
     normalJTakeoffMv,
     rvhLatSMv,
@@ -163,6 +164,7 @@ export function projectToLead(lead: LeadName, d: DipoleSample): number {
         stHighLatV2Mv * 0.10 +
         stInferiorRecipV12Mv * 0.75 +
         stRvV1Mv +
+        tHyperacutePrecMv * 0.12 +
         osbornJMv * 0.2 -
         stStrainLatMv * 0.35 +
         pNoise
@@ -198,6 +200,7 @@ export function projectToLead(lead: LeadName, d: DipoleSample): number {
         stHighLatV2Mv * 0.68 +
         stInferiorRecipV12Mv -
         stRvV1Mv * 0.10 +
+        tHyperacutePrecMv * 0.28 +
         osbornJMv * 0.45 +
         stPericarditisMv * 0.85 -
         stStrainLatMv * 0.25 +
@@ -232,6 +235,7 @@ export function projectToLead(lead: LeadName, d: DipoleSample): number {
         precordialBias * 0.20 +
         stAnteriorMv * 1.12 +
         stHighLatV2Mv * 0.16 +
+        tHyperacutePrecMv * 0.95 +
         osbornJMv * 0.75 +
         stPericarditisMv * 0.95 +
         stStrainLatMv * 0.25 +
@@ -255,6 +259,7 @@ export function projectToLead(lead: LeadName, d: DipoleSample): number {
         precordialBias * 0.25 +
         stAnteriorMv * 0.85 +
         stPrecordialLatMv * 0.42 +
+        tHyperacutePrecMv * 1.05 +
         tAnteriorInvMv * 0.52 +
         osbornJMv * 1.0 +
         stPericarditisMv * 1.05 +
@@ -278,6 +283,7 @@ export function projectToLead(lead: LeadName, d: DipoleSample): number {
         stLateralMv * 0.95 +
         stHighLatV2Mv * 0.14 +
         stPrecordialLatMv * 0.95 +
+        tHyperacutePrecMv * 0.54 +
         tAnteriorInvMv * 0.34 +
         osbornJMv * 0.95 +
         stPericarditisMv * 1.0 +
@@ -300,6 +306,7 @@ export function projectToLead(lead: LeadName, d: DipoleSample): number {
         stLateralMv * 1.0 +
         stHighLatV2Mv * 0.14 +
         stPrecordialLatMv * 1.0 +
+        tHyperacutePrecMv * 0.24 +
         tAnteriorInvMv * 0.28 +
         osbornJMv * 0.80 +
         stPericarditisMv * 0.95 +

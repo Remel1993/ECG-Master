@@ -95,10 +95,15 @@ function accumulateBeatContribution(
 
   const wpwFbiFusion =
     rId === 'wpw_afib'
-      ? 0.85 + 0.32 * (0.5 + 0.5 * hashNoise(beat.index * 53 + 7))
+      ? 0.72 + 0.46 * (0.5 + 0.5 * hashNoise(beat.index * 53 + 7))
       : 1.0;
   const qrsWidthSec =
-    ((beat.isPvc ? Math.max(150, params.qrsDurationMs) : params.qrsDurationMs) / 1000) *
+    ((beat.isPvc
+      ? Math.max(150, params.qrsDurationMs)
+      : beat.isAshmanAberrant
+      ? Math.max(134, params.qrsDurationMs + 42)
+      : params.qrsDurationMs) /
+      1000) *
     varProfile.beatWidthJitter *
     wpwFbiFusion;
   const halfQrs = qrsWidthSec * 0.5;
@@ -197,6 +202,7 @@ function emptyDipoleSample(precordialNoise: [number, number, number, number, num
     stRvV1Mv: 0,
     tAnteriorInvMv: 0,
     tWellensV23Mv: 0,
+    tHyperacutePrecMv: 0,
     osbornJMv: 0,
     normalJTakeoffMv: 0,
     rvhLatSMv: 0,
@@ -270,6 +276,41 @@ export function sampleDipoleAtTime(
     return chaotic;
   }
 
+  const computeSineWaveDipole = (): DipoleSample => {
+    const f = Math.max(0.35, params.heartRate / 60);
+    const phase =
+      2 * Math.PI * f * tSec +
+      0.08 * Math.sin(2 * Math.PI * 0.19 * tSec) * (params.variability > 0 ? 1 : 0);
+    const wave = Math.sin(phase) + 0.12 * Math.sin(2 * phase - 0.45);
+    const env =
+      params.variability > 0 ? 0.90 + 0.10 * Math.sin(2 * Math.PI * 0.23 * tSec + 0.8) : 1.0;
+    const amp = params.amplitudeMv * 0.64 * env;
+    const chII = computeHospitalNoise(tSec, params.noiseLevel, params.baselineWander, 173);
+    const chI = computeHospitalNoise(tSec, params.noiseLevel, params.baselineWander, 241);
+    const baseII = wave * amp + chII.wander * 0.65 + chII.emg;
+    const baseI = wave * amp * 0.72 + chI.wander * 0.6 + chI.emg * 0.9;
+    const prec = wave * amp * 0.48;
+    const precordialNoise = buildPrecordialNoiseTuple(
+      tSec,
+      params.noiseLevel,
+      params.baselineWander,
+      chII.wander * 0.65,
+      chII.emg,
+      precordialOnlyIdx
+    );
+    const sine = emptyDipoleSample(precordialNoise);
+    sine.leadI = baseI;
+    sine.leadII = baseII;
+    sine.qrsTotal = baseII;
+    sine.rVal = baseII;
+    sine.precordialBias = prec;
+    return sine;
+  };
+
+  if (rId === 'hyperkalemia_sine_wave' || (rId === 'hyperkalemia' && params.qrsDurationMs >= 200)) {
+    return computeSineWaveDipole();
+  }
+
   const { prev, curr, next } = getBeatWindowAtTime(tSec, params);
 
   const acc: BeatContribution = {
@@ -303,6 +344,7 @@ export function sampleDipoleAtTime(
     stRvV1Mv: 0,
     tAnteriorInvMv: 0,
     tWellensV23Mv: 0,
+    tHyperacutePrecMv: 0,
     osbornJMv: 0,
     normalJTakeoffMv: 0,
     rvhLatSMv: 0,
@@ -417,22 +459,26 @@ export function sampleDipoleAtTime(
   const latStII = -0.25 * acc.stLateralMv - 0.34 * acc.stHighLatV2Mv;
 
   const stTI =
-    acc.stTVal * 0.78 +
-    acc.uWaveVal * 0.55 +
-    acc.osbornJMv * 0.45 +
-    infStI +
-    latStI +
-    acc.stPericarditisMv * 0.85 +
-    acc.stStrainLatMv * 0.75;
+    rId === 'wpw_afib'
+      ? acc.stTVal * projI
+      : acc.stTVal * 0.78 +
+        acc.uWaveVal * 0.55 +
+        acc.osbornJMv * 0.45 +
+        infStI +
+        latStI +
+        acc.stPericarditisMv * 0.85 +
+        acc.stStrainLatMv * 0.75;
   const stTII =
-    acc.stTVal +
-    acc.uWaveVal +
-    acc.osbornJMv * 0.85 +
-    acc.stReciprocalMv +
-    infStII +
-    latStII +
-    acc.t3InvExtraMv +
-    acc.stPericarditisMv;
+    rId === 'wpw_afib'
+      ? acc.stTVal * projII
+      : acc.stTVal +
+        acc.uWaveVal +
+        acc.osbornJMv * 0.85 +
+        acc.stReciprocalMv +
+        infStII +
+        latStII +
+        acc.t3InvExtraMv +
+        acc.stPericarditisMv;
 
   let rawLeadI = pWaveLeadI + qrsI + stTI + noise.wanderI + noise.emgI;
   let rawLeadII = pWaveLeadII + qrsII + stTII + noise.wanderNoise;
@@ -444,7 +490,7 @@ export function sampleDipoleAtTime(
     rawLeadII = origII - origI;
   }
 
-  return {
+  const standardSample: DipoleSample = {
     leadI: rawLeadI,
     leadII: rawLeadII,
     pWaveVal: pWavePrecordial,
@@ -477,6 +523,7 @@ export function sampleDipoleAtTime(
     stRvV1Mv: acc.stRvV1Mv,
     tAnteriorInvMv: acc.tAnteriorInvMv,
     tWellensV23Mv: acc.tWellensV23Mv,
+    tHyperacutePrecMv: acc.tHyperacutePrecMv,
     osbornJMv: acc.osbornJMv,
     normalJTakeoffMv: acc.normalJTakeoffMv,
     rvhLatSMv: acc.rvhLatSMv,
@@ -507,6 +554,28 @@ export function sampleDipoleAtTime(
     isOldQ: rId === 'old_q_infarct' || rId === 'subacute_stemi_qs',
     isDextrocardia: rId === 'dextrocardia',
   };
+
+  if (rId === 'hyperkalemia' && params.qrsDurationMs >= 175) {
+    const sineMix = Math.min(1, Math.max(0, (params.qrsDurationMs - 175) / 25));
+    const sine = computeSineWaveDipole();
+    const blend = (a: number, b: number) => a * (1 - sineMix) + b * sineMix;
+    return {
+      ...standardSample,
+      leadI: blend(standardSample.leadI, sine.leadI),
+      leadII: blend(standardSample.leadII, sine.leadII),
+      pWaveVal: blend(standardSample.pWaveVal, 0),
+      pWaveV1Val: blend(standardSample.pWaveV1Val, 0),
+      rVal: blend(standardSample.rVal, sine.rVal),
+      sVal: blend(standardSample.sVal, 0),
+      qVal: blend(standardSample.qVal, 0),
+      antR: blend(standardSample.antR, -0.7 * sine.leadII + sine.precordialBias),
+      postS: blend(standardSample.postS, 0),
+      stTVal: blend(standardSample.stTVal, 0),
+      precordialBias: blend(standardSample.precordialBias, sine.precordialBias),
+    };
+  }
+
+  return standardSample;
 }
 
 export function sampleLeadAtTime(tSec: number, lead: LeadName, params: EcgParameters): number {

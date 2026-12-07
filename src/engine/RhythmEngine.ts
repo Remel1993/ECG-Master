@@ -49,23 +49,31 @@ export function buildBeatDescriptor(
       : params.variability * 0.08 * Math.sin(2 * Math.PI * 0.25 * currStart);
 
   const irregFactor =
-    rId === 'afib' || rId === 'wpw_afib'
+    rId === 'wpw_afib'
+      ? Math.max(0.45, Math.min(0.75, params.rrRegularity || 0.56))
+      : rId === 'afib' || rId === 'ashman_phenomenon'
       ? Math.max(0.34, Math.min(0.65, params.rrRegularity || 0.44))
       : rId === 'vt_poly' || rId === 'torsades'
       ? Math.max(0.14, params.rrRegularity || 0.20)
       : params.rrRegularity;
 
-  const jitter = rNoise1 * irregFactor * 0.45 + respMod;
+  const jitter =
+    rId === 'wpw_afib'
+      ? rNoise1 * irregFactor * 0.62 + 0.14 * rNoise2 + respMod
+      : rNoise1 * irregFactor * 0.45 + respMod;
   let rr = baseRr * (1 + jitter);
 
   const hasCustomEctopic = params.ectopicType !== 'none' && params.ectopicRate > 0;
   const organicMode = params.variability > 0 || params.rrRegularity > 0;
 
-  // 5-beat epoch for non-mechanical isolated PAC / PJC / PVC / polymorphic PVC / blocked PAC
+  // 5-beat epoch for non-mechanical isolated PAC / PJC / PVC / polymorphic PVC / R-on-T / blocked PAC
   const epoch5 = Math.floor(beatIdx / 5);
   const pos5 = ((beatIdx % 5) + 5) % 5;
   const slot5 = 1 + epochInt(epoch5, 9, 3); // 1, 2, or 3
-  const coupling5 = 0.59 + 0.13 * (0.5 + 0.5 * hashNoise(epoch5 * 53 + 7));
+  const coupling5 =
+    rId === 'pvc_r_on_t'
+      ? 0.43 + 0.04 * (0.5 + 0.5 * hashNoise(epoch5 * 53 + 7))
+      : 0.59 + 0.13 * (0.5 + 0.5 * hashNoise(epoch5 * 53 + 7));
 
   // 6-beat epoch for pauses & SA blocks
   const epoch6 = Math.floor(beatIdx / 6);
@@ -87,9 +95,10 @@ export function buildBeatDescriptor(
   const isCoupletSecond = rId === 'ventricular_couplet' && ((beatIdx % 6) + 6) % 6 === 3;
   const isNsvtBurst = rId === 'nsvt' && pos10 >= nsvtStart && pos10 < nsvtStart + nsvtLen;
 
-  const isIsoPvcRhythm = rId === 'pvc' || rId === 'pvc_polymorphic';
+  const isIsoPvcRhythm = rId === 'pvc' || rId === 'pvc_polymorphic' || rId === 'pvc_r_on_t';
   const isIsoPacRhythm = rId === 'pac' || rId === 'blocked_pac';
   const isIsoPjcRhythm = rId === 'pjc';
+  const isAshmanAberrant = rId === 'ashman_phenomenon' && pos6 === 3;
 
   const isScheduledIsoPvc = isIsoPvcRhythm && pos5 === slot5;
   const isPreIsoPvc = isIsoPvcRhythm && pos5 === slot5 - 1;
@@ -180,9 +189,17 @@ export function buildBeatDescriptor(
     rr = baseRr;
   } else if (rId === 'aflutter_atypical') {
     rr = baseRr * (beatIdx % 3 === 1 ? 0.84 : 1.12);
+  } else if (rId === 'ashman_phenomenon') {
+    if (pos6 === 1) {
+      rr = baseRr * (1.48 + 0.08 * Math.abs(rNoise2));
+    } else if (pos6 === 2) {
+      rr = Math.max(0.32, baseRr * (0.54 + 0.04 * Math.abs(rNoise1)));
+    } else if (pos6 === 3) {
+      rr = baseRr * (1.06 + 0.18 * rNoise2);
+    }
   }
 
-  rr = Math.max(0.22, Math.min(3.8, rr));
+  rr = Math.max(rId === 'wpw_afib' ? 0.20 : 0.22, Math.min(3.8, rr));
 
   let isDroppedQrs = false;
   let prMs = params.prIntervalMs;
@@ -262,6 +279,7 @@ export function buildBeatDescriptor(
     isPvc: isEctopicPvc,
     isPac: isEctopicPac,
     isPjc: isEctopicPjc,
+    isAshmanAberrant,
     isPostEctopic,
     ectopicFocusIndex,
     prMs,
@@ -367,6 +385,7 @@ export function hasNoPrecedingSinusP(
   return (
     rId === 'afib' ||
     rId === 'wpw_afib' ||
+    rId === 'ashman_phenomenon' ||
     rId === 'aflutter' ||
     rId === 'aflutter_atypical' ||
     rId === 'avb_3' ||
@@ -386,6 +405,7 @@ export function hasNoPrecedingSinusP(
     rId === 'junctional_tachy' ||
     rId === 'vt_poly' ||
     rId === 'torsades' ||
+    rId === 'hyperkalemia_sine_wave' ||
     isPvc ||
     isPjc
   );
@@ -495,6 +515,7 @@ export function getRhythmDisplayLabel(id: RhythmId): string {
     aflutter: 'Flutter Auricular Típico',
     aflutter_atypical: 'Flutter Auricular Atípico',
     afib: 'Fibrilación Auricular',
+    ashman_phenomenon: 'Fenómeno de Ashman (FA con Aberrancia de BRD)',
     wpw_afib: 'Fibrilación Auricular Preexcitada (WPW)',
     avnrt: 'Taquicardia por Reentrada Nodal AV (TRNAV)',
     avrt: 'Taquicardia por Reentrada AV (TRAV)',
@@ -507,6 +528,7 @@ export function getRhythmDisplayLabel(id: RhythmId): string {
     // C. Ventriculares
     pvc: 'Extrasístoles Ventriculares (EV)',
     pvc_polymorphic: 'Extrasístoles Ventriculares Polimórficas (Multifocales)',
+    pvc_r_on_t: 'Fenómeno R-sobre-T (Extrasístole Ventricular Precoz)',
     ventricular_bigeminy: 'Bigeminismo Ventricular',
     ventricular_trigeminy: 'Trigeminismo Ventricular',
     ventricular_couplet: 'Parejas Ventriculares (Dupleta)',
@@ -541,6 +563,7 @@ export function getRhythmDisplayLabel(id: RhythmId): string {
     subendocardial_ischemia: 'Isquemia Subendocárdica Difusa',
     lmca_avr_pattern: 'Patrón de Tronco Común Izquierdo (ST↑ aVR)',
     stemi_anterior: 'IAMCEST Anterior (Elevación ST V1–V4)',
+    stemi_tombstone: 'IAMCEST en Lápida ("Tombstoning" Anterior)',
     stemi_anterolateral: 'IAMCEST Anterolateral Extenso (V1–V6, I, aVL)',
     stemi_high_lateral: 'IAMCEST Lateral Alto (I, aVL, V2)',
     stemi_inferior: 'IAMCEST Inferior (Elevación ST II, III, aVF)',
@@ -576,6 +599,7 @@ export function getRhythmDisplayLabel(id: RhythmId): string {
     rae: 'Crecimiento Auricular Derecho (P Pulmonar)',
     // H. Electrolitos, Metabólicas y Fármacos
     hyperkalemia: 'Hiperpotasemia Severa',
+    hyperkalemia_sine_wave: 'Hiperpotasemia Extrema (Patrón Sinusoidal)',
     hypokalemia: 'Hipopotasemia (Onda U Prominente)',
     hypercalcemia: 'Hipercalcemia (Acortamiento QT)',
     hypocalcemia: 'Hipocalcemia (Prolongación ST/QT)',

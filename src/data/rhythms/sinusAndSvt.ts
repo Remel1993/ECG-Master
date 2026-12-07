@@ -1525,7 +1525,7 @@ export const SINUS_AND_SVT_RHYTHMS: RhythmDefinition[] = [
       clinicalRelevance:
         'Emergencia vital inmediata por riesgo de degeneración en fibrilación ventricular cuando el R-R preexcitado más corto es < 250 ms.',
       guidelineReference: 'ESC 2019 SVT · ESC 2024 AFib · AHA ACLS',
-      defaultParams: makeParams({ rhythmId: 'wpw_afib', heartRate: 185, rrRegularity: 0.42, qrsDurationMs: 146, qtIntervalMs: 280, pWaveMv: 0 }),
+      defaultParams: makeParams({ rhythmId: 'wpw_afib', heartRate: 205, rrRegularity: 0.56, qrsDurationMs: 152, qtIntervalMs: 265, pWaveMv: 0, axisDegrees: -40 }),
       exercise: {
         question: 'Ante un paciente joven con taquicardia irregularmente irregular de QRS ancho variable a 210 lpm (patrón "FBI": FA preexcitada en WPW), ¿qué fármacos están estrictamente CONTRAINDICADOS?',
         options: [
@@ -1629,6 +1629,71 @@ export const SINUS_AND_SVT_RHYTHMS: RhythmDefinition[] = [
       educationalManagement: 'En individuos sin cardiopatía suele requerir solo observación y retiro de estimulantes; si aparece en pacientes bajo digoxina, revisar niveles séricos y potasio.',
       commonPitfalls: ['Confundir una PJC con un latido de escape nodal (que ocurre TARDE tras una pausa, nunca prematuro) o con una EV cuando hay aberrancia de rama.'],
       relatedRhythmIds: ['pac', 'junctional_escape', 'accelerated_junctional', 'pvc'],
+    }
+  ),
+
+  buildRhythmWithSheet(
+    {
+      id: 'ashman_phenomenon',
+      name: 'Fenómeno de Ashman (FA con Aberrancia de BRD)',
+      category: 'Supraventriculares',
+      level: 'Avanzado',
+      rateRange: '80 – 130 lpm (respuesta ventricular irregular)',
+      regularity: 'Irregularmente irregular con secuencia diagnóstica ciclo largo → ciclo corto',
+      pWaves: 'Ausentes (ondas f fibrilatorias irregulares en la línea de base)',
+      prInterval: 'No aplicable',
+      qrsComplex: 'Estrecho basal con latido(s) aislado(s) de QRS ancho tipo BRDHH (rSR\' en V1) tras ciclo largo–corto',
+      characteristics: [
+        'Aparece típicamente en fibrilación auricular cuando un intervalo R-R largo va seguido de inmediato por un R-R corto (regla ciclo largo–corto).',
+        'El complejo aberrante adopta morfología de bloqueo de rama derecha (rSR\' en V1 y S empastada en I/V5–V6) en ~80–85% de los casos.',
+        'Carece de pausa compensadora completa posterior y el intervalo de acoplamiento varía según la duración del ciclo largo previo (Castellano / Dubin).',
+      ],
+      differentialDiagnosis: ['Extrasístole ventricular (EV) sobre fibrilación auricular', 'FA preexcitada (WPW)', 'Taquicardia ventricular no sostenida si hay varios latidos aberrantes consecutivos'],
+      physiologicalExplanation:
+        'El período refractario del sistema His-Purkinje es directamente proporcional a la duración del ciclo cardíaco precedente; tras un R-R largo la refractariedad de la rama derecha (la más prolongada fisiológicamente) se alarga, por lo que un impulso supraventricular precoz siguiente la encuentra refractaria y conduce con aberrancia.',
+      clinicalRelevance:
+        'Hallazgo electrofisiológico benigno dependiente de frecuencia; distinguirlo de extrasístoles ventriculares reales evita diagnósticos erróneos de irritabilidad ventricular o tratamientos antiarrítmicos innecesarios.',
+      guidelineReference: 'ESC 2024 AFib · Castellano · Vélez · Dubin',
+      defaultParams: makeParams({ rhythmId: 'ashman_phenomenon', heartRate: 96, rrRegularity: 0.44, pWaveMv: 0, qrsDurationMs: 92, qtIntervalMs: 360 }),
+      exercise: {
+        question: '¿Qué secuencia de intervalos R-R desencadena clásicamente un latido aberrante tipo BRDHH por fenómeno de Ashman en una fibrilación auricular?',
+        options: [
+          'Un intervalo R-R largo seguido inmediatamente de un intervalo R-R corto (secuencia largo–corto)',
+          'Dos intervalos R-R muy cortos seguidos de una pausa de 3 segundos',
+          'Ritmo sinusal regular estricto con PR de 260 ms constante',
+          'Acoplamiento fijo de una EV tras cada onda T sinusal',
+        ],
+        correctIndex: 0,
+        explanation: 'Un ciclo largo prolonga la refractariedad de la rama derecha; el latido precoz que cierra el ciclo corto subsiguiente se bloquea funcionalmente en la rama derecha (patrón rSR\' en V1).',
+      },
+    },
+    {
+      megaCategory: 'supraventriculares',
+      subcategory: 'Fibrilación Auricular y Aberrancia',
+      citations: [
+        { sourceId: 'esc_afib_2024', chapter: 'Diagnóstico diferencial con flutter auricular y taquicardias auriculares' },
+        { sourceId: 'castellano', chapter: 'Arritmias supraventriculares y ventriculares' },
+        { sourceId: 'dubin', chapter: 'Bloqueos AV y de rama' },
+      ],
+      classification: 'Conducción intraventricular aberrante fisiológica en FA',
+      definition: 'Bloqueo funcional de rama (predominantemente derecha) de un impulso supraventricular conducido tras una secuencia de ciclo largo seguido de ciclo corto.',
+      electrophysiologicalMechanism: 'Adaptación fisiológica de la duración del potencial de acción al ciclo previo: la rama derecha posee mayor período refractario basal y queda funcionalmente refractaria ante una entrada precoz posterior a una diástole prolongada.',
+      stSegment: 'Normal en latidos estrechos; ligera discordancia secundaria en el latido aberrante.',
+      tWave: 'Negativa secundaria en V1–V2 solo en el latido con aberrancia de rama derecha.',
+      qtInterval: 'Normal según frecuencia instantánea.',
+      characteristicMorphology: 'Trazado de FA con QRS estrechos habituales donde, justo tras un R-R largo seguido de un R-R muy corto, irrumpe un QRS ancho con rSR\' en V1 y vector inicial idéntico al QRS basal.',
+      bestLeads: ['V1', 'II', 'V5', 'V6'],
+      diagnosticCriteria: [
+        'Ritmo basal supraventricular irregular (habitualmente fibrilación auricular sin ondas P).',
+        'Secuencia demostrable de intervalo R-R largo precediendo a un R-R corto terminado por el QRS ancho.',
+        'Morfología trifásica rSR\' en V1 en la mayoría de los casos y ausencia de pausa compensadora fija.',
+      ],
+      commonCauses: ['Fibrilación auricular (causa más frecuente)', 'Taquicardia auricular irregular o extrasistolia auricular precoz tras pausa'],
+      clinicalManifestations: ['Habitualmente indistinguible clínicamente de la FA basal'],
+      severitySigns: ['Confundirlo con salvas ventriculares puede llevar a sobretratamiento con antiarrítmicos innecesarios'],
+      educationalManagement: 'No requiere antiarrítmicos ventriculares; enfocar el manejo en el control de frecuencia/ritmo y anticoagulación propios de la fibrilación auricular subyacente.',
+      commonPitfalls: ['Diagnosticar todo QRS ancho aislado en FA como extrasístole ventricular o TVNS sin medir los intervalos R-R precedentes ni analizar V1.'],
+      relatedRhythmIds: ['afib', 'rbbb', 'pvc', 'wpw_afib'],
     }
   ),
 ];

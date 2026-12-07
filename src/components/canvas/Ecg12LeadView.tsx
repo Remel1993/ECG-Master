@@ -587,7 +587,7 @@ export const Ecg12LeadView: React.FC<Ecg12LeadViewProps> = ({
 
         ctx.save();
         ctx.beginPath();
-        ctx.rect(x0 + 1, y0 + 1, colW - 2, rowH - 2);
+        ctx.rect(x0 + 1, 0, colW - 2, gridHeight);
         ctx.clip();
 
         const currSamples = currCh.buffers[lead];

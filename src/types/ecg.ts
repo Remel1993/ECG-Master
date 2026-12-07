@@ -83,9 +83,11 @@ export type RhythmId =
   | 'accelerated_junctional'
   | 'junctional_tachy'
   | 'pjc'
+  | 'ashman_phenomenon'
   // C. Ventriculares
   | 'pvc'
   | 'pvc_polymorphic'
+  | 'pvc_r_on_t'
   | 'ventricular_bigeminy'
   | 'ventricular_trigeminy'
   | 'ventricular_couplet'
@@ -120,6 +122,7 @@ export type RhythmId =
   | 'subendocardial_ischemia'
   | 'lmca_avr_pattern'
   | 'stemi_anterior'
+  | 'stemi_tombstone'
   | 'stemi_anterolateral'
   | 'stemi_high_lateral'
   | 'stemi_inferior'
@@ -155,6 +158,7 @@ export type RhythmId =
   | 'rae'
   // H. Electrolitos, Metabólicas y Fármacos
   | 'hyperkalemia'
+  | 'hyperkalemia_sine_wave'
   | 'hypokalemia'
   | 'hypercalcemia'
   | 'hypocalcemia'

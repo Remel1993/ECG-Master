@@ -166,8 +166,9 @@ export function synthesizeBeatQrs(
     return { handledFullBeat: true };
   }
 
-  // Right Bundle Branch Block, Incomplete RBBB (<120ms), Bifascicular (RBBB+LAFB), Trifascicular
+  // Right Bundle Branch Block, Incomplete RBBB (<120ms), Bifascicular (RBBB+LAFB), Trifascicular, Ashman Aberrancy
   if (
+    beat.isAshmanAberrant ||
     rId === 'rbbb' ||
     rId === 'incomplete_rbbb' ||
     rId === 'bifascicular_block' ||
@@ -176,7 +177,7 @@ export function synthesizeBeatQrs(
     const w =
       rId === 'incomplete_rbbb'
         ? Math.min(0.114, Math.max(0.095, qrsWidthSec))
-        : Math.max(0.120, qrsWidthSec);
+        : Math.max(0.124, qrsWidthSec);
     const qScale = rId === 'rbbb' || rId === 'incomplete_rbbb' ? -0.07 : -0.14;
     acc.qVal += qScale * crispQrsDeflection(localT, qrsCenter - w * 0.24, 0.0085, 0.0095) * ampScale;
     acc.rVal += 0.96 * crispQrsDeflection(localT, qrsCenter - w * 0.08, 0.011, 0.013) * ampScale;
@@ -291,7 +292,9 @@ export function synthesizeBeatQrs(
   const isTca = rId === 'tca_toxicity';
   const isWpw = rId === 'wpw' || rId === 'wpw_afib';
   const isOldQ = rId === 'old_q_infarct' || rId === 'subacute_stemi_qs';
-  const isStemiAnt = rId === 'stemi_anterior' || rId === 'stemi_anterolateral';
+  const isTombstone = rId === 'stemi_tombstone';
+  const isStemiAnt =
+    rId === 'stemi_anterior' || rId === 'stemi_anterolateral' || isTombstone;
   const isStemiInf = rId === 'stemi_inferior' || rId === 'rv_infarction' || rId === 'stemi_inferolateral';
   const isStemiLat = rId === 'stemi_lateral' || rId === 'stemi_anterolateral';
   const isStemiPost = rId === 'stemi_posterior';
@@ -322,11 +325,41 @@ export function synthesizeBeatQrs(
     acc.rbbbLatSExtraMv += tcaTerminalS;
     acc.antR += 0.56 * crispQrsDeflection(localT, qrsCenter - halfQrs * 0.2, rRise, rFall) * ampScale;
     acc.postS += -0.82 * skewWave(localT, qrsCenter + halfQrs * 0.14, halfQrs * 0.25, halfQrs * 0.38) * ampScale;
+  } else if (rId === 'wpw_afib') {
+    const preexDeg = 0.58 + 0.62 * (0.5 + 0.5 * hashNoise(beat.index * 37 + 19));
+    const w = Math.max(0.105, qrsWidthSec);
+    const hw = w * 0.5;
+    const deltaWave =
+      0.76 *
+      preexDeg *
+      skewWave(localT, qrsCenter - hw * 0.34, hw * 0.42, hw * 0.24) *
+      ampScale;
+    const mainR =
+      1.34 *
+      preexDeg *
+      crispQrsDeflection(localT, qrsCenter + hw * 0.08, Math.max(0.014, hw * 0.26), Math.max(0.016, hw * 0.30)) *
+      ampScale;
+    const termS =
+      -0.34 *
+      preexDeg *
+      crispQrsDeflection(localT, qrsCenter + hw * 0.44, Math.max(0.013, hw * 0.24), Math.max(0.015, hw * 0.28)) *
+      ampScale;
+
+    acc.rVal += deltaWave + mainR;
+    acc.sVal += termS;
+    acc.antR += 0.22 * (deltaWave + mainR);
+    acc.postS += -1.52 * preexDeg * skewWave(localT, qrsCenter - hw * 0.04, hw * 0.34, hw * 0.32) * ampScale;
+
+    const qtSec = Math.min(params.qtIntervalMs / 1000, Math.max(0.20, beat.durationSec * 0.84));
+    const tCenter = qrsCenter + qtSec * 0.56 + beatTShift;
+    const tLeft = Math.max(0.034, qtSec * 0.20);
+    const tRight = Math.max(0.028, qtSec * 0.14);
+    acc.stTVal += -0.52 * preexDeg * ampScale * beatTJitter * skewWave(localT, tCenter, tLeft, tRight);
+    acc.stDiscordantV1Mv += 0.58 * preexDeg * ampScale * beatTJitter * skewWave(localT, tCenter - 0.008, tLeft, tRight);
+    return { handledFullBeat: true };
   } else if (isWpw) {
-    const fbiMod =
-      rId === 'wpw_afib' ? 0.65 + 0.65 * (0.5 + 0.5 * hashNoise(beat.index * 37 + 19)) : 1.0;
     const deltaCenter = qrsCenter - halfQrs * 0.44;
-    const deltaWave = 0.48 * fbiMod * skewWave(localT, deltaCenter, halfQrs * 0.42, halfQrs * 0.24) * ampScale;
+    const deltaWave = 0.48 * skewWave(localT, deltaCenter, halfQrs * 0.42, halfQrs * 0.24) * ampScale;
     acc.rVal +=
       deltaWave +
       1.08 * crispQrsDeflection(localT, qrsCenter + halfQrs * 0.08, rRise, rFall) * ampScale;
@@ -351,8 +384,11 @@ export function synthesizeBeatQrs(
       qScale *
       crispQrsDeflection(localT, qCenter, Math.max(0.0085, halfQrs * 0.20), Math.max(0.009, halfQrs * 0.22)) *
       ampScale;
-    acc.rVal += 1.15 * lvhBoost * crispQrsDeflection(localT, qrsCenter, rRise, rFall) * ampScale;
-    const sScale = isStemiAnt ? -0.02 : -0.26;
+    acc.rVal +=
+      (isTombstone ? 0.56 : 1.15 * lvhBoost) *
+      crispQrsDeflection(localT, qrsCenter, rRise, rFall) *
+      ampScale;
+    const sScale = isTombstone ? -0.10 : isStemiAnt ? -0.22 : -0.26;
     acc.sVal += sScale * crispQrsDeflection(localT, sCenter, sRise, sFall) * ampScale;
 
     if (isStemiPost) {
@@ -368,7 +404,7 @@ export function synthesizeBeatQrs(
       acc.precordialBias += 0.38 * gaussian(localT, qrsCenter + halfQrs * 0.45, 0.015) * ampScale;
     } else {
       acc.antR +=
-        (isStemiAnt ? 0.18 : 0.88) *
+        (isTombstone ? 0.22 : isStemiAnt ? 0.32 : 0.88) *
         crispQrsDeflection(
           localT,
           qrsCenter - halfQrs * 0.34,
@@ -377,7 +413,7 @@ export function synthesizeBeatQrs(
         ) *
         ampScale;
       acc.postS +=
-        -(isStemiAnt ? 0.18 : isEpsilon ? 0.82 : isLvh ? 1.28 : 1.06) *
+        -(isTombstone ? 0.14 : isStemiAnt ? 0.46 : isEpsilon ? 0.82 : isLvh ? 1.28 : 1.06) *
         crispQrsDeflection(
           localT,
           qrsCenter + halfQrs * 0.06,

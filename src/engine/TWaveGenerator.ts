@@ -45,14 +45,36 @@ export function synthesizeBeatTWaveAndU(
   const isEpsilon = rId === 'epsilon_waves';
   const isS1Q3T3 = rId === 's1q3t3';
 
+  const isStemiAnt =
+    rId === 'stemi_anterior' || rId === 'stemi_anterolateral' || rId === 'stemi_tombstone';
+
   let tWave = 0;
 
   if (isHyperK) {
     const tPeak = Math.min(1.25, Math.max(0.75, params.tWaveMv * 1.15)) * beatTJitter * respAmp;
     tWave = tPeak * peakedTWave(localT, tPeakCenter, 0.027);
   } else if (isHyperacuteT) {
-    const tPeak = Math.max(0.75, params.tWaveMv) * beatTJitter * respAmp;
-    tWave = tPeak * skewWave(localT, tPeakCenter - 0.018, 0.060, 0.052);
+    const baseT = Math.min(0.32, Math.max(0.18, params.tWaveMv * 0.85)) * beatTJitter * respAmp;
+    tWave = baseT * skewWave(localT, tPeakCenter - 0.012, 0.052, 0.046);
+    const precScale = Math.max(0.65, params.tWaveMv / 0.80) * beatTJitter * respAmp;
+    acc.tHyperacutePrecMv += 0.96 * precScale * skewWave(localT, tPeakCenter - 0.018, 0.058, 0.050);
+    acc.stAnteriorMv +=
+      0.16 *
+      respAmp *
+      smoothstep(jPoint - 0.010, jPoint + 0.014, localT) *
+      skewWave(localT, jPoint + 0.050, 0.048, 0.058);
+    acc.stReciprocalMv +=
+      -0.08 *
+      respAmp *
+      smoothstep(jPoint - 0.014, jPoint + 0.016, localT) *
+      skewWave(localT, tPeakCenter - 0.01, 0.048, 0.046);
+  } else if (isStemiAnt) {
+    tWave =
+      0.42 *
+      params.tWaveMv *
+      beatTJitter *
+      respAmp *
+      skewWave(localT, tPeakCenter - 0.026, 0.058, 0.052);
   } else if (isPrinzmetal) {
     const tPeak = Math.max(0.58, params.tWaveMv) * beatTJitter * respAmp;
     tWave = tPeak * skewWave(localT, tPeakCenter - 0.016, 0.048, 0.044);

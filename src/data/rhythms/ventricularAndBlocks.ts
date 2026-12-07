@@ -139,6 +139,70 @@ export const VENTRICULAR_AND_BLOCK_RHYTHMS: RhythmDefinition[] = [
 
   buildRhythmWithSheet(
     {
+      id: 'pvc_r_on_t',
+      name: 'Fenómeno R-sobre-T (Extrasístole Ventricular Precoz)',
+      category: 'Ventriculares',
+      level: 'Experto',
+      rateRange: 'Ritmo basal con extrasístole ventricular de acoplamiento ultra-corto',
+      regularity: 'Irregular puntual por ectopia precoz superpuesta sobre la onda T previa',
+      pWaves: 'Presentes antes del latido sinusal; ausente en el complejo ectópico R-sobre-T',
+      prInterval: 'Normal en latidos sinusales; ausente en el complejo R-sobre-T',
+      qrsComplex: 'QRS ancho prematuro que nace directamente sobre el vértice o rama descendente de la onda T precedente',
+      characteristics: [
+        'Intervalo de acoplamiento muy corto: la onda R ectópica cae durante el período vulnerable ventricular (vértice y rama descendente de la onda T).',
+        'Alto riesgo eléctrico de desencadenar Taquicardia Ventricular Polimórfica, Torsades de Pointes o Fibrilación Ventricular.',
+        'Signo de alarma crítico en el infarto agudo de miocardio, isquemia grave y QT prolongado (AHA ACLS / ESC 2022).',
+      ],
+      differentialDiagnosis: ['Extrasístole ventricular tardía (fuera de la onda T)', 'Artefacto mecánico superpuesto sobre la onda T', 'Extrasístole auricular precoz "P-sobre-T" conducida'],
+      physiologicalExplanation:
+        'Durante el pico y el descenso inicial de la onda T (período vulnerable), distintas fibras miocárdicas se encuentran en estados heterogéneos de refractariedad; un estímulo ectópico en esa ventana induce conducción lenta unidireccional y reentrada en espiral hacia FV.',
+      clinicalRelevance:
+        'Marcador de inestabilidad eléctrica inminente; exige corregir de inmediato isquemia aguda, hipopotasemia, hipomagnesemia o fármacos que alargan el QT y mantener monitorización/desfibrilador a pie de cama.',
+      guidelineReference: 'ESC 2022 Ventricular Arrhythmias · AHA ACLS · Castellano',
+      defaultParams: makeParams({ rhythmId: 'pvc_r_on_t', heartRate: 68, ectopicType: 'pvc', ectopicRate: 0.25, qtIntervalMs: 420 }),
+      exercise: {
+        question: '¿Por qué una extrasístole ventricular que cae sobre la porción descendente de la onda T (fenómeno R-sobre-T) es especialmente peligrosa?',
+        options: [
+          'Incide en el período vulnerable de repolarización heterogénea ventricular y puede disparar TV polimórfica o Fibrilación Ventricular',
+          'Significa bloqueo completo permanente del nodo sinusal',
+          'Aumenta el gasto cardíaco un 40% por sumación sistólica',
+          'Indica un marcapasos auricular normofuncionante',
+        ],
+        correctIndex: 0,
+        explanation: 'En el pico y descenso de la onda T coexisten miocitos refractarios y excitables, creando el sustrato eléctrico ideal para reentrada caótica y FV tras un latido precoz.',
+      },
+    },
+    {
+      megaCategory: 'ventriculares',
+      subcategory: 'Ectopia Ventricular de Alto Riesgo',
+      citations: [
+        { sourceId: 'esc_va_2022', chapter: 'Diagnóstico diferencial de taquicardias de QRS ancho' },
+        { sourceId: 'aha_acls', chapter: 'Paro cardíaco adulto: FV/TV sin pulso vs Asistolia/AESP' },
+        { sourceId: 'castellano', chapter: 'Arritmias supraventriculares y ventriculares' },
+      ],
+      classification: 'Extrasistolia ventricular maligna con acoplamiento ultra-corto',
+      definition: 'Aparición de una extrasístole ventricular extremadamente precoz cuyo inicio se superpone directamente sobre la onda T del latido precedente.',
+      electrophysiologicalMechanism: 'Activación prematura durante la ventana vulnerable de dispersión transmural de la repolarización, favoreciendo bloqueo funcional local y ondas espirales reentrantes (FV/TdP).',
+      stSegment: 'Discordante en la extrasístole.',
+      tWave: 'Deformada e interrumpida bruscamente en su pico/descenso por el inicio del QRS ancho ectópico.',
+      qtInterval: 'Vigilar prolongación basal del QTc en los latidos sinusales (factor precipitante mayor).',
+      characteristicMorphology: 'Complejo sinusal seguido sin pausa diastólica de un QRS ancho ectópico que cabalga literalmente sobre la onda T previa, seguido de pausa compensadora.',
+      bestLeads: ['II', 'V2', 'V3', 'V5'],
+      diagnosticCriteria: [
+        'Complejo QRS ancho prematuro sin onda P previa.',
+        'Inicio del QRS ectópico superpuesto al pico o porción descendente de la onda T precedente (acoplamiento < 45–50% del R-R).',
+      ],
+      commonCauses: ['Isquemia miocárdica aguda / IAMCEST hiperagudo', 'Síndrome de QT largo adquirido o congénito', 'Hipopotasemia o hipomagnesemia severas'],
+      clinicalManifestations: ['Palpitaciones súbitas, presíncope o pródromo inmediato de parada por FV/TV'],
+      severitySigns: ['Aparición sobre QT largo o IAMCEST agudo, parejas precoces o salvas de TV polimórfica'],
+      educationalManagement: 'Monitorización continua con parches de desfibrilación preparados; tratar causa desencadenante (reperfusión coronaria urgente, MgSO4 IV si QT largo/TdP, reposición de K+ > 4.0 mEq/L).',
+      commonPitfalls: ['Ignorar extrasístoles aisladas muy precoces en la fase aguda de un infarto o con QTc > 500 ms.'],
+      relatedRhythmIds: ['pvc', 'pvc_polymorphic', 'vfib', 'torsades'],
+    }
+  ),
+
+  buildRhythmWithSheet(
+    {
       id: 'ventricular_bigeminy',
       name: 'Bigeminismo Ventricular',
       category: 'Ventriculares',

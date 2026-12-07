@@ -119,6 +119,7 @@ const WIDE_QRS_RHYTHMS = new Set([
   'ivcd',
   'tca_toxicity',
   'wpw_afib',
+  'hyperkalemia_sine_wave',
 ]);
 
 const NARROW_QRS_RHYTHMS = new Set([
@@ -137,6 +138,7 @@ const NARROW_QRS_RHYTHMS = new Set([
   'aflutter',
   'aflutter_atypical',
   'afib',
+  'ashman_phenomenon',
   'avnrt',
   'avrt',
   'svt',
@@ -192,7 +194,7 @@ export function sanitizeClinicalEcgParams(params: EcgParameters): {
       correctionsApplied.push('Intervalo PR ajustado a < 120 ms por preexcitación ventricular WPW.');
     }
 
-    if ((rId === 'afib' || rId === 'wpw_afib') && next.rrRegularity < 0.20) {
+    if ((rId === 'afib' || rId === 'wpw_afib' || rId === 'ashman_phenomenon') && next.rrRegularity < 0.20) {
       next.rrRegularity = 0.42;
       correctionsApplied.push('Irregularidad R-R restaurada para fibrilación auricular.');
     }
@@ -237,6 +239,7 @@ export function validateClinicalEcg(params: EcgParameters): ClinicalValidationRe
     rId === 'asystole' ||
     rId === 'vfib' ||
     rId === 'afib' ||
+    rId === 'ashman_phenomenon' ||
     rId === 'wpw_afib' ||
     rId === 'aflutter' ||
     rId === 'aflutter_atypical' ||
@@ -259,6 +262,7 @@ export function validateClinicalEcg(params: EcgParameters): ClinicalValidationRe
     rId === 'riva' ||
     rId === 'avb_3' ||
     rId === 'hyperkalemia' ||
+    rId === 'hyperkalemia_sine_wave' ||
     p.pWaveMv > 0.01 ||
     rId.startsWith('pacemaker');
   checks.push({

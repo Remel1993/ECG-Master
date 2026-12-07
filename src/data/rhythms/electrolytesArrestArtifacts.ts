@@ -71,6 +71,71 @@ export const ELECTROLYTE_ARREST_ARTIFACT_RHYTHMS: RhythmDefinition[] = [
 
   buildRhythmWithSheet(
     {
+      id: 'hyperkalemia_sine_wave',
+      name: 'Hiperpotasemia Extrema (Patrón Sinusoidal)',
+      category: 'Otros',
+      level: 'Experto',
+      rateRange: '40 – 85 lpm (bradicardia/ritmo sinoventricular pre-paro)',
+      regularity: 'Oscilación continua periódica sin pausa isoeléctrica',
+      pWaves: 'Completamente ausentes (parálisis auricular / conducción sinoventricular)',
+      prInterval: 'No medible (ondas P desaparecidas)',
+      qrsComplex: 'Extremadamente ancho (> 180–220 ms) fusionado por completo con la onda T formando una onda sinusoidal continua',
+      characteristics: [
+        'Fusión total del QRS ensanchado con el segmento ST y la onda T, creando ondulaciones amplias, suaves y continuas ("patrón en onda sinusoidal").',
+        'Desaparición completa de las ondas P y ausencia total de línea isoeléctrica plana entre latidos.',
+        'Fase terminal pre-paro cardíaco por hiperpotasemia extrema (habitualmente K+ ≥ 8.0–9.0 mEq/L) que precede en minutos a asistolia o FV (AHA ACLS).',
+      ],
+      differentialDiagnosis: ['Taquicardia ventricular monomórfica lenta / RIVA', 'Artefacto oscilatorio rítmico', 'Toxicidad grave por bloqueadores de canales de Na+ (ATC)'],
+      physiologicalExplanation:
+        'La hiperpotasemia extrema despolariza el potencial de reposo hasta inactivar casi por completo los canales rápidos de sodio (fase 0 extremadamente lenta) mientras acelera la repolarización; el resultado es una onda lenta continua sin separación entre despolarización y repolarización.',
+      clinicalRelevance:
+        'Emergencia médica absoluta de muerte inminente: requiere calcio IV inmediato (gluconato o cloruro cálcico) sin esperar confirmación de laboratorio, seguido de redistribución y eliminación urgente de potasio.',
+      guidelineReference: 'AHA ACLS Electrolyte Emergencies · Vélez · Castellano',
+      defaultParams: makeParams({ rhythmId: 'hyperkalemia_sine_wave', heartRate: 56, pWaveMv: 0, prIntervalMs: 160, qrsDurationMs: 210, stDeviationMv: 0.25, tWaveMv: 0.70, qtIntervalMs: 420 }),
+      exercise: {
+        question: 'Ante un paciente con insuficiencia renal aguda que presenta un trazado en onda sinusoidal continua sin ondas P ni línea isoeléctrica, ¿cuál es el tratamiento farmacológico inmediato que salva la vida al estabilizar la membrana miocárdica?',
+        options: [
+          'Gluconato cálcico (o cloruro cálcico) IV inmediato en bolo lento bajo monitorización',
+          'Amiodarona 300 mg IV como única medida inicial',
+          'Adenosina 12 mg IV rápido para bloquear el nodo AV',
+          'Esperar 45 minutos al ionograma venoso antes de administrar medicación',
+        ],
+        correctIndex: 0,
+        explanation: 'El patrón sinusoidal indica hiperpotasemia pre-paro. El calcio IV restaura de inmediato el gradiente de excitabilidad de la membrana en 1–3 minutos evitando la asistolia o FV mientras actúan insulina-dextrosa y diálisis.',
+      },
+    },
+    {
+      megaCategory: 'electrolitos_metabolicos',
+      subcategory: 'Discalemias Críticas',
+      citations: [
+        { sourceId: 'aha_acls', chapter: 'Circunstancias especiales: Hiperpotasemia, Hipotermia, Torsades' },
+        { sourceId: 'velez', chapter: 'Isquemia, lesión, necrosis y alteraciones electrolíticas' },
+        { sourceId: 'castellano', chapter: 'Canalopatías, pericarditis, electrolitos y marcapasos' },
+      ],
+      classification: 'Cardiotoxicidad terminal pre-paro por hiperpotasemia',
+      definition: 'Estadio electrocardiográfico más avanzado previo a la parada cardíaca por hiperpotasemia grave, caracterizado por ondas sinusoidales continuas producto de la fusión QRS–ST–T sin actividad auricular.',
+      electrophysiologicalMechanism: 'Inactivación casi total de canales de Na+ voltaje-dependientes con propagación miocárdica extremadamente lenta y acortamiento de la meseta, fundiendo complejos QRS y ondas T en senoides suaves.',
+      stSegment: 'Desaparecido; fundido continuamente en la curva sinusoidal.',
+      tWave: 'Indistinguible del QRS ancho precedente.',
+      qtInterval: 'No separable del complejo QRS.',
+      characteristicMorphology: 'Ondulación sinusoidal suave, continua y simétrica de alta amplitud sin segmentos planos isoeléctricos ni deflexiones rápidas anguladas.',
+      bestLeads: ['II', 'V3', 'V4', 'V5', 'aVR'],
+      diagnosticCriteria: [
+        'Ausencia total de ondas P.',
+        'Ensanchamiento extremo del QRS (> 180–200 ms) con pérdida de ángulos agudos y fusión completa con la onda T.',
+        'Trazado en onda sinusoidal continua sin línea basal isoeléctrica.',
+      ],
+      commonCauses: ['Insuficiencia renal oligúrica grave, hiperpotasemia K+ > 8.0 mEq/L', 'Rabdomiólisis masiva, síndrome de lisis tumoral o acidosis metabólica severa'],
+      clinicalManifestations: ['Bradicardia extrema, hipotensión severa, parálisis flácida, deterioro neurológico o colapso inminente'],
+      severitySigns: ['Precursor inmediato de fibrilación ventricular o asistolia en cuestión de minutos'],
+      educationalManagement: 'Calcio IV inmediato (gluconato cálcico 10% 10–20 mL o cloruro cálcico), insulina regular + dextrosa IV, salbutamol nebulizado, bicarbonato sódico si acidosis metabólica y hemodiálisis de emergencia.',
+      commonPitfalls: ['Tratar la onda sinusoidal lenta como una simple taquicardia/ritmo ventricular con amiodarona o lidocaína, lo cual precipita asistolia refractaria al deprimir aún más los canales de sodio.'],
+      relatedRhythmIds: ['hyperkalemia', 'idioventricular', 'agonal_rhythm', 'asystole'],
+    }
+  ),
+
+  buildRhythmWithSheet(
+    {
       id: 'hypokalemia',
       name: 'Hipopotasemia (Onda U Prominente)',
       category: 'Otros',
