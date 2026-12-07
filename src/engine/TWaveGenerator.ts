@@ -35,6 +35,9 @@ export function synthesizeBeatTWaveAndU(
   const isPrinzmetal = rId === 'prinzmetal_vasospasm';
   const isReperfusionT = rId === 'reperfusion_t_inversion';
   const isSubacuteQs = rId === 'subacute_stemi_qs';
+  const isAneurysm = rId === 'ventricular_aneurysm';
+  const isOldQInf = rId === 'old_q_inferior';
+  const isNonspecificFlat = rId === 'nonspecific_st_t' || rId === 'hypothyroidism';
   const isLvh = rId === 'lvh_strain';
   const isWellens = rId === 'wellens_type_a';
   const isWellensB = rId === 'wellens_type_b';
@@ -50,7 +53,8 @@ export function synthesizeBeatTWaveAndU(
     rId === 'stemi_anterior' ||
     rId === 'stemi_anterolateral' ||
     rId === 'stemi_tombstone' ||
-    rId === 'stemi_anteroseptal';
+    rId === 'stemi_anteroseptal' ||
+    rId === 'stemi_apical';
 
   let tWave = 0;
 
@@ -109,6 +113,9 @@ export function synthesizeBeatTWaveAndU(
   } else if (isSubacuteQs) {
     tWave = -0.20 * beatTJitter * respAmp * skewWave(localT, tPeakCenter + 0.016, 0.042, 0.036);
     acc.tAnteriorInvMv += -0.46 * beatTJitter * respAmp * skewWave(localT, tPeakCenter + 0.016, 0.042, 0.036);
+  } else if (isAneurysm) {
+    tWave = 0.08 * beatTJitter * respAmp * skewWave(localT, tPeakCenter + 0.016, 0.044, 0.034);
+    acc.tAnteriorInvMv += -0.22 * beatTJitter * respAmp * skewWave(localT, tPeakCenter + 0.014, 0.040, 0.036);
   } else if (isLvh) {
     const tLeft = Math.max(0.038, qtSec * 0.17);
     const tRight = Math.max(0.026, qtSec * 0.11);
@@ -140,6 +147,8 @@ export function synthesizeBeatTWaveAndU(
   } else {
     const tLeft = isHypocalcemia
       ? 0.034
+      : isNonspecificFlat
+      ? Math.max(0.052, qtSec * 0.15)
       : isHypokalemia
       ? Math.max(0.030, qtSec * 0.085)
       : isHypomagnesemia
@@ -149,6 +158,8 @@ export function synthesizeBeatTWaveAndU(
       : Math.max(0.040, qtSec * 0.21);
     const tRight = isHypocalcemia
       ? 0.024
+      : isNonspecificFlat
+      ? Math.max(0.038, qtSec * 0.11)
       : isHypokalemia
       ? Math.max(0.020, qtSec * 0.052)
       : isHypomagnesemia
@@ -156,6 +167,9 @@ export function synthesizeBeatTWaveAndU(
       : Math.max(0.024, qtSec * 0.11);
     const tAmp = params.tWaveMv * beatTJitter * respAmp;
     tWave = tAmp * skewWave(localT, tPeakCenter, tLeft, tRight);
+    if (isOldQInf) {
+      acc.t3InvExtraMv += -0.14 * beatTJitter * respAmp * skewWave(localT, tPeakCenter, 0.042, 0.034);
+    }
   }
 
   if (isJuvenileT) {

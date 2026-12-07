@@ -35,7 +35,10 @@ export interface BeatContribution {
   stLateralMv: number;
   stHighLatV2Mv: number;
   stPrecordialLatMv: number;
+  stApicalMv: number;
   stInferiorRecipV12Mv: number;
+  stAslangerInfMv: number;
+  stAslangerV1Mv: number;
   stPericarditisMv: number;
   stBrugadaV1Mv: number;
   stStrainLatMv: number;
@@ -54,7 +57,10 @@ export interface BeatContribution {
   s1IExtraMv: number;
   q3R1ExtraMv: number;
   q3ExtraMv: number;
+  qInferiorMv: number;
+  qLateralMv: number;
   t3InvExtraMv: number;
+  limbScale: number;
   axisBeatShiftDeg: number;
   isVentricularBeat: boolean;
   ventricularBeatPolarity: number;
@@ -84,7 +90,9 @@ export interface DipoleSample {
   stLateralMv: number;
   stHighLatV2Mv: number;
   stPrecordialLatMv: number;
+  stApicalMv: number;
   stInferiorRecipV12Mv: number;
+  stAslangerV1Mv: number;
   stPericarditisMv: number;
   stBrugadaV1Mv: number;
   stStrainLatMv: number;
@@ -107,5 +115,8 @@ export interface DipoleSample {
   isPosteriorMirror: boolean;
   isRvh: boolean;
   isOldQ: boolean;
+  isOldQLateral: boolean;
+  isPoorRProg: boolean;
+  isCopd: boolean;
   isDextrocardia: boolean;
 }

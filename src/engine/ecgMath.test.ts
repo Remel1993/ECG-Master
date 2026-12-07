@@ -3,12 +3,14 @@ import assert from 'node:assert/strict';
 import { RHYTHM_CATALOG } from '../data/rhythms';
 import {
   DEFAULT_ECG_PARAMS,
+  analyzeEqualizerParameters,
   applyNoisePreset,
   generateLeadSeries,
   generateTwelveLeadChunk,
   getCalibrationMetrics,
   getDisplayedHeartRate,
   getQrsPeakTimesInRange,
+  isNormalSinusParams,
   sampleAllLeadsAtTime,
   sanitizeClinicalEcgParams,
   validateClinicalEcg,
@@ -199,7 +201,7 @@ test('Pacemaker rhythms (AAI, DDD, failure to capture, undersensing) synthesize 
 });
 
 test('Expanded A-J patterns exhibit distinct textbook electrophysiological signatures', () => {
-  assert.equal(RHYTHM_CATALOG.length, 124, 'Catalog must contain all 124 rhythms across sections A-J');
+  assert.equal(RHYTHM_CATALOG.length, 138, 'Catalog must contain all 138 rhythms across sections A-J');
 
   // LA/RA lead reversal flips Lead I negative while keeping V5 upright
   const reversal = RHYTHM_CATALOG.find((r) => r.id === 'lead_reversal_la_ra')!.defaultParams;
@@ -487,7 +489,7 @@ test('ClinicalValidationEngine and ECGCalibrationEngine enforce 8-point physiolo
   const badLbbb = sanitizeClinicalEcgParams({ ...DEFAULT_ECG_PARAMS, rhythmId: 'lbbb', qrsDurationMs: 80 });
   assert.ok(badLbbb.correctedParams.qrsDurationMs >= 120);
 
-  // All 124 catalog rhythms pass the 8-point clinical validation report cleanly
+  // All 138 catalog rhythms pass the 8-point clinical validation report cleanly
   for (const r of RHYTHM_CATALOG) {
     const report = validateClinicalEcg(r.defaultParams);
     assert.equal(report.valid, true, `Clinical validation failed for ${r.id}: ${report.checks.filter((c) => !c.passed).map((c) => c.id).join(', ')}`);
@@ -595,3 +597,146 @@ test('Newly added 8 clinical patterns (aflutter_variable, pat_with_block, interp
   const pmSeries = Array.from(generateLeadSeries('II', { ...pmFus, noiseLevel: 0, baselineWander: 0 }, 5.0, 1000, 0));
   assert.ok(Math.max(...pmSeries) > 0.55 && Math.min(...pmSeries) < -0.15, 'Expected clear pacing spikes and QRS diversity in pacemaker_fusion');
 });
+
+test('Newly added 14 everyday & territorial clinical patterns satisfy strict 12-lead electrophysiology', () => {
+  const p2p = (arr: number[]) => Math.max(...arr) - Math.min(...arr);
+  const clean = (id: string) => ({
+    ...RHYTHM_CATALOG.find((r) => r.id === id)!.defaultParams,
+    noiseLevel: 0,
+    baselineWander: 0,
+  });
+
+  // 1. Flat waves: nonspecific_st_t & hypothyroidism show flattened T waves (< 0.10 mV) in V4/II
+  const nonSpecV4 = Array.from(generateLeadSeries('V4', clean('nonspecific_st_t'), 0.9, 500, 0));
+  assert.ok(Math.max(...nonSpecV4.slice(200, 290)) < 0.10, 'Expected flattened T wave (< 0.10 mV) in V4 for nonspecific_st_t');
+
+  const hypoParams = clean('hypothyroidism');
+  const hypoII = Array.from(generateLeadSeries('II', hypoParams, 1.3, 500, 0));
+  assert.ok(hypoParams.heartRate < 55, 'Expected sinus bradycardia in hypothyroidism');
+  assert.ok(Math.max(...hypoII.slice(240, 340)) < 0.10, 'Expected flattened T wave in hypothyroidism');
+  assert.ok(p2p(hypoII) < 0.60, 'Expected attenuated QRS amplitude in hypothyroidism');
+
+  // 2. Low voltage limb: frontal leads < 0.50 mV p2p while precordial V3 >= 1.00 mV p2p
+  const lvLimb = clean('low_voltage_limb');
+  const lvLimbChunk = generateTwelveLeadChunk(lvLimb, 0, 500, 500);
+  for (const lead of ['I', 'II', 'III', 'aVR', 'aVL', 'aVF'] as const) {
+    assert.ok(p2p(Array.from(lvLimbChunk[lead])) < 0.50, `Expected limb lead ${lead} < 0.50 mV p2p in low_voltage_limb`);
+  }
+  assert.ok(p2p(Array.from(lvLimbChunk.V3)) > 1.00, 'Expected preserved precordial voltage in V3 for low_voltage_limb');
+
+  // 3. Amyloidosis low voltage: QS pseudoinfarct in V2 + long PR (> 200 ms) + low limb voltage
+  const amy = clean('amyloidosis_low_voltage');
+  assert.ok(amy.prIntervalMs > 200, 'Expected prolonged PR in cardiac amyloidosis');
+  const amyV2 = Array.from(generateLeadSeries('V2', amy, 0.85, 500, 0));
+  const amyII = Array.from(generateLeadSeries('II', amy, 0.85, 500, 0));
+  assert.ok(Math.min(...amyV2.slice(95, 160)) < -0.15, 'Expected pseudoinfarct QS in V2 for amyloidosis');
+  assert.ok(p2p(amyII) < 0.55, 'Expected low limb amplitude in amyloidosis');
+
+  // 4. COPD / Emphysema: peaked P in II, low Lead I QRS, persistent S in V6
+  const copd = clean('copd_emphysema');
+  const copdI = Array.from(generateLeadSeries('I', copd, 0.8, 500, 0));
+  const copdV6 = Array.from(generateLeadSeries('V6', copd, 0.8, 500, 0));
+  assert.ok(p2p(copdI) < 0.45, `Expected low Lead I amplitude in COPD, got ${p2p(copdI).toFixed(3)}`);
+  assert.ok(Math.min(...copdV6.slice(95, 160)) < -0.22, 'Expected persistent S wave in V6 for COPD clockwise rotation');
+
+  // 5. Inferoposterior STEMI: ST↑ in II/III + posterior mirror ST↓ in V2
+  const infPost = clean('stemi_inferoposterior');
+  const ipIii = Array.from(generateLeadSeries('III', infPost, 0.9, 500, 0));
+  const ipV2 = Array.from(generateLeadSeries('V2', infPost, 0.9, 500, 0));
+  assert.ok(Math.max(...ipIii.slice(130, 210)) > 0.25, 'Expected inferior ST↑ in III for inferoposterior STEMI');
+  assert.ok(Math.min(...ipV2.slice(130, 210)) < -0.15, 'Expected posterior mirror ST↓ in V2 for inferoposterior STEMI');
+
+  // 6. Apical STEMI: V4/V5 ST↑ >> V1 ST
+  const apic = clean('stemi_apical');
+  const apV4 = Array.from(generateLeadSeries('V4', apic, 0.9, 500, 0));
+  const apV1 = Array.from(generateLeadSeries('V1', apic, 0.9, 500, 0));
+  assert.ok(Math.max(...apV4.slice(130, 210)) > 0.28 && Math.max(...apV4.slice(130, 210)) > Math.max(...apV1.slice(130, 210)) + 0.18, 'Expected focal apical ST↑ in V4 sparing V1');
+
+  // 7. Low Lateral STEMI: V6 ST↑ >> aVL & V2
+  const lowLat = clean('stemi_low_lateral');
+  const llV6 = Array.from(generateLeadSeries('V6', lowLat, 0.9, 500, 0));
+  const llAvl = Array.from(generateLeadSeries('aVL', lowLat, 0.9, 500, 0));
+  assert.ok(Math.max(...llV6.slice(130, 210)) > 0.24 && Math.max(...llV6.slice(130, 210)) > Math.max(...llAvl.slice(130, 210)) + 0.15, 'Expected focal V6 ST↑ in low lateral STEMI');
+
+  // 8. Aslanger Pattern: ST↑ in III while II/aVF not elevated, ST↓ in V5, ST V1 > V2
+  const asl = clean('aslanger_pattern');
+  const aslIii = Array.from(generateLeadSeries('III', asl, 0.9, 500, 0));
+  const aslIi = Array.from(generateLeadSeries('II', asl, 0.9, 500, 0));
+  const aslAvf = Array.from(generateLeadSeries('aVF', asl, 0.9, 500, 0));
+  const aslV5 = Array.from(generateLeadSeries('V5', asl, 0.9, 500, 0));
+  const aslV1 = Array.from(generateLeadSeries('V1', asl, 0.9, 500, 0));
+  const aslV2 = Array.from(generateLeadSeries('V2', asl, 0.9, 500, 0));
+  assert.ok(Math.max(...aslIii.slice(142, 172)) > 0.15, 'Expected isolated ST↑ in III for Aslanger pattern');
+  assert.ok(Math.max(...aslIi.slice(142, 170)) < 0.10, 'Expected Lead II ST not elevated in Aslanger pattern');
+  assert.ok(aslAvf[150] < 0.12, `Expected aVF J-point < 0.12 mV in Aslanger pattern, got ${aslAvf[150].toFixed(3)}`);
+  assert.ok(Math.min(...aslV5.slice(142, 172)) < -0.10, 'Expected ST↓ in V5 for Aslanger pattern');
+  assert.ok(Math.max(...aslV1.slice(142, 172)) > Math.max(...aslV2.slice(142, 172)), 'Expected ST V1 > V2 in Aslanger pattern');
+
+  // 9. Old inferior & lateral Q infarcts
+  const oldInf = clean('old_q_inferior');
+  const oiIii = Array.from(generateLeadSeries('III', oldInf, 0.85, 500, 0));
+  const oiAvf = Array.from(generateLeadSeries('aVF', oldInf, 0.85, 500, 0));
+  assert.ok(Math.min(...oiIii.slice(80, 125)) < -0.25 && Math.min(...oiAvf.slice(80, 125)) < -0.20, 'Expected inferior Q waves in III & aVF');
+
+  const oldLat = clean('old_q_lateral');
+  const olV6 = Array.from(generateLeadSeries('V6', oldLat, 0.85, 500, 0));
+  assert.ok(Math.min(...olV6.slice(80, 125)) < -0.22, 'Expected lateral Q wave in V6 for old_q_lateral');
+
+  // 10. Ventricular aneurysm: deep QS + persistent ST↑ in V2 WITHOUT inferior reciprocal depression
+  const aneur = clean('ventricular_aneurysm');
+  const anV2 = Array.from(generateLeadSeries('V2', aneur, 0.9, 500, 0));
+  const anIii = Array.from(generateLeadSeries('III', aneur, 0.9, 500, 0));
+  assert.ok(Math.min(...anV2.slice(90, 145)) < -0.45, 'Expected deep QS in V2 for ventricular aneurysm');
+  assert.ok(Math.max(...anV2.slice(140, 195)) > 0.14, 'Expected persistent ST↑ in V2 for ventricular aneurysm');
+  assert.ok(Math.min(...anIii.slice(140, 195)) > -0.06, 'Expected absence of acute reciprocal ST↓ in III for chronic ventricular aneurysm');
+
+  // 11. Everyday variants: poor_r_progression (small R in V3, large R in V6) & isolated_q3 (Q in III, clean II)
+  const prp = clean('poor_r_progression');
+  const prpV3 = Array.from(generateLeadSeries('V3', prp, 0.85, 500, 0));
+  const prpV6 = Array.from(generateLeadSeries('V6', prp, 0.85, 500, 0));
+  assert.ok(Math.max(...prpV3.slice(85, 145)) < 0.30, 'Expected diminutive R in V3 for poor_r_progression');
+  assert.ok(Math.max(...prpV6.slice(85, 145)) > 0.80, 'Expected recovered dominant R in V6 for poor_r_progression');
+
+  const isoQ3 = clean('isolated_q3');
+  const iqIii = Array.from(generateLeadSeries('III', isoQ3, 0.85, 500, 0));
+  const iqIi = Array.from(generateLeadSeries('II', isoQ3, 0.85, 500, 0));
+  assert.ok(Math.min(...iqIii.slice(80, 120)) < -0.20, 'Expected prominent Q in III for isolated_q3');
+  assert.ok(Math.min(...iqIi.slice(80, 120)) > -0.08, 'Expected absence of pathological Q in II for isolated_q3');
+});
+
+test('Didactic equalizer analyzer detects conscious edits, pathological thresholds, and incompatibilities', () => {
+  // 1. Default NSR baseline is clean & normal
+  const normalReport = analyzeEqualizerParameters(DEFAULT_ECG_PARAMS, DEFAULT_ECG_PARAMS);
+  assert.equal(normalReport.overallSeverity, 'normal');
+  assert.equal(normalReport.hasAlterations, false);
+  assert.equal(normalReport.isNormalSinusBaseline, true);
+  assert.equal(normalReport.alerts.length, 0);
+
+  // 2. Conscious physiological adjustment (e.g., HR 72 -> 86 bpm) gives didactic note without false pathology
+  const mildReport = analyzeEqualizerParameters(
+    { ...DEFAULT_ECG_PARAMS, heartRate: 86 },
+    DEFAULT_ECG_PARAMS
+  );
+  assert.equal(mildReport.overallSeverity, 'altered');
+  assert.equal(mildReport.hasAlterations, true);
+  assert.equal(isNormalSinusParams({ ...DEFAULT_ECG_PARAMS, heartRate: 86 }), false);
+  assert.ok(mildReport.alerts.some((a) => a.key === 'heartRate' && a.isConsciouslyAltered));
+
+  // 3. Critical medical alert (QTc >= 500 ms or ST >= +0.20 mV)
+  const stemiReport = analyzeEqualizerParameters(
+    { ...DEFAULT_ECG_PARAMS, stDeviationMv: 0.28 },
+    DEFAULT_ECG_PARAMS
+  );
+  assert.equal(stemiReport.overallSeverity, 'critical');
+  assert.equal(stemiReport.parameterStatus.stDeviationMv, 'critical');
+
+  // 4. Incompatibility detection (AFib with sinus P wave or NSR with HR 45 bpm or R-on-T QT >= RR)
+  const afibBaseline = RHYTHM_CATALOG.find((r) => r.id === 'afib')!.defaultParams;
+  const afibBadP = analyzeEqualizerParameters(
+    { ...afibBaseline, pWaveMv: 0.16 },
+    afibBaseline
+  );
+  assert.equal(afibBadP.overallSeverity, 'incompatible');
+  assert.ok(afibBadP.alerts.some((a) => a.key === 'pWaveMv' && a.severity === 'incompatible' && a.isConsciouslyAltered));
+});
+

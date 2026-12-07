@@ -1,13 +1,26 @@
 import React, { useMemo, useState } from 'react';
-import { AlertTriangle, ArrowUpDown, CheckCircle2, FlaskConical, Pause, Play, Save, Trash2 } from 'lucide-react';
+import {
+  ArrowUpDown,
+  FlaskConical,
+  HeartPulse,
+  Pause,
+  Play,
+  RotateCcw,
+  Save,
+  Trash2,
+} from 'lucide-react';
 import { EcgMonitorCanvas } from '../components/canvas/EcgMonitorCanvas';
 import { ClinicalLeadSelector } from '../components/ui/ClinicalLeadSelector';
 import { ClinicalRhythmSelector } from '../components/ui/ClinicalRhythmSelector';
+import {
+  EqualizerAlertPanel,
+  EqualizerStatusStrip,
+} from '../components/ui/EqualizerAlertPanel';
 import { getRhythmById } from '../data/rhythms';
-import { applyNoisePreset, validateEcgCoherence } from '../engine/ecgMath';
+import { analyzeEqualizerParameters } from '../engine/ecgMath';
 import { useIsMobile } from '../hooks/useIsMobile';
 import { useAppStore } from '../store/useAppStore';
-import { RhythmId } from '../types/ecg';
+import { EcgParameters, RhythmId } from '../types/ecg';
 import { SliderControl } from './SimulatorView';
 
 interface LabViewProps {
@@ -18,15 +31,19 @@ export const LabView: React.FC<LabViewProps> = ({ embedded = false }) => {
   const isMobile = useIsMobile(768);
   const labParamsA = useAppStore((s) => s.labParamsA);
   const labParamsB = useAppStore((s) => s.labParamsB);
+  const labBaselineParamsA = useAppStore((s) => s.labBaselineParamsA);
+  const labBaselineParamsB = useAppStore((s) => s.labBaselineParamsB);
   const labCompareEnabled = useAppStore((s) => s.labCompareEnabled);
   const labLead = useAppStore((s) => s.labLead);
   const presets = useAppStore((s) => s.persisted.labPresets);
-  const noisePreset = useAppStore((s) => s.persisted.settings.noisePreset);
   const audioBeepEnabled = useAppStore((s) => s.persisted.settings.audioBeepEnabled);
   const displayTheme = useAppStore((s) => s.monitorSettings.displayTheme ?? 'monitor');
 
   const updateLabParamsA = useAppStore((s) => s.updateLabParamsA);
   const updateLabParamsB = useAppStore((s) => s.updateLabParamsB);
+  const setLabRhythm = useAppStore((s) => s.setLabRhythm);
+  const restoreLabBaseline = useAppStore((s) => s.restoreLabBaseline);
+  const resetLabToNormal = useAppStore((s) => s.resetLabToNormal);
   const setLabCompareEnabled = useAppStore((s) => s.setLabCompareEnabled);
   const setLabLead = useAppStore((s) => s.setLabLead);
   const saveLabPreset = useAppStore((s) => s.saveLabPreset);
@@ -41,8 +58,15 @@ export const LabView: React.FC<LabViewProps> = ({ embedded = false }) => {
   const [editingSignal, setEditingSignal] = useState<'A' | 'B'>('A');
 
   const activeParams = editingSignal === 'A' ? labParamsA : labParamsB;
+  const activeBaseline = editingSignal === 'A' ? labBaselineParamsA : labBaselineParamsB;
   const updateActive = editingSignal === 'A' ? updateLabParamsA : updateLabParamsB;
-  const coherenceA = useMemo(() => validateEcgCoherence(labParamsA), [labParamsA]);
+  const activeReport = useMemo(
+    () => analyzeEqualizerParameters(activeParams, activeBaseline),
+    [activeParams, activeBaseline]
+  );
+  const resetSingleLabParam = (key: keyof EcgParameters) => {
+    updateActive({ [key]: activeBaseline[key] } as Partial<EcgParameters>);
+  };
 
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -149,31 +173,15 @@ export const LabView: React.FC<LabViewProps> = ({ embedded = false }) => {
           height={isMobile ? 210 : 290}
         />
 
-        <div
-          className={`px-3.5 sm:px-4 py-2.5 text-xs flex items-start gap-2 ${
-            coherenceA.isPhysiological
-              ? 'bg-[#20D69A]/8 text-[#EAF3EF]'
-              : 'bg-[#E5B85C]/12 text-[#E5B85C]'
-          }`}
-        >
-          {coherenceA.isPhysiological ? (
-            <CheckCircle2 className="w-4 h-4 text-[#20D69A] shrink-0 mt-0.5" aria-hidden="true" />
-          ) : (
-            <AlertTriangle className="w-4 h-4 text-[#E5B85C] shrink-0 mt-0.5" aria-hidden="true" />
-          )}
-          <div className="space-y-0.5">
-            <div className="font-semibold font-mono-tabular">
-              {coherenceA.isPhysiological
-                ? `Señal A coherente · QTc: ${coherenceA.qtcBazettMs} ms · R-R: ${coherenceA.rrIntervalMs} ms`
-                : 'Experimentación matemática no fisiológica detectada en Señal A'}
-            </div>
-            {!coherenceA.isPhysiological &&
-              coherenceA.warnings.map((w) => <div key={w}>{w}</div>)}
-          </div>
+        <div className="px-3.5 sm:px-4 py-2 bg-[#101A18]">
+          <EqualizerStatusStrip
+            signalLabel={`Señal ${editingSignal}`}
+            report={activeReport}
+          />
         </div>
       </section>
 
-      <div className="border border-[#263B35] bg-[#192824] grid grid-cols-1 lg:grid-cols-12 divide-y lg:divide-y-0 lg:divide-x divide-[#263B35]">
+      <div className="border border-[#263B35] bg-[#192824] grid grid-cols-1 lg:grid-cols-12 divide-y lg:divide-y-0 lg:divide-x divide-[#263B35] [overflow-anchor:none]">
         <section className="lg:col-span-7 divide-y divide-[#263B35]">
           <div className="px-3.5 sm:px-4 py-3 flex flex-wrap items-center justify-between gap-2 bg-[#13201D]">
             <div className="grid grid-cols-2 sm:flex items-center border border-[#263B35] bg-[#101A18] divide-x divide-[#263B35] w-full sm:w-auto">
@@ -197,16 +205,43 @@ export const LabView: React.FC<LabViewProps> = ({ embedded = false }) => {
               </button>
             </div>
 
-            <div className="w-full sm:w-80">
-              <ClinicalRhythmSelector
-                label=""
-                compact
-                value={activeParams.rhythmId}
-                onChange={(rId: RhythmId) => {
-                  const def = getRhythmById(rId);
-                  updateActive(applyNoisePreset(def.defaultParams, noisePreset));
-                }}
-              />
+            <div className="flex flex-wrap items-center gap-1.5 w-full sm:w-auto justify-end">
+              <div className="w-full sm:w-64">
+                <ClinicalRhythmSelector
+                  label=""
+                  compact
+                  value={activeParams.rhythmId}
+                  onChange={(rId: RhythmId) => setLabRhythm(editingSignal, rId)}
+                />
+              </div>
+              <button
+                type="button"
+                onClick={() => restoreLabBaseline(editingSignal)}
+                disabled={!activeReport.hasAlterations}
+                title="Regresar parámetros de la señal activa a como estaban antes"
+                className={`min-h-[36px] px-2.5 py-1 border text-[11px] font-medium inline-flex items-center gap-1 rounded-sm transition-colors ${
+                  activeReport.hasAlterations
+                    ? 'border-[#20D69A]/70 bg-[#20D69A]/15 text-[#B8F3D9] hover:bg-[#20D69A]/25'
+                    : 'border-[#263B35] bg-[#101A18] text-[#8FA89F]/60 cursor-default'
+                }`}
+              >
+                <RotateCcw className="w-3 h-3" aria-hidden="true" />
+                <span>Como estaba</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => resetLabToNormal(editingSignal)}
+                disabled={activeReport.isNormalSinusBaseline}
+                title="Volver señal activa a Ritmo Sinusal Normal"
+                className={`min-h-[36px] px-2.5 py-1 border text-[11px] font-medium inline-flex items-center gap-1 rounded-sm transition-colors ${
+                  !activeReport.isNormalSinusBaseline
+                    ? 'border-[#38BDF8]/55 bg-[#0EA5E9]/12 text-[#7DD3FC] hover:bg-[#0EA5E9]/22'
+                    : 'border-[#263B35] bg-[#101A18] text-[#8FA89F]/60 cursor-default'
+                }`}
+              >
+                <HeartPulse className="w-3 h-3" aria-hidden="true" />
+                <span>Normalidad</span>
+              </button>
             </div>
           </div>
 
@@ -214,6 +249,9 @@ export const LabView: React.FC<LabViewProps> = ({ embedded = false }) => {
             <SliderControl
               label="Frecuencia (lpm)"
               value={activeParams.heartRate}
+              baselineValue={activeBaseline.heartRate}
+              status={activeReport.parameterStatus.heartRate}
+              onReset={() => resetSingleLabParam('heartRate')}
               min={20}
               max={280}
               step={1}
@@ -223,6 +261,9 @@ export const LabView: React.FC<LabViewProps> = ({ embedded = false }) => {
             <SliderControl
               label="Amplitud QRS"
               value={activeParams.amplitudeMv}
+              baselineValue={activeBaseline.amplitudeMv}
+              status={activeReport.parameterStatus.amplitudeMv}
+              onReset={() => resetSingleLabParam('amplitudeMv')}
               min={0.2}
               max={2.4}
               step={0.05}
@@ -232,6 +273,9 @@ export const LabView: React.FC<LabViewProps> = ({ embedded = false }) => {
             <SliderControl
               label="Intervalo PR"
               value={activeParams.prIntervalMs}
+              baselineValue={activeBaseline.prIntervalMs}
+              status={activeReport.parameterStatus.prIntervalMs}
+              onReset={() => resetSingleLabParam('prIntervalMs')}
               min={60}
               max={380}
               step={5}
@@ -241,6 +285,9 @@ export const LabView: React.FC<LabViewProps> = ({ embedded = false }) => {
             <SliderControl
               label="Duración QRS"
               value={activeParams.qrsDurationMs}
+              baselineValue={activeBaseline.qrsDurationMs}
+              status={activeReport.parameterStatus.qrsDurationMs}
+              onReset={() => resetSingleLabParam('qrsDurationMs')}
               min={40}
               max={240}
               step={2}
@@ -250,6 +297,9 @@ export const LabView: React.FC<LabViewProps> = ({ embedded = false }) => {
             <SliderControl
               label="Intervalo QT"
               value={activeParams.qtIntervalMs}
+              baselineValue={activeBaseline.qtIntervalMs}
+              status={activeReport.parameterStatus.qtIntervalMs}
+              onReset={() => resetSingleLabParam('qtIntervalMs')}
               min={220}
               max={640}
               step={5}
@@ -259,6 +309,9 @@ export const LabView: React.FC<LabViewProps> = ({ embedded = false }) => {
             <SliderControl
               label="Desviación ST"
               value={activeParams.stDeviationMv}
+              baselineValue={activeBaseline.stDeviationMv}
+              status={activeReport.parameterStatus.stDeviationMv}
+              onReset={() => resetSingleLabParam('stDeviationMv')}
               min={-0.5}
               max={0.7}
               step={0.02}
@@ -268,6 +321,9 @@ export const LabView: React.FC<LabViewProps> = ({ embedded = false }) => {
             <SliderControl
               label="Irregularidad R-R"
               value={activeParams.rrRegularity}
+              baselineValue={activeBaseline.rrRegularity}
+              status={activeReport.parameterStatus.rrRegularity}
+              onReset={() => resetSingleLabParam('rrRegularity')}
               min={0}
               max={0.65}
               step={0.02}
@@ -277,6 +333,9 @@ export const LabView: React.FC<LabViewProps> = ({ embedded = false }) => {
             <SliderControl
               label="Frecuencia ectópica"
               value={activeParams.ectopicRate}
+              baselineValue={activeBaseline.ectopicRate}
+              status={activeReport.parameterStatus.ectopicType}
+              onReset={() => resetSingleLabParam('ectopicRate')}
               min={0}
               max={0.45}
               step={0.05}
@@ -312,6 +371,16 @@ export const LabView: React.FC<LabViewProps> = ({ embedded = false }) => {
                 </button>
               ))}
             </div>
+          </div>
+
+          <div className="p-3 sm:p-3.5 bg-[#101A18]">
+            <EqualizerAlertPanel
+              signalLabel={`Señal ${editingSignal}`}
+              report={activeReport}
+              onRestoreBaseline={() => restoreLabBaseline(editingSignal)}
+              onResetToNormal={() => resetLabToNormal(editingSignal)}
+              onResetSingleParam={resetSingleLabParam}
+            />
           </div>
         </section>
 

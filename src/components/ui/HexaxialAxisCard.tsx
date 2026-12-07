@@ -1,4 +1,10 @@
 import React, { useMemo, useRef, useState } from 'react';
+import { PenTool, Search } from 'lucide-react';
+import {
+  DiagramAnnotatorStage,
+  DiagramAnnotatorToolbar,
+  useDiagramAnnotator,
+} from './DiagramAnnotator';
 
 interface FrontalLeadDef {
   id: 'I' | 'II' | 'III' | 'aVR' | 'aVL' | 'aVF';
@@ -114,10 +120,15 @@ function miniQrsPath(projection: number): string {
   return `M 2 ${base} L 15 ${base} L 18 ${base + 1.5} L 22 ${(base - rAmp).toFixed(1)} L 27 ${(base + sAmp).toFixed(1)} L 31 ${base} L 46 ${base}`;
 }
 
-export const HexaxialAxisCard: React.FC = () => {
+export const HexaxialAxisCard: React.FC<{ compact?: boolean }> = ({
+  compact = false,
+}) => {
   const [axisDeg, setAxisDeg] = useState<number>(60);
   const svgRef = useRef<SVGSVGElement>(null);
   const draggingRef = useRef(false);
+  const annotator = useDiagramAnnotator({
+    persistKey: compact ? undefined : 'hexaxial-axis-wheel',
+  });
 
   const cx = 200;
   const cy = 180;
@@ -179,15 +190,58 @@ export const HexaxialAxisCard: React.FC = () => {
   return (
     <div className="grid grid-cols-1 xl:grid-cols-12 divide-y xl:divide-y-0 xl:divide-x divide-[#263B35]">
       {/* Left: Interactive 360° Hexaxial Wheel */}
-      <div className="xl:col-span-7 p-3 sm:p-4 bg-[#13201D] space-y-3">
+      <div className="xl:col-span-7 p-3 sm:p-4 bg-[#13201D] space-y-2.5">
+        {!compact && (
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className="text-[11px] font-mono-tabular text-[#8FA89F]">
+              Arrastra el vector QRS o usa lupa y pizarra encima
+            </span>
+            <div className="flex items-center gap-1.5">
+              <button
+                type="button"
+                onClick={() => annotator.selectTool('loupe')}
+                aria-pressed={annotator.tool === 'loupe'}
+                className={`min-h-[30px] px-2.5 py-1 border text-[11px] font-medium inline-flex items-center gap-1 transition-colors ${
+                  annotator.tool === 'loupe'
+                    ? 'bg-[#20D69A] border-[#20D69A] text-[#071611] font-semibold'
+                    : 'border-[#263B35] bg-[#101A18] hover:bg-[#1F322D] text-[#CFE0D9]'
+                }`}
+              >
+                <Search className="w-3.5 h-3.5" aria-hidden="true" />
+                <span>Lupa</span>
+              </button>
+              <button
+                type="button"
+                onClick={annotator.toggleToolbar}
+                aria-pressed={annotator.toolsOpen}
+                className={`min-h-[30px] px-2.5 py-1 border text-[11px] font-medium inline-flex items-center gap-1 transition-colors ${
+                  annotator.toolsOpen
+                    ? 'bg-[#20D69A]/15 border-[#20D69A] text-[#20D69A] font-semibold'
+                    : 'border-[#263B35] bg-[#101A18] hover:bg-[#1F322D] text-[#CFE0D9]'
+                }`}
+              >
+                <PenTool className="w-3.5 h-3.5" aria-hidden="true" />
+                <span>Pizarra</span>
+                {annotator.annotations.length > 0 && (
+                  <span className="font-mono-tabular text-[10px] px-1 bg-[#20D69A] text-[#071611] font-bold">
+                    {annotator.annotations.length}
+                  </span>
+                )}
+              </button>
+            </div>
+          </div>
+        )}
+        {!compact && <DiagramAnnotatorToolbar controller={annotator} />}
         <div className="border border-[#263B35] bg-[#0B1412] overflow-hidden select-none">
-          <svg
-            ref={svgRef}
-            viewBox="0 0 400 360"
-            className="w-full h-auto block select-none"
-            role="img"
-            aria-label={`Sistema hexaxial de Bailey interactivo. Eje actual: ${formatDeg(axisDeg)}`}
-          >
+          {(() => {
+            const hexSvg = (
+              <svg
+                ref={svgRef}
+                viewBox="0 0 400 360"
+                className="w-full h-auto block select-none"
+                role="img"
+                aria-label={`Sistema hexaxial de Bailey interactivo. Eje actual: ${formatDeg(axisDeg)}`}
+              >
             <g pointerEvents="none">
               {/* Clinical Quadrant Sectors */}
               <path d={describeSectorPath(cx, cy, R, -30, 90)} fill="#20D69A" fillOpacity="0.16" />
@@ -373,6 +427,20 @@ export const HexaxialAxisCard: React.FC = () => {
               }}
             />
           </svg>
+            );
+            return compact ? (
+              hexSvg
+            ) : (
+              <DiagramAnnotatorStage
+                controller={annotator}
+                coordW={400}
+                coordH={360}
+                className="w-full"
+              >
+                {hexSvg}
+              </DiagramAnnotatorStage>
+            );
+          })()}
         </div>
 
         {/* Angle Slider & Presets */}

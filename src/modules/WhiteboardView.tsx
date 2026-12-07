@@ -158,9 +158,17 @@ const INK_COLORS = [
 ];
 
 const STROKE_WIDTHS = [
-  { id: 'thin', value: 2.6, label: 'Fino' },
+  { id: 'thin', value: 2.5, label: 'Fino' },
   { id: 'med', value: 4.5, label: 'Medio' },
-  { id: 'thick', value: 7.5, label: 'Grueso' },
+  { id: 'thick', value: 8.0, label: 'Grueso' },
+  { id: 'xl', value: 12.5, label: 'XL' },
+];
+
+const HIGHLIGHTER_WIDTHS = [
+  { id: 'sm', value: 12, label: '12' },
+  { id: 'md', value: 20, label: '20' },
+  { id: 'lg', value: 30, label: '30' },
+  { id: 'xl', value: 42, label: '42' },
 ];
 
 const TWELVE_LEAD_GRID: LeadName[][] = [
@@ -534,6 +542,7 @@ export const WhiteboardView: React.FC = () => {
     storeTheme === 'paper' ? '#E34F55' : '#F59E0B'
   );
   const [strokeWidth, setStrokeWidth] = useState<number>(4.5);
+  const [highlighterWidth, setHighlighterWidth] = useState<number>(20);
   const [annotations, setAnnotations] = useState<Annotation[]>([]);
   const annotationsRef = useRef<Annotation[]>([]);
   annotationsRef.current = annotations;
@@ -554,6 +563,7 @@ export const WhiteboardView: React.FC = () => {
 
   // Refs for canvases & images
   const stageRef = useRef<HTMLDivElement>(null);
+  const bgDisplayCanvasRef = useRef<HTMLCanvasElement>(null);
   const displayCanvasRef = useRef<HTMLCanvasElement>(null);
   const bgCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const loadedImageRef = useRef<HTMLImageElement | null>(null);
@@ -1331,8 +1341,9 @@ export const WhiteboardView: React.FC = () => {
     [getViewTransform]
   );
 
-  // Composite display canvas
+  // Composite background canvas (z-1) + foreground interactive ink/loupe/caliper overlay canvas (z-10, above pinned widgets!)
   const redrawDisplay = useCallback(() => {
+    const bgDisplay = bgDisplayCanvasRef.current;
     const canvas = displayCanvasRef.current;
     const stage = stageRef.current;
     const bg = bgCanvasRef.current;
@@ -1341,54 +1352,79 @@ export const WhiteboardView: React.FC = () => {
     const dpr = Math.min(window.devicePixelRatio || 1, 3);
     const cw = Math.max(200, stage.clientWidth);
     const ch = Math.max(200, stage.clientHeight);
-    if (canvas.width !== Math.floor(cw * dpr) || canvas.height !== Math.floor(ch * dpr)) {
-      canvas.width = Math.floor(cw * dpr);
-      canvas.height = Math.floor(ch * dpr);
+    const targetW = Math.floor(cw * dpr);
+    const targetH = Math.floor(ch * dpr);
+
+    if (bgDisplay) {
+      if (bgDisplay.width !== targetW || bgDisplay.height !== targetH) {
+        bgDisplay.width = targetW;
+        bgDisplay.height = targetH;
+      }
+      const bgCtx = bgDisplay.getContext('2d');
+      if (bgCtx) {
+        bgCtx.save();
+        bgCtx.scale(dpr, dpr);
+        bgCtx.imageSmoothingEnabled = true;
+        bgCtx.imageSmoothingQuality = 'high';
+        bgCtx.fillStyle = '#FFFFFF';
+        bgCtx.fillRect(0, 0, cw, ch);
+
+        const { scale: bScale, ox: bOx, oy: bOy } = getViewTransform();
+        bgCtx.translate(bOx, bOy);
+        bgCtx.scale(bScale, bScale);
+
+        const viewMinX = -bOx / bScale;
+        const viewMinY = -bOy / bScale;
+        const viewMaxX = (cw - bOx) / bScale;
+        const viewMaxY = (ch - bOy) / bScale;
+        const dotStep = 40;
+        const startX = Math.floor(viewMinX / dotStep) * dotStep;
+        const startY = Math.floor(viewMinY / dotStep) * dotStep;
+        bgCtx.fillStyle = '#CBD5E1';
+        for (let gx = startX; gx <= viewMaxX; gx += dotStep) {
+          for (let gy = startY; gy <= viewMaxY; gy += dotStep) {
+            if (gx >= 0 && gx <= WORLD_W && gy >= 0 && gy <= WORLD_H) continue;
+            bgCtx.fillRect(gx - 1, gy - 1, 2, 2);
+          }
+        }
+
+        bgCtx.save();
+        bgCtx.shadowColor = 'rgba(15, 23, 42, 0.14)';
+        bgCtx.shadowBlur = 18;
+        bgCtx.shadowOffsetY = 4;
+        bgCtx.drawImage(bg, 0, 0, WORLD_W, WORLD_H);
+        bgCtx.restore();
+
+        bgCtx.strokeStyle = '#94A3B8';
+        bgCtx.lineWidth = Math.max(1.2, 1.5 / bScale);
+        bgCtx.strokeRect(0, 0, WORLD_W, WORLD_H);
+        bgCtx.restore();
+      }
+    }
+
+    if (canvas.width !== targetW || canvas.height !== targetH) {
+      canvas.width = targetW;
+      canvas.height = targetH;
     }
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
+
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
 
     ctx.save();
     ctx.scale(dpr, dpr);
     ctx.imageSmoothingEnabled = true;
     ctx.imageSmoothingQuality = 'high';
-    // Clean writable white whiteboard background beyond the central ECG/atlas plate
-    ctx.fillStyle = '#FFFFFF';
-    ctx.fillRect(0, 0, cw, ch);
 
     const { scale, ox, oy } = getViewTransform();
-    ctx.translate(ox, oy);
-    ctx.scale(scale, scale);
-
-    // Subtle light dot/grid guide across the infinite white writable canvas
     const viewMinX = -ox / scale;
     const viewMinY = -oy / scale;
     const viewMaxX = (cw - ox) / scale;
     const viewMaxY = (ch - oy) / scale;
-    const dotStep = 40;
-    const startX = Math.floor(viewMinX / dotStep) * dotStep;
-    const startY = Math.floor(viewMinY / dotStep) * dotStep;
-    ctx.fillStyle = '#CBD5E1';
-    for (let gx = startX; gx <= viewMaxX; gx += dotStep) {
-      for (let gy = startY; gy <= viewMaxY; gy += dotStep) {
-        if (gx >= 0 && gx <= WORLD_W && gy >= 0 && gy <= WORLD_H) continue;
-        ctx.fillRect(gx - 1, gy - 1, 2, 2);
-      }
-    }
+    ctx.translate(ox, oy);
+    ctx.scale(scale, scale);
 
-    // Crisp subtle frame around the central ECG / Atlas plate
-    ctx.save();
-    ctx.shadowColor = 'rgba(15, 23, 42, 0.14)';
-    ctx.shadowBlur = 18;
-    ctx.shadowOffsetY = 4;
-    ctx.drawImage(bg, 0, 0, WORLD_W, WORLD_H);
-    ctx.restore();
-
-    ctx.strokeStyle = '#94A3B8';
-    ctx.lineWidth = Math.max(1.2, 1.5 / scale);
-    ctx.strokeRect(0, 0, WORLD_W, WORLD_H);
-
-    // Draw saved annotations (works seamlessly both on the ECG/atlas and anywhere on the white canvas!)
+    // Draw saved annotations ON TOP of background AND pinned atlas/diagram widgets
     for (let i = 0; i < annotations.length; i++) {
       renderAnnotationToCtx(ctx, annotations[i], activePxPerMm);
     }
@@ -2198,7 +2234,7 @@ export const WhiteboardView: React.FC = () => {
         id,
         tool,
         color: inkColor,
-        width: strokeWidth,
+        width: tool === 'highlighter' ? highlighterWidth / 4.4 : strokeWidth,
         points: [wp],
       });
     } else {
@@ -3317,22 +3353,98 @@ export const WhiteboardView: React.FC = () => {
 
         <div className="w-px h-6 bg-[#263B35] shrink-0" />
 
-        {/* Stroke widths */}
-        <div className="flex items-center gap-1 shrink-0">
-          {STROKE_WIDTHS.map((sw) => (
-            <button
-              key={sw.id}
-              type="button"
-              onClick={() => setStrokeWidth(sw.value)}
-              className={`min-h-[30px] px-1.5 border text-[10px] font-mono-tabular ${
-                strokeWidth === sw.value
-                  ? 'bg-[#1F322D] border-[#20D69A] text-[#20D69A]'
-                  : 'bg-[#101A18] border-[#263B35] text-[#8FA89F]'
-              }`}
-            >
-              {sw.label[0]}
-            </button>
-          ))}
+        {/* Adjustable Pen / Marker Stroke Width */}
+        <div className="flex items-center gap-1.5 shrink-0 border border-[#263B35] bg-[#101A18] px-2 py-1">
+          <span className="text-[10px] text-[#8FA89F] font-medium hidden sm:inline">
+            {tool === 'highlighter' ? 'Marcador:' : 'Grosor:'}
+          </span>
+          <span
+            aria-hidden="true"
+            className="inline-flex items-center justify-center w-5 h-5 bg-[#08110F] border border-[#263B35] shrink-0"
+          >
+            <span
+              className="rounded-full"
+              style={{
+                backgroundColor: inkColor,
+                opacity: tool === 'highlighter' ? 0.5 : 1,
+                width: `${
+                  tool === 'highlighter'
+                    ? Math.max(6, Math.min(18, highlighterWidth * 0.4))
+                    : Math.max(3, Math.min(17, strokeWidth))
+                }px`,
+                height: `${
+                  tool === 'highlighter'
+                    ? Math.max(6, Math.min(18, highlighterWidth * 0.4))
+                    : Math.max(3, Math.min(17, strokeWidth))
+                }px`,
+              }}
+            />
+          </span>
+          {tool === 'highlighter' ? (
+            <>
+              <input
+                type="range"
+                min={8}
+                max={48}
+                step={1}
+                value={highlighterWidth}
+                aria-label="Grosor del marcador"
+                onChange={(e) => setHighlighterWidth(Number(e.target.value))}
+                className="w-16 sm:w-20 accent-[#20D69A] cursor-pointer"
+              />
+              <span className="text-[10px] font-mono-tabular text-[#B8F3D9] w-8 text-right">
+                {highlighterWidth}px
+              </span>
+              <div className="flex items-center gap-0.5">
+                {HIGHLIGHTER_WIDTHS.map((hw) => (
+                  <button
+                    key={hw.id}
+                    type="button"
+                    onClick={() => setHighlighterWidth(hw.value)}
+                    className={`min-h-[26px] px-1.5 border text-[10px] font-mono-tabular ${
+                      Math.abs(highlighterWidth - hw.value) < 0.5
+                        ? 'bg-[#1F322D] border-[#20D69A] text-[#20D69A]'
+                        : 'bg-[#13201D] border-[#263B35] text-[#8FA89F]'
+                    }`}
+                  >
+                    {hw.label}
+                  </button>
+                ))}
+              </div>
+            </>
+          ) : (
+            <>
+              <input
+                type="range"
+                min={1.5}
+                max={20}
+                step={0.5}
+                value={strokeWidth}
+                aria-label="Grosor del lápiz"
+                onChange={(e) => setStrokeWidth(Number(e.target.value))}
+                className="w-16 sm:w-20 accent-[#20D69A] cursor-pointer"
+              />
+              <span className="text-[10px] font-mono-tabular text-[#B8F3D9] w-9 text-right">
+                {strokeWidth.toFixed(1)}px
+              </span>
+              <div className="flex items-center gap-0.5">
+                {STROKE_WIDTHS.map((sw) => (
+                  <button
+                    key={sw.id}
+                    type="button"
+                    onClick={() => setStrokeWidth(sw.value)}
+                    className={`min-h-[26px] px-1.5 border text-[10px] font-mono-tabular ${
+                      Math.abs(strokeWidth - sw.value) < 0.25
+                        ? 'bg-[#1F322D] border-[#20D69A] text-[#20D69A]'
+                        : 'bg-[#13201D] border-[#263B35] text-[#8FA89F]'
+                    }`}
+                  >
+                    {sw.id === 'xl' ? 'XL' : sw.label[0]}
+                  </button>
+                ))}
+              </div>
+            </>
+          )}
         </div>
 
         <div className="w-px h-6 bg-[#263B35] shrink-0 ml-auto" />
@@ -3501,6 +3613,21 @@ export const WhiteboardView: React.FC = () => {
           ref={stageRef}
           className="relative flex-1 min-w-0 h-full overflow-hidden bg-white"
         >
+          {/* Layer 1 (z-1): Background ECG / Grid / Plate canvas (handles pan/pinch on empty white space) */}
+          <canvas
+            ref={bgDisplayCanvasRef}
+            onWheel={handleWheel}
+            onPointerDown={handlePointerDown}
+            onPointerMove={handlePointerMove}
+            onPointerUp={handlePointerUpOrCancel}
+            onPointerCancel={handlePointerUpOrCancel}
+            style={{ zIndex: 1 }}
+            className={`absolute inset-0 block w-full h-full touch-none ${
+              tool === 'pan' ? 'cursor-grab active:cursor-grabbing' : ''
+            }`}
+          />
+
+          {/* Layer 3 (z-10): Transparent Foreground Ink, Laser, Calipers & Loupe Canvas (draws ABOVE pinned widgets!) */}
           <canvas
             ref={displayCanvasRef}
             onWheel={handleWheel}
@@ -3513,24 +3640,25 @@ export const WhiteboardView: React.FC = () => {
                 setLoupePos(null);
               }
             }}
-            className={`block w-full h-full touch-none ${
+            style={{ zIndex: 10 }}
+            className={`absolute inset-0 block w-full h-full touch-none ${
               tool === 'pan'
-                ? 'cursor-grab active:cursor-grabbing'
+                ? 'pointer-events-none'
                 : tool === 'text'
-                  ? 'cursor-text'
+                  ? 'pointer-events-auto cursor-text'
                   : tool === 'eraser'
-                    ? 'cursor-cell'
+                    ? 'pointer-events-auto cursor-cell'
                     : tool === 'loupe'
-                      ? 'cursor-zoom-in'
+                      ? 'pointer-events-auto cursor-zoom-in'
                       : tool === 'march'
-                        ? 'cursor-ew-resize'
-                        : 'cursor-crosshair'
+                        ? 'pointer-events-auto cursor-ew-resize'
+                        : 'pointer-events-auto cursor-crosshair'
             }`}
           />
 
           {/* Floating Magnifier Loupe Controls */}
           {(tool === 'loupe' || loupePinned) && (
-            <div className="absolute top-2 left-2 z-10 flex items-center gap-1 bg-[#101A18]/95 border border-[#20D69A] px-2 py-1 shadow-lg text-[11px]">
+            <div className="absolute top-2 left-2 z-20 flex items-center gap-1 bg-[#101A18]/95 border border-[#20D69A] px-2 py-1 shadow-lg text-[11px]">
               <Search className="w-3.5 h-3.5 text-[#20D69A] shrink-0" aria-hidden="true" />
               <span className="font-mono-tabular text-[#EAF3EF] font-semibold mr-1 hidden sm:inline">
                 Lupa
@@ -3585,7 +3713,7 @@ export const WhiteboardView: React.FC = () => {
 
           {/* Floating Marching Calipers (R-R / P-P) Controls */}
           {marching.active && (
-            <div className="absolute top-2 right-2 z-10 flex flex-wrap items-center justify-end gap-1 max-w-[96%] bg-[#101A18]/95 border border-[#345149] px-2 py-1 shadow-lg text-[11px]">
+            <div className="absolute top-2 right-2 z-20 flex flex-wrap items-center justify-end gap-1 max-w-[96%] bg-[#101A18]/95 border border-[#345149] px-2 py-1 shadow-lg text-[11px]">
               <button
                 type="button"
                 onClick={() =>
@@ -3677,7 +3805,7 @@ export const WhiteboardView: React.FC = () => {
 
           {/* Inline floating text input dialog when user taps with Text tool */}
           {pendingTextPt && (
-            <div className="absolute inset-0 bg-[#080E0C]/45 flex items-center justify-center p-4">
+            <div className="absolute inset-0 z-30 bg-[#080E0C]/45 flex items-center justify-center p-4">
               <form
                 onSubmit={(e) => {
                   e.preventDefault();
@@ -4024,12 +4152,12 @@ export const WhiteboardView: React.FC = () => {
                         }`}
                       >
                         <div className={widgetsLocked ? 'pointer-events-none select-none opacity-95' : ''}>
-                          {w.kind === 'hexaxial' && <HexaxialAxisCard />}
+                          {w.kind === 'hexaxial' && <HexaxialAxisCard compact />}
                           {w.kind === 'electrodes' && (
-                            <ClinicalAnatomyAtlas initialTab="electrodes" />
+                            <ClinicalAnatomyAtlas initialTab="electrodes" compact />
                           )}
                           {w.kind === 'conduction' && (
-                            <ClinicalAnatomyAtlas initialTab="conduction" />
+                            <ClinicalAnatomyAtlas initialTab="conduction" compact />
                           )}
                           {w.kind === 'measures' && <EcgWaveMeasurementsCard compact />}
                           {w.kind === 'criteria_card' && w.criteriaId && (
@@ -4089,6 +4217,192 @@ export const WhiteboardView: React.FC = () => {
             );
           })()}
 
+          {/* Optical DOM Magnifier Lens Extension for Pinned Atlases & Diagrams (z-12) */}
+          {pinnedWidgets.length > 0 && (tool === 'loupe' || loupePinned) && loupePos && (() => {
+            const cw = Math.max(200, stageSize.w);
+            const ch = Math.max(200, stageSize.h);
+            const radius = cw < 520 ? 68 : 88;
+            const lensX = Math.max(radius + 10, Math.min(cw - radius - 10, loupePos.screenX));
+            const rawLensY = loupePos.isTouch ? loupePos.screenY - radius - 28 : loupePos.screenY;
+            const lensY = Math.max(radius + 10, Math.min(ch - radius - 10, rawLensY));
+            const baseScale = Math.min(cw / WORLD_W, ch / WORLD_H);
+            const curScale = Math.max(0.05, baseScale * zoom);
+            const ox = (cw - WORLD_W * curScale) / 2 + pan.x;
+            const oy = (ch - WORLD_H * curScale) / 2 + pan.y;
+
+            // Only show DOM lens mirror when the loupe region intersects at least one pinned widget
+            const loupeWorldRadius = radius / (curScale * loupeZoom);
+            const hitsWidget = pinnedWidgets.some((w) => {
+              const approxH = (w.w * 1.15);
+              return (
+                loupePos.worldX + loupeWorldRadius >= w.x &&
+                loupePos.worldX - loupeWorldRadius <= w.x + w.w &&
+                loupePos.worldY + loupeWorldRadius >= w.y &&
+                loupePos.worldY - loupeWorldRadius <= w.y + approxH
+              );
+            });
+            if (!hitsWidget) return null;
+
+            return (
+              <div
+                className="absolute pointer-events-none rounded-full overflow-hidden"
+                style={{
+                  zIndex: 12,
+                  left: `${lensX - radius}px`,
+                  top: `${lensY - radius}px`,
+                  width: `${radius * 2}px`,
+                  height: `${radius * 2}px`,
+                }}
+              >
+                <div
+                  className="relative"
+                  style={{
+                    width: `${cw}px`,
+                    height: `${ch}px`,
+                    transform: `translate(${radius - loupePos.screenX * loupeZoom}px, ${
+                      radius - loupePos.screenY * loupeZoom
+                    }px) scale(${loupeZoom})`,
+                    transformOrigin: '0 0',
+                  }}
+                >
+                  {pinnedWidgets.map((w, idx) => {
+                    const leftPx = ox + w.x * curScale;
+                    const topPx = oy + w.y * curScale;
+                    const cssScale = (w.w * curScale) / w.innerW;
+                    return (
+                      <div
+                        key={`loupe-${w.id}`}
+                        style={{
+                          position: 'absolute',
+                          left: 0,
+                          top: 0,
+                          width: `${w.innerW}px`,
+                          zIndex: w.z ?? idx + 1,
+                          transform: `translate3d(${leftPx}px, ${topPx}px, 0) scale(${cssScale})`,
+                          transformOrigin: 'top left',
+                        }}
+                        className="border-2 border-[#20D69A]/85 bg-[#13201D] overflow-hidden"
+                      >
+                        <div className="px-2.5 py-1.5 bg-[#192824] border-b border-[#263B35] text-xs font-semibold text-[#EAF3EF] truncate">
+                          {w.title}
+                        </div>
+                        <div className="p-1.5 bg-[#101A18]">
+                          {w.kind === 'hexaxial' && <HexaxialAxisCard compact />}
+                          {w.kind === 'electrodes' && (
+                            <ClinicalAnatomyAtlas initialTab="electrodes" compact />
+                          )}
+                          {w.kind === 'conduction' && (
+                            <ClinicalAnatomyAtlas initialTab="conduction" compact />
+                          )}
+                          {w.kind === 'measures' && <EcgWaveMeasurementsCard compact />}
+                          {w.kind === 'criteria_card' && w.criteriaId && (
+                            <PinnedCriteriaWidget criteriaId={w.criteriaId} />
+                          )}
+                          {w.kind === 'fundamental_atlas' && w.atlasId && (
+                            <VisualAtlasStage atlas={getVisualAtlasById(w.atlasId)} compact />
+                          )}
+                        </div>
+                      </div>
+                    );
+                  })}
+
+                  {/* Vector annotations drawn over the pinned widgets inside the loupe */}
+                  <svg
+                    width={cw}
+                    height={ch}
+                    className="absolute inset-0 overflow-visible"
+                    style={{ zIndex: 20 }}
+                  >
+                    <g transform={`translate(${ox}, ${oy}) scale(${curScale})`}>
+                      {[...annotations, ...(draftAnn ? [draftAnn] : [])].map((ann) => {
+                        if ((ann.tool === 'pen' || ann.tool === 'highlighter') && ann.points && ann.points.length > 0) {
+                          const d = ann.points
+                            .map((pt, i) => `${i === 0 ? 'M' : 'L'} ${pt.x} ${pt.y}`)
+                            .join(' ');
+                          return (
+                            <path
+                              key={`la-${ann.id}`}
+                              d={d}
+                              fill="none"
+                              stroke={ann.color}
+                              strokeWidth={ann.tool === 'highlighter' ? ann.width * 4.4 : ann.width}
+                              strokeOpacity={ann.tool === 'highlighter' ? 0.32 : 1}
+                              strokeLinecap="round"
+                              strokeLinejoin="round"
+                            />
+                          );
+                        }
+                        if (ann.tool === 'arrow' && ann.start && ann.end) {
+                          return (
+                            <line
+                              key={`la-${ann.id}`}
+                              x1={ann.start.x}
+                              y1={ann.start.y}
+                              x2={ann.end.x}
+                              y2={ann.end.y}
+                              stroke={ann.color}
+                              strokeWidth={ann.width}
+                              strokeLinecap="round"
+                            />
+                          );
+                        }
+                        if (ann.tool === 'circle' && ann.start && ann.end) {
+                          return (
+                            <ellipse
+                              key={`la-${ann.id}`}
+                              cx={(ann.start.x + ann.end.x) / 2}
+                              cy={(ann.start.y + ann.end.y) / 2}
+                              rx={Math.max(4, Math.abs(ann.end.x - ann.start.x) / 2)}
+                              ry={Math.max(4, Math.abs(ann.end.y - ann.start.y) / 2)}
+                              fill="none"
+                              stroke={ann.color}
+                              strokeWidth={ann.width}
+                            />
+                          );
+                        }
+                        if (ann.tool === 'text' && ann.start && ann.text) {
+                          return (
+                            <text
+                              key={`la-${ann.id}`}
+                              x={ann.start.x}
+                              y={ann.start.y}
+                              fill={ann.color}
+                              fontSize="26"
+                              fontWeight="700"
+                            >
+                              {ann.text}
+                            </text>
+                          );
+                        }
+                        return null;
+                      })}
+                    </g>
+                  </svg>
+                </div>
+
+                {/* Re-render crisp crosshair, double bezel, and zoom tag on top */}
+                <div
+                  className="absolute inset-0 pointer-events-none flex items-center justify-center"
+                  aria-hidden="true"
+                >
+                  <div className="relative w-7 h-7">
+                    <span className="absolute left-0 right-0 top-1/2 h-px bg-[#20D69A]/60" />
+                    <span className="absolute top-0 bottom-0 left-1/2 w-px bg-[#20D69A]/60" />
+                  </div>
+                </div>
+                <div
+                  className="absolute inset-0 rounded-full pointer-events-none"
+                  style={{
+                    boxShadow: 'inset 0 0 0 2px #20D69A, inset 0 0 0 5px #101A18',
+                  }}
+                />
+                <div className="absolute bottom-1 left-1/2 -translate-x-1/2 px-1.5 py-0.5 bg-[#101A18] border border-[#20D69A] text-[10px] font-mono-tabular font-bold text-[#20D69A] whitespace-nowrap">
+                  {loupeZoom}×{loupePinned ? ' FIJA' : ''}
+                </div>
+              </div>
+            );
+          })()}
+
           {/* Ephemeral Zoom Anchor Crosshair Feedback */}
           {zoomFocusUi && (
             <div
@@ -4100,12 +4414,12 @@ export const WhiteboardView: React.FC = () => {
             </div>
           )}
 
-          {/* Dedicated Lateral Page Scroll Control on the Whiteboard (▲ / drag Scroll / ▼) */}
+          {/* Dedicated Lateral Page Scroll Control on the Whiteboard (▲ / drag / ▼) */}
           {!fullscreen && (
             <div
               data-no-board-pan="true"
               onPointerDown={(e) => e.stopPropagation()}
-              className="absolute left-1.5 top-1/2 -translate-y-1/2 z-30 flex flex-col items-center bg-[#13201D] border border-[#20D69A] rounded-md shadow-lg overflow-hidden select-none"
+              className="absolute left-1 top-1/2 -translate-y-1/2 z-30 flex flex-col items-center bg-[#13201D]/85 backdrop-blur-sm border border-[#263B35] hover:border-[#20D69A]/70 rounded shadow-sm overflow-hidden select-none transition-colors"
             >
               <button
                 type="button"
@@ -4116,9 +4430,9 @@ export const WhiteboardView: React.FC = () => {
                   const cur = Math.max(window.scrollY || 0, docEl?.scrollTop || 0);
                   window.scrollTo({ top: Math.max(0, cur - 220), behavior: 'smooth' });
                 }}
-                className="w-10 h-7 flex items-center justify-center text-[#20D69A] hover:bg-[#1F322D] active:bg-[#253B35] border-b border-[#263B35] transition-colors"
+                className="w-6 h-5 flex items-center justify-center text-[#20D69A] hover:bg-[#1F322D] active:bg-[#253B35] border-b border-[#263B35]/80 transition-colors"
               >
-                <ChevronUp className="w-4 h-4" aria-hidden="true" />
+                <ChevronUp className="w-3 h-3" aria-hidden="true" />
               </button>
 
               <button
@@ -4183,19 +4497,18 @@ export const WhiteboardView: React.FC = () => {
                     setIsDraggingScrollGrip(false);
                   }
                 }}
-                className={`w-10 py-2 px-1 text-[9px] font-semibold flex flex-col items-center gap-0.5 touch-none select-none transition-colors ${
+                className={`w-6 h-6 flex items-center justify-center touch-none select-none transition-colors ${
                   isDraggingScrollGrip
                     ? 'bg-[#20D69A] text-[#08110F] cursor-ns-resize'
-                    : 'bg-[#13201D] hover:bg-[#192824] text-[#EAF3EF] cursor-ns-resize'
+                    : 'bg-transparent hover:bg-[#192824] text-[#EAF3EF] cursor-ns-resize'
                 }`}
               >
                 <ChevronsUpDown
-                  className={`w-4 h-4 shrink-0 ${
+                  className={`w-3 h-3 shrink-0 ${
                     isDraggingScrollGrip ? 'text-current' : 'text-[#20D69A]'
                   }`}
                   aria-hidden="true"
                 />
-                <span className="leading-none">Scroll</span>
               </button>
 
               <button
@@ -4207,9 +4520,9 @@ export const WhiteboardView: React.FC = () => {
                   const cur = Math.max(window.scrollY || 0, docEl?.scrollTop || 0);
                   window.scrollTo({ top: cur + 220, behavior: 'smooth' });
                 }}
-                className="w-10 h-7 flex items-center justify-center text-[#20D69A] hover:bg-[#1F322D] active:bg-[#253B35] border-t border-[#263B35] transition-colors"
+                className="w-6 h-5 flex items-center justify-center text-[#20D69A] hover:bg-[#1F322D] active:bg-[#253B35] border-t border-[#263B35]/80 transition-colors"
               >
-                <ChevronDown className="w-4 h-4" aria-hidden="true" />
+                <ChevronDown className="w-3 h-3" aria-hidden="true" />
               </button>
             </div>
           )}

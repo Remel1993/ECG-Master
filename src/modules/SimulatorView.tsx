@@ -10,6 +10,7 @@ import {
   FileText,
   FlaskConical,
   Grid,
+  HeartPulse,
   Maximize2,
   Minimize2,
   Monitor,
@@ -28,9 +29,18 @@ import { Ecg6LeadView } from '../components/canvas/Ecg6LeadView';
 import { EcgMonitorCanvas } from '../components/canvas/EcgMonitorCanvas';
 import { ClinicalLeadSelector } from '../components/ui/ClinicalLeadSelector';
 import { ClinicalRhythmSelector } from '../components/ui/ClinicalRhythmSelector';
+import {
+  EqualizerAlertPanel,
+  EqualizerStatusStrip,
+} from '../components/ui/EqualizerAlertPanel';
 import { SimulatorClinicalPanel } from '../components/ui/SimulatorClinicalPanel';
 import { RHYTHM_CATALOG, getRhythmById } from '../data/rhythms';
-import { getDisplayedHeartRate, validateEcgCoherence } from '../engine/ecgMath';
+import {
+  EqualizerSeverity,
+  analyzeEqualizerParameters,
+  getDisplayedHeartRate,
+  validateEcgCoherence,
+} from '../engine/ecgMath';
 import { useIsMobile } from '../hooks/useIsMobile';
 import { useAppStore } from '../store/useAppStore';
 import { ALL_LEADS, RhythmId } from '../types/ecg';
@@ -56,6 +66,7 @@ export const SimulatorView: React.FC = () => {
   const simRunning = useAppStore((s) => s.simRunning);
   const simResetToken = useAppStore((s) => s.simResetToken);
   const ecgParams = useAppStore((s) => s.ecgParams);
+  const simBaselineParams = useAppStore((s) => s.simBaselineParams);
   const labParamsA = useAppStore((s) => s.labParamsA);
   const labParamsB = useAppStore((s) => s.labParamsB);
   const labCompareEnabled = useAppStore((s) => s.labCompareEnabled);
@@ -68,6 +79,9 @@ export const SimulatorView: React.FC = () => {
   const setSimRunning = useAppStore((s) => s.setSimRunning);
   const triggerSimReset = useAppStore((s) => s.triggerSimReset);
   const updateEcgParams = useAppStore((s) => s.updateEcgParams);
+  const restoreSimulatorBaseline = useAppStore((s) => s.restoreSimulatorBaseline);
+  const resetSimulatorToNormal = useAppStore((s) => s.resetSimulatorToNormal);
+  const resetSimulatorParam = useAppStore((s) => s.resetSimulatorParam);
   const loadRhythmInSimulator = useAppStore((s) => s.loadRhythmInSimulator);
   const openRhythmInLibrary = useAppStore((s) => s.openRhythmInLibrary);
   const setActiveModule = useAppStore((s) => s.setActiveModule);
@@ -87,6 +101,10 @@ export const SimulatorView: React.FC = () => {
     loadRhythmInSimulator(RHYTHM_CATALOG[nextIdx].id, false);
   };
   const coherence = useMemo(() => validateEcgCoherence(ecgParams), [ecgParams]);
+  const equalizerReport = useMemo(
+    () => analyzeEqualizerParameters(ecgParams, simBaselineParams),
+    [ecgParams, simBaselineParams]
+  );
 
   const effectiveHr = getDisplayedHeartRate(ecgParams);
   const displayedHr = blindMode || effectiveHr === null ? '—' : String(effectiveHr);
@@ -952,21 +970,44 @@ export const SimulatorView: React.FC = () => {
           </div>
 
         {/* Clinical Instrument Parameter Rack (Tabbed on Mobile, Full Stack on Desktop) */}
-        <aside className="xl:col-span-4 border border-[#263B35] bg-[#192824] divide-y divide-[#263B35]">
-          <div className="px-3.5 sm:px-4 py-3 flex items-center justify-between">
+        <aside className="xl:col-span-4 border border-[#263B35] bg-[#192824] divide-y divide-[#263B35] [overflow-anchor:none]">
+          <div className="px-3.5 sm:px-4 py-2.5 flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2">
               <Sliders className="w-4 h-4 text-[#20D69A]" aria-hidden="true" />
               <h3 className="text-xs font-semibold uppercase tracking-wider text-[#EAF3EF]">
                 Parámetros Eléctricos
               </h3>
             </div>
-            <button
-              type="button"
-              onClick={() => loadRhythmInSimulator(ecgParams.rhythmId, false)}
-              className="text-xs text-[#B8F3D9] hover:underline"
-            >
-              Restaurar patrón
-            </button>
+            <div className="flex items-center gap-1.5">
+              <button
+                type="button"
+                onClick={restoreSimulatorBaseline}
+                disabled={!equalizerReport.hasAlterations}
+                title="Regresar parámetros modificados a como estaban antes"
+                className={`min-h-[30px] px-2 py-1 border text-[11px] font-medium inline-flex items-center gap-1 rounded-sm transition-colors ${
+                  equalizerReport.hasAlterations
+                    ? 'border-[#20D69A]/70 bg-[#20D69A]/15 text-[#B8F3D9] hover:bg-[#20D69A]/25'
+                    : 'border-[#263B35] bg-[#101A18] text-[#8FA89F]/60 cursor-default'
+                }`}
+              >
+                <RotateCcw className="w-3 h-3" aria-hidden="true" />
+                <span>Como estaba</span>
+              </button>
+              <button
+                type="button"
+                onClick={resetSimulatorToNormal}
+                disabled={equalizerReport.isNormalSinusBaseline}
+                title="Regresar todos los parámetros a la normalidad fisiológica (Ritmo Sinusal Normal)"
+                className={`min-h-[30px] px-2 py-1 border text-[11px] font-medium inline-flex items-center gap-1 rounded-sm transition-colors ${
+                  !equalizerReport.isNormalSinusBaseline
+                    ? 'border-[#38BDF8]/55 bg-[#0EA5E9]/12 text-[#7DD3FC] hover:bg-[#0EA5E9]/22'
+                    : 'border-[#263B35] bg-[#101A18] text-[#8FA89F]/60 cursor-default'
+                }`}
+              >
+                <HeartPulse className="w-3 h-3" aria-hidden="true" />
+                <span>Normalidad</span>
+              </button>
+            </div>
           </div>
 
           <div className="p-3.5 sm:p-4 space-y-3">
@@ -1003,6 +1044,9 @@ export const SimulatorView: React.FC = () => {
                     {activeRhythm.characteristics[0]}
                   </p>
                 </div>
+
+                {/* Fixed-height status strip (never shifts sliders when altering values) */}
+                <EqualizerStatusStrip report={equalizerReport} />
               </>
             )}
 
@@ -1036,6 +1080,9 @@ export const SimulatorView: React.FC = () => {
                 <SliderControl
                   label="Frecuencia cardíaca"
                   value={ecgParams.heartRate}
+                  baselineValue={simBaselineParams.heartRate}
+                  status={equalizerReport.parameterStatus.heartRate}
+                  onReset={() => resetSimulatorParam('heartRate')}
                   min={20}
                   max={240}
                   step={1}
@@ -1045,6 +1092,9 @@ export const SimulatorView: React.FC = () => {
                 <SliderControl
                   label="Amplitud global QRS"
                   value={ecgParams.amplitudeMv}
+                  baselineValue={simBaselineParams.amplitudeMv}
+                  status={equalizerReport.parameterStatus.amplitudeMv}
+                  onReset={() => resetSimulatorParam('amplitudeMv')}
                   min={0.2}
                   max={2.2}
                   step={0.05}
@@ -1054,6 +1104,9 @@ export const SimulatorView: React.FC = () => {
                 <SliderControl
                   label="Irregularidad R-R"
                   value={ecgParams.rrRegularity}
+                  baselineValue={simBaselineParams.rrRegularity}
+                  status={equalizerReport.parameterStatus.rrRegularity}
+                  onReset={() => resetSimulatorParam('rrRegularity')}
                   min={0}
                   max={0.6}
                   step={0.02}
@@ -1063,6 +1116,9 @@ export const SimulatorView: React.FC = () => {
                 <SliderControl
                   label="Variabilidad autonómica"
                   value={ecgParams.variability}
+                  baselineValue={simBaselineParams.variability}
+                  status={equalizerReport.parameterStatus.variability}
+                  onReset={() => resetSimulatorParam('variability')}
                   min={0}
                   max={0.5}
                   step={0.02}
@@ -1072,6 +1128,9 @@ export const SimulatorView: React.FC = () => {
                 <SliderControl
                   label="Eje eléctrico frontal"
                   value={ecgParams.axisDegrees}
+                  baselineValue={simBaselineParams.axisDegrees}
+                  status={equalizerReport.parameterStatus.axisDegrees}
+                  onReset={() => resetSimulatorParam('axisDegrees')}
                   min={-90}
                   max={180}
                   step={5}
@@ -1116,6 +1175,9 @@ export const SimulatorView: React.FC = () => {
                     <SliderControl
                       label="Frecuencia ectópica"
                       value={ecgParams.ectopicRate}
+                      baselineValue={simBaselineParams.ectopicRate}
+                      status={equalizerReport.parameterStatus.ectopicType}
+                      onReset={() => resetSimulatorParam('ectopicRate')}
                       min={0.05}
                       max={0.5}
                       step={0.05}
@@ -1131,6 +1193,9 @@ export const SimulatorView: React.FC = () => {
               <SliderControl
                 label="Amplitud Onda P"
                 value={ecgParams.pWaveMv}
+                baselineValue={simBaselineParams.pWaveMv}
+                status={equalizerReport.parameterStatus.pWaveMv}
+                onReset={() => resetSimulatorParam('pWaveMv')}
                 min={0}
                 max={0.35}
                 step={0.01}
@@ -1140,6 +1205,9 @@ export const SimulatorView: React.FC = () => {
               <SliderControl
                 label="Intervalo PR"
                 value={ecgParams.prIntervalMs}
+                baselineValue={simBaselineParams.prIntervalMs}
+                status={equalizerReport.parameterStatus.prIntervalMs}
+                onReset={() => resetSimulatorParam('prIntervalMs')}
                 min={80}
                 max={360}
                 step={5}
@@ -1149,6 +1217,9 @@ export const SimulatorView: React.FC = () => {
               <SliderControl
                 label="Duración QRS"
                 value={ecgParams.qrsDurationMs}
+                baselineValue={simBaselineParams.qrsDurationMs}
+                status={equalizerReport.parameterStatus.qrsDurationMs}
+                onReset={() => resetSimulatorParam('qrsDurationMs')}
                 min={60}
                 max={220}
                 step={2}
@@ -1158,6 +1229,9 @@ export const SimulatorView: React.FC = () => {
               <SliderControl
                 label="Desviación Segmento ST"
                 value={ecgParams.stDeviationMv}
+                baselineValue={simBaselineParams.stDeviationMv}
+                status={equalizerReport.parameterStatus.stDeviationMv}
+                onReset={() => resetSimulatorParam('stDeviationMv')}
                 min={-0.4}
                 max={0.6}
                 step={0.02}
@@ -1167,6 +1241,9 @@ export const SimulatorView: React.FC = () => {
               <SliderControl
                 label="Amplitud Onda T"
                 value={ecgParams.tWaveMv}
+                baselineValue={simBaselineParams.tWaveMv}
+                status={equalizerReport.parameterStatus.tWaveMv}
+                onReset={() => resetSimulatorParam('tWaveMv')}
                 min={-0.5}
                 max={1.0}
                 step={0.02}
@@ -1176,6 +1253,9 @@ export const SimulatorView: React.FC = () => {
               <SliderControl
                 label="Intervalo QT"
                 value={ecgParams.qtIntervalMs}
+                baselineValue={simBaselineParams.qtIntervalMs}
+                status={equalizerReport.parameterStatus.qtIntervalMs}
+                onReset={() => resetSimulatorParam('qtIntervalMs')}
                 min={260}
                 max={600}
                 step={5}
@@ -1192,6 +1272,9 @@ export const SimulatorView: React.FC = () => {
               <SliderControl
                 label="Ruido muscular / 60 Hz"
                 value={ecgParams.noiseLevel}
+                baselineValue={simBaselineParams.noiseLevel}
+                status={equalizerReport.parameterStatus.noiseLevel}
+                onReset={() => resetSimulatorParam('noiseLevel')}
                 min={0}
                 max={0.18}
                 step={0.005}
@@ -1201,6 +1284,9 @@ export const SimulatorView: React.FC = () => {
               <SliderControl
                 label="Oscilación línea base"
                 value={ecgParams.baselineWander}
+                baselineValue={simBaselineParams.baselineWander}
+                status={equalizerReport.parameterStatus.baselineWander}
+                onReset={() => resetSimulatorParam('baselineWander')}
                 min={0}
                 max={0.25}
                 step={0.01}
@@ -1209,6 +1295,18 @@ export const SimulatorView: React.FC = () => {
               />
             </div>
           </div>
+
+          {/* Didactic Medical Alerts & Commentary placed strictly BELOW sliders so screen never jumps */}
+          {!blindMode && (
+            <div className="p-3.5 sm:p-4 bg-[#101A18]">
+              <EqualizerAlertPanel
+                report={equalizerReport}
+                onRestoreBaseline={restoreSimulatorBaseline}
+                onResetToNormal={resetSimulatorToNormal}
+                onResetSingleParam={(key) => resetSimulatorParam(key)}
+              />
+            </div>
+          )}
         </aside>
         </div>
       )}
@@ -1224,6 +1322,9 @@ interface SliderControlProps {
   step: number;
   unit: string;
   onChange: (value: number) => void;
+  baselineValue?: number;
+  status?: EqualizerSeverity;
+  onReset?: () => void;
 }
 
 export const SliderControl: React.FC<SliderControlProps> = ({
@@ -1234,12 +1335,53 @@ export const SliderControl: React.FC<SliderControlProps> = ({
   step,
   unit,
   onChange,
+  baselineValue,
+  status = 'normal',
+  onReset,
 }) => {
   const trackRef = React.useRef<HTMLDivElement>(null);
   const [isDragging, setIsDragging] = React.useState(false);
 
   const percent = valueToPercent(value, min, max);
   const formattedValue = Number.isInteger(step) ? String(value) : value.toFixed(2);
+  const isAltered = baselineValue !== undefined && Math.abs(value - baselineValue) > 1e-4;
+
+  const accent = (() => {
+    if (status === 'incompatible' || status === 'critical') {
+      return {
+        valueText: 'text-[#FF858A]',
+        fill: 'bg-[#E34F55]/75',
+        thumb: 'bg-[#E34F55]',
+        badge: 'bg-[#E34F55]/20 border-[#E34F55]/60 text-[#FF858A]',
+        badgeLabel: status === 'incompatible' ? 'Incomp.' : 'Crítico',
+      };
+    }
+    if (status === 'pathological') {
+      return {
+        valueText: 'text-[#E5B85C]',
+        fill: 'bg-[#E5B85C]/75',
+        thumb: 'bg-[#E5B85C]',
+        badge: 'bg-[#E5B85C]/15 border-[#E5B85C]/50 text-[#E5B85C]',
+        badgeLabel: 'Patol.',
+      };
+    }
+    if (status === 'altered' || isAltered) {
+      return {
+        valueText: 'text-[#7DD3FC]',
+        fill: 'bg-[#38BDF8]/65',
+        thumb: 'bg-[#38BDF8]',
+        badge: 'bg-[#0EA5E9]/15 border-[#38BDF8]/45 text-[#7DD3FC]',
+        badgeLabel: 'Mod.',
+      };
+    }
+    return {
+      valueText: 'text-[#EAF3EF]',
+      fill: 'bg-[#20D69A]/55',
+      thumb: 'bg-[#20D69A]',
+      badge: '',
+      badgeLabel: '',
+    };
+  })();
 
   const handleThumbPointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
     if (e.button !== 0 && e.pointerType === 'mouse') return;
@@ -1290,11 +1432,33 @@ export const SliderControl: React.FC<SliderControlProps> = ({
 
   return (
     <div className="space-y-1.5 select-none" data-slider-control={label}>
-      <div className="flex items-center justify-between gap-2">
-        <span className="text-[#8FA89F]">{label}</span>
-        <span className="font-mono-tabular font-semibold text-[#EAF3EF]">
-          {formattedValue} {unit}
-        </span>
+      <div className="flex items-center justify-between gap-2 h-6 overflow-hidden">
+        <div className="flex items-center gap-1.5 min-w-0">
+          <span className="text-[#8FA89F] truncate">{label}</span>
+          {accent.badgeLabel && (
+            <span
+              className={`px-1 border text-[9px] font-semibold uppercase tracking-wide shrink-0 leading-4 ${accent.badge}`}
+            >
+              {accent.badgeLabel}
+            </span>
+          )}
+        </div>
+        <div className="flex items-center gap-1.5 shrink-0">
+          <span className={`font-mono-tabular font-semibold whitespace-nowrap ${accent.valueText}`}>
+            {formattedValue} {unit}
+          </span>
+          {isAltered && onReset && (
+            <button
+              type="button"
+              onClick={onReset}
+              aria-label={`Restaurar ${label}`}
+              title={`Regresar ${label} a como estaba`}
+              className="w-5 h-5 inline-flex items-center justify-center border border-[#263B35] bg-[#101A18] hover:border-[#20D69A] text-[#B8F3D9] rounded-sm shrink-0"
+            >
+              <RotateCcw className="w-2.5 h-2.5" aria-hidden="true" />
+            </button>
+          )}
+        </div>
       </div>
 
       {/* Track container intentionally has NO pointer/click value-jump handler:
@@ -1306,7 +1470,7 @@ export const SliderControl: React.FC<SliderControlProps> = ({
           className="relative w-full h-1.5 rounded-full bg-[#1C2E3C]"
         >
           <div
-            className="absolute inset-y-0 left-0 rounded-full bg-[#20D69A]/55 pointer-events-none"
+            className={`absolute inset-y-0 left-0 rounded-full ${accent.fill} pointer-events-none`}
             style={{ width: `${percent}%` }}
           />
           <div
@@ -1327,7 +1491,7 @@ export const SliderControl: React.FC<SliderControlProps> = ({
             className="absolute top-1/2 -translate-x-1/2 -translate-y-1/2 w-9 h-9 flex items-center justify-center touch-none cursor-grab active:cursor-grabbing focus:outline-none group"
           >
             <span
-              className={`w-5 h-5 rounded-full bg-[#20D69A] border-2 border-[#101A18] flex items-center justify-center transition-transform ${
+              className={`w-5 h-5 rounded-full ${accent.thumb} border-2 border-[#101A18] flex items-center justify-center transition-transform ${
                 isDragging
                   ? 'scale-125 shadow-[0_0_12px_rgba(0,240,104,0.65)]'
                   : 'shadow-[0_0_0_1px_rgba(0,240,104,0.45)] group-focus-visible:ring-2 group-focus-visible:ring-[#B8F3D9]'

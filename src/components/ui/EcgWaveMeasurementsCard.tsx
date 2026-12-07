@@ -1,5 +1,11 @@
 import React, { useState } from 'react';
+import { PenTool, Search } from 'lucide-react';
 import { DisplayTheme } from '../../types/ecg';
+import {
+  DiagramAnnotatorStage,
+  DiagramAnnotatorToolbar,
+  useDiagramAnnotator,
+} from './DiagramAnnotator';
 
 interface WaveMeasurementItem {
   id: string;
@@ -69,7 +75,7 @@ const WAVE_MEASUREMENTS: WaveMeasurementItem[] = [
     x2: 162,
     colorMonitor: '#A78BFA',
     colorPaper: '#6D28D9',
-    bracketY: 96,
+    bracketY: 168,
     isSegmentOrInterval: true,
   },
   {
@@ -86,7 +92,7 @@ const WAVE_MEASUREMENTS: WaveMeasurementItem[] = [
     x2: 186,
     colorMonitor: '#E34F55',
     colorPaper: '#B91C1C',
-    bracketY: 36,
+    bracketY: 175,
     isSegmentOrInterval: false,
   },
   {
@@ -137,7 +143,7 @@ const WAVE_MEASUREMENTS: WaveMeasurementItem[] = [
     x2: 259,
     colorMonitor: '#F472B6',
     colorPaper: '#BE185D',
-    bracketY: 188,
+    bracketY: 180,
     isSegmentOrInterval: true,
   },
   {
@@ -177,6 +183,9 @@ export const EcgWaveMeasurementsCard: React.FC<EcgWaveMeasurementsCardProps> = (
 }) => {
   const [selectedId, setSelectedId] = useState<string>('pr_interval');
   const [plateTheme, setPlateTheme] = useState<DisplayTheme>('paper');
+  const annotator = useDiagramAnnotator({
+    persistKey: compact ? undefined : 'ecg-wave-measurements',
+  });
 
   const selected =
     WAVE_MEASUREMENTS.find((w) => w.id === selectedId) ?? WAVE_MEASUREMENTS[0];
@@ -250,36 +259,79 @@ export const EcgWaveMeasurementsCard: React.FC<EcgWaveMeasurementsCardProps> = (
             Toca cualquier onda, intervalo o fila de la tabla para resaltar su duración, cuadritos y alertas clínicas.
           </p>
         </div>
-        <div className="flex items-center border border-[#263B35] bg-[#101A18] divide-x divide-[#263B35]">
-          <button
-            type="button"
-            onClick={() => setPlateTheme('paper')}
-            className={`min-h-[32px] px-2.5 py-1 text-[11px] font-medium transition-colors ${
-              isPaper ? 'bg-[#1F322D] text-[#B8F3D9]' : 'text-[#8FA89F] hover:text-[#EAF3EF]'
-            }`}
-          >
-            Papel ECG
-          </button>
-          <button
-            type="button"
-            onClick={() => setPlateTheme('monitor')}
-            className={`min-h-[32px] px-2.5 py-1 text-[11px] font-medium transition-colors ${
-              !isPaper ? 'bg-[#1F322D] text-[#20D69A]' : 'text-[#8FA89F] hover:text-[#EAF3EF]'
-            }`}
-          >
-            Monitor OLED
-          </button>
+        <div className="flex flex-wrap items-center gap-1.5">
+          {!compact && (
+            <>
+              <button
+                type="button"
+                onClick={() => annotator.selectTool('loupe')}
+                aria-pressed={annotator.tool === 'loupe'}
+                title="Inspeccionar trazado con lupa óptica"
+                className={`min-h-[32px] px-2.5 py-1 border text-[11px] font-medium inline-flex items-center gap-1 transition-colors ${
+                  annotator.tool === 'loupe'
+                    ? 'bg-[#20D69A] border-[#20D69A] text-[#071611] font-semibold'
+                    : 'border-[#263B35] bg-[#101A18] hover:bg-[#1F322D] text-[#CFE0D9]'
+                }`}
+              >
+                <Search className="w-3.5 h-3.5" aria-hidden="true" />
+                <span>Lupa</span>
+              </button>
+              <button
+                type="button"
+                onClick={annotator.toggleToolbar}
+                aria-pressed={annotator.toolsOpen}
+                title="Herramientas de pizarra: lápiz, regla calibrada (ms/mm), flechas y texto"
+                className={`min-h-[32px] px-2.5 py-1 border text-[11px] font-medium inline-flex items-center gap-1 transition-colors ${
+                  annotator.toolsOpen
+                    ? 'bg-[#20D69A]/15 border-[#20D69A] text-[#20D69A] font-semibold'
+                    : 'border-[#263B35] bg-[#101A18] hover:bg-[#1F322D] text-[#CFE0D9]'
+                }`}
+              >
+                <PenTool className="w-3.5 h-3.5" aria-hidden="true" />
+                <span>Pizarra</span>
+                {annotator.annotations.length > 0 && (
+                  <span className="font-mono-tabular text-[10px] px-1 bg-[#20D69A] text-[#071611] font-bold">
+                    {annotator.annotations.length}
+                  </span>
+                )}
+              </button>
+            </>
+          )}
+          <div className="flex items-center border border-[#263B35] bg-[#101A18] divide-x divide-[#263B35]">
+            <button
+              type="button"
+              onClick={() => setPlateTheme('paper')}
+              className={`min-h-[32px] px-2.5 py-1 text-[11px] font-medium transition-colors ${
+                isPaper ? 'bg-[#1F322D] text-[#B8F3D9]' : 'text-[#8FA89F] hover:text-[#EAF3EF]'
+              }`}
+            >
+              Papel ECG
+            </button>
+            <button
+              type="button"
+              onClick={() => setPlateTheme('monitor')}
+              className={`min-h-[32px] px-2.5 py-1 text-[11px] font-medium transition-colors ${
+                !isPaper ? 'bg-[#1F322D] text-[#20D69A]' : 'text-[#8FA89F] hover:text-[#EAF3EF]'
+              }`}
+            >
+              Monitor OLED
+            </button>
+          </div>
         </div>
       </div>
 
+      {!compact && <DiagramAnnotatorToolbar controller={annotator} />}
+
       {/* Interactive SVG Complex on calibrated millimeter grid */}
       <div className="border border-[#263B35] overflow-hidden bg-[#0B1412]">
-        <svg
-          viewBox="0 0 520 210"
-          className="w-full h-auto block select-none"
-          role="img"
-          aria-label="Esquema interactivo de complejo P-QRS-T con cuadrícula milimetrada calibrada"
-        >
+        {(() => {
+          const svgEl = (
+            <svg
+              viewBox="0 0 520 210"
+              className="w-full h-auto block select-none"
+              role="img"
+              aria-label="Esquema interactivo de complejo P-QRS-T con cuadrícula milimetrada calibrada"
+            >
           <defs>
             <pattern id="ecgSmallGrid" width="10" height="10" patternUnits="userSpaceOnUse">
               <path d="M 10 0 L 0 0 0 10" fill="none" stroke={minorGrid} strokeWidth="0.6" />
@@ -378,52 +430,60 @@ export const EcgWaveMeasurementsCard: React.FC<EcgWaveMeasurementsCardProps> = (
           </g>
 
           {/* Interactive bracket bar for active selection */}
-          <g>
-            <line
-              x1={selected.x1}
-              y1={selected.bracketY}
-              x2={selected.x2}
-              y2={selected.bracketY}
-              stroke={activeColor}
-              strokeWidth="2.2"
-            />
-            <line
-              x1={selected.x1}
-              y1={selected.bracketY - 5}
-              x2={selected.x1}
-              y2={selected.bracketY + 5}
-              stroke={activeColor}
-              strokeWidth="2"
-            />
-            <line
-              x1={selected.x2}
-              y1={selected.bracketY - 5}
-              x2={selected.x2}
-              y2={selected.bracketY + 5}
-              stroke={activeColor}
-              strokeWidth="2"
-            />
-            <rect
-              x={(selected.x1 + selected.x2) / 2 - 28}
-              y={selected.bracketY - 19}
-              width="56"
-              height="14"
-              rx="2"
-              fill={activeColor}
-            />
-            <text
-              x={(selected.x1 + selected.x2) / 2}
-              y={selected.bracketY - 11.5}
-              fill={isPaper ? '#FFFFFF' : '#08110F'}
-              fontSize="7.8"
-              fontWeight="700"
-              fontFamily="monospace"
-              textAnchor="middle"
-              dominantBaseline="central"
-            >
-              {selected.shortLabel}
-            </text>
-          </g>
+          {(() => {
+            const isBelow = selected.bracketY > 135;
+            const pillW = Math.max(26, Math.round(selected.shortLabel.length * 6.5 + 14));
+            const cx = (selected.x1 + selected.x2) / 2;
+            const pillY = isBelow ? selected.bracketY + 5 : selected.bracketY - 19;
+            return (
+              <g>
+                <line
+                  x1={selected.x1}
+                  y1={selected.bracketY}
+                  x2={selected.x2}
+                  y2={selected.bracketY}
+                  stroke={activeColor}
+                  strokeWidth="2.2"
+                />
+                <line
+                  x1={selected.x1}
+                  y1={selected.bracketY - 5}
+                  x2={selected.x1}
+                  y2={selected.bracketY + 5}
+                  stroke={activeColor}
+                  strokeWidth="2"
+                />
+                <line
+                  x1={selected.x2}
+                  y1={selected.bracketY - 5}
+                  x2={selected.x2}
+                  y2={selected.bracketY + 5}
+                  stroke={activeColor}
+                  strokeWidth="2"
+                />
+                <rect
+                  x={cx - pillW / 2}
+                  y={pillY}
+                  width={pillW}
+                  height="14"
+                  rx="2"
+                  fill={activeColor}
+                />
+                <text
+                  x={cx}
+                  y={pillY + 7.5}
+                  fill={isPaper ? '#FFFFFF' : '#08110F'}
+                  fontSize="7.8"
+                  fontWeight="700"
+                  fontFamily="monospace"
+                  textAnchor="middle"
+                  dominantBaseline="central"
+                >
+                  {selected.shortLabel}
+                </text>
+              </g>
+            );
+          })()}
 
           {/* Clickable hit zones for waves directly on the diagram */}
           {WAVE_MEASUREMENTS.filter((w) => !w.isSegmentOrInterval).map((w) => (
@@ -449,6 +509,21 @@ export const EcgWaveMeasurementsCard: React.FC<EcgWaveMeasurementsCardProps> = (
             </text>
           </g>
         </svg>
+          );
+          return compact ? (
+            svgEl
+          ) : (
+            <DiagramAnnotatorStage
+              controller={annotator}
+              coordW={520}
+              coordH={210}
+              mmWidth={52}
+              className="w-full"
+            >
+              {svgEl}
+            </DiagramAnnotatorStage>
+          );
+        })()}
       </div>
 
       {/* Selected Wave Detail Callout */}

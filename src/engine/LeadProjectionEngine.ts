@@ -45,7 +45,9 @@ export function projectToLead(lead: LeadName, d: DipoleSample): number {
     stLateralMv,
     stHighLatV2Mv,
     stPrecordialLatMv,
+    stApicalMv,
     stInferiorRecipV12Mv,
+    stAslangerV1Mv,
     stPericarditisMv,
     stBrugadaV1Mv,
     stStrainLatMv,
@@ -67,6 +69,9 @@ export function projectToLead(lead: LeadName, d: DipoleSample): number {
     isPosteriorMirror,
     isRvh,
     isOldQ,
+    isOldQLateral,
+    isPoorRProg,
+    isCopd,
     isDextrocardia,
   } = d;
 
@@ -163,8 +168,10 @@ export function projectToLead(lead: LeadName, d: DipoleSample): number {
         precordialBias +
         stAnteriorMv * 0.52 +
         stSeptalV123Mv * 0.95 +
+        stApicalMv * 0.06 +
         stHighLatV2Mv * 0.10 +
         stInferiorRecipV12Mv * 0.75 +
+        stAslangerV1Mv +
         stRvV1Mv +
         tHyperacutePrecMv * 0.12 +
         osbornJMv * 0.2 -
@@ -200,8 +207,10 @@ export function projectToLead(lead: LeadName, d: DipoleSample): number {
         precordialBias * 0.65 +
         stAnteriorMv * 1.16 +
         stSeptalV123Mv * 1.18 +
+        stApicalMv * 0.26 +
         stHighLatV2Mv * 0.68 +
         stInferiorRecipV12Mv -
+        stAslangerV1Mv * 0.25 -
         stRvV1Mv * 0.10 +
         tHyperacutePrecMv * 0.28 +
         osbornJMv * 0.45 +
@@ -219,6 +228,8 @@ export function projectToLead(lead: LeadName, d: DipoleSample): number {
           ? 0.36 * antR + 0.70 * postS
           : isOldQ
           ? 0.20 * antR + 1.55 * qVal + 0.65 * rVal + 1.15 * sVal
+          : isPoorRProg || isCopd
+          ? 0.16 * rVal + 2.55 * sVal
           : 0.72 * rVal + 2.55 * sVal) +
         normalJTakeoffMv * 1.0 +
         (stDiscordantV1Mv > 0
@@ -238,6 +249,7 @@ export function projectToLead(lead: LeadName, d: DipoleSample): number {
         precordialBias * 0.20 +
         stAnteriorMv * 1.12 +
         stSeptalV123Mv * 0.88 +
+        stApicalMv * 0.78 +
         stHighLatV2Mv * 0.16 +
         tHyperacutePrecMv * 0.95 +
         osbornJMv * 0.75 +
@@ -251,7 +263,9 @@ export function projectToLead(lead: LeadName, d: DipoleSample): number {
         0.90 * prSegShiftMv +
         (isLbbbPrecordial
           ? 0.48 * rVal + 0.62 * postS
-          : (isOldQ ? 0.95 : 0.48) * qVal + 1.14 * rVal + 1.05 * sVal) +
+          : isPoorRProg || isCopd
+          ? 0.24 * qVal + 0.36 * rVal + 1.72 * sVal
+          : (isOldQ ? 0.95 : isOldQLateral ? 0.25 : 0.48) * qVal + 1.14 * rVal + 1.05 * sVal) +
         normalJTakeoffMv * 0.55 +
         (isLbbbPrecordial
           ? 0.35 * stTVal + 0.24 * stDiscordantV1Mv
@@ -263,21 +277,28 @@ export function projectToLead(lead: LeadName, d: DipoleSample): number {
         precordialBias * 0.25 +
         stAnteriorMv * 0.85 +
         stSeptalV123Mv * 0.14 +
-        stPrecordialLatMv * 0.42 +
+        stApicalMv * 1.10 +
+        stPrecordialLatMv * 0.34 +
         tHyperacutePrecMv * 1.05 +
         tAnteriorInvMv * 0.52 +
         osbornJMv * 1.0 +
         stPericarditisMv * 1.05 +
-        stStrainLatMv * 0.55 +
+        stStrainLatMv * 0.68 +
         pNoise
       );
     case 'V5':
       return (
         0.82 * pWaveVal +
         0.95 * prSegShiftMv +
-        0.95 * qVal +
-        (rvhLatSMv !== 0 ? 0.62 * rVal : 1.10 * rVal) +
-        0.42 * sVal +
+        (isOldQLateral ? 1.55 * qVal : 0.95 * qVal) +
+        (rvhLatSMv !== 0
+          ? 0.62 * rVal
+          : isCopd
+          ? 0.56 * rVal
+          : isPoorRProg
+          ? 0.92 * rVal
+          : 1.10 * rVal) +
+        (isCopd ? 1.25 * sVal : 0.42 * sVal) +
         rvhLatSMv * 0.95 +
         rbbbLatSExtraMv * 0.92 +
         0.92 * stTVal +
@@ -285,9 +306,10 @@ export function projectToLead(lead: LeadName, d: DipoleSample): number {
         0.85 * spikeVal -
         precordialBias * 0.40 +
         stAnteriorMv * 0.30 +
+        stApicalMv * 1.04 +
         stLateralMv * 0.95 +
         stHighLatV2Mv * 0.14 +
-        stPrecordialLatMv * 0.95 +
+        stPrecordialLatMv * 0.98 +
         tHyperacutePrecMv * 0.54 +
         tAnteriorInvMv * 0.34 +
         osbornJMv * 0.95 +
@@ -299,18 +321,19 @@ export function projectToLead(lead: LeadName, d: DipoleSample): number {
       return (
         0.78 * pWaveVal +
         0.90 * prSegShiftMv +
-        0.90 * qVal +
-        (rvhLatSMv !== 0 ? 0.52 * rVal : 0.92 * rVal) +
-        0.20 * sVal +
+        (isOldQLateral ? 1.48 * qVal : 0.90 * qVal) +
+        (rvhLatSMv !== 0 ? 0.52 * rVal : isCopd ? 0.48 * rVal : 0.92 * rVal) +
+        (isCopd ? 0.95 * sVal : 0.20 * sVal) +
         rvhLatSMv * 1.02 +
         rbbbLatSExtraMv * 0.88 +
         0.82 * stTVal +
         0.60 * uWaveVal +
         0.75 * spikeVal -
         precordialBias * 0.45 +
+        stApicalMv * 0.88 +
         stLateralMv * 1.0 +
         stHighLatV2Mv * 0.14 +
-        stPrecordialLatMv * 1.0 +
+        stPrecordialLatMv * 1.05 +
         tHyperacutePrecMv * 0.24 +
         tAnteriorInvMv * 0.28 +
         osbornJMv * 0.80 +

@@ -72,6 +72,7 @@ interface AppState {
   simRunning: boolean;
   simResetToken: number;
   ecgParams: EcgParameters;
+  simBaselineParams: EcgParameters;
   monitorSettings: MonitorSettings;
 
   // Library deep-link selection
@@ -81,6 +82,8 @@ interface AppState {
   // Lab comparison state
   labParamsA: EcgParameters;
   labParamsB: EcgParameters;
+  labBaselineParamsA: EcgParameters;
+  labBaselineParamsB: EcgParameters;
   labCompareEnabled: boolean;
   labLead: LeadName;
 
@@ -104,6 +107,9 @@ interface AppState {
   setSimRunning: (running: boolean) => void;
   triggerSimReset: () => void;
   updateEcgParams: (partial: Partial<EcgParameters>) => void;
+  restoreSimulatorBaseline: () => void;
+  resetSimulatorToNormal: () => void;
+  resetSimulatorParam: <K extends keyof EcgParameters>(key: K) => void;
   loadRhythmInSimulator: (rhythmId: RhythmId, navigateToSim?: boolean) => void;
   loadEcgParamsInSimulator: (params: EcgParameters, label?: string, navigateToSim?: boolean) => void;
   loadEcgPairInLab: (paramsA: EcgParameters, paramsB: EcgParameters, lead?: LeadName) => void;
@@ -112,6 +118,9 @@ interface AppState {
   // Lab actions
   updateLabParamsA: (partial: Partial<EcgParameters>) => void;
   updateLabParamsB: (partial: Partial<EcgParameters>) => void;
+  setLabRhythm: (signal: 'A' | 'B', rhythmId: RhythmId) => void;
+  restoreLabBaseline: (signal: 'A' | 'B') => void;
+  resetLabToNormal: (signal: 'A' | 'B') => void;
   setLabCompareEnabled: (enabled: boolean) => void;
   setLabLead: (lead: LeadName) => void;
   saveLabPreset: (name: string, notes: string) => Promise<void>;
@@ -190,6 +199,7 @@ export const useAppStore = create<AppState>((set, get) => ({
   simRunning: true,
   simResetToken: 0,
   ecgParams: { ...DEFAULT_ECG_PARAMS },
+  simBaselineParams: { ...DEFAULT_ECG_PARAMS },
   monitorSettings: {
     speedMmPerSec: 25,
     gainMmPerMv: 10,
@@ -211,6 +221,8 @@ export const useAppStore = create<AppState>((set, get) => ({
 
   labParamsA: { ...DEFAULT_ECG_PARAMS },
   labParamsB: { ...getRhythmById('rbbb').defaultParams },
+  labBaselineParamsA: { ...DEFAULT_ECG_PARAMS },
+  labBaselineParamsB: { ...getRhythmById('rbbb').defaultParams },
   labCompareEnabled: true,
   labLead: 'II',
   pendingTraining500Mode: null,
@@ -223,25 +235,31 @@ export const useAppStore = create<AppState>((set, get) => ({
       const simNoise = applyNoisePreset(getRhythmById(state.ecgParams.rhythmId).defaultParams, preset);
       const labANoise = applyNoisePreset(getRhythmById(state.labParamsA.rhythmId).defaultParams, preset);
       const labBNoise = applyNoisePreset(getRhythmById(state.labParamsB.rhythmId).defaultParams, preset);
+      const nextSim = {
+        ...state.ecgParams,
+        noiseLevel: simNoise.noiseLevel,
+        baselineWander: simNoise.baselineWander,
+      };
+      const nextLabA = {
+        ...state.labParamsA,
+        noiseLevel: labANoise.noiseLevel,
+        baselineWander: labANoise.baselineWander,
+      };
+      const nextLabB = {
+        ...state.labParamsB,
+        noiseLevel: labBNoise.noiseLevel,
+        baselineWander: labBNoise.baselineWander,
+      };
       return {
         isHydrated: true,
         storageMode,
         persisted: data,
-        ecgParams: {
-          ...state.ecgParams,
-          noiseLevel: simNoise.noiseLevel,
-          baselineWander: simNoise.baselineWander,
-        },
-        labParamsA: {
-          ...state.labParamsA,
-          noiseLevel: labANoise.noiseLevel,
-          baselineWander: labANoise.baselineWander,
-        },
-        labParamsB: {
-          ...state.labParamsB,
-          noiseLevel: labBNoise.noiseLevel,
-          baselineWander: labBNoise.baselineWander,
-        },
+        ecgParams: nextSim,
+        simBaselineParams: { ...nextSim },
+        labParamsA: nextLabA,
+        labParamsB: nextLabB,
+        labBaselineParamsA: { ...nextLabA },
+        labBaselineParamsB: { ...nextLabB },
         monitorSettings: {
           ...state.monitorSettings,
           speedMmPerSec: data.settings.defaultSpeed,
@@ -497,6 +515,30 @@ export const useAppStore = create<AppState>((set, get) => ({
       ecgParams: { ...state.ecgParams, ...partial },
     })),
 
+  restoreSimulatorBaseline: () =>
+    set((state) => ({
+      ecgParams: { ...state.simBaselineParams },
+    })),
+
+  resetSimulatorToNormal: () =>
+    set((state) => {
+      const normal = sanitizeClinicalEcgParams(
+        applyNoisePreset(getRhythmById('nsr').defaultParams, state.persisted.settings.noisePreset)
+      ).correctedParams;
+      return {
+        ecgParams: { ...normal },
+        simBaselineParams: { ...normal },
+      };
+    }),
+
+  resetSimulatorParam: (key) =>
+    set((state) => ({
+      ecgParams: {
+        ...state.ecgParams,
+        [key]: state.simBaselineParams[key],
+      },
+    })),
+
   loadRhythmInSimulator: (rhythmId, navigateToSim = true) => {
     const def = getRhythmById(rhythmId);
     set((state) => {
@@ -514,6 +556,7 @@ export const useAppStore = create<AppState>((set, get) => ({
       );
       return {
         ecgParams: correctedParams,
+        simBaselineParams: { ...correctedParams },
         simRunning: true,
         simulatorMode: navigateToSim ? 'monitor' : state.simulatorMode,
         activeModule: navigateToSim ? 'simulador' : state.activeModule,
@@ -543,6 +586,7 @@ export const useAppStore = create<AppState>((set, get) => ({
       );
       return {
         ecgParams: correctedParams,
+        simBaselineParams: { ...correctedParams },
         simRunning: true,
         simulatorMode: navigateToSim ? 'monitor' : state.simulatorMode,
         activeModule: navigateToSim ? 'simulador' : state.activeModule,
@@ -576,6 +620,8 @@ export const useAppStore = create<AppState>((set, get) => ({
       return {
         labParamsA: cleanA,
         labParamsB: cleanB,
+        labBaselineParamsA: { ...cleanA },
+        labBaselineParamsB: { ...cleanB },
         labCompareEnabled: true,
         labLead: lead,
         simulatorMode: 'lab',
@@ -613,6 +659,33 @@ export const useAppStore = create<AppState>((set, get) => ({
   updateLabParamsB: (partial) =>
     set((state) => ({ labParamsB: { ...state.labParamsB, ...partial } })),
 
+  setLabRhythm: (signal, rhythmId) =>
+    set((state) => {
+      const next = sanitizeClinicalEcgParams(
+        applyNoisePreset(getRhythmById(rhythmId).defaultParams, state.persisted.settings.noisePreset)
+      ).correctedParams;
+      return signal === 'A'
+        ? { labParamsA: next, labBaselineParamsA: { ...next } }
+        : { labParamsB: next, labBaselineParamsB: { ...next } };
+    }),
+
+  restoreLabBaseline: (signal) =>
+    set((state) =>
+      signal === 'A'
+        ? { labParamsA: { ...state.labBaselineParamsA } }
+        : { labParamsB: { ...state.labBaselineParamsB } }
+    ),
+
+  resetLabToNormal: (signal) =>
+    set((state) => {
+      const normal = sanitizeClinicalEcgParams(
+        applyNoisePreset(getRhythmById('nsr').defaultParams, state.persisted.settings.noisePreset)
+      ).correctedParams;
+      return signal === 'A'
+        ? { labParamsA: { ...normal }, labBaselineParamsA: { ...normal } }
+        : { labParamsB: { ...normal }, labBaselineParamsB: { ...normal } };
+    }),
+
   setLabCompareEnabled: (enabled) => set({ labCompareEnabled: enabled }),
 
   setLabLead: (lead) => set({ labLead: lead }),
@@ -639,7 +712,9 @@ export const useAppStore = create<AppState>((set, get) => ({
   loadLabPreset: (preset) => {
     set({
       labParamsA: { ...preset.paramsA },
+      labBaselineParamsA: { ...preset.paramsA },
       labParamsB: preset.paramsB ? { ...preset.paramsB } : get().labParamsB,
+      labBaselineParamsB: preset.paramsB ? { ...preset.paramsB } : get().labBaselineParamsB,
       labCompareEnabled: Boolean(preset.paramsB),
     });
   },
@@ -869,6 +944,9 @@ export const useAppStore = create<AppState>((set, get) => ({
     set({
       persisted: fresh,
       ecgParams: { ...DEFAULT_ECG_PARAMS },
+      simBaselineParams: { ...DEFAULT_ECG_PARAMS },
+      labParamsA: { ...DEFAULT_ECG_PARAMS },
+      labBaselineParamsA: { ...DEFAULT_ECG_PARAMS },
     });
   },
 }));

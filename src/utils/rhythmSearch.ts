@@ -70,7 +70,7 @@ const CLINICAL_CRITERIA: ClinicalCriterionMatcher[] = [
     test: (r, blob) =>
       (r.defaultParams.pWaveMv > 0.01 && r.defaultParams.prIntervalMs < 120) ||
       blob.includes('pr corto') ||
-      blob.includes('< 120 ms'),
+      blob.includes('pr < 120 ms'),
     boost: 10,
   },
   {
@@ -179,6 +179,11 @@ const CLINICAL_CRITERIA: ClinicalCriterionMatcher[] = [
       /tombston/,
       /anterolateral/,
       /inferolateral/,
+      /inferoposterior/,
+      /aslanger/,
+      /apical/,
+      /lateral\s*bajo/,
+      /aneurisma/,
       /subagud/,
       /reperfusion/,
     ],
@@ -186,8 +191,8 @@ const CLINICAL_CRITERIA: ClinicalCriterionMatcher[] = [
     boost: 11,
   },
   {
-    label: 'Trastorno electrolítico / fármaco / tóxico',
-    patterns: [/hiperpotasemia/, /sinusoidal/, /hipopotasemia/, /hipercalcemia/, /hipocalcemia/, /hipomagnesemia/, /hipotermia/, /osborn/, /digital/, /triciclic/, /amitriptilina/, /bicarbonato/],
+    label: 'Trastorno electrolítico / endocrino / fármaco / tóxico',
+    patterns: [/hiperpotasemia/, /sinusoidal/, /hipopotasemia/, /hipercalcemia/, /hipocalcemia/, /hipomagnesemia/, /hipotermia/, /hipotiroidismo/, /mixedema/, /osborn/, /digital/, /triciclic/, /amitriptilina/, /bicarbonato/],
     test: (r) => r.megaCategory === 'electrolitos_metabolicos' || r.id === 'bidirectional_vt',
     boost: 12,
   },
@@ -202,11 +207,24 @@ const CLINICAL_CRITERIA: ClinicalCriterionMatcher[] = [
     patterns: [/bajo\s*voltaje/, /microvoltaje/, /amiloidosis/, /taponamiento/, /juvenil/, /isorr[ií]tmic/, /disociacion\s*av/, /interpolad/, /tap\s*con\s*bloqueo/, /anteroseptal/],
     test: (r) =>
       r.id === 'low_voltage_qrs' ||
+      r.id === 'low_voltage_limb' ||
+      r.id === 'amyloidosis_low_voltage' ||
       r.id === 'juvenile_t_wave' ||
       r.id === 'av_dissociation_isorhythmic' ||
       r.id === 'interpolated_pvc' ||
       r.id === 'pat_with_block' ||
       r.id === 'stemi_anteroseptal',
+    boost: 14,
+  },
+  {
+    label: 'Ondas T aplanadas / Variantes cotidianas / EPOC',
+    patterns: [/ondas?\s*t\s*aplanad/, /ondas?\s*aplanad/, /inespec[ií]fic/, /pobre\s*progresion/, /q\s*aislada/, /\bepoc\b/, /enfisema/],
+    test: (r) =>
+      r.id === 'nonspecific_st_t' ||
+      r.id === 'hypothyroidism' ||
+      r.id === 'poor_r_progression' ||
+      r.id === 'isolated_q3' ||
+      r.id === 'copd_emphysema',
     boost: 14,
   },
   {
@@ -242,7 +260,6 @@ function buildSearchableBlob(r: RhythmDefinition): string {
       r.prInterval,
       r.qrsComplex,
       ...r.characteristics,
-      ...r.differentialDiagnosis,
       r.physiologicalExplanation,
       r.clinicalRelevance,
       r.guidelineReference,
@@ -313,7 +330,13 @@ export function searchRhythmsSmart(
     let score = 0;
     const matchedReasons: string[] = [];
 
-    if (normName.includes(normQuery)) {
+    if (normName === normQuery) {
+      score += 32;
+      matchedReasons.push('Coincidencia exacta en nombre');
+    } else if (normName.startsWith(normQuery)) {
+      score += 29;
+      matchedReasons.push('Coincidencia directa al inicio del nombre');
+    } else if (normName.includes(normQuery)) {
       score += 24;
       matchedReasons.push('Coincidencia directa en nombre');
     } else if (blob.includes(normQuery)) {
@@ -364,5 +387,10 @@ export function searchRhythmsSmart(
     }
   }
 
-  return hits.sort((a, b) => b.score - a.score || a.rhythm.name.localeCompare(b.rhythm.name));
+  return hits.sort(
+    (a, b) =>
+      b.score - a.score ||
+      a.rhythm.name.length - b.rhythm.name.length ||
+      a.rhythm.name.localeCompare(b.rhythm.name)
+  );
 }

@@ -1,6 +1,11 @@
 import { EcgParameters } from '../types/ecg';
 import { getDisplayedHeartRate } from './RhythmEngine';
-import { generateLeadSeries, generateTwelveLeadChunk, sampleAllLeadsAtTime } from './WaveformEngine';
+import {
+  DEFAULT_ECG_PARAMS,
+  generateLeadSeries,
+  generateTwelveLeadChunk,
+  sampleAllLeadsAtTime,
+} from './WaveformEngine';
 
 /**
  * ClinicalValidationEngine
@@ -22,6 +27,35 @@ export interface CoherenceAssessment {
   qtcBazettMs: number;
   qtcFridericiaMs: number;
   rrIntervalMs: number;
+}
+
+export type EqualizerSeverity =
+  | 'normal'
+  | 'altered'
+  | 'pathological'
+  | 'critical'
+  | 'incompatible';
+
+export type EqualizerParamKey = keyof EcgParameters;
+
+export interface EqualizerAlertItem {
+  id: string;
+  key: EqualizerParamKey;
+  parameterLabel: string;
+  severity: Exclude<EqualizerSeverity, 'normal'>;
+  title: string;
+  comment: string;
+  isConsciouslyAltered: boolean;
+}
+
+export interface EqualizerAnalysisReport {
+  overallSeverity: EqualizerSeverity;
+  hasAlterations: boolean;
+  isNormalSinusBaseline: boolean;
+  alteredKeys: EqualizerParamKey[];
+  parameterStatus: Partial<Record<EqualizerParamKey, EqualizerSeverity>>;
+  alerts: EqualizerAlertItem[];
+  coherence: CoherenceAssessment;
 }
 
 export type ClinicalValidationRuleId =
@@ -152,9 +186,692 @@ const NARROW_QRS_RHYTHMS = new Set([
   'av_dissociation_isorhythmic',
   'incomplete_rbbb',
   'stemi_anteroseptal',
+  'stemi_apical',
+  'stemi_low_lateral',
+  'stemi_inferoposterior',
+  'aslanger_pattern',
+  'old_q_inferior',
+  'old_q_lateral',
+  'ventricular_aneurysm',
+  'nonspecific_st_t',
   'low_voltage_qrs',
+  'low_voltage_limb',
+  'amyloidosis_low_voltage',
+  'copd_emphysema',
+  'poor_r_progression',
+  'isolated_q3',
+  'hypothyroidism',
   'juvenile_t_wave',
 ]);
+
+const NO_ORGANIZED_SINUS_P_RHYTHMS = new Set([
+  'asystole',
+  'vfib',
+  'afib',
+  'ashman_phenomenon',
+  'wpw_afib',
+  'aflutter',
+  'aflutter_variable',
+  'aflutter_atypical',
+  'vt_mono',
+  'vt_poly',
+  'bidirectional_vt',
+  'torsades',
+  'wide_tachy',
+  'idioventricular',
+  'ventricular_escape',
+  'agonal_rhythm',
+  'pea',
+  'junctional_escape',
+  'accelerated_junctional',
+  'junctional_tachy',
+]);
+
+const SINUS_P_REQUIRED_RHYTHMS = new Set([
+  'nsr',
+  'sinus_brady',
+  'sinus_tachy',
+  'sinus_arrhythmia',
+  'avb_1',
+]);
+
+const SEVERITY_RANK: Record<EqualizerSeverity, number> = {
+  normal: 0,
+  altered: 1,
+  pathological: 2,
+  critical: 3,
+  incompatible: 4,
+};
+
+const EQUALIZER_COMPARE_KEYS: EqualizerParamKey[] = [
+  'rhythmId',
+  'heartRate',
+  'rrRegularity',
+  'amplitudeMv',
+  'pWaveMv',
+  'prIntervalMs',
+  'qrsDurationMs',
+  'stDeviationMv',
+  'tWaveMv',
+  'qtIntervalMs',
+  'variability',
+  'noiseLevel',
+  'baselineWander',
+  'ectopicRate',
+  'ectopicType',
+  'axisDegrees',
+];
+
+function isFieldChanged(
+  a: EcgParameters,
+  b: EcgParameters,
+  key: EqualizerParamKey
+): boolean {
+  const va = a[key];
+  const vb = b[key];
+  if (typeof va === 'number' && typeof vb === 'number') {
+    return Math.abs(va - vb) > 1e-4;
+  }
+  return va !== vb;
+}
+
+export function isNormalSinusParams(params: EcgParameters): boolean {
+  if (params.rhythmId !== 'nsr') return false;
+  return (
+    Math.abs(params.heartRate - DEFAULT_ECG_PARAMS.heartRate) <= 1e-4 &&
+    Math.abs(params.rrRegularity - DEFAULT_ECG_PARAMS.rrRegularity) <= 1e-4 &&
+    Math.abs(params.amplitudeMv - DEFAULT_ECG_PARAMS.amplitudeMv) <= 1e-4 &&
+    Math.abs(params.pWaveMv - DEFAULT_ECG_PARAMS.pWaveMv) <= 1e-4 &&
+    Math.abs(params.prIntervalMs - DEFAULT_ECG_PARAMS.prIntervalMs) <= 1e-4 &&
+    Math.abs(params.qrsDurationMs - DEFAULT_ECG_PARAMS.qrsDurationMs) <= 1e-4 &&
+    Math.abs(params.stDeviationMv - DEFAULT_ECG_PARAMS.stDeviationMv) <= 1e-4 &&
+    Math.abs(params.tWaveMv - DEFAULT_ECG_PARAMS.tWaveMv) <= 1e-4 &&
+    Math.abs(params.qtIntervalMs - DEFAULT_ECG_PARAMS.qtIntervalMs) <= 1e-4 &&
+    Math.abs(params.variability - DEFAULT_ECG_PARAMS.variability) <= 1e-4 &&
+    params.ectopicType === DEFAULT_ECG_PARAMS.ectopicType &&
+    Math.abs(params.ectopicRate - DEFAULT_ECG_PARAMS.ectopicRate) <= 1e-4 &&
+    Math.abs(params.axisDegrees - DEFAULT_ECG_PARAMS.axisDegrees) <= 1e-4
+  );
+}
+
+/**
+ * Analyzes equalizer parameters for didactic teaching mode:
+ * - Tracks which parameters were consciously modified relative to `baselineParams`.
+ * - Flags electrophysiological incompatibilities, critical medical alerts, and pathological findings
+ *   with brief clinical teaching commentary.
+ */
+export function analyzeEqualizerParameters(
+  params: EcgParameters,
+  baselineParams: EcgParameters = DEFAULT_ECG_PARAMS
+): EqualizerAnalysisReport {
+  const coherence = validateEcgCoherence(params);
+  const alteredKeys = EQUALIZER_COMPARE_KEYS.filter((k) =>
+    isFieldChanged(params, baselineParams, k)
+  );
+  const alteredSet = new Set<EqualizerParamKey>(alteredKeys);
+  const parameterStatus: Partial<Record<EqualizerParamKey, EqualizerSeverity>> = {};
+  const alerts: EqualizerAlertItem[] = [];
+
+  const upgradeStatus = (key: EqualizerParamKey, sev: EqualizerSeverity) => {
+    const prev = parameterStatus[key] ?? 'normal';
+    if (SEVERITY_RANK[sev] > SEVERITY_RANK[prev]) {
+      parameterStatus[key] = sev;
+    }
+  };
+
+  for (const key of alteredKeys) {
+    upgradeStatus(key, 'altered');
+  }
+
+  const pushAlert = (
+    id: string,
+    key: EqualizerParamKey,
+    parameterLabel: string,
+    severity: Exclude<EqualizerSeverity, 'normal'>,
+    title: string,
+    comment: string
+  ) => {
+    upgradeStatus(key, severity);
+    alerts.push({
+      id,
+      key,
+      parameterLabel,
+      severity,
+      title,
+      comment,
+      isConsciouslyAltered: alteredSet.has(key),
+    });
+  };
+
+  const rId = params.rhythmId;
+  const isArrest = rId === 'asystole' || rId === 'vfib';
+  const rrMs = coherence.rrIntervalMs;
+
+  if (!isArrest) {
+    // 1. Heart rate incompatibilities & clinical alerts
+    if (params.heartRate > 220) {
+      pushAlert(
+        'hr-incompatible-max',
+        'heartRate',
+        'Frecuencia cardíaca',
+        'incompatible',
+        `Incompatible con conducción AV 1:1 (${params.heartRate} lpm)`,
+        'El período refractario del nodo AV suele bloquear frecuencias > 220 lpm salvo presencia de vía accesoria.'
+      );
+    } else if (rId === 'nsr' && params.heartRate < 60) {
+      pushAlert(
+        'hr-incongruent-nsr-low',
+        'heartRate',
+        'Frecuencia cardíaca',
+        'incompatible',
+        `Incongruente con Ritmo Sinusal Normal (${params.heartRate} lpm)`,
+        'Por definición, FC < 60 lpm corresponde a bradicardia sinusal; el término RSN exige 60–100 lpm.'
+      );
+    } else if (rId === 'nsr' && params.heartRate > 100) {
+      pushAlert(
+        'hr-incongruent-nsr-high',
+        'heartRate',
+        'Frecuencia cardíaca',
+        'incompatible',
+        `Incongruente con Ritmo Sinusal Normal (${params.heartRate} lpm)`,
+        'Por definición, FC > 100 lpm convierte el trazado en taquicardia sinusal (o taquiarritmia).'
+      );
+    } else if (rId === 'sinus_brady' && params.heartRate >= 60) {
+      pushAlert(
+        'hr-incompatible-brady',
+        'heartRate',
+        'Frecuencia cardíaca',
+        'incompatible',
+        `Incompatible con bradicardia sinusal (${params.heartRate} lpm)`,
+        'La bradicardia sinusal requiere frecuencia auricular y ventricular < 60 lpm.'
+      );
+    } else if (
+      (rId === 'sinus_tachy' || rId === 'svt' || rId === 'avnrt' || rId === 'avrt') &&
+      params.heartRate <= 100
+    ) {
+      pushAlert(
+        'hr-incompatible-tachy',
+        'heartRate',
+        'Frecuencia cardíaca',
+        'incompatible',
+        `Incompatible con taquiarritmia (${params.heartRate} lpm)`,
+        'Este patrón taquicárdico exige frecuencia > 100 lpm.'
+      );
+    } else if (params.heartRate < 40) {
+      pushAlert(
+        'hr-critical-brady',
+        'heartRate',
+        'Frecuencia cardíaca',
+        'critical',
+        `Alerta médica · Bradicardia severa (${params.heartRate} lpm)`,
+        'Riesgo de bajo gasto cardíaco, síncope y aparición de ritmos de escape nodal o ventricular.'
+      );
+    } else if (params.heartRate >= 150) {
+      pushAlert(
+        'hr-critical-tachy',
+        'heartRate',
+        'Frecuencia cardíaca',
+        'critical',
+        `Alerta médica · Taquiarritmia crítica (${params.heartRate} lpm)`,
+        'Acorta severamente la diástole y el llenado coronario; riesgo de hipotensión o angina.'
+      );
+    } else if (params.heartRate < 60) {
+      pushAlert(
+        'hr-path-brady',
+        'heartRate',
+        'Frecuencia cardíaca',
+        'pathological',
+        `Bradicardia (${params.heartRate} lpm)`,
+        'Puede ser fisiológica en deportistas o secundaria a betabloqueantes, vagotonía o disfunción sinusal.'
+      );
+    } else if (params.heartRate > 100) {
+      pushAlert(
+        'hr-path-tachy',
+        'heartRate',
+        'Frecuencia cardíaca',
+        'pathological',
+        `Taquicardia (${params.heartRate} lpm)`,
+        'Aumenta la demanda miocárdica de O₂; valorar fiebre, hipovolemia, dolor, anemia o arritmia.'
+      );
+    }
+
+    // 2. QT / QTc & R-on-T incompatibility
+    if (params.qtIntervalMs >= rrMs && params.heartRate > 35) {
+      pushAlert(
+        'qt-incompatible-ront',
+        'qtIntervalMs',
+        'Intervalo QT / QTc',
+        'incompatible',
+        `Incompatible · Fenómeno R-sobre-T (${params.qtIntervalMs} ≥ ${rrMs} ms)`,
+        'La repolarización ventricular invade el siguiente complejo QRS; riesgo extremo de fibrilación ventricular.'
+      );
+    } else if (coherence.qtcBazettMs >= 500) {
+      pushAlert(
+        'qtc-critical-long',
+        'qtIntervalMs',
+        'Intervalo QT / QTc',
+        'critical',
+        `Alerta médica · QTc crítico (${coherence.qtcBazettMs} ms)`,
+        'QTc ≥ 500 ms conlleva alto riesgo de Torsades de Pointes; revisar fármacos e iones K⁺/Mg²⁺.'
+      );
+    } else if (coherence.qtcBazettMs >= 470) {
+      pushAlert(
+        'qtc-path-long',
+        'qtIntervalMs',
+        'Intervalo QT / QTc',
+        'pathological',
+        `QTc prolongado (${coherence.qtcBazettMs} ms)`,
+        'Retraso en la repolarización ventricular (hipokalemia, hipocalcemia, antiarrítmicos o síndrome QT largo).'
+      );
+    } else if (coherence.qtcBazettMs > 0 && coherence.qtcBazettMs < 340) {
+      pushAlert(
+        'qtc-path-short',
+        'qtIntervalMs',
+        'Intervalo QT / QTc',
+        'pathological',
+        `QTc acortado (${coherence.qtcBazettMs} ms)`,
+        'Sugiere hipercalcemia, impregnación digitálica o síndrome de QT corto congénito.'
+      );
+    }
+
+    // 3. PR interval & AV conduction overlap
+    if (
+      params.prIntervalMs + params.qrsDurationMs > rrMs * 0.85 &&
+      params.heartRate > 40 &&
+      params.pWaveMv > 0.02
+    ) {
+      pushAlert(
+        'pr-incompatible-overlap',
+        'prIntervalMs',
+        'Intervalo PR',
+        'incompatible',
+        'Incompatible · PR + QRS > 85% del ciclo R-R',
+        'La conducción auriculoventricular se solapa físicamente con el ciclo siguiente a esta frecuencia.'
+      );
+    } else if (rId === 'avb_1' && params.prIntervalMs <= 200) {
+      pushAlert(
+        'pr-incompatible-avb1',
+        'prIntervalMs',
+        'Intervalo PR',
+        'incompatible',
+        `Incompatible con BAV 1.º grado (PR ${params.prIntervalMs} ms)`,
+        'El bloqueo AV de 1.º grado requiere obligatoriamente un intervalo PR > 200 ms.'
+      );
+    } else if (rId === 'wpw' && params.prIntervalMs >= 120) {
+      pushAlert(
+        'pr-incompatible-wpw',
+        'prIntervalMs',
+        'Intervalo PR',
+        'incompatible',
+        `Incompatible con síndrome WPW (PR ${params.prIntervalMs} ms)`,
+        'La preexcitación por vía accesoria acorta el PR a < 120 ms generando onda delta.'
+      );
+    } else if (params.prIntervalMs > 200 && params.pWaveMv > 0.02) {
+      pushAlert(
+        'pr-path-avb1',
+        'prIntervalMs',
+        'Intervalo PR',
+        'pathological',
+        `PR prolongado (${params.prIntervalMs} ms · > 200 ms)`,
+        'Retraso en la conducción del nodo AV compatible con bloqueo AV de primer grado o fármacos frenadores.'
+      );
+    } else if (params.prIntervalMs < 120 && params.pWaveMv > 0.02) {
+      pushAlert(
+        'pr-path-short',
+        'prIntervalMs',
+        'Intervalo PR',
+        'pathological',
+        `PR corto (${params.prIntervalMs} ms · < 120 ms)`,
+        'Conducción AV acelerada: descartar síndrome de preexcitación (WPW / LGL) o foco auricular bajo.'
+      );
+    }
+
+    // 4. P-wave presence vs rhythm compatibility
+    if (NO_ORGANIZED_SINUS_P_RHYTHMS.has(rId) && params.pWaveMv > 0.03) {
+      pushAlert(
+        'p-incompatible-absent-rhythm',
+        'pWaveMv',
+        'Onda P',
+        'incompatible',
+        `Incompatible con ${rId === 'afib' ? 'fibrilación auricular' : 'el ritmo base'}`,
+        'Este ritmo carece de onda P sinusal 1:1 antes de cada QRS; añadir onda P contradice su mecanismo.'
+      );
+    } else if (SINUS_P_REQUIRED_RHYTHMS.has(rId) && params.pWaveMv <= 0.01) {
+      pushAlert(
+        'p-incompatible-sinus-missing',
+        'pWaveMv',
+        'Onda P',
+        'incompatible',
+        'Incompatible con origen sinusal (sin onda P)',
+        'La ausencia de onda P visible descarta ritmo sinusal y orienta a ritmo de la unión, FA o paro sinusal.'
+      );
+    } else if (params.pWaveMv >= 0.25) {
+      pushAlert(
+        'p-path-pulmonale',
+        'pWaveMv',
+        'Onda P',
+        'pathological',
+        `Onda P acuminada (${params.pWaveMv.toFixed(2)} mV ≥ 0.25 mV)`,
+        'Amplitud aumentada sugestiva de sobrecarga o crecimiento auricular derecho ("P pulmonale").'
+      );
+    }
+
+    // 5. QRS duration & morphology
+    if (params.qrsDurationMs < 60) {
+      pushAlert(
+        'qrs-incompatible-narrow',
+        'qrsDurationMs',
+        'Duración QRS',
+        'incompatible',
+        `Incompatible fisiológicamente (QRS ${params.qrsDurationMs} ms)`,
+        'La despolarización ventricular humana normal dura ≥ 60 ms a través del sistema His-Purkinje.'
+      );
+    } else if (WIDE_QRS_RHYTHMS.has(rId) && params.qrsDurationMs < 120) {
+      pushAlert(
+        'qrs-incompatible-wide-rhythm',
+        'qrsDurationMs',
+        'Duración QRS',
+        'incompatible',
+        `Incompatible con patrón de QRS ancho (${params.qrsDurationMs} ms)`,
+        'Los bloqueos completos de rama, ritmos ventriculares e hiperkalemia severa exigen QRS ≥ 120 ms.'
+      );
+    } else if (NARROW_QRS_RHYTHMS.has(rId) && params.qrsDurationMs >= 120) {
+      pushAlert(
+        'qrs-incompatible-narrow-rhythm',
+        'qrsDurationMs',
+        'Duración QRS',
+        'incompatible',
+        `Incompatible con conducción supraventricular estrecha (${params.qrsDurationMs} ms)`,
+        'Un QRS ≥ 120 ms indica bloqueo de rama asociado, aberrancia (Ashman) o despolarización ventricular.'
+      );
+    } else if (params.qrsDurationMs >= 160) {
+      pushAlert(
+        'qrs-critical-wide',
+        'qrsDurationMs',
+        'Duración QRS',
+        'critical',
+        `Alerta médica · QRS muy ancho (${params.qrsDurationMs} ms)`,
+        'Despolarización muy lenta: sospechar hiperkalemia severa, toxicidad por antidepresivos/Na⁺ o ritmo ventricular.'
+      );
+    } else if (params.qrsDurationMs >= 120) {
+      pushAlert(
+        'qrs-path-wide',
+        'qrsDurationMs',
+        'Duración QRS',
+        'pathological',
+        `Complejo QRS ancho (${params.qrsDurationMs} ms ≥ 120 ms)`,
+        'Retraso en la conducción intraventricular (bloqueo de rama derecha/izquierda, marcapasos o ectopia ventricular).'
+      );
+    }
+
+    // 6. ST Segment
+    if (params.stDeviationMv >= 0.2) {
+      pushAlert(
+        'st-critical-elev',
+        'stDeviationMv',
+        'Segmento ST',
+        'critical',
+        `Alerta médica · Supradesnivel ST marcado (+${params.stDeviationMv.toFixed(2)} mV)`,
+        'Corriente de lesión subepicárdica aguda compatible con IAMCEST; en clínica exige reperfusión urgente.'
+      );
+    } else if (params.stDeviationMv >= 0.1) {
+      pushAlert(
+        'st-path-elev',
+        'stDeviationMv',
+        'Segmento ST',
+        'pathological',
+        `Supradesnivel del segmento ST (+${params.stDeviationMv.toFixed(2)} mV)`,
+        'Elevación ≥ 1 mm: valorar lesión subepicárdica, pericarditis aguda, vasoespasmo o repolarización precoz.'
+      );
+    } else if (params.stDeviationMv <= -0.2) {
+      pushAlert(
+        'st-critical-dep',
+        'stDeviationMv',
+        'Segmento ST',
+        'critical',
+        `Alerta médica · Infradesnivel ST severo (${params.stDeviationMv.toFixed(2)} mV)`,
+        'Isquemia subendocárdica severa, SCASEST de alto riesgo o depresión especular de IAM posterior.'
+      );
+    } else if (params.stDeviationMv <= -0.1) {
+      pushAlert(
+        'st-path-dep',
+        'stDeviationMv',
+        'Segmento ST',
+        'pathological',
+        `Infradesnivel del segmento ST (${params.stDeviationMv.toFixed(2)} mV)`,
+        'Descenso ≥ 1 mm compatible con isquemia subendocárdica, sobrecarga ventricular o efecto digitálico.'
+      );
+    }
+
+    // 7. T wave
+    if (params.tWaveMv >= 0.75) {
+      pushAlert(
+        't-critical-peaked',
+        'tWaveMv',
+        'Onda T',
+        'critical',
+        `Alerta médica · Onda T picuda hiperaguda (+${params.tWaveMv.toFixed(2)} mV)`,
+        'Signo clásico de hiperkalemia moderada-severa o fase hiperaguda inicial de isquemia transmural.'
+      );
+    } else if (params.tWaveMv >= 0.6) {
+      pushAlert(
+        't-path-tall',
+        'tWaveMv',
+        'Onda T',
+        'pathological',
+        `Onda T elevada (+${params.tWaveMv.toFixed(2)} mV)`,
+        'Repolarización prominente; correlacionar con potasio sérico, vagotonía o isquemia precoz.'
+      );
+    } else if (params.tWaveMv <= -0.05) {
+      pushAlert(
+        't-path-inverted',
+        'tWaveMv',
+        'Onda T',
+        'pathological',
+        `Inversión de onda T (${params.tWaveMv.toFixed(2)} mV)`,
+        'Alteración de la repolarización: isquemia subepicárdica, sobrecarga de presión o trastornos secundarios al QRS.'
+      );
+    }
+
+    // 8. QRS Voltage / Amplitude
+    if (params.amplitudeMv < 0.5) {
+      pushAlert(
+        'amp-path-low',
+        'amplitudeMv',
+        'Amplitud QRS',
+        'pathological',
+        `Bajo voltaje QRS (${params.amplitudeMv.toFixed(2)} mV)`,
+        'Voltaje reducido: descartar derrame pericárdico/taponamiento, EPOC, amiloidosis, mixedema u obesidad.'
+      );
+    } else if (params.amplitudeMv >= 1.8) {
+      pushAlert(
+        'amp-path-high',
+        'amplitudeMv',
+        'Amplitud QRS',
+        'pathological',
+        `Voltaje QRS aumentado (${params.amplitudeMv.toFixed(2)} mV)`,
+        'Aumento de amplitud sugestivo de hipertrofia ventricular izquierda/derecha o pared torácica delgada.'
+      );
+    }
+
+    // 9. Electrical axis
+    if (params.axisDegrees > 150 || params.axisDegrees < -90) {
+      pushAlert(
+        'axis-critical-extreme',
+        'axisDegrees',
+        'Eje frontal',
+        'critical',
+        `Alerta médica · Eje extremo (${params.axisDegrees}°)`,
+        'Eje en cuadrante noroeste ("tierra de nadie"): sugiere taquicardia ventricular o inversión de cables.'
+      );
+    } else if (params.axisDegrees < -30) {
+      pushAlert(
+        'axis-path-left',
+        'axisDegrees',
+        'Eje frontal',
+        'pathological',
+        `Desviación del eje a la izquierda (${params.axisDegrees}°)`,
+        'Sugiere hemibloqueo anterior izquierdo, hipertrofia ventricular izquierda o necrosis inferior.'
+      );
+    } else if (params.axisDegrees > 90) {
+      pushAlert(
+        'axis-path-right',
+        'axisDegrees',
+        'Eje frontal',
+        'pathological',
+        `Desviación del eje a la derecha (+${params.axisDegrees}°)`,
+        'Asociado a sobrecarga ventricular derecha, TEP, EPOC o hemibloqueo posterior izquierdo.'
+      );
+    }
+
+    // 10. R-R regularity on AFib
+    if (
+      (rId === 'afib' || rId === 'wpw_afib' || rId === 'ashman_phenomenon') &&
+      params.rrRegularity < 0.2
+    ) {
+      pushAlert(
+        'rr-incompatible-afib',
+        'rrRegularity',
+        'Irregularidad R-R',
+        'incompatible',
+        'Incompatible con fibrilación auricular',
+        'La FA es irregularmente irregular; un R-R regular orienta a flutter o bloqueo AV completo con escape.'
+      );
+    } else if (alteredSet.has('rrRegularity') && params.rrRegularity >= 0.22 && rId === 'nsr') {
+      pushAlert(
+        'rr-path-irregular',
+        'rrRegularity',
+        'Irregularidad R-R',
+        'pathological',
+        `Irregularidad R-R elevada (${params.rrRegularity.toFixed(2)})`,
+        'Pérdida de regularidad sinusal que simula arritmia sinusal marcada o ritmo auricular irregular.'
+      );
+    }
+
+    // 11. Ectopy
+    if (params.ectopicType === 'pvc' && params.ectopicRate > 0) {
+      pushAlert(
+        'ectopic-pvc',
+        'ectopicType',
+        'Ectopia ventricular',
+        params.ectopicRate >= 0.35 ? 'critical' : 'pathological',
+        params.ectopicRate >= 0.35
+          ? `Alerta médica · Alta carga de EV (${Math.round(params.ectopicRate * 100)}%)`
+          : `Extrasístoles ventriculares activas (${Math.round(params.ectopicRate * 100)}%)`,
+        'Latidos prematuros de QRS ancho sin onda P previa; altas cargas o bigeminismo aumentan riesgo arrítmico.'
+      );
+    } else if (params.ectopicType === 'pac' && params.ectopicRate > 0) {
+      pushAlert(
+        'ectopic-pac',
+        'ectopicType',
+        'Ectopia auricular',
+        params.ectopicRate >= 0.35 ? 'pathological' : 'altered',
+        `Extrasístoles auriculares (${Math.round(params.ectopicRate * 100)}%)`,
+        'Latidos supraventriculares prematuros con pausa no compensatoria; frecuentes en estrés, cafeína o dilatación auricular.'
+      );
+    }
+  }
+
+  // 12. Noise & baseline artifact teaching comment
+  if (
+    (alteredSet.has('noiseLevel') || alteredSet.has('baselineWander')) &&
+    (params.noiseLevel >= 0.1 || params.baselineWander >= 0.14)
+  ) {
+    pushAlert(
+      'artifact-high',
+      params.noiseLevel >= 0.1 ? 'noiseLevel' : 'baselineWander',
+      'Artefacto / Ruido',
+      'pathological',
+      'Artefacto eléctrico elevado',
+      'El temblor muscular, interferencia de 60 Hz o movimiento respiratorio puede enmascarar ondas P y simular arritmias.'
+    );
+  }
+
+  // 13. Conscious in-range didactic notes for altered parameters that didn't hit a pathological threshold
+  const alertedKeys = new Set(alerts.map((a) => a.key));
+  const inRangeLabels: Partial<Record<EqualizerParamKey, { label: string; comment: string }>> = {
+    heartRate: {
+      label: 'Frecuencia cardíaca',
+      comment: `Modificada a ${params.heartRate} lpm dentro de rango fisiológico: acorta o alarga la diástole y el intervalo R-R (${rrMs} ms).`,
+    },
+    amplitudeMv: {
+      label: 'Amplitud QRS',
+      comment: `Ajustada a ${params.amplitudeMv.toFixed(2)} mV en rango normal: útil para demostrar cambios de ganancia o masa miocárdica.`,
+    },
+    prIntervalMs: {
+      label: 'Intervalo PR',
+      comment: `Ajustado a ${params.prIntervalMs} ms dentro de rango normal (120–200 ms): ilustra la velocidad fisiológica de conducción por el nodo AV.`,
+    },
+    qrsDurationMs: {
+      label: 'Duración QRS',
+      comment: `Ajustada a ${params.qrsDurationMs} ms dentro de rango estrecho normal (< 120 ms): conducción rápida por His-Purkinje.`,
+    },
+    stDeviationMv: {
+      label: 'Segmento ST',
+      comment: `Desviación sutil (${params.stDeviationMv >= 0 ? '+' : ''}${params.stDeviationMv.toFixed(2)} mV) bajo el umbral isquémico clásico de ±0.10 mV.`,
+    },
+    tWaveMv: {
+      label: 'Onda T',
+      comment: `Amplitud ajustada a ${params.tWaveMv.toFixed(2)} mV en rango normal: refleja repolarización ventricular conservada.`,
+    },
+    qtIntervalMs: {
+      label: 'Intervalo QT',
+      comment: `QT ajustado a ${params.qtIntervalMs} ms (QTc Bazett ${coherence.qtcBazettMs} ms), dentro de límites normales.`,
+    },
+    pWaveMv: {
+      label: 'Onda P',
+      comment: `Amplitud auricular ajustada a ${params.pWaveMv.toFixed(2)} mV dentro de rango fisiológico.`,
+    },
+    axisDegrees: {
+      label: 'Eje frontal',
+      comment: `Eje orientado a ${params.axisDegrees}° dentro del cuadrante normal (-30° a +90°); observa cómo cambian DI, aVF y III.`,
+    },
+    variability: {
+      label: 'Variabilidad autonómica',
+      comment: `Variabilidad ajustada a ${params.variability.toFixed(2)}: muestra la modulación vagal-respiratoria latido a latido.`,
+    },
+  };
+
+  for (const key of alteredKeys) {
+    if (alertedKeys.has(key)) continue;
+    const note = inRangeLabels[key];
+    if (note) {
+      alerts.push({
+        id: `altered-${key}`,
+        key,
+        parameterLabel: note.label,
+        severity: 'altered',
+        title: `${note.label} modificado manualmente`,
+        comment: note.comment,
+        isConsciouslyAltered: true,
+      });
+    }
+  }
+
+  // Sort alerts: incompatible -> critical -> pathological -> altered, prioritizing consciously altered items
+  alerts.sort((a, b) => {
+    const sevDiff = SEVERITY_RANK[b.severity] - SEVERITY_RANK[a.severity];
+    if (sevDiff !== 0) return sevDiff;
+    return Number(b.isConsciouslyAltered) - Number(a.isConsciouslyAltered);
+  });
+
+  let overallSeverity: EqualizerSeverity = alteredKeys.length > 0 ? 'altered' : 'normal';
+  for (const alert of alerts) {
+    if (SEVERITY_RANK[alert.severity] > SEVERITY_RANK[overallSeverity]) {
+      overallSeverity = alert.severity;
+    }
+  }
+
+  return {
+    overallSeverity,
+    hasAlterations: alteredKeys.length > 0,
+    isNormalSinusBaseline: isNormalSinusParams(params),
+    alteredKeys,
+    parameterStatus,
+    alerts,
+    coherence,
+  };
+}
 
 export function sanitizeClinicalEcgParams(params: EcgParameters): {
   correctedParams: EcgParameters;

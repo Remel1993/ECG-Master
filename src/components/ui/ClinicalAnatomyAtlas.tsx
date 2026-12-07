@@ -6,12 +6,19 @@ import {
   EyeOff,
   HeartPulse,
   Maximize2,
+  PenTool,
   Ruler,
+  Search,
   Stethoscope,
   X,
 } from 'lucide-react';
 import torsoCleanImg from '../../assets/images/ecg_torso_clean_1796634185360.jpg';
 import conductionSystemImg from '../../assets/images/cardiac_conduction_system_1796634056969.jpg';
+import {
+  DiagramAnnotatorStage,
+  DiagramAnnotatorToolbar,
+  useDiagramAnnotator,
+} from './DiagramAnnotator';
 import { EcgWaveMeasurementsCard } from './EcgWaveMeasurementsCard';
 import { HexaxialAxisCard } from './HexaxialAxisCard';
 import { useAppStore } from '../../store/useAppStore';
@@ -373,10 +380,12 @@ const CONDUCTION_NODES: ConductionNode[] = [
 
 interface ClinicalAnatomyAtlasProps {
   initialTab?: AtlasTab;
+  compact?: boolean;
 }
 
 export const ClinicalAnatomyAtlas: React.FC<ClinicalAnatomyAtlasProps> = ({
   initialTab = 'electrodes',
+  compact = false,
 }) => {
   const [tab, setTab] = useState<AtlasTab>(initialTab);
   const [standard, setStandard] = useState<ColorStandard>('iec');
@@ -384,6 +393,10 @@ export const ClinicalAnatomyAtlas: React.FC<ClinicalAnatomyAtlasProps> = ({
   const [selectedElectrodeId, setSelectedElectrodeId] = useState<string>('V1');
   const [selectedNodeId, setSelectedNodeId] = useState<string>('sa');
   const [fullscreen, setFullscreen] = useState<boolean>(false);
+
+  const annotator = useDiagramAnnotator({
+    persistKey: compact ? undefined : `clinical-atlas-${tab}`,
+  });
 
   const loadRhythmInSimulator = useAppStore((s) => s.loadRhythmInSimulator);
   const setActiveModule = useAppStore((s) => s.setActiveModule);
@@ -418,12 +431,8 @@ export const ClinicalAnatomyAtlas: React.FC<ClinicalAnatomyAtlasProps> = ({
 
   const renderIllustrationStage = (isModal: boolean) => {
     if (tab === 'electrodes') {
-      return (
-        <div
-          className={`relative w-full aspect-[4/3] bg-[#0B1412] overflow-hidden select-none ${
-            isModal ? 'max-h-[82vh] mx-auto' : 'border border-[#263B35]'
-          }`}
-        >
+      const content = (
+        <>
           <img
             src={torsoCleanImg}
             alt="Ilustración anatómica de tórax y extremidades para colocación de electrodos de ECG de 12 derivaciones"
@@ -541,34 +550,33 @@ export const ClinicalAnatomyAtlas: React.FC<ClinicalAnatomyAtlasProps> = ({
               })}
             </svg>
           )}
+        </>
+      );
 
-          {/* Bottom-left standard pill & top-right zoom button */}
-          <div className="absolute bottom-2 left-2 px-2 py-0.5 bg-[#080E0C]/80 border border-[#263B35] text-[10px] font-mono-tabular text-[#CFE0D9] pointer-events-none">
-            {showMarkers
-              ? `Código ${standard.toUpperCase()} · ${standard === 'iec' ? 'Europa / Internacional' : 'AHA / América'}`
-              : 'Vista anatómica limpia'}
-          </div>
-          {!isModal && (
-            <button
-              type="button"
-              onClick={() => setFullscreen(true)}
-              aria-label="Ampliar ilustración de electrodos"
-              className="absolute bottom-2 right-2 min-h-[30px] px-2 py-1 bg-[#080E0C]/80 hover:bg-[#192824] border border-[#345149] text-[#EAF3EF] text-[10px] font-medium inline-flex items-center gap-1 transition-colors"
+      return (
+        <div
+          className={`relative w-full aspect-[4/3] bg-[#0B1412] overflow-hidden select-none ${
+            isModal ? 'max-h-[82vh] mx-auto' : 'border border-[#263B35]'
+          }`}
+        >
+          {compact ? (
+            content
+          ) : (
+            <DiagramAnnotatorStage
+              controller={annotator}
+              coordW={400}
+              coordH={300}
+              className="w-full h-full"
             >
-              <Maximize2 className="w-3 h-3" aria-hidden="true" />
-              Ampliar
-            </button>
+              {content}
+            </DiagramAnnotatorStage>
           )}
         </div>
       );
     }
 
-    return (
-      <div
-        className={`relative w-full aspect-[4/3] bg-[#0B1412] overflow-hidden select-none ${
-          isModal ? 'max-h-[82vh] mx-auto' : 'border border-[#263B35]'
-        }`}
-      >
+    const conductionContent = (
+      <>
         <img
           src={conductionSystemImg}
           alt="Ilustración anatómica del sistema de conducción eléctrico cardíaco"
@@ -644,22 +652,26 @@ export const ClinicalAnatomyAtlas: React.FC<ClinicalAnatomyAtlasProps> = ({
             })}
           </svg>
         )}
+      </>
+    );
 
-        <div className="absolute bottom-2 left-2 px-2 py-0.5 bg-[#080E0C]/80 border border-[#263B35] text-[10px] font-mono-tabular text-[#CFE0D9] pointer-events-none">
-          {showMarkers
-            ? 'Toca cualquier número (1–7) para inspeccionar'
-            : 'Vista anatómica limpia'}
-        </div>
-        {!isModal && (
-          <button
-            type="button"
-            onClick={() => setFullscreen(true)}
-            aria-label="Ampliar ilustración del sistema de conducción"
-            className="absolute bottom-2 right-2 min-h-[30px] px-2 py-1 bg-[#080E0C]/80 hover:bg-[#192824] border border-[#345149] text-[#EAF3EF] text-[10px] font-medium inline-flex items-center gap-1 transition-colors"
+    return (
+      <div
+        className={`relative w-full aspect-[4/3] bg-[#0B1412] overflow-hidden select-none ${
+          isModal ? 'max-h-[82vh] mx-auto' : 'border border-[#263B35]'
+        }`}
+      >
+        {compact ? (
+          conductionContent
+        ) : (
+          <DiagramAnnotatorStage
+            controller={annotator}
+            coordW={400}
+            coordH={300}
+            className="w-full h-full"
           >
-            <Maximize2 className="w-3 h-3" aria-hidden="true" />
-            Ampliar
-          </button>
+            {conductionContent}
+          </DiagramAnnotatorStage>
         )}
       </div>
     );
@@ -736,6 +748,59 @@ export const ClinicalAnatomyAtlas: React.FC<ClinicalAnatomyAtlasProps> = ({
                   </>
                 )}
               </button>
+
+              {!compact && (
+                <>
+                  <button
+                    type="button"
+                    onClick={() => annotator.selectTool('loupe')}
+                    aria-pressed={annotator.tool === 'loupe'}
+                    title="Inspeccionar con lupa óptica"
+                    className={`min-h-[34px] px-2.5 py-1.5 border text-[11px] font-medium inline-flex items-center gap-1.5 whitespace-nowrap transition-colors ${
+                      annotator.tool === 'loupe'
+                        ? 'bg-[#20D69A] border-[#20D69A] text-[#071611] font-semibold'
+                        : 'border-[#263B35] bg-[#101A18] hover:bg-[#1F322D] text-[#CFE0D9]'
+                    }`}
+                  >
+                    <Search className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                    Lupa
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={annotator.toggleToolbar}
+                    aria-pressed={annotator.toolsOpen}
+                    title="Herramientas de pizarra: lápiz, resaltar, flecha, texto, regla y láser"
+                    className={`min-h-[34px] px-2.5 py-1.5 border text-[11px] font-medium inline-flex items-center gap-1.5 whitespace-nowrap transition-colors ${
+                      annotator.toolsOpen
+                        ? 'bg-[#20D69A]/15 border-[#20D69A] text-[#20D69A] font-semibold'
+                        : 'border-[#263B35] bg-[#101A18] hover:bg-[#1F322D] text-[#CFE0D9]'
+                    }`}
+                  >
+                    <PenTool className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                    Pizarra
+                    {annotator.annotations.length > 0 && (
+                      <span className="font-mono-tabular text-[10px] px-1 bg-[#20D69A] text-[#071611] font-bold">
+                        {annotator.annotations.length}
+                      </span>
+                    )}
+                  </button>
+                </>
+              )}
+
+              <button
+                type="button"
+                onClick={() => setFullscreen(true)}
+                aria-label={
+                  tab === 'electrodes'
+                    ? 'Ampliar ilustración de electrodos'
+                    : 'Ampliar ilustración del sistema de conducción'
+                }
+                className="min-h-[34px] px-2.5 py-1.5 border border-[#263B35] bg-[#101A18] hover:bg-[#1F322D] text-[11px] font-medium text-[#EAF3EF] inline-flex items-center gap-1.5 whitespace-nowrap transition-colors"
+              >
+                <Maximize2 className="w-3.5 h-3.5 text-[#20D69A] shrink-0" aria-hidden="true" />
+                Ampliar
+              </button>
             </>
           )}
         </div>
@@ -805,19 +870,20 @@ export const ClinicalAnatomyAtlas: React.FC<ClinicalAnatomyAtlasProps> = ({
 
       {tab === 'measurements' ? (
         <div className="p-3.5 sm:p-4 bg-[#192824]">
-          <EcgWaveMeasurementsCard />
+          <EcgWaveMeasurementsCard compact={compact} />
         </div>
       ) : tab === 'hexaxial' ? (
-        <HexaxialAxisCard />
+        <HexaxialAxisCard compact={compact} />
       ) : (
       /* Main Split Stage */
       <div className="grid grid-cols-1 xl:grid-cols-12 divide-y xl:divide-y-0 xl:divide-x divide-[#263B35]">
         {/* Illustration Frame */}
-        <div className="xl:col-span-7 p-3 sm:p-4 bg-[#13201D]">
+        <div className="xl:col-span-7 p-3 sm:p-4 bg-[#13201D] space-y-2.5">
+          {!compact && <DiagramAnnotatorToolbar controller={annotator} />}
           {renderIllustrationStage(false)}
           <p className="mt-2 text-[11px] text-[#8FA89F] leading-relaxed">
             {tab === 'electrodes'
-              ? 'Nota: En ECG estándar de reposo los electrodos periféricos se colocan en muñecas y tobillos. En esta lámina se muestran en su referencia distal de antebrazos y pelvis (Mason-Likar) para visualización completa.'
+              ? `Código ${standard.toUpperCase()} (${standard === 'iec' ? 'Europa / Internacional' : 'AHA / América'}). En ECG estándar de reposo los electrodos periféricos van en muñecas y tobillos (referencia distal mostrada para visualización completa).`
               : 'Representación anatómica del impulso eléctrico: nodo SA → vías internodales → nodo AV → haz de His → ramas derecha e izquierda → red de Purkinje.'}
           </p>
         </div>
@@ -1039,6 +1105,36 @@ export const ClinicalAnatomyAtlas: React.FC<ClinicalAnatomyAtlasProps> = ({
                   : 'Sistema de Conducción Eléctrico Cardíaco'}
               </div>
               <div className="flex items-center gap-2 shrink-0">
+                {!compact && (
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => annotator.selectTool('loupe')}
+                      aria-pressed={annotator.tool === 'loupe'}
+                      className={`min-h-[32px] px-2.5 py-1 border text-[11px] inline-flex items-center gap-1 ${
+                        annotator.tool === 'loupe'
+                          ? 'bg-[#20D69A] border-[#20D69A] text-[#071611] font-semibold'
+                          : 'border-[#263B35] bg-[#101A18] text-[#CFE0D9]'
+                      }`}
+                    >
+                      <Search className="w-3.5 h-3.5" aria-hidden="true" />
+                      Lupa
+                    </button>
+                    <button
+                      type="button"
+                      onClick={annotator.toggleToolbar}
+                      aria-pressed={annotator.toolsOpen}
+                      className={`min-h-[32px] px-2.5 py-1 border text-[11px] inline-flex items-center gap-1 ${
+                        annotator.toolsOpen
+                          ? 'bg-[#20D69A]/15 border-[#20D69A] text-[#20D69A] font-semibold'
+                          : 'border-[#263B35] bg-[#101A18] text-[#CFE0D9]'
+                      }`}
+                    >
+                      <PenTool className="w-3.5 h-3.5" aria-hidden="true" />
+                      Pizarra
+                    </button>
+                  </>
+                )}
                 <button
                   type="button"
                   onClick={() => setShowMarkers((v) => !v)}
@@ -1067,6 +1163,7 @@ export const ClinicalAnatomyAtlas: React.FC<ClinicalAnatomyAtlasProps> = ({
                 </button>
               </div>
             </div>
+            {!compact && <DiagramAnnotatorToolbar controller={annotator} />}
             {renderIllustrationStage(true)}
             <div className="px-3.5 py-2 border-t border-[#263B35] bg-[#101A18] text-xs text-[#CFE0D9] flex flex-wrap items-center justify-between gap-2">
               {tab === 'electrodes' ? (

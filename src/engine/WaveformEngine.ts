@@ -200,7 +200,9 @@ function emptyDipoleSample(precordialNoise: [number, number, number, number, num
     stLateralMv: 0,
     stHighLatV2Mv: 0,
     stPrecordialLatMv: 0,
+    stApicalMv: 0,
     stInferiorRecipV12Mv: 0,
+    stAslangerV1Mv: 0,
     stPericarditisMv: 0,
     stBrugadaV1Mv: 0,
     stStrainLatMv: 0,
@@ -223,6 +225,9 @@ function emptyDipoleSample(precordialNoise: [number, number, number, number, num
     isPosteriorMirror: false,
     isRvh: false,
     isOldQ: false,
+    isOldQLateral: false,
+    isPoorRProg: false,
+    isCopd: false,
     isDextrocardia: false,
   };
 }
@@ -348,7 +353,10 @@ export function sampleDipoleAtTime(
     stLateralMv: 0,
     stHighLatV2Mv: 0,
     stPrecordialLatMv: 0,
+    stApicalMv: 0,
     stInferiorRecipV12Mv: 0,
+    stAslangerInfMv: 0,
+    stAslangerV1Mv: 0,
     stPericarditisMv: 0,
     stBrugadaV1Mv: 0,
     stStrainLatMv: 0,
@@ -367,7 +375,10 @@ export function sampleDipoleAtTime(
     s1IExtraMv: 0,
     q3R1ExtraMv: 0,
     q3ExtraMv: 0,
+    qInferiorMv: 0,
+    qLateralMv: 0,
     t3InvExtraMv: 0,
+    limbScale: 1,
     axisBeatShiftDeg: 0,
     isVentricularBeat: false,
     ventricularBeatPolarity: 1,
@@ -457,7 +468,8 @@ export function sampleDipoleAtTime(
       acc.rbbbLatSExtraMv +
       acc.spikeVal * 0.65 +
       acc.s1IExtraMv +
-      acc.q3R1ExtraMv;
+      acc.q3R1ExtraMv +
+      acc.qLateralMv;
 
   const qrsII = isPureSingleVector
     ? qrsTotal * projII * 1.12 + acc.spikeVal + acc.q3ExtraMv
@@ -466,7 +478,8 @@ export function sampleDipoleAtTime(
       Math.abs(acc.sVal) * termII * 0.95 +
       acc.rbbbLatSExtraMv * 0.35 +
       acc.spikeVal +
-      acc.q3ExtraMv;
+      acc.q3ExtraMv +
+      acc.qInferiorMv;
 
   const infStI = (rId === 'rv_infarction' ? -0.44 : -0.34) * acc.stInferiorMv;
   const infStII = (rId === 'rv_infarction' ? 0.84 : 0.90) * acc.stInferiorMv;
@@ -480,7 +493,8 @@ export function sampleDipoleAtTime(
         acc.uWaveVal * 0.55 +
         acc.osbornJMv * 0.45 +
         infStI +
-        latStI +
+        latStI -
+        0.95 * acc.stAslangerInfMv +
         acc.stPericarditisMv * 0.85 +
         acc.stStrainLatMv * 0.75;
   const stTII =
@@ -491,12 +505,22 @@ export function sampleDipoleAtTime(
         acc.osbornJMv * 0.85 +
         acc.stReciprocalMv +
         infStII +
-        latStII +
+        latStII -
+        0.50 * acc.stAslangerInfMv +
         acc.t3InvExtraMv +
         acc.stPericarditisMv;
 
-  let rawLeadI = pWaveLeadI + qrsI + stTI + noise.wanderI + noise.emgI;
-  let rawLeadII = pWaveLeadII + qrsII + stTII + noise.wanderNoise;
+  const limbScale =
+    rId === 'low_voltage_limb'
+      ? 0.30
+      : rId === 'copd_emphysema'
+      ? 0.68
+      : rId === 'amyloidosis_low_voltage'
+      ? 0.78
+      : 1.0;
+
+  let rawLeadI = (pWaveLeadI + qrsI + stTI) * limbScale + noise.wanderI + noise.emgI;
+  let rawLeadII = (pWaveLeadII + qrsII + stTII) * limbScale + noise.wanderNoise;
 
   if (rId === 'lead_reversal_la_ra' || rId === 'dextrocardia') {
     const origI = rawLeadI;
@@ -529,7 +553,9 @@ export function sampleDipoleAtTime(
     stLateralMv: acc.stLateralMv,
     stHighLatV2Mv: acc.stHighLatV2Mv,
     stPrecordialLatMv: acc.stPrecordialLatMv,
+    stApicalMv: acc.stApicalMv,
     stInferiorRecipV12Mv: acc.stInferiorRecipV12Mv,
+    stAslangerV1Mv: acc.stAslangerV1Mv,
     stPericarditisMv: acc.stPericarditisMv,
     stBrugadaV1Mv: acc.stBrugadaV1Mv,
     stStrainLatMv: acc.stStrainLatMv,
@@ -565,9 +591,16 @@ export function sampleDipoleAtTime(
       rId === 'pacemaker_ddd' ||
       rId === 'pacemaker_failure_capture' ||
       rId === 'pacemaker_oversensing',
-    isPosteriorMirror: rId === 'stemi_posterior',
+    isPosteriorMirror: rId === 'stemi_posterior' || rId === 'stemi_inferoposterior',
     isRvh: rId === 'rvh',
-    isOldQ: rId === 'old_q_infarct' || rId === 'subacute_stemi_qs',
+    isOldQ:
+      rId === 'old_q_infarct' ||
+      rId === 'subacute_stemi_qs' ||
+      rId === 'ventricular_aneurysm' ||
+      rId === 'amyloidosis_low_voltage',
+    isOldQLateral: rId === 'old_q_lateral',
+    isPoorRProg: rId === 'poor_r_progression',
+    isCopd: rId === 'copd_emphysema',
     isDextrocardia: rId === 'dextrocardia',
   };
 

@@ -1539,4 +1539,68 @@ export const ELECTROLYTE_ARREST_ARTIFACT_RHYTHMS: RhythmDefinition[] = [
       relatedRhythmIds: ['pacemaker', 'pacemaker_ddd', 'pacemaker_failure_sense', 'pacemaker_failure_capture'],
     }
   ),
+
+  buildRhythmWithSheet(
+    {
+      id: 'hypothyroidism',
+      name: 'Hipotiroidismo / Mixedema (Bradicardia + Bajo Voltaje + Ondas T Aplanadas)',
+      category: 'Otros',
+      level: 'Básico',
+      rateRange: '42 – 58 lpm',
+      regularity: 'Regular',
+      pWaves: 'Sinusales de baja amplitud (aplanadas)',
+      prInterval: '160 – 210 ms (límite alto o discreta prolongación)',
+      qrsComplex: 'QRS estrecho de bajo voltaje difuso en las 12 derivaciones',
+      characteristics: [
+        'Tríada electrocardiográfica metabólica clásica del hipotiroidismo/mixedema: bradicardia sinusal (45–55 lpm), bajo voltaje difuso (P y QRS pequeños) y ondas T difusamente aplanadas.',
+        'Puede asociar discreta prolongación del intervalo QTc sin presentar ondas J de Osborn (dato clave frente a hipotermia).',
+        'Hallazgo cotidiano reversible progresivamente con la reposición hormonal tiroidea.',
+      ],
+      differentialDiagnosis: ['Hipotermia sistémica (asocia onda J de Osborn prominente y artefacto muscular por escalofríos)', 'Derrame pericárdico / taponamiento (cursa con TAQUICARDIA sinusal en lugar de bradicardia)', 'Alteración inespecífica ST-T aislada (mantiene frecuencia cardíaca y voltajes QRS normales)'],
+      physiologicalExplanation:
+        'El déficit de hormona tiroidea disminuye la expresión de receptores beta-adrenérgicos y canales iónicos (bradicardia sinusal y prolongación de repolarización con T planas), mientras el infiltrado mucinoso mixedematoso y frecuente derrame pericárdico leve atenúan el voltaje superficial.',
+      clinicalRelevance:
+        'Ante un paciente con bradicardia sinusal inexplicable, complejos pequeños y ondas T aplanadas sin clínica coronaria aguda, solicitar TSH orienta rápidamente al diagnóstico etiológico.',
+      guidelineReference: 'Chou · Castellano · Vélez',
+      defaultParams: makeParams({ rhythmId: 'hypothyroidism', heartRate: 48, amplitudeMv: 0.42, pWaveMv: 0.06, prIntervalMs: 184, qrsDurationMs: 90, stDeviationMv: 0, tWaveMv: 0.04, qtIntervalMs: 448, axisDegrees: 44 }),
+      exercise: {
+        question: '¿Qué combinación electrocardiográfica orienta hacia Hipotiroidismo / Mixedema frente a un taponamiento pericárdico agudo?',
+        options: [
+          'Bradicardia sinusal + bajo voltaje difuso + ondas T difusamente aplanadas (sin taquicardia ni ondas J de Osborn)',
+          'Taquicardia sinusal de 130 lpm + alternancia eléctrica marcada',
+          'Bradicardia sinusal + ondas J de Osborn gigantes con temblor basal',
+          'Taquicardia de 140 lpm + QRS de alto voltaje y QT corto',
+        ],
+        correctIndex: 0,
+        explanation: 'A diferencia del taponamiento (taquicardia + bajo voltaje) y la hipotermia (bradicardia + onda J de Osborn), el hipotiroidismo presenta bradicardia sinusal, bajo voltaje y ondas T aplanadas.',
+      },
+    },
+    {
+      megaCategory: 'electrolitos_metabolicos',
+      subcategory: 'Efectos electrocardiográficos de alteraciones metabólicas',
+      citations: [
+        { sourceId: 'chou', chapter: 'Trastornos endocrinos y metabólicos en el ECG' },
+        { sourceId: 'castellano', chapter: 'Canalopatías, pericarditis, electrolitos y marcapasos' },
+      ],
+      classification: 'Alteración endocrino-metabólica sistémica de automatismo, voltaje y repolarización',
+      definition: 'Patrón clásico de hipotiroidismo severo o mixedema caracterizado por bradicardia sinusal, bajo voltaje difuso de ondas P y QRS y aplanamiento generalizado de las ondas T.',
+      electrophysiologicalMechanism: 'Descenso del tono cronotrópico sinusal, lentificación de la corriente de potasio repolarizante y atenuación de amplitud por edema mucopolisacárido tisular y derrame pericárdico mixedematoso crónico.',
+      stSegment: 'Isoeléctrico y plano.',
+      tWave: 'Difusamente aplanada (amplitud < 0.1 mV, casi isoeléctrica) sin inversión aguda profunda.',
+      qtInterval: 'Normal-alto o discretamente prolongado.',
+      characteristicMorphology: 'Bradicardia sinusal lenta (~48 lpm) + complejos diminutos en todas las derivaciones + ondas T casi borradas.',
+      bestLeads: ['II', 'V2', 'V4', 'V5'],
+      diagnosticCriteria: [
+        'Bradicardia sinusal (< 60 lpm) con ondas P de muy baja amplitud.',
+        'Bajo voltaje QRS (< 5 mm en miembros y/o < 10 mm en precordiales).',
+        'Aplanamiento difuso de ondas T sin ondas J de Osborn.',
+      ],
+      commonCauses: ['Hipotiroidismo primario avanzado, mixedema o suspensión crónica de levotiroxina'],
+      clinicalManifestations: ['Astenia, intolerancia al frío, piel seca, voz ronca, ganancia ponderal o bradipsiquia'],
+      severitySigns: ['Coma mixedematoso con hipotermia asociada, bradicardia extrema o derrame pericárdico masivo'],
+      educationalManagement: 'Solicitar perfil tiroideo (TSH, T4 libre), descartar derrame pericárdico significativo si coexiste disnea e iniciar sustitución hormonal gradual (precaución en cardiopatía isquémica).',
+      commonPitfalls: ['Indicar implante innecesario de marcapasos definitivo por bradicardia sinusal antes de descartar hipotiroidismo reversible.'],
+      relatedRhythmIds: ['sinus_brady', 'low_voltage_qrs', 'hypothermia', 'nonspecific_st_t'],
+    }
+  ),
 ];

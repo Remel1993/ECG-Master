@@ -32,14 +32,22 @@ export function synthesizeBeatStSegment(
   const isHypoK = isHypokalemia || rId === 'hypomagnesemia';
   const isTombstone = rId === 'stemi_tombstone';
   const isStemiAntSeptal = rId === 'stemi_anteroseptal';
-  const isStemiAnt = rId === 'stemi_anterior' || rId === 'stemi_anterolateral' || isTombstone;
+  const isStemiApical = rId === 'stemi_apical';
+  const isAneurysm = rId === 'ventricular_aneurysm';
+  const isStemiAnt =
+    rId === 'stemi_anterior' || rId === 'stemi_anterolateral' || isTombstone;
   const isStemiAntLat = rId === 'stemi_anterolateral';
   const isStemiHighLat = rId === 'stemi_high_lateral';
   const isStemiInf =
-    rId === 'stemi_inferior' || rId === 'rv_infarction' || rId === 'stemi_inferolateral';
+    rId === 'stemi_inferior' ||
+    rId === 'rv_infarction' ||
+    rId === 'stemi_inferolateral' ||
+    rId === 'stemi_inferoposterior';
   const isStemiInfLat = rId === 'stemi_inferolateral';
   const isStemiLat = rId === 'stemi_lateral' || rId === 'stemi_anterolateral';
-  const isStemiPost = rId === 'stemi_posterior';
+  const isStemiLowLat = rId === 'stemi_low_lateral';
+  const isStemiPost = rId === 'stemi_posterior' || rId === 'stemi_inferoposterior';
+  const isAslanger = rId === 'aslanger_pattern';
   const isSubacuteQs = rId === 'subacute_stemi_qs';
   const isPrinzmetal = rId === 'prinzmetal_vasospasm';
   const isReperfusionT = rId === 'reperfusion_t_inversion';
@@ -48,6 +56,7 @@ export function synthesizeBeatStSegment(
   const isDeWinter = rId === 'de_winter';
   const isSubendoIschemia =
     rId === 'subendocardial_ischemia' || rId === 'nstemi' || rId === 'lmca_avr_pattern';
+  const isNonspecificStT = rId === 'nonspecific_st_t';
   const isPericarditis = rId === 'pericarditis';
   const isEarlyRepol = rId === 'early_repolarization';
   const isTakotsubo = rId === 'takotsubo';
@@ -58,9 +67,15 @@ export function synthesizeBeatStSegment(
   const isBrugada = rId === 'brugada_type1';
   const isBrugada2 = rId === 'brugada_type2';
   const isHypothermia = rId === 'hypothermia';
+  const isHypothyroidism = rId === 'hypothyroidism';
   const isDigitalis = rId === 'digitalis_effect';
   const isJuvenileT = rId === 'juvenile_t_wave';
-  const isLowVoltage = rId === 'low_voltage_qrs';
+  const isLowVoltage =
+    rId === 'low_voltage_qrs' ||
+    rId === 'low_voltage_limb' ||
+    rId === 'amyloidosis_low_voltage' ||
+    rId === 'copd_emphysema';
+  const isOldQuiet = rId === 'old_q_infarct' || rId === 'old_q_inferior' || rId === 'old_q_lateral';
 
   if (isHypothermia) {
     acc.osbornJMv += 0.45 * respAmp * gaussian(localT, jPoint - 0.002, 0.014);
@@ -73,9 +88,13 @@ export function synthesizeBeatStSegment(
   if (
     !isStemiAnt &&
     !isStemiAntSeptal &&
+    !isStemiApical &&
+    !isAneurysm &&
     !isStemiHighLat &&
     !isStemiInfLat &&
+    !isStemiLowLat &&
     !isStemiPost &&
+    !isAslanger &&
     !isSubacuteQs &&
     !isPrinzmetal &&
     !isReperfusionT &&
@@ -83,8 +102,10 @@ export function synthesizeBeatStSegment(
     !isBrugada2 &&
     !isDeWinter &&
     !isSubendoIschemia &&
+    !isNonspecificStT &&
     !isLvh &&
     !isHypoK &&
+    !isHypothyroidism &&
     !isWellens &&
     !isWellensB &&
     !isTakotsubo &&
@@ -95,6 +116,7 @@ export function synthesizeBeatStSegment(
     !isEarlyRepol &&
     !isJuvenileT &&
     !isLowVoltage &&
+    !isOldQuiet &&
     params.stDeviationMv >= -0.02 &&
     params.tWaveMv > 0.08
   ) {
@@ -107,10 +129,14 @@ export function synthesizeBeatStSegment(
   if (
     !isStemiAnt &&
     !isStemiAntSeptal &&
+    !isStemiApical &&
+    !isAneurysm &&
     !isStemiHighLat &&
     !isStemiInf &&
     !isStemiLat &&
+    !isStemiLowLat &&
     !isStemiPost &&
+    !isAslanger &&
     !isSubacuteQs &&
     !isPrinzmetal &&
     !isReperfusionT &&
@@ -159,6 +185,24 @@ export function synthesizeBeatStSegment(
       smoothstep(jPoint - 0.016, jPoint + 0.014, localT) *
       skewWave(localT, jPoint + 0.072, 0.048, 0.056);
   }
+  if (isStemiApical) {
+    const stemiScale = Math.max(0.4, (params.stDeviationMv || 0.32) / 0.32) * respAmp;
+    const inBlend = smoothstep(qrsCenter - 0.002, jPoint + 0.006, localT);
+    const dome = skewWave(localT, jPoint + 0.066, 0.052, 0.078);
+    acc.stApicalMv += 0.56 * stemiScale * inBlend * dome;
+    acc.stReciprocalMv +=
+      -0.10 *
+      stemiScale *
+      smoothstep(jPoint - 0.016, jPoint + 0.014, localT) *
+      skewWave(localT, jPoint + 0.070, 0.048, 0.056);
+  }
+  if (isAneurysm) {
+    const stemiScale = Math.max(0.4, (params.stDeviationMv || 0.20) / 0.20) * respAmp;
+    const inBlend = smoothstep(qrsCenter - 0.002, jPoint + 0.008, localT);
+    const dome = skewWave(localT, jPoint + 0.044, 0.036, 0.042);
+    // Persistent coved ST elevation in V1-V4 without acute reciprocal inferior depression
+    acc.stAnteriorMv += 0.30 * stemiScale * inBlend * dome;
+  }
   if (isStemiAntSeptal) {
     const stemiScale = Math.max(0.4, (params.stDeviationMv || 0.30) / 0.30) * respAmp;
     const inBlend = smoothstep(qrsCenter - 0.002, jPoint + 0.006, localT);
@@ -185,14 +229,33 @@ export function synthesizeBeatStSegment(
     } else if (isStemiInfLat) {
       acc.stPrecordialLatMv += 0.40 * stemiScale * inBlend * dome;
       acc.stInferiorRecipV12Mv += -0.20 * stemiScale * inBlend * dome;
-    } else {
+    } else if (rId !== 'stemi_inferoposterior') {
       acc.stInferiorRecipV12Mv += -0.10 * stemiScale * inBlend * dome;
     }
+  } else if (isStemiLowLat) {
+    const stemiScale = Math.max(0.4, (params.stDeviationMv || 0.28) / 0.28) * respAmp;
+    const inBlend = smoothstep(qrsCenter - 0.002, jPoint + 0.008, localT);
+    const dome = skewWave(localT, jPoint + 0.064, 0.056, 0.066);
+    acc.stPrecordialLatMv += 0.44 * stemiScale * inBlend * dome;
+    acc.stLateralMv += 0.09 * stemiScale * inBlend * dome;
+    acc.stRvV1Mv += -0.11 * stemiScale * inBlend * dome;
   } else if (isStemiLat && !isStemiAntLat) {
     const stemiScale = Math.max(0.4, (params.stDeviationMv || 0.26) / 0.26) * respAmp;
     const inBlend = smoothstep(qrsCenter - 0.002, jPoint + 0.008, localT);
     const dome = skewWave(localT, jPoint + 0.064, 0.058, 0.068);
     acc.stLateralMv += 0.44 * stemiScale * inBlend * dome;
+  } else if (isAslanger) {
+    const stemiScale = Math.max(0.4, (params.stDeviationMv || 0.24) / 0.24) * respAmp;
+    const inBlend = smoothstep(qrsCenter - 0.002, jPoint + 0.008, localT);
+    const dome = skewWave(localT, jPoint + 0.060, 0.052, 0.062);
+    // Criterion 1: ST elevation isolated in lead III (not II or aVF)
+    acc.stAslangerInfMv += 0.18 * stemiScale * inBlend * dome;
+    // Criterion 3: ST elevation in V1 > V2
+    acc.stAslangerV1Mv += 0.17 * stemiScale * inBlend * dome;
+    // Criterion 2: ST depression in V4-V6 fading before terminal upright positive T wave
+    const depIn = smoothstep(jPoint - 0.012, jPoint + 0.014, localT);
+    const depOut = 1 - smoothstep(tPeakCenter - 0.055, tPeakCenter - 0.012, localT);
+    acc.stStrainLatMv += -0.22 * stemiScale * depIn * depOut;
   } else if (isSubacuteQs) {
     const inBlend = smoothstep(qrsCenter - 0.002, jPoint + 0.008, localT);
     const earlyDome = skewWave(localT, jPoint + 0.036, 0.032, 0.034);
@@ -203,12 +266,6 @@ export function synthesizeBeatStSegment(
     const dome = skewWave(localT, jPoint + 0.066, 0.058, 0.068);
     acc.stAnteriorMv += 0.36 * stemiScale * inBlend * dome;
     acc.stInferiorMv += 0.20 * stemiScale * inBlend * dome;
-  } else if (isStemiPost) {
-    const inBlend = smoothstep(jPoint - 0.012, jPoint + 0.014, localT);
-    const outBlend = 1 - smoothstep(tPeakCenter - 0.02, tPeakCenter + 0.04, localT);
-    acc.stPosteriorMirrorMv +=
-      -0.26 * respAmp * inBlend * outBlend +
-      0.34 * respAmp * skewWave(localT, tPeakCenter, 0.036, 0.030);
   } else if (isDeWinter) {
     const jDep = -0.27 * respAmp * skewWave(localT, jPoint + 0.012, 0.020, 0.030);
     const tallSymT =
@@ -246,6 +303,14 @@ export function synthesizeBeatStSegment(
       (1 - smoothstep(tPeakCenter - 0.015, tPeakCenter + 0.018, localT));
     const posT = 0.26 * beatTJitter * respAmp * skewWave(localT, tPeakCenter + 0.01, 0.034, 0.028);
     acc.stBrugadaV1Mv += saddleHump + saddleDip + posT;
+  }
+
+  if (isStemiPost) {
+    const inBlend = smoothstep(jPoint - 0.012, jPoint + 0.014, localT);
+    const outBlend = 1 - smoothstep(tPeakCenter - 0.02, tPeakCenter + 0.04, localT);
+    acc.stPosteriorMirrorMv +=
+      -0.25 * respAmp * inBlend * outBlend +
+      0.32 * respAmp * skewWave(localT, tPeakCenter, 0.036, 0.030);
   }
 
   if (params.variantMod === 'stemi_resolving') {

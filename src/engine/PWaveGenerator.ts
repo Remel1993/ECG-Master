@@ -70,8 +70,10 @@ export function synthesizeBeatAtrialActivity(
         pAmp *
         (0.45 * gaussian(localT, pCenter - 0.022, 0.014) -
           0.95 * gaussian(localT, pCenter + 0.022, 0.020));
-    } else if (rId === 'rae') {
-      const pPeak = Math.max(0.26, Math.min(0.34, pAmp * 1.15));
+    } else if (rId === 'rae' || rId === 'copd_emphysema') {
+      const mult = rId === 'copd_emphysema' ? 1.05 : 1.15;
+      const minPeak = rId === 'copd_emphysema' ? 0.22 : 0.26;
+      const pPeak = Math.max(minPeak, Math.min(0.34, pAmp * mult));
       acc.pWaveVal += pPeak * peakedTWave(localT, pCenter, 0.017);
       acc.pWaveV1Val += pPeak * 0.64 * peakedTWave(localT, pCenter - 0.005, 0.014);
     } else {

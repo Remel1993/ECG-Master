@@ -323,14 +323,31 @@ export function synthesizeBeatQrs(
   const isHyperK = rId === 'hyperkalemia';
   const isTca = rId === 'tca_toxicity';
   const isWpw = rId === 'wpw' || rId === 'wpw_afib';
-  const isOldQ = rId === 'old_q_infarct' || rId === 'subacute_stemi_qs';
+  const isOldQ =
+    rId === 'old_q_infarct' ||
+    rId === 'subacute_stemi_qs' ||
+    rId === 'ventricular_aneurysm' ||
+    rId === 'amyloidosis_low_voltage';
+  const isOldQInf = rId === 'old_q_inferior';
+  const isOldQLat = rId === 'old_q_lateral';
+  const isIsolatedQ3 = rId === 'isolated_q3';
+  const isPoorRProg = rId === 'poor_r_progression';
+  const isCopd = rId === 'copd_emphysema';
   const isTombstone = rId === 'stemi_tombstone';
   const isStemiAntSeptal = rId === 'stemi_anteroseptal';
   const isStemiAnt =
-    rId === 'stemi_anterior' || rId === 'stemi_anterolateral' || isTombstone;
-  const isStemiInf = rId === 'stemi_inferior' || rId === 'rv_infarction' || rId === 'stemi_inferolateral';
-  const isStemiLat = rId === 'stemi_lateral' || rId === 'stemi_anterolateral';
-  const isStemiPost = rId === 'stemi_posterior';
+    rId === 'stemi_anterior' ||
+    rId === 'stemi_anterolateral' ||
+    rId === 'stemi_apical' ||
+    isTombstone;
+  const isStemiInf =
+    rId === 'stemi_inferior' ||
+    rId === 'rv_infarction' ||
+    rId === 'stemi_inferolateral' ||
+    rId === 'stemi_inferoposterior';
+  const isStemiLat =
+    rId === 'stemi_lateral' || rId === 'stemi_anterolateral' || rId === 'stemi_low_lateral';
+  const isStemiPost = rId === 'stemi_posterior' || rId === 'stemi_inferoposterior';
   const isEarlyRepol = rId === 'early_repolarization';
   const isS1Q3T3 = rId === 's1q3t3';
   const isEpsilon = rId === 'epsilon_waves';
@@ -411,23 +428,37 @@ export function synthesizeBeatQrs(
     acc.antR += 0.04 * crispQrsDeflection(localT, qrsCenter, rRise, rFall) * ampScale;
     acc.postS += -0.82 * skewWave(localT, qrsCenter - 0.004, 0.018, 0.018) * ampScale;
   } else {
-    const qScale = isLafB ? -0.15 : isStemiInf ? -0.22 : isStemiLat ? -0.18 : -0.10;
+    const qScale = isLafB
+      ? -0.15
+      : isStemiInf
+      ? -0.22
+      : isStemiLat
+      ? -0.18
+      : isOldQLat
+      ? -0.28
+      : -0.10;
     const isHcmApical = params.variantMod === 'hcm_apical';
     const isDcm = params.variantMod === 'dcm';
     const lvhBoost = isHcmApical ? 1.48 : isLvh ? 1.28 : isDcm ? 0.78 : 1.0;
     acc.qVal +=
       qScale *
-      crispQrsDeflection(localT, qCenter, Math.max(0.0085, halfQrs * 0.20), Math.max(0.009, halfQrs * 0.22)) *
+      crispQrsDeflection(
+        localT,
+        isOldQLat ? qCenter - 0.004 : qCenter,
+        Math.max(isOldQLat ? 0.014 : 0.0085, halfQrs * (isOldQLat ? 0.34 : 0.20)),
+        Math.max(isOldQLat ? 0.014 : 0.009, halfQrs * (isOldQLat ? 0.34 : 0.22))
+      ) *
       ampScale;
     acc.rVal +=
       (isTombstone ? 0.56 : 1.15 * lvhBoost) *
       crispQrsDeflection(localT, qrsCenter, rRise, rFall) *
       ampScale;
-    const sScale = isTombstone ? -0.10 : isStemiAnt ? -0.22 : -0.26;
+    const sScale = isTombstone ? -0.10 : isStemiAnt ? -0.22 : isCopd ? -0.34 : -0.26;
     acc.sVal += sScale * crispQrsDeflection(localT, sCenter, sRise, sFall) * ampScale;
 
     if (isStemiPost) {
-      acc.antR += 2.15 * skewWave(localT, qrsCenter - halfQrs * 0.12, 0.016, 0.018) * ampScale;
+      const antRMult = rId === 'stemi_inferoposterior' ? 1.65 : 2.15;
+      acc.antR += antRMult * skewWave(localT, qrsCenter - halfQrs * 0.12, 0.016, 0.018) * ampScale;
       acc.postS += -0.18 * crispQrsDeflection(localT, qrsCenter + halfQrs * 0.16, sRise, sFall) * ampScale;
     } else if (isRvh) {
       acc.antR += 3.60 * crispQrsDeflection(localT, qrsCenter - halfQrs * 0.16, rRise, rFall) * ampScale;
@@ -438,8 +469,19 @@ export function synthesizeBeatQrs(
       acc.postS += -0.34 * crispQrsDeflection(localT, qrsCenter + halfQrs * 0.02, sRise, sFall) * ampScale;
       acc.precordialBias += 0.38 * gaussian(localT, qrsCenter + halfQrs * 0.45, 0.015) * ampScale;
     } else {
+      const antScale = isTombstone
+        ? 0.22
+        : isStemiAntSeptal
+        ? 0.08
+        : isStemiAnt
+        ? 0.32
+        : isPoorRProg || isCopd
+        ? 0.20
+        : isDcm
+        ? 0.36
+        : 0.88;
       acc.antR +=
-        (isTombstone ? 0.22 : isStemiAntSeptal ? 0.08 : isStemiAnt ? 0.32 : isDcm ? 0.36 : 0.88) *
+        antScale *
         crispQrsDeflection(
           localT,
           qrsCenter - halfQrs * 0.34,
@@ -448,7 +490,21 @@ export function synthesizeBeatQrs(
         ) *
         ampScale;
       acc.postS +=
-        -(isTombstone ? 0.14 : isStemiAntSeptal ? 0.62 : isStemiAnt ? 0.46 : isEpsilon ? 0.82 : isHcmApical ? 1.42 : isLvh ? 1.28 : 1.06) *
+        -(isTombstone
+          ? 0.14
+          : isStemiAntSeptal
+          ? 0.62
+          : isStemiAnt
+          ? 0.46
+          : isEpsilon
+          ? 0.82
+          : isHcmApical
+          ? 1.42
+          : isLvh
+          ? 1.28
+          : isPoorRProg || isCopd
+          ? 1.18
+          : 1.06) *
         crispQrsDeflection(
           localT,
           qrsCenter + halfQrs * 0.06,
@@ -466,6 +522,18 @@ export function synthesizeBeatQrs(
       acc.s1IExtraMv += -0.52 * crispQrsDeflection(localT, sCenter, sRise, sFall) * ampScale;
       acc.q3R1ExtraMv += 0.26 * gaussian(localT, qCenter, 0.011) * ampScale;
       acc.q3ExtraMv += -0.05 * gaussian(localT, qCenter, 0.011) * ampScale;
+    }
+    if (isIsolatedQ3) {
+      acc.q3R1ExtraMv += 0.36 * skewWave(localT, qCenter, 0.012, 0.012) * ampScale;
+      acc.q3ExtraMv += 0.03 * skewWave(localT, qCenter, 0.012, 0.012) * ampScale;
+    }
+    if (isOldQInf) {
+      acc.q3R1ExtraMv += 0.07 * skewWave(localT, qCenter - 0.004, 0.014, 0.014) * ampScale;
+      acc.qInferiorMv += -0.34 * skewWave(localT, qCenter - 0.004, 0.016, 0.015) * ampScale;
+    }
+    if (isOldQLat) {
+      acc.qLateralMv += -0.32 * skewWave(localT, qCenter - 0.004, 0.016, 0.015) * ampScale;
+      acc.q3ExtraMv += 0.05 * skewWave(localT, qCenter - 0.004, 0.014, 0.014) * ampScale;
     }
   }
 
