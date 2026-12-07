@@ -60,6 +60,7 @@ export interface BeatContribution {
   qInferiorMv: number;
   qLateralMv: number;
   t3InvExtraMv: number;
+  pBayesIExtraMv: number;
   limbScale: number;
   axisBeatShiftDeg: number;
   isVentricularBeat: boolean;

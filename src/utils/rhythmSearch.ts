@@ -86,7 +86,10 @@ const CLINICAL_CRITERIA: ClinicalCriterionMatcher[] = [
   {
     label: 'Onda delta / Preexcitación',
     patterns: [/onda\s*delta/, /\bdelta\b/, /preexcitacion/, /wpw/, /wolff/, /\bfbi\b/],
-    test: (r, blob) => r.id === 'wpw' || r.id === 'wpw_afib' || blob.includes('onda delta') || blob.includes('preexcitacion'),
+    test: (r, blob) =>
+      r.id === 'wpw' ||
+      r.id === 'wpw_afib' ||
+      (r.id !== 'lgl_syndrome' && (blob.includes('onda delta') || blob.includes('preexcitacion'))),
     boost: 14,
   },
   {
@@ -131,16 +134,22 @@ const CLINICAL_CRITERIA: ClinicalCriterionMatcher[] = [
   },
   {
     label: 'Onda U prominente',
-    patterns: [/onda\s*u\b/, /hipopotasemia/],
-    test: (r, blob) => r.id === 'hypokalemia' || r.id === 'hypomagnesemia' || blob.includes('onda u'),
+    patterns: [/onda\s*u\b/, /hipopotasemia/, /andersen/, /tawil/, /lqt7/],
+    test: (r, blob) =>
+      r.id === 'hypokalemia' ||
+      r.id === 'hypomagnesemia' ||
+      r.id === 'andersen_tawil' ||
+      blob.includes('onda u'),
     boost: 14,
   },
   {
     label: 'QT largo (> 460 ms)',
-    patterns: [/qt\s*(largo|prolongado)/, /qtc\s*(largo|prolongado)/, /torsades/],
+    patterns: [/qt\s*(largo|prolongado)/, /qtc\s*(largo|prolongado)/, /torsades/, /andersen/, /cerebral/],
     test: (r, blob) =>
       r.defaultParams.qtIntervalMs >= 470 ||
       r.id === 'long_qt' ||
+      r.id === 'andersen_tawil' ||
+      r.id === 'cerebral_t_waves' ||
       r.id === 'torsades' ||
       r.id === 'hypocalcemia' ||
       r.id === 'hypomagnesemia' ||
@@ -226,6 +235,36 @@ const CLINICAL_CRITERIA: ClinicalCriterionMatcher[] = [
       r.id === 'isolated_q3' ||
       r.id === 'copd_emphysema',
     boost: 14,
+  },
+  {
+    label: 'Síndrome de Lown-Ganong-Levine (PR corto sin onda delta)',
+    patterns: [/lown/, /ganong/, /levine/, /\blgl\b/, /\bjames\b/, /sin\s*(onda\s*)?delta/],
+    test: (r) => r.id === 'lgl_syndrome',
+    boost: 16,
+  },
+  {
+    label: 'Síndrome de Bayés (Bloqueo interauricular avanzado)',
+    patterns: [/bayes/, /interauricular/, /bachmann/],
+    test: (r) => r.id === 'bayes_syndrome',
+    boost: 16,
+  },
+  {
+    label: 'Síndrome de Haïssaguerre (Repolarización precoz maligna)',
+    patterns: [/haissaguerre/, /repolarizacion\s*(precoz\s*)?maligna/],
+    test: (r) => r.id === 'haissaguerre_syndrome',
+    boost: 16,
+  },
+  {
+    label: 'Síndrome de Kounis (SCA / vasoespasmo alérgico)',
+    patterns: [/kounis/, /anafilax/, /alergi/],
+    test: (r) => r.id === 'kounis_syndrome',
+    boost: 16,
+  },
+  {
+    label: 'Síndrome Neurocardíaco (Ondas T cerebrales / HSA)',
+    patterns: [/t\s*cerebral/, /neurocard/, /subaracnoidea/, /\bhsa\b/],
+    test: (r) => r.id === 'cerebral_t_waves',
+    boost: 16,
   },
   {
     label: 'Artefacto, dextrocardia o error técnico',

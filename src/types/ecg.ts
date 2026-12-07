@@ -179,6 +179,12 @@ export type RhythmId =
   | 'rvh'
   | 'lae'
   | 'rae'
+  | 'lgl_syndrome'
+  | 'bayes_syndrome'
+  | 'haissaguerre_syndrome'
+  | 'kounis_syndrome'
+  | 'andersen_tawil'
+  | 'cerebral_t_waves'
   // H. Electrolitos, Metabólicas y Fármacos
   | 'hyperkalemia'
   | 'hyperkalemia_sine_wave'

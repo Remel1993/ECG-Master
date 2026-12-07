@@ -3317,4 +3317,561 @@ export const ISCHEMIA_AND_SYNDROME_RHYTHMS: RhythmDefinition[] = [
       relatedRhythmIds: ['old_q_inferior', 's1q3t3', 'nsr'],
     }
   ),
+
+  buildRhythmWithSheet(
+    {
+      id: 'lgl_syndrome',
+      name: 'Síndrome de Lown-Ganong-Levine (LGL)',
+      category: 'Otros',
+      level: 'Avanzado',
+      rateRange: '60 – 100 lpm (basal); 150 – 220 lpm en crisis de TSV',
+      regularity: 'Regular',
+      pWaves: 'Sinusales normales positivas en I, II, aVF y negativas en aVR',
+      prInterval: 'Corto (< 120 ms, típicamente 80 – 110 ms)',
+      qrsComplex: 'Estrecho (< 120 ms) y normal, SIN onda Delta',
+      characteristics: [
+        'Tríada clásica: intervalo PR corto (< 120 ms), complejo QRS estrecho normal SIN empastamiento inicial (sin onda Delta) y antecedentes clínicos de taquicardias paroxísticas supraventriculares.',
+        'La onda P sinusal conduce rápidamente hacia el haz de His saltándose total o parcialmente el retraso fisiológico del nodo AV.',
+        'Diagnóstico diferencial obligado con el síndrome de Wolff-Parkinson-White (WPW), que sí presenta onda Delta y QRS ancho.',
+      ],
+      differentialDiagnosis: [
+        'Síndrome de Wolff-Parkinson-White (PR corto + onda Delta + QRS ≥ 110–120 ms)',
+        'Conducción nodal AV acelerada fisiológica (sin historia de taquiarritmias)',
+        'Ritmo auricular bajo / de la unión alto (onda P negativa en II, III, aVF)',
+      ],
+      physiologicalExplanation:
+        'Presencia de fibras paranodales accesorias (clásicamente descritas como haz de James o fibras atriohisias / conducción intranodal acelerada) que conectan la aurícula directamente con la porción distal del nodo AV o el haz de His, eliminando la pausa nodal AV fisiológica sin preexcitar directamente el miocardio ventricular.',
+      clinicalRelevance:
+        'Aunque hoy se reconoce que muchos casos representan conducción nodal acelerada o doble vía nodal con TSV asociada, sigue siendo una entidad clave en exámenes y diagnóstico diferencial de PR corto para evitar confundirlo con preexcitación tipo WPW o ritmo nodal.',
+      guidelineReference: 'Castellano · Vélez · ESC 2019 Supraventricular Tachycardia',
+      defaultParams: makeParams({
+        rhythmId: 'lgl_syndrome',
+        heartRate: 76,
+        prIntervalMs: 96,
+        qrsDurationMs: 84,
+        pWaveMv: 0.14,
+        stDeviationMv: 0,
+        tWaveMv: 0.28,
+        qtIntervalMs: 375,
+        axisDegrees: 55,
+      }),
+      exercise: {
+        question:
+          '¿Qué combinación electrocardiográfica define el patrón basal del Síndrome de Lown-Ganong-Levine (LGL) frente al síndrome de Wolff-Parkinson-White?',
+        options: [
+          'Intervalo PR corto (< 120 ms) con onda P sinusal normal y QRS estrecho (< 120 ms) SIN onda Delta',
+          'Intervalo PR corto (< 120 ms) con onda Delta prominente y QRS ancho (≥ 120 ms)',
+          'Intervalo PR prolongado (> 200 ms) con caída intermitente del QRS',
+          'Onda P ancha y bifásica (+/-) en II, III y aVF con PR normal',
+        ],
+        correctIndex: 0,
+        explanation:
+          'En el síndrome de Lown-Ganong-Levine la vía accesoria (fibras de James / atriohisias) puentea el nodo AV llegando directo al His: acorta el PR (< 120 ms) pero despolariza los ventrículos por la vía normal His-Purkinje, por lo que el QRS es estrecho y no hay onda Delta.',
+      },
+    },
+    {
+      megaCategory: 'sindromes_especiales',
+      subcategory: 'Síndromes de Preexcitación',
+      citations: [
+        { sourceId: 'castellano', chapter: 'Trastornos de la conducción intraventricular' },
+        { sourceId: 'velez', chapter: 'Arritmias ventriculares y preexcitación' },
+        { sourceId: 'esc_svt_2019', chapter: 'TRNAV (AVNRT), TRAV (AVRT) y síndrome de WPW' },
+      ],
+      classification: 'Preexcitación auriculohisiana (PR corto sin preexcitación ventricular)',
+      definition:
+        'Síndrome clínico-electrocardiográfico caracterizado por intervalo PR < 120 ms con complejo QRS estrecho de morfología normal (ausencia de onda Delta) acompañado de episodios paroxísticos de taquicardia supraventricular.',
+      electrophysiologicalMechanism:
+        'Conexión anómala atriofascicular/atriohisiana (fibras de James) o conducción nodal AV intrínsecamente acelerada que sortea el retardo fisiológico nodal y penetra directamente en el sistema His-Purkinje.',
+      stSegment: 'Isoeléctrico normal (sin cambios secundarios de repolarización del WPW).',
+      tWave: 'Normal y concordante con el QRS.',
+      qtInterval: 'Normal.',
+      characteristicMorphology:
+        'Onda P sinusal normal pegada casi inmediatamente al inicio de un QRS fino y limpio (segmento PR prácticamente ausente, sin onda Delta).',
+      bestLeads: ['II', 'V1', 'V2', 'V5'],
+      diagnosticCriteria: [
+        'Intervalo PR < 120 ms (< 3 cuadros pequeños) con onda P sinusal positiva en I, II y aVF.',
+        'Duración del QRS normal (< 120 ms) sin empastamiento inicial (ausencia estricta de onda Delta).',
+        'Antecedente documentado o clínico de taquicardias supraventriculares paroxísticas (para hablar de síndrome LGL; sin clínica se denomina "PR corto aislado").',
+      ],
+      commonCauses: [
+        'Fibras accesorias paranodales / atriohisias (haz de James)',
+        'Conducción nodal AV acelerada con doble vía nodal predispuesta a TRNAV',
+      ],
+      clinicalManifestations: [
+        'Asintomático en ritmo basal; palpitaciones súbitas de inicio y fin brusco, mareo o disnea durante episodios de TSV',
+      ],
+      severitySigns: [
+        'Taquiarritmias rápidas con conducción 1:1 durante fibrilación/flutter auricular (respuesta ventricular muy elevada) o síncope',
+      ],
+      educationalManagement:
+        'Diferenciarlo cuidadosamente del WPW y del ritmo ectópico auricular; ante episodios sintomáticos de TSV, valorar maniobras vagales, fármacos frenadores nodales o estudio electrofisiológico con ablación según mecanismo (ESC 2019).',
+      commonPitfalls: [
+        'Etiquetar todo PR corto como Wolff-Parkinson-White sin verificar si realmente existe onda Delta o ensanchamiento del QRS.',
+        'Confundir un ritmo auricular ectópico bajo (onda P negativa en II-III-aVF con PR corto) con LGL (donde la P es sinusal positiva en II-III-aVF).',
+      ],
+      relatedRhythmIds: ['wpw', 'avnrt', 'avrt', 'svt'],
+    }
+  ),
+
+  buildRhythmWithSheet(
+    {
+      id: 'bayes_syndrome',
+      name: 'Síndrome de Bayés (Bloqueo Interauricular Avanzado)',
+      category: 'Auriculares',
+      level: 'Experto',
+      rateRange: '55 – 95 lpm',
+      regularity: 'Regular',
+      pWaves: 'Onda P prolongada (≥ 120 ms) y morfología bifásica (+/-) en II, III y aVF',
+      prInterval: 'Normal o discretamente prolongado (120 – 210 ms)',
+      qrsComplex: 'Normal (< 120 ms)',
+      characteristics: [
+        'Duración de la onda P ≥ 120 ms (≥ 3 mm) en plano frontal.',
+        'Morfología bifásica positiva-negativa (+/-) característica en las derivaciones inferiores II, III y aVF.',
+        'En el Síndrome de Bayés, este bloqueo interauricular avanzado (BIA-A) se asocia a un altísimo riesgo de fibrilación auricular, flutter auricular atípico e ictus cardioembólico.',
+      ],
+      differentialDiagnosis: [
+        'Crecimiento auricular izquierdo aislado / BIA parcial (P ≥ 120 ms mellada pero totalmente positiva en II, III, aVF)',
+        'Ritmo ectópico auricular izquierdo o de la unión (onda P completamente negativa desde el inicio en cara inferior)',
+        'Fibrilación auricular paroxística subyacente',
+      ],
+      physiologicalExplanation:
+        'Bloqueo completo de la conducción a través del haz de Bachmann en el techo interauricular: la aurícula derecha se activa de arriba abajo (fase positiva inicial de la P en cara inferior), pero el estímulo debe rodear por el seno coronario inferior para despolarizar la aurícula izquierda de abajo arriba en sentido caudo-craneal (fase negativa terminal en II, III y aVF).',
+      clinicalRelevance:
+        'Descrito por Antoni Bayés de Luna: marcador electrocardiográfico de remodelado auricular fibroso severo ("atriopatía") que predice fuertemente el desarrollo de FA, flutter atípico y accidente cerebrovascular.',
+      guidelineReference: 'Castellano · ESC 2024 Atrial Fibrillation · Consenso BIA (Bayés de Luna)',
+      defaultParams: makeParams({
+        rhythmId: 'bayes_syndrome',
+        heartRate: 70,
+        pWaveMv: 0.16,
+        prIntervalMs: 175,
+        qrsDurationMs: 88,
+        qtIntervalMs: 390,
+        axisDegrees: 45,
+      }),
+      exercise: {
+        question:
+          '¿Qué hallazgo electrocardiográfico en derivaciones inferiores (II, III, aVF) define al bloqueo interauricular avanzado del Síndrome de Bayés?',
+        options: [
+          'Onda P ≥ 120 ms con morfología bifásica (+/-) en II, III y aVF por activación retrógrada caudo-craneal de la aurícula izquierda',
+          'Onda P picuda ≥ 2.5 mm y estrecha (< 100 ms) en II, III y aVF',
+          'PR < 120 ms con QRS estrecho sin onda Delta',
+          'Ausencia completa de ondas P con ondas f irregulares',
+        ],
+        correctIndex: 0,
+        explanation:
+          'Al bloquearse el haz de Bachmann, la aurícula izquierda se activa retrógradamente desde la región inferior del seno coronario, creando la porción negativa final tras la deflexión positiva derecha (P +/- ≥ 120 ms en II, III y aVF).',
+      },
+    },
+    {
+      megaCategory: 'sindromes_especiales',
+      subcategory: 'Síndromes Auriculares y de Conducción',
+      citations: [
+        { sourceId: 'castellano', chapter: 'Electrocardiograma normal y crecimiento de cavidades' },
+        { sourceId: 'esc_afib_2024', chapter: 'Diagnóstico diferencial con flutter auricular y taquicardias auriculares' },
+      ],
+      classification: 'Bloqueo interauricular avanzado asociado a arritmias supraventriculares',
+      definition:
+        'Asociación clínica entre bloqueo interauricular avanzado (onda P ≥ 120 ms con morfología bifásica +/- en derivaciones II, III y aVF) y aparición de taquiarritmias auriculares (especialmente fibrilación auricular y flutter auricular atípico).',
+      electrophysiologicalMechanism:
+        'Bloqueo completo del haz de Bachmann por fibrosis o isquemia auricular con activación retrógrada caudo-craneal lenta de la aurícula izquierda y dispersión de los períodos refractarios auriculares.',
+      stSegment: 'Isoeléctrico.',
+      tWave: 'Normal.',
+      qtInterval: 'Normal.',
+      characteristicMorphology:
+        'Onda P ancha (≥ 120 ms) que sube positiva y desciende por debajo de la línea isoeléctrica (+/-) en II, III y aVF, manteniéndose positiva en DI.',
+      bestLeads: ['II', 'III', 'aVF', 'I', 'V1'],
+      diagnosticCriteria: [
+        'Duración de la onda P ≥ 120 ms medida en derivaciones frontales.',
+        'Morfología bifásica (+/-) en al menos las derivaciones inferiores (II, III y aVF).',
+        'Contexto clínico de palpitaciones, FA paroxística o flutter auricular documentado (en el síndrome completo).',
+      ],
+      commonCauses: [
+        'Edad avanzada, hipertensión arterial crónica, cardiopatía isquémica o valvular mitral',
+        'Fibrosis y remodelado auricular izquierdo (atriopatía)',
+      ],
+      clinicalManifestations: [
+        'Frecuentemente asintomático en fase basal; episodios intermitentes de palpitaciones, disnea o eventos embólicos en FA silente',
+      ],
+      severitySigns: [
+        'Alto riesgo de evolución a fibrilación auricular persistente, flutter auricular atípico o ictus isquémico',
+      ],
+      educationalManagement:
+        'Realizar cribado activo de fibrilación auricular oculta (Holter ECG prolongado o monitorización ambulatoria) y optimizar el control de factores de riesgo estructurales auriculares.',
+      commonPitfalls: [
+        'Medir únicamente la onda P en DI o V1 y pasar por alto el componente negativo terminal (+/-) en II, III y aVF.',
+        'Confundirlo con crecimiento auricular izquierdo simple ("P mitrale"), donde la onda P permanece toda por encima de la línea base en II y aVF.',
+      ],
+      relatedRhythmIds: ['lae', 'afib', 'aflutter_atypical'],
+    }
+  ),
+
+  buildRhythmWithSheet(
+    {
+      id: 'haissaguerre_syndrome',
+      name: 'Síndrome de Haïssaguerre (Repolarización Precoz Maligna)',
+      category: 'Otros',
+      level: 'Experto',
+      rateRange: '55 – 85 lpm',
+      regularity: 'Regular',
+      pWaves: 'Sinusales normales',
+      prInterval: '120 – 200 ms',
+      qrsComplex: 'Muesca u onda J prominente (≥ 2 mm) al final del QRS en cara inferior y/o lateral',
+      characteristics: [
+        'Elevación o muesca prominente del punto J (≥ 2 mm) localizada en derivaciones inferiores (II, III, aVF) y/o laterales (V4–V6).',
+        'Signo de alto riesgo frente a la variante benigna del atleta: el segmento ST tras la onda J es HORIZONTAL o DESCENDENTE (no cóncavo ascendente rápido).',
+        'Se asocia a tormenta eléctrica, taquicardia ventricular polimórfica y fibrilación ventricular idiopática, habitualmente desencadenada tras pausas o bradicardia.',
+      ],
+      differentialDiagnosis: [
+        'Repolarización precoz benigna del deportista (muesca en V4–V6 con ST cóncavo ascendente rápido y ondas T altas)',
+        'Síndrome de Brugada Tipo 1 (elevación coved confinada a V1–V2)',
+        'Hipotermia / onda J de Osborn (bradicardia severa + QTc largo + contexto térmico)',
+      ],
+      physiologicalExplanation:
+        'Acentuación marcada del gradiente transmural de corriente transitoria de potasio (Ito) o canales de calcio/sodio en regiones inferolaterales del miocardio ventricular, generando dispersión de repolarización y reentrada en fase 2 que dispara extrasístoles muy precoces sobre FV.',
+      clinicalRelevance:
+        'Descrito por Michel Haïssaguerre (NEJM 2008): exige distinguir entre la repolarización precoz benigna (prevalente en jóvenes sanos) y el patrón maligno inferolateral con ST horizontal/descendente en pacientes con síncope o parada cardíaca recuperada.',
+      guidelineReference: 'ESC 2022 Ventricular Arrhythmias · Haïssaguerre NEJM · AHA',
+      defaultParams: makeParams({
+        rhythmId: 'haissaguerre_syndrome',
+        heartRate: 64,
+        prIntervalMs: 158,
+        qrsDurationMs: 92,
+        stDeviationMv: 0.02,
+        tWaveMv: 0.22,
+        qtIntervalMs: 390,
+        axisDegrees: 50,
+      }),
+      exercise: {
+        question:
+          '¿Qué combinación morfológica distingue al Síndrome de Haïssaguerre (repolarización precoz maligna) frente a la repolarización precoz benigna del atleta?',
+        options: [
+          'Onda J / muesca prominente (≥ 2 mm) en derivaciones inferiores y/o laterales seguida de un segmento ST horizontal o descendente',
+          'Muesca leve en V4–V6 seguida de segmento ST cóncavo rápidamente ascendente con ondas T muy altas',
+          'Elevación convexa del ST únicamente en V1–V2 con onda T negativa',
+          'Intervalo PR < 120 ms sin onda Delta',
+        ],
+        correctIndex: 0,
+        explanation:
+          'La presencia de onda J marcada (≥ 2 mm) en cara inferior/lateral acompañada de segmento ST horizontal o descendente (en lugar de ascendente) confiere el mayor riesgo de FV idiopática en el síndrome de Haïssaguerre.',
+      },
+    },
+    {
+      megaCategory: 'sindromes_especiales',
+      subcategory: 'Canalopatías y Síndromes de Onda J',
+      citations: [
+        { sourceId: 'esc_va_2022', chapter: 'Canalopatías: Síndrome de Brugada, QT Largo, QT Corto' },
+        { sourceId: 'castellano', chapter: 'Canalopatías, pericarditis, electrolitos y marcapasos' },
+      ],
+      classification: 'Síndrome de onda J / canalopatía arritmogénica inferolateral',
+      definition:
+        'Presencia de onda J o elevación del punto J ≥ 1–2 mm en ≥ 2 derivaciones contiguas inferiores y/o laterales (con ST habitualmente horizontal o descendente) en un superviviente de FV idiopática o TV polimórfica inexplicada.',
+      electrophysiologicalMechanism:
+        'Dispersión eléctrica transmural en fase 1–2 del potencial de acción ventricular inferolateral dependiente de la frecuencia (aumenta con bradicardia o pausas), favoreciendo microreentradas de fase 2.',
+      stSegment: 'Horizontal o discretamente descendente desde la cima de la onda J hacia la onda T.',
+      tWave: 'Normal o ligeramente aplanada/terminalmente invertida tras el ST horizontal.',
+      qtInterval: 'Normal o límite bajo.',
+      characteristicMorphology:
+        'Muesca J pronunciada al final de R en II, aVF y V4–V6 con meseta ST horizontal/descendente.',
+      bestLeads: ['II', 'III', 'aVF', 'V4', 'V5', 'V6'],
+      diagnosticCriteria: [
+        'Elevación o muesca del punto J ≥ 1–2 mm en ≥ 2 derivaciones contiguas inferiores (II, III, aVF) o laterales (I, aVL, V4–V6).',
+        'Morfología de alto riesgo: amplitud de onda J ≥ 2 mm y segmento ST horizontal o descendente.',
+        'El diagnóstico de SÍNDROME (y no solo patrón) requiere paro cardíaco recuperado o FV/TV polimórfica idiopática documentada (ESC 2022).',
+      ],
+      commonCauses: [
+        'Predisposición genética en canales iónicos (KCNJ8, CACNA1C, SCN5A)',
+        'Agravado dinámicamente por tono vagal intenso, sueño o bradicardia tras pausas',
+      ],
+      clinicalManifestations: [
+        'Síncope arrítmico nocturno o en reposo, palpitaciones, muerte súbita abortada por FV idiopática',
+      ],
+      severitySigns: [
+        'Tormenta eléctrica de FV (en cuyo caso se emplea isoproterenol agudo y quinidina crónica, nunca betabloqueantes que empeoren la bradicardia)',
+      ],
+      educationalManagement:
+        'No implantar DAI en patrones asintomáticos incidentales; en el síndrome confirmado con FV recuperada está indicado DAI y quinidina (isoproterenol en tormenta eléctrica aguda para suprimir la onda J aumentando la frecuencia).',
+      commonPitfalls: [
+        'Alarma innecesaria en jóvenes deportistas asintomáticos con patrón benigno de ST ascendente, o por el contrario infravalorar una onda J ≥ 2 mm inferolateral con ST horizontal en paciente con síncope inexplicado.',
+      ],
+      relatedRhythmIds: ['early_repolarization', 'brugada_type1', 'hypothermia', 'vfib'],
+    }
+  ),
+
+  buildRhythmWithSheet(
+    {
+      id: 'kounis_syndrome',
+      name: 'Síndrome de Kounis (Infarto / Vasoespasmo Alérgico)',
+      category: 'Otros',
+      level: 'Experto',
+      rateRange: '100 – 135 lpm (taquicardia sinusal anafiláctica frecuente)',
+      regularity: 'Regular',
+      pWaves: 'Sinusales normales',
+      prInterval: '120 – 200 ms',
+      qrsComplex: 'Normal (< 120 ms)',
+      characteristics: [
+        'Aparición simultánea de síntomas de reacción alérgica/anafiláctica aguda (urticaria, broncoespasmo, hipotensión) y cambios ECG agudos de síndrome coronario.',
+        'Supradesnivel agudo del segmento ST (frecuentemente en derivaciones inferiores II, III, aVF o anteriores) con depresión recíproca en I/aVL.',
+        'Causado por degranulación mastocitaria coronaria (histamina, triptasa, leucotrienos) que induce vasoespasmo severo o rotura de placa.',
+      ],
+      differentialDiagnosis: [
+        'IAMCEST aterotrombótico clásico sin desencadenante alérgico',
+        'Angina vasospástica de Prinzmetal (en reposo nocturno sin anafilaxia)',
+        'Miocarditis aguda por hipersensibilidad (evolución subaguda sin respuesta vasospástica inmediata)',
+      ],
+      physiologicalExplanation:
+        'Los mediadores inflamatorios liberados por mastocitos y basófilos coronarios durante una reacción de hipersensibilidad (fármacos, picaduras, contrastes) provocan constricción potente del músculo liso arterial coronario (Tipo I: arterias sanas), rotura de placa vulnerable (Tipo II) o trombosis intrastent (Tipo III).',
+      clinicalRelevance:
+        'Exige manejo dual delicado en urgencias: tratar la anafilaxia y el espasmo coronario simultáneamente, recordando que la adrenalina puede agravar el vasoespasmo coronario y los betabloqueadores están contraindicados en anafilaxia aguda.',
+      guidelineReference: 'ESC 2023 ACS Guidelines · Kounis Syndrome Consensus',
+      defaultParams: makeParams({
+        rhythmId: 'kounis_syndrome',
+        heartRate: 112,
+        prIntervalMs: 150,
+        qrsDurationMs: 88,
+        stDeviationMv: 0.26,
+        tWaveMv: 0.44,
+        qtIntervalMs: 345,
+        axisDegrees: 58,
+      }),
+      exercise: {
+        question:
+          'Un paciente desarrolla urticaria generalizada, disnea e hipotensión tras un contraste yodado, junto con elevación aguda del ST en II, III y aVF en el ECG. ¿Qué síndrome sospechas?',
+        options: [
+          'Síndrome de Kounis (angina / infarto coronario agudo precipitado por anafilaxia)',
+          'Síndrome de Lown-Ganong-Levine',
+          'Síndrome de Bayés',
+          'Repolarización precoz benigna',
+        ],
+        correctIndex: 0,
+        explanation:
+          'El Síndrome de Kounis es la coincidencia de anafilaxia/hipersensibilidad y síndrome coronario agudo (vasoespasmo o rotura de placa por histamina y triptasa mastocitaria).',
+      },
+    },
+    {
+      megaCategory: 'sindromes_especiales',
+      subcategory: 'Síndromes Coronarios Inmunoalérgicos',
+      citations: [
+        { sourceId: 'esc_acs_2023', chapter: 'Diagnóstico inicial e interpretación ECG en dolor torácico agudo' },
+        { sourceId: 'castellano', chapter: 'Cardiopatía isquémica y síndromes coronarios' },
+      ],
+      classification: 'Síndrome coronario agudo inducido por hipersensibilidad / anafilaxia',
+      definition:
+        'Aparición aguda de angina vasospástica o infarto de miocardio concomitante a una reacción alérgica o anafiláctica tras activación de mastocitos y liberación de mediadores vasoactivos.',
+      electrophysiologicalMechanism:
+        'La histamina, triptasa y tromboxanos inducen vasoconstricción coronaria intensa (receptores H1) o activan plaquetas, produciendo corriente de lesión subepicárdica transmural aguda en el ECG.',
+      stSegment: 'Supradesnivel convexo agudo (predominio frecuente en cara inferior II, III, aVF) con depresión recíproca en DI y aVL.',
+      tWave: 'Prominente / hiperaguda fusionada con la elevación del ST.',
+      qtInterval: 'Normal.',
+      characteristicMorphology:
+        'Taquicardia sinusal acompañada de elevación aguda del segmento ST en II, III, aVF e infradesnivel recíproco en I y aVL.',
+      bestLeads: ['II', 'III', 'aVF', 'aVL', 'I'],
+      diagnosticCriteria: [
+        'Signos clínicos y bioquímicos de reacción alérgica aguda (urticaria, angioedema, broncoespasmo, elevación de triptasa/histamina).',
+        'Cambios isquémicos agudos en el ECG (elevación o descenso transitorio/persistente del ST) con o sin elevación de troponinas.',
+        'Subtipos: Tipo I (arterias coronarias sanas con espasmo), Tipo II (placa ateromatosa previa), Tipo III (trombosis de stent).',
+      ],
+      commonCauses: [
+        'Antibióticos (betalactámicos), AINEs, contrastes radiológicos, anestésicos',
+        'Picaduras de himenópteros (abeja/avispa) o alimentos altamente alergénicos',
+      ],
+      clinicalManifestations: [
+        'Dolor torácico opresivo simultáneo a prurito, eritema, edema laríngeo, sibilancias o shock distributivo-cardiogénico',
+      ],
+      severitySigns: [
+        'Shock anafiláctico refractario combinado con shock cardiogénico o arritmias ventriculares isquémicas',
+      ],
+      educationalManagement:
+        'Suspender inmediatamente el alérgeno desencadenante; administrar antihistamínicos H1/H2, corticoides y vasodilatadores coronarios (nitratos/calcioantagonistas si TA lo permite); usar adrenalina con extrema precaución si hay anafilaxia vital y activar protocolo coronario en Tipos II–III (evitar betabloqueadores y morfina, que libera más histamina).',
+      commonPitfalls: [
+        'Administrar betabloqueadores por el SCA durante la anafilaxia (empeoran el broncoespasmo, bloquean la respuesta a adrenalina y potencian el espasmo coronario alfa-mediado).',
+        'Administrar dosis excesivas de adrenalina intravenosa ante un dolor torácico alérgico leve sin shock ni compromiso de vía aérea, agravando el vasoespasmo.',
+      ],
+      relatedRhythmIds: ['prinzmetal_vasospasm', 'stemi_inferior', 'hyperacute_t'],
+    }
+  ),
+
+  buildRhythmWithSheet(
+    {
+      id: 'andersen_tawil',
+      name: 'Síndrome de Andersen-Tawil (LQT7)',
+      category: 'Otros',
+      level: 'Experto',
+      rateRange: '60 – 95 lpm (frecuentes extrasístoles / bigeminismo)',
+      regularity: 'Irregular (por ectopia ventricular frecuente)',
+      pWaves: 'Sinusales normales en los latidos basales',
+      prInterval: '120 – 200 ms',
+      qrsComplex: 'Estrecho en latidos sinusales; extrasístoles ventriculares frecuentes (incluso bidireccionales)',
+      characteristics: [
+        'Prolongación discreta del QTc junto con prolongación muy marcada del intervalo QU a expensas de una ONDA U GIGANTE (≥ 1.5–2 mm) en precordiales V2–V4.',
+        'Alta carga de ectopia ventricular polimórfica, bigeminismo o taquicardia ventricular bidireccional.',
+        'Tríada sindrómica clínica: arritmias ventriculares características + parálisis periódica (hipo/normo/hiperkalémica) + rasgos dismórficos (micrognatia, implantación baja auricular, clinodactilia).',
+      ],
+      differentialDiagnosis: [
+        'Hipopotasemia severa (onda U prominente con ST descendido y T aplanada/invertida, sin historia hereditaria)',
+        'Síndrome de QT Largo tipos 1–3 (QTc muy prolongado sin onda U gigante característica)',
+        'Taquicardia ventricular polimórfica catecolaminérgica (TV bidireccional en esfuerzo sin onda U gigante basal)',
+      ],
+      physiologicalExplanation:
+        'Mutación de pérdida de función en el canal de potasio rectificador entrante Kir2.1 (gen KCNJ2) que reduce la corriente IK1 al final de la fase 3, desestabilizando el potencial de reposo y generando posdespolarizaciones tardías expresadas como ondas U gigantes y ectopia ventricular.',
+      clinicalRelevance:
+        'A diferencia de otros LQT clásicos, el QTc real suele ser solo límite o levemente largo mientras el intervalo Q-U es enorme; la flecainida y los betabloqueantes ayudan a controlar la ectopia ventricular frecuente.',
+      guidelineReference: 'ESC 2022 Ventricular Arrhythmias · Chou · Castellano',
+      defaultParams: makeParams({
+        rhythmId: 'andersen_tawil',
+        heartRate: 68,
+        prIntervalMs: 162,
+        qrsDurationMs: 90,
+        stDeviationMv: 0,
+        tWaveMv: 0.24,
+        qtIntervalMs: 465,
+        axisDegrees: 55,
+      }),
+      exercise: {
+        question:
+          '¿Qué combinación electrocardiográfica y sistémica es clásica del Síndrome de Andersen-Tawil (LQT7)?',
+        options: [
+          'Onda U prominente/gigante (QU largo) con extrasístoles ventriculares frecuentes/TV bidireccional, parálisis periódica y rasgos dismórficos',
+          'PR < 120 ms con QRS estrecho sin onda Delta',
+          'Onda P bifásica (+/-) en II, III y aVF',
+          'Elevación coved del ST en V1–V2 con T negativa',
+        ],
+        correctIndex: 0,
+        explanation:
+          'Las mutaciones en KCNJ2 (IK1) producen ondas U prominentes, prolongación QU y ectopia ventricular frecuente/TV bidireccional junto a parálisis periódica y dismorfias.',
+      },
+    },
+    {
+      megaCategory: 'sindromes_especiales',
+      subcategory: 'Canalopatías Hereditarias',
+      citations: [
+        { sourceId: 'esc_va_2022', chapter: 'Canalopatías: Síndrome de Brugada, QT Largo, QT Corto' },
+        { sourceId: 'chou', chapter: 'Síndromes hereditarios de repolarización y onda U' },
+      ],
+      classification: 'Canalopatía multisistémica (LQT7 por mutación KCNJ2)',
+      definition:
+        'Trastorno genético autosómico dominante caracterizado por la tríada de parálisis periódica, dismorfias craneofaciales/esqueléticas y anomalías de repolarización con ondas U prominentes, Q-U prolongado y arritmias ventriculares frecuentes.',
+      electrophysiologicalMechanism:
+        'Reducción de la corriente IK1 (canal Kir2.1) en miocitos cardíacos y músculo esquelético que prolonga la fase terminal de repolarización y desencadena actividad gatillada por posdespolarizaciones.',
+      stSegment: 'Isoeléctrico.',
+      tWave: 'Normal o ligeramente ensanchada, fusionada frecuentemente con una gran onda U posterior.',
+      qtInterval: 'QTc normal-límite o discretamente largo (450–490 ms) con intervalo Q-U marcadamente prolongado.',
+      characteristicMorphology:
+        'Onda U gigante en V2–V4 tras la onda T acompañada de extrasístoles ventriculares frecuentes de distinta morfología.',
+      bestLeads: ['V2', 'V3', 'V4', 'II'],
+      diagnosticCriteria: [
+        'Onda U prominente/gigante (amplitud ≥ 1.5 mm o relación U/T elevada) en precordiales anteriores (V2–V4).',
+        'Extrasístoles ventriculares frecuentes, dupletas o taquicardia ventricular bidireccional.',
+        'Asociación con episodios de debilidad muscular/parálisis periódica y rasgos dismórficos característicos.',
+      ],
+      commonCauses: [
+        'Mutación patogénica en el gen KCNJ2 (aproximadamente 60 % de los casos)',
+      ],
+      clinicalManifestations: [
+        'Palpitaciones crónicas, debilidad muscular episódica tras ejercicio o reposo prolongado, síncope ocasional',
+      ],
+      severitySigns: [
+        'Taquicardia ventricular polimórfica/bidireccional sostenida o síncope arrítmico',
+      ],
+      educationalManagement:
+        'Evitar fármacos prolongadores del QT y corregir potasio con cautela según forma de parálisis; valoración especializada por arritmología (betabloqueantes y/o flecainida reducen eficazmente las EV y TV bidireccional).',
+      commonPitfalls: [
+        'Incluir erróneamente la onda U gigante dentro de la medición del intervalo QT (sobrestimando un QTc extremo de > 600 ms).',
+        'Asumir que toda onda U gigante equivale a hipopotasemia adquirida cuando el K+ sérico es normal.',
+      ],
+      relatedRhythmIds: ['long_qt', 'hypokalemia', 'bidirectional_vt'],
+    }
+  ),
+
+  buildRhythmWithSheet(
+    {
+      id: 'cerebral_t_waves',
+      name: 'Síndrome Neurocardíaco (Ondas T Cerebrales)',
+      category: 'Otros',
+      level: 'Experto',
+      rateRange: '42 – 65 lpm (bradicardia sinusal refleja frecuente)',
+      regularity: 'Regular',
+      pWaves: 'Sinusales normales',
+      prInterval: '120 – 200 ms',
+      qrsComplex: 'Normal (< 120 ms)',
+      characteristics: [
+        'Ondas T negativas GIGANTES, muy anchas, bizarras y asimétricas en precordiales (V2–V6) y derivaciones de miembros.',
+        'Prolongación extrema del intervalo QT / QTc (> 520–600 ms) acompañada frecuentemente de ondas U prominentes y bradicardia sinusal (reflejo de Cushing).',
+        'Clásico de hemorragia subaracnoidea (HSA), hemorragia intracerebral masiva o ictus agudo; puede simular falsamente un infarto agudo o Wellens.',
+      ],
+      differentialDiagnosis: [
+        'Síndrome de Wellens (dolor anginoso reciente, ondas T simétricas en V2–V3 sin QT extremo ni bradicardia neurológica)',
+        'Miocardiopatía de Takotsubo (suelen coexistir descargas catecolamínicas; T más simétricas y habitualmente taquicardia)',
+        'Isquemia miocárdica severa / SCASEST',
+      ],
+      physiologicalExplanation:
+        'Una lesión aguda del sistema nervioso central (especialmente ínsula, hipotálamo o tronco cerebral) desencadena una descarga simpática masiva y disbalance autonómico directo sobre las terminales miocárdicas, provocando dispersión heterogénea de la repolarización ventricular y necrosis en banda de contracción.',
+      clinicalRelevance:
+        'Su identificación evita anticoagular o trombolizar erróneamente a un paciente con hemorragia intracraneal aguda confundiéndolo con un síndrome coronario agudo, lo cual sería catastrófico.',
+      guidelineReference: 'Chou · Marriott · ESC 2023 ACS Guidelines (diagnóstico diferencial)',
+      defaultParams: makeParams({
+        rhythmId: 'cerebral_t_waves',
+        heartRate: 52,
+        prIntervalMs: 170,
+        qrsDurationMs: 88,
+        stDeviationMv: -0.02,
+        tWaveMv: -0.58,
+        qtIntervalMs: 545,
+        axisDegrees: 45,
+      }),
+      exercise: {
+        question:
+          'Un paciente con cefalea súbita en estallido y deterioro neurológico presenta bradicardia de 52 lpm, ondas T negativas gigantes muy anchas en V2–V6 y QTc de 560 ms. ¿Cuál es la causa más probable?',
+        options: [
+          'Síndrome neurocardíaco / ondas T cerebrales secundarias a hemorragia subaracnoidea o lesión aguda del SNC',
+          'Síndrome de QT Corto congénito',
+          'Bloqueo completo de rama derecha aislado',
+          'Síndrome de Lown-Ganong-Levine',
+        ],
+        correctIndex: 0,
+        explanation:
+          'Las hemorragias subaracnoideas y lesiones agudas del SNC inducen tormenta catecolamínica autonómica que genera bradicardia sinusal refleja, ondas T negativas gigantes bizarras y prolongación extrema del QTc ("ondas T cerebrales").',
+      },
+    },
+    {
+      megaCategory: 'sindromes_especiales',
+      subcategory: 'Síndromes Neurocardíacos',
+      citations: [
+        { sourceId: 'chou', chapter: 'Enfermedades del sistema nervioso central y ECG' },
+        { sourceId: 'marriott', chapter: 'Isquemia miocárdica, lesión y evolución del infarto' },
+        { sourceId: 'esc_acs_2023', chapter: 'Diagnóstico diferencial e interpretación ECG en dolor torácico agudo' },
+      ],
+      classification: 'Alteración neurogénica aguda de la repolarización ventricular',
+      definition:
+        'Inversión profunda, muy ancha y frecuentemente asimétrica de las ondas T asociada a marcada prolongación del intervalo QTc y bradicardia sinusal en el curso de un evento neurológico intracraneal agudo.',
+      electrophysiologicalMechanism:
+        'Tormenta autonómica simpático-parasimpática desde centros corticales/hipotalámicos con liberación local intramiocárdica de noradrenalina y heterogeneidad extrema en la duración del potencial de acción.',
+      stSegment: 'Isoeléctrico o discretamente descendido antes de caer en una T negativa ancha.',
+      tWave: 'Negativa gigante (5–15 mm), muy ancha y de base amplia en V2–V6, I, II y aVL.',
+      qtInterval: 'Marcadamente prolongado (QTc habitualmente > 520–600 ms).',
+      characteristicMorphology:
+        'Bradicardia sinusal con ondas T invertidas gigantes y muy anchas ("ondas T de HSA") fusionadas con ondas U y QT muy prolongado.',
+      bestLeads: ['V2', 'V3', 'V4', 'V5', 'V6', 'II'],
+      diagnosticCriteria: [
+        'Ondas T negativas profundas y notablemente anchas en múltiples derivaciones precordiales y de miembros.',
+        'Prolongación severa del intervalo QTc (con frecuencia > 520 ms) y posible aparición de ondas U.',
+        'Contexto clínico de lesión neurológica aguda (HSA, ictus hemorrágico/isquémico, hipertensión intracraneal, TCE).',
+      ],
+      commonCauses: [
+        'Hemorragia subaracnoidea (HSA) aneurismática',
+        'Hemorragia intracerebral, ictus isquémico insular, traumatismo craneoencefálico grave o hipertensión intracraneal',
+      ],
+      clinicalManifestations: [
+        'Cefalea súbita intensa, déficit focal neurológico, alteración del nivel de conciencia, hipertensión con bradicardia (Cushing)',
+      ],
+      severitySigns: [
+        'Riesgo de Torsades de Pointes por QTc > 550 ms o miocardiopatía neurogénica aturdida (Takotsubo neurogénico)',
+      ],
+      educationalManagement:
+        'Priorizar neuroimagen urgente (TC craneal) antes de cualquier terapia antitrombótica o anticoagulante; monitorización continua de ritmo y electrolitos (K+, Mg2+) para prevenir Torsades de Pointes.',
+      commonPitfalls: [
+        'Administrar antiagregación doble o anticoagulación pensando en un SCASEST/Wellens en un paciente con hemorragia cerebral no diagnosticada.',
+      ],
+      relatedRhythmIds: ['takotsubo', 'wellens_type_b', 'long_qt'],
+    }
+  ),
 ];

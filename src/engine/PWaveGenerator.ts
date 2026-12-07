@@ -70,6 +70,14 @@ export function synthesizeBeatAtrialActivity(
         pAmp *
         (0.45 * gaussian(localT, pCenter - 0.022, 0.014) -
           0.95 * gaussian(localT, pCenter + 0.022, 0.020));
+    } else if (rId === 'bayes_syndrome') {
+      const pFirst = 0.96 * pAmp * gaussian(localT, pCenter - 0.026, 0.014);
+      const pSecondMag = 0.90 * pAmp * gaussian(localT, pCenter + 0.026, 0.015);
+      // Inferior projection (II, III, aVF): biphasic +/- wave >= 120 ms from retrograde LA activation
+      acc.pWaveVal += pFirst - pSecondMag;
+      // Lead I remains positive/widened; difference applied in continuous atrial projection
+      acc.pBayesIExtraMv += 0.58 * pFirst + 0.34 * pSecondMag;
+      acc.pWaveV1Val += 0.42 * pFirst - 0.88 * pSecondMag;
     } else if (rId === 'rae' || rId === 'copd_emphysema') {
       const mult = rId === 'copd_emphysema' ? 1.05 : 1.15;
       const minPeak = rId === 'copd_emphysema' ? 0.22 : 0.26;
@@ -147,7 +155,10 @@ export function synthesizeContinuousAtrialActivity(
   acc: BeatContribution
 ): ContinuousAtrialProjection {
   const rId = params.rhythmId;
-  let pWaveLeadI = acc.pWaveVal * 0.72 + acc.prSegShiftMv * 0.65;
+  let pWaveLeadI =
+    rId === 'bayes_syndrome'
+      ? acc.pBayesIExtraMv + acc.prSegShiftMv * 0.65
+      : acc.pWaveVal * 0.72 + acc.prSegShiftMv * 0.65;
   let pWaveLeadII = acc.pWaveVal * 1.0 + acc.prSegShiftMv;
   let pWavePrecordial = acc.pWaveVal;
   let pWaveV1 = acc.pWaveV1Val;

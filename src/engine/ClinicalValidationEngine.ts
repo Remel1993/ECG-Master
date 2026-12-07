@@ -202,6 +202,12 @@ const NARROW_QRS_RHYTHMS = new Set([
   'isolated_q3',
   'hypothyroidism',
   'juvenile_t_wave',
+  'lgl_syndrome',
+  'bayes_syndrome',
+  'haissaguerre_syndrome',
+  'kounis_syndrome',
+  'andersen_tawil',
+  'cerebral_t_waves',
 ]);
 
 const NO_ORGANIZED_SINUS_P_RHYTHMS = new Set([
@@ -233,6 +239,11 @@ const SINUS_P_REQUIRED_RHYTHMS = new Set([
   'sinus_tachy',
   'sinus_arrhythmia',
   'avb_1',
+  'lgl_syndrome',
+  'bayes_syndrome',
+  'haissaguerre_syndrome',
+  'kounis_syndrome',
+  'cerebral_t_waves',
 ]);
 
 const SEVERITY_RANK: Record<EqualizerSeverity, number> = {
@@ -505,6 +516,15 @@ export function analyzeEqualizerParameters(
         'incompatible',
         `Incompatible con síndrome WPW (PR ${params.prIntervalMs} ms)`,
         'La preexcitación por vía accesoria acorta el PR a < 120 ms generando onda delta.'
+      );
+    } else if (rId === 'lgl_syndrome' && params.prIntervalMs >= 120) {
+      pushAlert(
+        'pr-incompatible-lgl',
+        'prIntervalMs',
+        'Intervalo PR',
+        'incompatible',
+        `Incompatible con síndrome de Lown-Ganong-Levine (PR ${params.prIntervalMs} ms)`,
+        'El LGL exige PR corto (< 120 ms) con QRS estrecho y ausencia de onda delta.'
       );
     } else if (params.prIntervalMs > 200 && params.pWaveMv > 0.02) {
       pushAlert(
@@ -915,6 +935,9 @@ export function sanitizeClinicalEcgParams(params: EcgParameters): {
     } else if (rId === 'wpw' && next.prIntervalMs >= 120) {
       next.prIntervalMs = 100;
       correctionsApplied.push('Intervalo PR ajustado a < 120 ms por preexcitación ventricular WPW.');
+    } else if (rId === 'lgl_syndrome' && next.prIntervalMs >= 120) {
+      next.prIntervalMs = 96;
+      correctionsApplied.push('Intervalo PR ajustado a < 120 ms para síndrome de Lown-Ganong-Levine.');
     }
 
     if ((rId === 'afib' || rId === 'wpw_afib' || rId === 'ashman_phenomenon') && next.rrRegularity < 0.20) {
@@ -1001,7 +1024,11 @@ export function validateClinicalEcg(params: EcgParameters): ClinicalValidationRe
   const prOk =
     rId === 'asystole' ||
     rId === 'vfib' ||
-    (rId === 'avb_1' ? p.prIntervalMs > 200 : rId === 'wpw' ? p.prIntervalMs < 120 : p.prIntervalMs >= 80);
+    (rId === 'avb_1'
+      ? p.prIntervalMs > 200
+      : rId === 'wpw' || rId === 'lgl_syndrome'
+      ? p.prIntervalMs < 120
+      : p.prIntervalMs >= 80);
   checks.push({
     id: 'pr_interval_coherence',
     label: 'Intervalo PR coherente con diagnóstico',

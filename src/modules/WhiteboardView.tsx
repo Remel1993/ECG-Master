@@ -38,6 +38,7 @@ import {
   Undo2,
   Unlock,
   Upload,
+  Video,
   X,
   ZoomIn,
   ZoomOut,
@@ -234,7 +235,8 @@ function drawAlignedGrid(
 function renderAnnotationToCtx(
   ctx: CanvasRenderingContext2D,
   ann: Annotation,
-  pxPerMm: number | null
+  pxPerMm: number | null,
+  viewScale = 0.45
 ) {
   ctx.save();
   ctx.lineCap = 'round';
@@ -305,6 +307,8 @@ function renderAnnotationToCtx(
     ctx.strokeStyle = ann.color;
     ctx.lineWidth = Math.max(2.6, ann.width * 0.78);
 
+    const handleScale = Math.max(0.75, Math.min(2.8, 0.5 / Math.max(0.12, viewScale)));
+
     // If only anchor Point A is pinned (dist < 4), draw clear crosshair target + pulsing ring
     if (dist < 4) {
       ctx.save();
@@ -319,13 +323,13 @@ function renderAnnotationToCtx(
       ctx.restore();
 
       ctx.beginPath();
-      ctx.arc(start.x, start.y, 15, 0, Math.PI * 2);
+      ctx.arc(start.x, start.y, 16 * handleScale, 0, Math.PI * 2);
       ctx.strokeStyle = ann.color;
-      ctx.lineWidth = 2;
+      ctx.lineWidth = 2.2;
       ctx.stroke();
 
       ctx.beginPath();
-      ctx.arc(start.x, start.y, 7, 0, Math.PI * 2);
+      ctx.arc(start.x, start.y, 7.5 * handleScale, 0, Math.PI * 2);
       ctx.fillStyle = ann.color;
       ctx.fill();
       ctx.strokeStyle = '#FFFFFF';
@@ -380,12 +384,12 @@ function renderAnnotationToCtx(
     // Draggable high-contrast circular handles at start (A) and end (B)
     [start, end].forEach((p) => {
       ctx.beginPath();
-      ctx.arc(p.x, p.y, 11, 0, Math.PI * 2);
-      ctx.fillStyle = 'rgba(10, 18, 16, 0.65)';
+      ctx.arc(p.x, p.y, 12.5 * handleScale, 0, Math.PI * 2);
+      ctx.fillStyle = 'rgba(10, 18, 16, 0.68)';
       ctx.fill();
 
       ctx.beginPath();
-      ctx.arc(p.x, p.y, 7.2, 0, Math.PI * 2);
+      ctx.arc(p.x, p.y, 7.8 * handleScale, 0, Math.PI * 2);
       ctx.fillStyle = ann.color;
       ctx.fill();
       ctx.strokeStyle = '#FFFFFF';
@@ -442,6 +446,18 @@ function renderAnnotationToCtx(
   ctx.restore();
 }
 
+function pointToSegmentDist(p: Point, start: Point, end: Point): number {
+  const l2 = (end.x - start.x) ** 2 + (end.y - start.y) ** 2;
+  if (l2 === 0) return Math.hypot(p.x - start.x, p.y - start.y);
+  const t = Math.max(
+    0,
+    Math.min(1, ((p.x - start.x) * (end.x - start.x) + (p.y - start.y) * (end.y - start.y)) / l2)
+  );
+  const projX = start.x + t * (end.x - start.x);
+  const projY = start.y + t * (end.y - start.y);
+  return Math.hypot(p.x - projX, p.y - projY);
+}
+
 function hitTestAnnotation(ann: Annotation, p: Point, threshold = 22): boolean {
   if (ann.tool === 'pen' || ann.tool === 'highlighter') {
     const pts = ann.points ?? [];
@@ -453,16 +469,7 @@ function hitTestAnnotation(ann: Annotation, p: Point, threshold = 22): boolean {
     return false;
   }
   if ((ann.tool === 'arrow' || ann.tool === 'caliper') && ann.start && ann.end) {
-    const { start, end } = ann;
-    const l2 = (end.x - start.x) ** 2 + (end.y - start.y) ** 2;
-    if (l2 === 0) return Math.hypot(p.x - start.x, p.y - start.y) <= threshold;
-    const t = Math.max(
-      0,
-      Math.min(1, ((p.x - start.x) * (end.x - start.x) + (p.y - start.y) * (end.y - start.y)) / l2)
-    );
-    const projX = start.x + t * (end.x - start.x);
-    const projY = start.y + t * (end.y - start.y);
-    return Math.hypot(p.x - projX, p.y - projY) <= threshold;
+    return pointToSegmentDist(p, ann.start, ann.end) <= threshold;
   }
   if (ann.tool === 'circle' && ann.start && ann.end) {
     const cx = (ann.start.x + ann.end.x) / 2;
@@ -498,7 +505,8 @@ interface BgRenderSpec {
 
 interface SlideSessionState {
   annotations: Annotation[];
-  redoStack: Annotation[];
+  undoSnapshots: Annotation[][];
+  redoSnapshots: Annotation[][];
   zoom: number;
   pan: Point;
   lastFocusWorld: Point | null;
@@ -521,7 +529,8 @@ interface WhiteboardSessionSnapshot {
   showQuestion: boolean;
   questionText: string;
   annotations: Annotation[];
-  redoStack: Annotation[];
+  undoSnapshots: Annotation[][];
+  redoSnapshots: Annotation[][];
   zoom: number;
   pan: Point;
   lastFocusWorld: Point | null;
@@ -551,6 +560,7 @@ interface WhiteboardSessionSnapshot {
   lastStoreParamsKey: string;
 }
 
+const MAX_UNDO_STEPS = 40;
 const slideSessionMemory = new Map<string, SlideSessionState>();
 let savedWhiteboardSession: WhiteboardSessionSnapshot | null = null;
 const loadedRasterCache = new Map<string, HTMLImageElement>();
@@ -1077,8 +1087,7 @@ function buildSlideBgSpec(
     }
   }
   const shouldBlind =
-    (slide.bgKind === 'ecg_strip' || slide.bgKind === 'ecg_12lead') &&
-    (forceBlind || !!slide.blindMode);
+    slide.bgKind === 'ecg_strip' || slide.bgKind === 'ecg_12lead';
   return {
     bgKind: slide.bgKind,
     boardTheme: slide.theme ?? fallbackTheme,
@@ -1145,8 +1154,8 @@ export const WhiteboardView: React.FC = () => {
     () => restored?.customImageName ?? 'Imagen clínica'
   );
 
-  // Teaching / blind mode controls
-  const [blindMode, setBlindMode] = useState<boolean>(() => restored?.blindMode ?? false);
+  // Teaching / blind mode controls (always hide ECG diagnosis at top unless intentionally revealed)
+  const [blindMode, setBlindMode] = useState<boolean>(() => restored?.blindMode ?? true);
   const [revealed, setRevealed] = useState<boolean>(() => restored?.revealed ?? false);
   const revealedRef = useRef<boolean>(revealed);
   revealedRef.current = revealed;
@@ -1156,16 +1165,31 @@ export const WhiteboardView: React.FC = () => {
   );
   const [editingQuestion, setEditingQuestion] = useState<boolean>(false);
 
-  // Modals / fullscreen
+  // Modals / fullscreen / TikTok live focus mode
   const [pickerOpen, setPickerOpen] = useState<boolean>(false);
   const [pickerTab, setPickerTab] = useState<'archive500' | 'base124' | 'templates'>('base124');
   const [pickerQuery, setPickerQuery] = useState<string>('');
   const [measuresOpen, setMeasuresOpen] = useState<boolean>(false);
   const [fullscreen, setFullscreen] = useState<boolean>(false);
+  const [liveFocusMode, setLiveFocusMode] = useState<boolean>(false);
+  const [liveStyleOpen, setLiveStyleOpen] = useState<boolean>(false);
   const [confirmClear, setConfirmClear] = useState<boolean>(false);
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
+  const statusTimerRef = useRef<number | null>(null);
+  const confirmClearTimerRef = useRef<number | null>(null);
 
-  // Drawing state
+  const showStatus = useCallback((msg: string, ms = 3500) => {
+    if (statusTimerRef.current !== null) {
+      window.clearTimeout(statusTimerRef.current);
+    }
+    setStatusMsg(msg);
+    statusTimerRef.current = window.setTimeout(() => {
+      setStatusMsg(null);
+      statusTimerRef.current = null;
+    }, ms);
+  }, []);
+
+  // Drawing state + full snapshot history (covers strokes, shapes, text, eraser & clear)
   const [tool, setTool] = useState<DrawTool>(() => restored?.tool ?? 'pan');
   const [inkColor, setInkColor] = useState<string>(
     () => restored?.inkColor ?? (storeTheme === 'paper' ? '#E34F55' : '#F59E0B')
@@ -1177,9 +1201,16 @@ export const WhiteboardView: React.FC = () => {
   const [annotations, setAnnotations] = useState<Annotation[]>(() => restored?.annotations ?? []);
   const annotationsRef = useRef<Annotation[]>(annotations);
   annotationsRef.current = annotations;
-  const [redoStack, setRedoStack] = useState<Annotation[]>(() => restored?.redoStack ?? []);
-  const redoStackRef = useRef<Annotation[]>(redoStack);
-  redoStackRef.current = redoStack;
+  const [undoSnapshots, setUndoSnapshots] = useState<Annotation[][]>(
+    () => restored?.undoSnapshots ?? []
+  );
+  const undoSnapshotsRef = useRef<Annotation[][]>(undoSnapshots);
+  undoSnapshotsRef.current = undoSnapshots;
+  const [redoSnapshots, setRedoSnapshots] = useState<Annotation[][]>(
+    () => restored?.redoSnapshots ?? []
+  );
+  const redoSnapshotsRef = useRef<Annotation[][]>(redoSnapshots);
+  redoSnapshotsRef.current = redoSnapshots;
   const [draftAnn, setDraftAnn] = useState<Annotation | null>(null);
   const draftAnnRef = useRef<Annotation | null>(null);
 
@@ -1221,9 +1252,24 @@ export const WhiteboardView: React.FC = () => {
   const [zoomFocusUi, setZoomFocusUi] = useState<{ x: number; y: number; key: number } | null>(null);
   const zoomFocusTimerRef = useRef<number | null>(null);
   const isDrawingRef = useRef(false);
+  const wasPinchGestureRef = useRef(false);
+  const erasePreSnapshotRef = useRef<Annotation[] | null>(null);
   const panDragStartRef = useRef<{ clientX: number; clientY: number; panX: number; panY: number } | null>(null);
   const pinnedCaliperRef = useRef<Annotation | null>(null);
-  const draggingCaliperHandleRef = useRef<{ id: string; endpoint: 'start' | 'end' } | null>(null);
+  const [caliperFineMode, setCaliperFineMode] = useState<boolean>(true);
+  const caliperFineModeRef = useRef<boolean>(caliperFineMode);
+  caliperFineModeRef.current = caliperFineMode;
+  const caliperPreSnapshotRef = useRef<Annotation[] | null>(null);
+  const draggingCaliperHandleRef = useRef<{
+    id: string;
+    mode: 'start' | 'end' | 'move';
+    pointerId: number;
+    startWorld: Point;
+    origStart: Point;
+    origEnd: Point;
+    moved: boolean;
+  } | null>(null);
+  const activeDrawPointerIdRef = useRef<number | null>(null);
   const [imageReadyVersion, setImageReadyVersion] = useState(0);
 
   // Floating Magnifier Loupe (optical temporary overlay, never saved to PNG)
@@ -1249,8 +1295,8 @@ export const WhiteboardView: React.FC = () => {
   const marchingRef = useRef(marching);
   marchingRef.current = marching;
   const draggingMarchRef = useRef<
-    | { part: 'leg1' | 'leg2'; startWorldX: number; origX1: number; origX2: number }
-    | { part: 'bridge'; startWorldX: number; startWorldY: number; origX1: number; origX2: number; origY: number }
+    | { part: 'leg1' | 'leg2'; pointerId: number; startWorldX: number; origX1: number; origX2: number }
+    | { part: 'bridge'; pointerId: number; startWorldX: number; startWorldY: number; origX1: number; origX2: number; origY: number }
     | null
   >(null);
 
@@ -1264,6 +1310,12 @@ export const WhiteboardView: React.FC = () => {
   );
   const [refPanelPercent, setRefPanelPercent] = useState<number>(
     () => restored?.refPanelPercent ?? 38
+  );
+  const refPanelPercentRef = useRef<number>(refPanelPercent);
+  refPanelPercentRef.current = refPanelPercent;
+  const slideAutoOpenedRefPanelRef = useRef<boolean>(false);
+  const [isPortraitSplit, setIsPortraitSplit] = useState<boolean>(() =>
+    typeof window !== 'undefined' ? window.innerWidth < 640 : false
   );
   const [isDraggingSplit, setIsDraggingSplit] = useState<boolean>(false);
   const splitContainerRef = useRef<HTMLDivElement>(null);
@@ -1400,11 +1452,11 @@ export const WhiteboardView: React.FC = () => {
 
     if (isNarrow) {
       setRefPanelOpen(false);
+      slideAutoOpenedRefPanelRef.current = false;
     }
     setTool('pan');
-    setStatusMsg(`"${req.title}" colocado. Arrastra el cuadro para mover la pantalla o usa Candado para bloquearlo.`);
-    setTimeout(() => setStatusMsg(null), 3500);
-  }, []);
+    showStatus(`"${req.title}" colocado. Arrastra el cuadro para mover la pantalla o usa Candado para bloquearlo.`);
+  }, [showStatus]);
 
   // Automatically pin any atlas opened directly from Fundamentos Visuales
   useEffect(() => {
@@ -1461,34 +1513,132 @@ export const WhiteboardView: React.FC = () => {
     }
   }, [pickerOpen, measuresOpen, fullscreen]);
 
+  const commitAnnotationsWithUndo = useCallback((next: Annotation[], prevSnapshot?: Annotation[]) => {
+    const prev = prevSnapshot ?? annotationsRef.current;
+    const nextUndo = [...undoSnapshotsRef.current, prev];
+    if (nextUndo.length > MAX_UNDO_STEPS) {
+      nextUndo.splice(0, nextUndo.length - MAX_UNDO_STEPS);
+    }
+    undoSnapshotsRef.current = nextUndo;
+    redoSnapshotsRef.current = [];
+    annotationsRef.current = next;
+    setUndoSnapshots(nextUndo);
+    setRedoSnapshots([]);
+    setAnnotations(next);
+  }, []);
+
+  const handleUndo = useCallback(() => {
+    const past = undoSnapshotsRef.current;
+    if (past.length > 0) {
+      const prevAnns = past[past.length - 1];
+      const nextPast = past.slice(0, -1);
+      const nextFuture = [...redoSnapshotsRef.current, annotationsRef.current];
+      if (nextFuture.length > MAX_UNDO_STEPS) {
+        nextFuture.splice(0, nextFuture.length - MAX_UNDO_STEPS);
+      }
+      undoSnapshotsRef.current = nextPast;
+      redoSnapshotsRef.current = nextFuture;
+      annotationsRef.current = prevAnns;
+      setUndoSnapshots(nextPast);
+      setRedoSnapshots(nextFuture);
+      setAnnotations(prevAnns);
+      return;
+    }
+    // Fallback if annotations were restored without snapshots
+    const curr = annotationsRef.current;
+    if (curr.length === 0) return;
+    const prevAnns = curr.slice(0, -1);
+    const nextFuture = [...redoSnapshotsRef.current, curr];
+    redoSnapshotsRef.current = nextFuture;
+    annotationsRef.current = prevAnns;
+    setRedoSnapshots(nextFuture);
+    setAnnotations(prevAnns);
+  }, []);
+
+  const handleRedo = useCallback(() => {
+    const future = redoSnapshotsRef.current;
+    if (future.length === 0) return;
+    const nextAnns = future[future.length - 1];
+    const nextFuture = future.slice(0, -1);
+    const nextPast = [...undoSnapshotsRef.current, annotationsRef.current];
+    if (nextPast.length > MAX_UNDO_STEPS) {
+      nextPast.splice(0, nextPast.length - MAX_UNDO_STEPS);
+    }
+    undoSnapshotsRef.current = nextPast;
+    redoSnapshotsRef.current = nextFuture;
+    annotationsRef.current = nextAnns;
+    setUndoSnapshots(nextPast);
+    setRedoSnapshots(nextFuture);
+    setAnnotations(nextAnns);
+  }, []);
+
+  const keyboardDepsRef = useRef({
+    fullscreen,
+    liveFocusMode,
+    measuresOpen,
+    pickerOpen,
+    classesModalOpen,
+    pendingTextPt,
+    confirmClear,
+    loupePinned,
+    activeClassDeck,
+    activeSlideIdx,
+    goToSlide: (_idx: number) => {},
+  });
+
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement | null;
+      const isTextFocused = Boolean(
+        target &&
+          (target.tagName === 'INPUT' ||
+            target.tagName === 'TEXTAREA' ||
+            target.tagName === 'SELECT' ||
+            target.isContentEditable)
+      );
+      const st = keyboardDepsRef.current;
+
       if (e.key === 'Escape') {
-        if (pendingTextPt) setPendingTextPt(null);
-        else if (pickerOpen) setPickerOpen(false);
-        else if (measuresOpen) setMeasuresOpen(false);
-        else if (fullscreen) setFullscreen(false);
-      } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z' && !pendingTextPt) {
-        if (e.shiftKey) {
-          setRedoStack((r) => {
-            if (r.length === 0) return r;
-            const last = r[r.length - 1];
-            setAnnotations((a) => [...a, last]);
-            return r.slice(0, -1);
-          });
+        if (st.pendingTextPt) setPendingTextPt(null);
+        else if (st.confirmClear) setConfirmClear(false);
+        else if (st.pickerOpen) setPickerOpen(false);
+        else if (st.measuresOpen) setMeasuresOpen(false);
+        else if (st.loupePinned) setLoupePinned(false);
+        else if (st.liveFocusMode) setLiveFocusMode(false);
+        else if (st.fullscreen) setFullscreen(false);
+        return;
+      }
+
+      if (isTextFocused || st.pendingTextPt) return;
+
+      if ((e.ctrlKey || e.metaKey) && (e.key.toLowerCase() === 'z' || e.key.toLowerCase() === 'y')) {
+        e.preventDefault();
+        if (e.key.toLowerCase() === 'y' || e.shiftKey) {
+          handleRedo();
         } else {
-          setAnnotations((a) => {
-            if (a.length === 0) return a;
-            const last = a[a.length - 1];
-            setRedoStack((r) => [...r, last]);
-            return a.slice(0, -1);
-          });
+          handleUndo();
+        }
+        return;
+      }
+
+      if (
+        st.activeClassDeck &&
+        !st.pickerOpen &&
+        !st.measuresOpen &&
+        !st.classesModalOpen &&
+        (e.key === 'ArrowLeft' || e.key === 'ArrowRight')
+      ) {
+        const delta = e.key === 'ArrowRight' ? 1 : -1;
+        const targetIdx = st.activeSlideIdx + delta;
+        if (targetIdx >= 0 && targetIdx < st.activeClassDeck.slides.length) {
+          e.preventDefault();
+          st.goToSlide(targetIdx);
         }
       }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [fullscreen, measuresOpen, pendingTextPt, pickerOpen]);
+  }, [handleRedo, handleUndo]);
 
   useBackInterceptor(() => {
     if (pendingTextPt) {
@@ -1504,6 +1654,7 @@ export const WhiteboardView: React.FC = () => {
       return true;
     }
     if (fullscreen) {
+      setLiveFocusMode(false);
       setFullscreen(false);
       return true;
     }
@@ -1614,7 +1765,8 @@ export const WhiteboardView: React.FC = () => {
         if (currSlide) {
           slideSessionMemory.set(`${cur.activeClassDeck.id}::${currSlide.id}`, {
             annotations: [...annotationsRef.current],
-            redoStack: [...redoStackRef.current],
+            undoSnapshots: [...undoSnapshotsRef.current],
+            redoSnapshots: [...redoSnapshotsRef.current],
             zoom: zoomRef.current,
             pan: { ...panRef.current },
             lastFocusWorld: lastFocusWorldRef.current ? { ...lastFocusWorldRef.current } : null,
@@ -1638,7 +1790,8 @@ export const WhiteboardView: React.FC = () => {
         showQuestion: cur.showQuestion,
         questionText: cur.questionText,
         annotations: [...annotationsRef.current],
-        redoStack: [...redoStackRef.current],
+        undoSnapshots: [...undoSnapshotsRef.current],
+        redoSnapshots: [...redoSnapshotsRef.current],
         zoom: zoomRef.current,
         pan: { ...panRef.current },
         lastFocusWorld: lastFocusWorldRef.current ? { ...lastFocusWorldRef.current } : null,
@@ -1770,11 +1923,11 @@ export const WhiteboardView: React.FC = () => {
     // Draw saved annotations ON TOP of background AND pinned atlas/diagram widgets
     const activeAnns = annotationsRef.current;
     for (let i = 0; i < activeAnns.length; i++) {
-      renderAnnotationToCtx(ctx, activeAnns[i], activePxPerMm);
+      renderAnnotationToCtx(ctx, activeAnns[i], activePxPerMm, scale);
     }
-    const curDraft = draftAnnRef.current;
+    const curDraft = draftAnnRef.current ?? pinnedCaliperRef.current;
     if (curDraft) {
-      renderAnnotationToCtx(ctx, curDraft, activePxPerMm);
+      renderAnnotationToCtx(ctx, curDraft, activePxPerMm, scale);
     }
 
     // Draw temporary fading laser pointer trail (never saved to annotations or PNG)
@@ -1788,28 +1941,43 @@ export const WhiteboardView: React.FC = () => {
       ctx.save();
       ctx.lineCap = 'round';
       ctx.lineJoin = 'round';
-      for (let i = 1; i < trail.length; i++) {
-        const prev = trail[i - 1];
+      for (let i = 0; i < trail.length; i++) {
         const curr = trail[i];
+        const prev = i > 0 ? trail[i - 1] : null;
+        const next = i + 1 < trail.length ? trail[i + 1] : null;
+        const samePrev = Boolean(prev && prev.strokeId === curr.strokeId);
+        const sameNext = Boolean(next && next.strokeId === curr.strokeId);
         const age = (now - curr.t) / LASER_TTL_MS;
         const alpha = Math.max(0, 1 - age);
         if (alpha <= 0.01) continue;
 
-        // Soft outer laser glow
-        ctx.strokeStyle = `rgba(239, 68, 68, ${(alpha * 0.35).toFixed(3)})`;
-        ctx.lineWidth = Math.max(4, 16 * alpha);
-        ctx.beginPath();
-        ctx.moveTo(prev.x, prev.y);
-        ctx.lineTo(curr.x, curr.y);
-        ctx.stroke();
+        if (samePrev && prev) {
+          // Soft outer laser glow (only connect points belonging to the same stroke)
+          ctx.strokeStyle = `rgba(239, 68, 68, ${(alpha * 0.35).toFixed(3)})`;
+          ctx.lineWidth = Math.max(4, 16 * alpha);
+          ctx.beginPath();
+          ctx.moveTo(prev.x, prev.y);
+          ctx.lineTo(curr.x, curr.y);
+          ctx.stroke();
 
-        // Crisp core beam
-        ctx.strokeStyle = `rgba(255, 92, 92, ${(alpha * 0.95).toFixed(3)})`;
-        ctx.lineWidth = Math.max(2, 6 * alpha);
-        ctx.beginPath();
-        ctx.moveTo(prev.x, prev.y);
-        ctx.lineTo(curr.x, curr.y);
-        ctx.stroke();
+          // Crisp core beam
+          ctx.strokeStyle = `rgba(255, 92, 92, ${(alpha * 0.95).toFixed(3)})`;
+          ctx.lineWidth = Math.max(2, 6 * alpha);
+          ctx.beginPath();
+          ctx.moveTo(prev.x, prev.y);
+          ctx.lineTo(curr.x, curr.y);
+          ctx.stroke();
+        } else if (!sameNext && i < trail.length - 1) {
+          // Isolated single-tap point from a previous press: render fading dot without bridging lines
+          ctx.beginPath();
+          ctx.arc(curr.x, curr.y, Math.max(4, 11 * alpha), 0, Math.PI * 2);
+          ctx.fillStyle = `rgba(239, 68, 68, ${(alpha * 0.32).toFixed(3)})`;
+          ctx.fill();
+          ctx.beginPath();
+          ctx.arc(curr.x, curr.y, Math.max(2, 4.5 * alpha), 0, Math.PI * 2);
+          ctx.fillStyle = `rgba(255, 110, 110, ${(alpha * 0.92).toFixed(3)})`;
+          ctx.fill();
+        }
       }
       const head = trail[trail.length - 1];
       const headAlpha = Math.max(0, 1 - (now - head.t) / LASER_TTL_MS);
@@ -2089,7 +2257,9 @@ export const WhiteboardView: React.FC = () => {
     }
   }, [annotations, activePxPerMm, getViewTransform, tool, loupeZoom, loupePinned]);
 
-  const laserTrailRef = useRef<Array<{ x: number; y: number; t: number }>>([]);
+  const laserTrailRef = useRef<Array<{ x: number; y: number; t: number; strokeId: number }>>([]);
+  const laserStrokeIdRef = useRef(0);
+  const laserPointerIdRef = useRef<number | null>(null);
   const laserRafRef = useRef<number>(0);
   const redrawRef = useRef(redrawDisplay);
   redrawRef.current = redrawDisplay;
@@ -2265,39 +2435,28 @@ export const WhiteboardView: React.FC = () => {
       if (viewportCommitTimerRef.current !== null) {
         window.clearTimeout(viewportCommitTimerRef.current);
       }
+      if (statusTimerRef.current !== null) {
+        window.clearTimeout(statusTimerRef.current);
+      }
+      if (confirmClearTimerRef.current !== null) {
+        window.clearTimeout(confirmClearTimerRef.current);
+      }
     };
   }, []);
 
   useEffect(() => {
-    scheduleRedraw();
-  }, [scheduleRedraw, redrawDisplay, fullscreen, marching, loupePos, refPanelOpen, refPanelPercent]);
+    if (typeof window === 'undefined') return;
+    const onWinResize = () => {
+      setIsPortraitSplit(window.innerWidth < 640);
+    };
+    onWinResize();
+    window.addEventListener('resize', onWinResize);
+    return () => window.removeEventListener('resize', onWinResize);
+  }, []);
 
   useEffect(() => {
-    const stage = stageRef.current;
-    if (!stage || typeof ResizeObserver === 'undefined') return;
-    let rafId = 0;
-    const syncSizeNow = () => {
-      const w = Math.max(200, stage.clientWidth);
-      const h = Math.max(200, stage.clientHeight);
-      setStageSize((prev) => (prev.w === w && prev.h === h ? prev : { w, h }));
-      syncInteractiveDomFromRefs();
-      scheduleRedraw();
-    };
-    const syncSize = () => {
-      if (rafId) return;
-      rafId = requestAnimationFrame(() => {
-        rafId = 0;
-        syncSizeNow();
-      });
-    };
-    syncSizeNow();
-    const obs = new ResizeObserver(syncSize);
-    obs.observe(stage);
-    return () => {
-      if (rafId) cancelAnimationFrame(rafId);
-      obs.disconnect();
-    };
-  }, [scheduleRedraw, syncInteractiveDomFromRefs]);
+    scheduleRedraw();
+  }, [scheduleRedraw, redrawDisplay, fullscreen, liveFocusMode, marching, loupePos, refPanelOpen, refPanelPercent, isPortraitSplit]);
 
   const flashZoomFocusAtScreen = useCallback((sx: number, sy: number) => {
     setZoomFocusUi({ x: sx, y: sy, key: performance.now() });
@@ -2321,7 +2480,27 @@ export const WhiteboardView: React.FC = () => {
       if (widgetPanDragRef.current?.pointerId === pointerId) {
         widgetPanDragRef.current = null;
       }
+      if (draggingMarchRef.current?.pointerId === pointerId) {
+        draggingMarchRef.current = null;
+      }
+      if (draggingCaliperHandleRef.current?.pointerId === pointerId) {
+        if (caliperPreSnapshotRef.current && draggingCaliperHandleRef.current.moved) {
+          commitAnnotationsWithUndo(annotationsRef.current, caliperPreSnapshotRef.current);
+        }
+        caliperPreSnapshotRef.current = null;
+        draggingCaliperHandleRef.current = null;
+      }
+      if (activeDrawPointerIdRef.current === pointerId) {
+        activeDrawPointerIdRef.current = null;
+      }
       if (activePointersRef.current.size === 0) {
+        wasPinchGestureRef.current = false;
+        panDragStartRef.current = null;
+        draggingMarchRef.current = null;
+        draggingCaliperHandleRef.current = null;
+        caliperPreSnapshotRef.current = null;
+        activeDrawPointerIdRef.current = null;
+        erasePreSnapshotRef.current = null;
         flushViewportCommit();
       }
     };
@@ -2329,9 +2508,15 @@ export const WhiteboardView: React.FC = () => {
     const onWinBlur = () => {
       activePointersRef.current.clear();
       pinchStartRef.current = null;
+      wasPinchGestureRef.current = false;
       panDragStartRef.current = null;
       widgetPanDragRef.current = null;
       draggingWidgetRef.current = null;
+      draggingMarchRef.current = null;
+      draggingCaliperHandleRef.current = null;
+      caliperPreSnapshotRef.current = null;
+      activeDrawPointerIdRef.current = null;
+      erasePreSnapshotRef.current = null;
       isDrawingRef.current = false;
       flushViewportCommit();
     };
@@ -2410,6 +2595,34 @@ export const WhiteboardView: React.FC = () => {
       y: Math.max(Math.min(minPanY, maxPanY), Math.min(Math.max(minPanY, maxPanY), rawPan.y)),
     };
   }, []);
+
+  useEffect(() => {
+    const stage = stageRef.current;
+    if (!stage || typeof ResizeObserver === 'undefined') return;
+    let rafId = 0;
+    const syncSizeNow = () => {
+      const w = Math.max(200, stage.clientWidth);
+      const h = Math.max(200, stage.clientHeight);
+      setStageSize((prev) => (prev.w === w && prev.h === h ? prev : { w, h }));
+      panRef.current = clampPanForView(zoomRef.current, panRef.current);
+      syncInteractiveDomFromRefs();
+      scheduleRedraw();
+    };
+    const syncSize = () => {
+      if (rafId) return;
+      rafId = requestAnimationFrame(() => {
+        rafId = 0;
+        syncSizeNow();
+      });
+    };
+    syncSizeNow();
+    const obs = new ResizeObserver(syncSize);
+    obs.observe(stage);
+    return () => {
+      if (rafId) cancelAnimationFrame(rafId);
+      obs.disconnect();
+    };
+  }, [clampPanForView, scheduleRedraw, syncInteractiveDomFromRefs]);
 
   const applyZoomAndPan = useCallback(
     (
@@ -2532,6 +2745,7 @@ export const WhiteboardView: React.FC = () => {
   const startPinchFromActivePointers = useCallback(() => {
     const pts = Array.from(activePointersRef.current.values());
     if (pts.length < 2) return;
+    wasPinchGestureRef.current = true;
     const midX = (pts[0].x + pts[1].x) / 2;
     const midY = (pts[0].y + pts[1].y) / 2;
     const stageEl = displayCanvasRef.current ?? stageRef.current;
@@ -2616,11 +2830,21 @@ export const WhiteboardView: React.FC = () => {
     // If 2 pointers down -> switch smoothly into focal pinch-to-zoom / two-finger pan
     if (activePointersRef.current.size === 2) {
       isDrawingRef.current = false;
+      activeDrawPointerIdRef.current = null;
+      laserPointerIdRef.current = null;
       draftAnnRef.current = null;
       setDraftAnn(null);
       panDragStartRef.current = null;
       panStartClientRef.current = null;
       widgetPanDragRef.current = null;
+      draggingMarchRef.current = null;
+      if (draggingCaliperHandleRef.current && caliperPreSnapshotRef.current) {
+        annotationsRef.current = caliperPreSnapshotRef.current;
+        scheduleRedraw();
+      }
+      caliperPreSnapshotRef.current = null;
+      draggingCaliperHandleRef.current = null;
+      erasePreSnapshotRef.current = null;
       startPinchFromActivePointers();
       return;
     }
@@ -2665,15 +2889,17 @@ export const WhiteboardView: React.FC = () => {
         return;
       }
       const { scale } = getViewTransform();
-      const invS = 1 / Math.max(0.35, scale);
-      const hitR = 26 * invS;
+      const invS = 1 / Math.max(0.08, scale);
+      const hitR = 34 * invS;
+      const legBand = 24 * invS;
       const leftX = Math.min(mc.x1, mc.x2);
       const rightX = Math.max(mc.x1, mc.x2);
 
-      if (Math.hypot(wp.x - mc.x1, wp.y - mc.y) <= hitR || (Math.abs(wp.x - mc.x1) <= 16 * invS && wp.y >= mc.y - 30 * invS && wp.y <= mc.y + 150 * invS)) {
+      if (Math.hypot(wp.x - mc.x1, wp.y - mc.y) <= hitR || (Math.abs(wp.x - mc.x1) <= legBand && wp.y >= mc.y - 40 * invS && wp.y <= mc.y + 165 * invS)) {
         if (mc.locked) {
           draggingMarchRef.current = {
             part: 'bridge',
+            pointerId: e.pointerId,
             startWorldX: wp.x,
             startWorldY: wp.y,
             origX1: mc.x1,
@@ -2683,6 +2909,7 @@ export const WhiteboardView: React.FC = () => {
         } else {
           draggingMarchRef.current = {
             part: 'leg1',
+            pointerId: e.pointerId,
             startWorldX: wp.x,
             origX1: mc.x1,
             origX2: mc.x2,
@@ -2691,10 +2918,11 @@ export const WhiteboardView: React.FC = () => {
         return;
       }
 
-      if (Math.hypot(wp.x - mc.x2, wp.y - mc.y) <= hitR || (Math.abs(wp.x - mc.x2) <= 16 * invS && wp.y >= mc.y - 30 * invS && wp.y <= mc.y + 150 * invS)) {
+      if (Math.hypot(wp.x - mc.x2, wp.y - mc.y) <= hitR || (Math.abs(wp.x - mc.x2) <= legBand && wp.y >= mc.y - 40 * invS && wp.y <= mc.y + 165 * invS)) {
         if (mc.locked) {
           draggingMarchRef.current = {
             part: 'bridge',
+            pointerId: e.pointerId,
             startWorldX: wp.x,
             startWorldY: wp.y,
             origX1: mc.x1,
@@ -2704,6 +2932,7 @@ export const WhiteboardView: React.FC = () => {
         } else {
           draggingMarchRef.current = {
             part: 'leg2',
+            pointerId: e.pointerId,
             startWorldX: wp.x,
             origX1: mc.x1,
             origX2: mc.x2,
@@ -2712,9 +2941,10 @@ export const WhiteboardView: React.FC = () => {
         return;
       }
 
-      if (wp.x >= leftX - 10 * invS && wp.x <= rightX + 10 * invS && wp.y >= mc.y - 45 * invS && wp.y <= mc.y + 140 * invS) {
+      if (wp.x >= leftX - 18 * invS && wp.x <= rightX + 18 * invS && wp.y >= mc.y - 52 * invS && wp.y <= mc.y + 150 * invS) {
         draggingMarchRef.current = {
           part: 'bridge',
+          pointerId: e.pointerId,
           startWorldX: wp.x,
           startWorldY: wp.y,
           origX1: mc.x1,
@@ -2724,13 +2954,14 @@ export const WhiteboardView: React.FC = () => {
         return;
       }
 
-      // Tap anywhere else while in 'march' mode: jump caliper centered at tapped point keeping current width!
+      // Tap far from existing caliper while in 'march' mode: reposition caliper centered at tapped point
       const halfSpan = Math.abs(mc.x2 - mc.x1) / 2;
       const nextX1 = wp.x - halfSpan;
       const nextX2 = wp.x + halfSpan;
       setMarching((prev) => ({ ...prev, x1: nextX1, x2: nextX2, y: wp.y }));
       draggingMarchRef.current = {
         part: 'bridge',
+        pointerId: e.pointerId,
         startWorldX: wp.x,
         startWorldY: wp.y,
         origX1: nextX1,
@@ -2748,21 +2979,36 @@ export const WhiteboardView: React.FC = () => {
 
     if (tool === 'laser') {
       isDrawingRef.current = true;
-      laserTrailRef.current.push({ x: wp.x, y: wp.y, t: performance.now() });
+      activeDrawPointerIdRef.current = e.pointerId;
+      const strokeId = ++laserStrokeIdRef.current;
+      laserPointerIdRef.current = e.pointerId;
+      laserTrailRef.current.push({ x: wp.x, y: wp.y, t: performance.now(), strokeId });
+      if (laserTrailRef.current.length > 140) {
+        laserTrailRef.current.shift();
+      }
       scheduleLaserFadeLoop();
       return;
     }
 
     if (tool === 'eraser') {
       isDrawingRef.current = true;
-      setAnnotations((prev) => prev.filter((a) => !hitTestAnnotation(a, wp, 24 / Math.max(1, zoomRef.current * 0.6))));
+      activeDrawPointerIdRef.current = e.pointerId;
+      const pre = annotationsRef.current;
+      erasePreSnapshotRef.current = pre;
+      const radius = 24 / Math.max(1, zoomRef.current * 0.6);
+      const next = pre.filter((a) => !hitTestAnnotation(a, wp, radius));
+      if (next.length !== pre.length) {
+        annotationsRef.current = next;
+        setAnnotations(next);
+      }
       return;
     }
 
     if (tool === 'caliper') {
-      // 1) If a Point A was already pinned by tap, start dragging / place Point B from that anchor
+      // 1) If a Point A was already pinned by tap, anchor Point B at tapped spot (and allow drag fine-tuning)
       if (pinnedCaliperRef.current && pinnedCaliperRef.current.start) {
         isDrawingRef.current = true;
+        activeDrawPointerIdRef.current = e.pointerId;
         const updated: Annotation = {
           ...pinnedCaliperRef.current,
           end: wp,
@@ -2774,23 +3020,59 @@ export const WhiteboardView: React.FC = () => {
         return;
       }
 
-      // 2) Check if user grabbed an existing caliper's A or B endpoint handle to adjust it
-      const handleRadius = 28 / Math.max(1, zoomRef.current * 0.65);
-      for (let i = annotations.length - 1; i >= 0; i--) {
-        const a = annotations[i];
+      // 2) Check if user grabbed an existing caliper's A/B handle OR the ruler bar itself (screen-space generous radius)
+      const { scale } = getViewTransform();
+      const invS = 1 / Math.max(0.08, scale);
+      const handleRadius = 42 * invS;
+      const barRadius = 26 * invS;
+      const currentAnns = annotationsRef.current;
+      for (let i = currentAnns.length - 1; i >= 0; i--) {
+        const a = currentAnns[i];
         if (a.tool !== 'caliper' || !a.start || !a.end) continue;
         if (Math.hypot(wp.x - a.end.x, wp.y - a.end.y) <= handleRadius) {
-          draggingCaliperHandleRef.current = { id: a.id, endpoint: 'end' };
+          caliperPreSnapshotRef.current = currentAnns;
+          draggingCaliperHandleRef.current = {
+            id: a.id,
+            mode: 'end',
+            pointerId: e.pointerId,
+            startWorld: wp,
+            origStart: { ...a.start },
+            origEnd: { ...a.end },
+            moved: false,
+          };
           return;
         }
         if (Math.hypot(wp.x - a.start.x, wp.y - a.start.y) <= handleRadius) {
-          draggingCaliperHandleRef.current = { id: a.id, endpoint: 'start' };
+          caliperPreSnapshotRef.current = currentAnns;
+          draggingCaliperHandleRef.current = {
+            id: a.id,
+            mode: 'start',
+            pointerId: e.pointerId,
+            startWorld: wp,
+            origStart: { ...a.start },
+            origEnd: { ...a.end },
+            moved: false,
+          };
+          return;
+        }
+        if (pointToSegmentDist(wp, a.start, a.end) <= barRadius) {
+          caliperPreSnapshotRef.current = currentAnns;
+          draggingCaliperHandleRef.current = {
+            id: a.id,
+            mode: 'move',
+            pointerId: e.pointerId,
+            startWorld: wp,
+            origStart: { ...a.start },
+            origEnd: { ...a.end },
+            moved: false,
+          };
           return;
         }
       }
 
       // 3) Otherwise place new Point A anchor and drag out to Point B
       isDrawingRef.current = true;
+      activeDrawPointerIdRef.current = e.pointerId;
       const id = `cal_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
       const initCal: Annotation = {
         id,
@@ -2807,6 +3089,7 @@ export const WhiteboardView: React.FC = () => {
     }
 
     isDrawingRef.current = true;
+    activeDrawPointerIdRef.current = e.pointerId;
     const id = `ann_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
     if (tool === 'pen' || tool === 'highlighter') {
       const initStroke: Annotation = {
@@ -2894,7 +3177,7 @@ export const WhiteboardView: React.FC = () => {
       return;
     }
 
-    if (tool === 'loupe' && activePointersRef.current.size === 1) {
+    if (tool === 'loupe' && activePointersRef.current.size === 1 && !wasPinchGestureRef.current) {
       const rect = e.currentTarget.getBoundingClientRect();
       const wp = clientToWorld(e.clientX, e.clientY);
       setLoupePos({
@@ -2907,10 +3190,11 @@ export const WhiteboardView: React.FC = () => {
       return;
     }
 
-    if (draggingMarchRef.current) {
+    if (draggingMarchRef.current && e.pointerId === draggingMarchRef.current.pointerId) {
       const drag = draggingMarchRef.current;
       const wp = clientToWorld(e.clientX, e.clientY);
-      const dx = wp.x - drag.startWorldX;
+      const sens = drag.part !== 'bridge' && caliperFineModeRef.current ? 0.5 : 1;
+      const dx = (wp.x - drag.startWorldX) * sens;
       if (drag.part === 'bridge') {
         const dy = wp.y - drag.startWorldY;
         setMarching((prev) => ({
@@ -2933,32 +3217,67 @@ export const WhiteboardView: React.FC = () => {
       return;
     }
 
-    if (draggingCaliperHandleRef.current) {
-      const { id, endpoint } = draggingCaliperHandleRef.current;
+    if (draggingCaliperHandleRef.current && e.pointerId === draggingCaliperHandleRef.current.pointerId) {
+      const drag = draggingCaliperHandleRef.current;
       const wp = clientToWorld(e.clientX, e.clientY);
-      setAnnotations((prev) =>
-        prev.map((a) => (a.id === id ? { ...a, [endpoint]: wp } : a))
-      );
+      const sens = drag.mode !== 'move' && caliperFineModeRef.current ? 0.45 : 1;
+      const dx = (wp.x - drag.startWorld.x) * sens;
+      const dy = (wp.y - drag.startWorld.y) * sens;
+      if (Math.hypot(dx, dy) > 0.4) {
+        drag.moved = true;
+      }
+      annotationsRef.current = annotationsRef.current.map((a) => {
+        if (a.id !== drag.id) return a;
+        if (drag.mode === 'move') {
+          return {
+            ...a,
+            start: { x: drag.origStart.x + dx, y: drag.origStart.y + dy },
+            end: { x: drag.origEnd.x + dx, y: drag.origEnd.y + dy },
+          };
+        }
+        const base = drag.mode === 'start' ? drag.origStart : drag.origEnd;
+        return {
+          ...a,
+          [drag.mode]: { x: base.x + dx, y: base.y + dy },
+        };
+      });
+      scheduleRedraw();
       return;
     }
 
-    if (!isDrawingRef.current) return;
+    if (!isDrawingRef.current || (activeDrawPointerIdRef.current !== null && e.pointerId !== activeDrawPointerIdRef.current)) return;
     const wp = clientToWorld(e.clientX, e.clientY);
 
     if (tool === 'laser') {
+      if (
+        e.pointerId !== laserPointerIdRef.current ||
+        activePointersRef.current.size !== 1 ||
+        (e.pointerType === 'mouse' && e.buttons === 0)
+      ) {
+        isDrawingRef.current = false;
+        laserPointerIdRef.current = null;
+        return;
+      }
       const now = performance.now();
+      const strokeId = laserStrokeIdRef.current;
       const trail = laserTrailRef.current;
       const last = trail[trail.length - 1];
-      if (!last || Math.hypot(wp.x - last.x, wp.y - last.y) >= 2.2) {
-        trail.push({ x: wp.x, y: wp.y, t: now });
-        if (trail.length > 90) trail.shift();
+      if (!last || last.strokeId !== strokeId || Math.hypot(wp.x - last.x, wp.y - last.y) >= 2.2) {
+        trail.push({ x: wp.x, y: wp.y, t: now, strokeId });
+        if (trail.length > 140) trail.shift();
       }
       scheduleLaserFadeLoop();
       return;
     }
 
     if (tool === 'eraser') {
-      setAnnotations((prev) => prev.filter((a) => !hitTestAnnotation(a, wp, 24 / Math.max(1, zoomRef.current * 0.6))));
+      const curr = annotationsRef.current;
+      const radius = 24 / Math.max(1, zoomRef.current * 0.6);
+      const next = curr.filter((a) => !hitTestAnnotation(a, wp, radius));
+      if (next.length !== curr.length) {
+        annotationsRef.current = next;
+        setAnnotations(next);
+      }
       return;
     }
 
@@ -2978,12 +3297,13 @@ export const WhiteboardView: React.FC = () => {
   };
 
   const handlePointerUpOrCancel = (e: React.PointerEvent<HTMLCanvasElement>) => {
-    const wasPinching = Boolean(pinchStartRef.current);
+    const wasPinchingNow = Boolean(pinchStartRef.current);
+    const wasPinchGesture = wasPinchGestureRef.current;
     activePointersRef.current.delete(e.pointerId);
     if (activePointersRef.current.size < 2) {
       pinchStartRef.current = null;
     }
-    if (tool === 'pan' && wasPinching && activePointersRef.current.size === 1) {
+    if (tool === 'pan' && wasPinchingNow && activePointersRef.current.size === 1) {
       const remainingEntry = Array.from(activePointersRef.current.entries())[0];
       panDragStartRef.current = {
         clientX: remainingEntry[1].x,
@@ -3001,14 +3321,17 @@ export const WhiteboardView: React.FC = () => {
       };
       return;
     }
-    if (panDragStartRef.current && activePointersRef.current.size === 0) {
-      panDragStartRef.current = null;
+    if (activePointersRef.current.size === 0) {
+      wasPinchGestureRef.current = false;
+      if (panDragStartRef.current) {
+        panDragStartRef.current = null;
+      }
     }
     // Double-tap / double-click focal zoom in Pan mode right at tapped spot
     if (tool === 'pan' && e.type === 'pointerup' && activePointersRef.current.size === 0 && panStartClientRef.current) {
       const tapInfo = panStartClientRef.current;
       panStartClientRef.current = null;
-      if (!tapInfo.moved && !wasPinching) {
+      if (!tapInfo.moved && !wasPinchGesture) {
         const now = performance.now();
         const prev = lastTapRef.current;
         if (prev && now - prev.t < 320 && Math.hypot(e.clientX - prev.x, e.clientY - prev.y) < 32) {
@@ -3029,10 +3352,10 @@ export const WhiteboardView: React.FC = () => {
     } else if (activePointersRef.current.size === 0) {
       panStartClientRef.current = null;
     }
-    if (activePointersRef.current.size === 0 && (wasPinching || tool === 'pan')) {
+    if (activePointersRef.current.size === 0 && (wasPinchGesture || tool === 'pan')) {
       flushViewportCommit();
     }
-    if (draggingMarchRef.current) {
+    if (draggingMarchRef.current && e.pointerId === draggingMarchRef.current.pointerId) {
       draggingMarchRef.current = null;
       return;
     }
@@ -3040,36 +3363,64 @@ export const WhiteboardView: React.FC = () => {
       setLoupePos(null);
       return;
     }
-    if (draggingCaliperHandleRef.current) {
+    if (draggingCaliperHandleRef.current && e.pointerId === draggingCaliperHandleRef.current.pointerId) {
+      const drag = draggingCaliperHandleRef.current;
+      const pre = caliperPreSnapshotRef.current;
       draggingCaliperHandleRef.current = null;
+      caliperPreSnapshotRef.current = null;
+      if (pre && drag.moved) {
+        commitAnnotationsWithUndo(annotationsRef.current, pre);
+      } else {
+        scheduleRedraw();
+      }
+      return;
+    }
+    if (erasePreSnapshotRef.current) {
+      const pre = erasePreSnapshotRef.current;
+      erasePreSnapshotRef.current = null;
+      if (annotationsRef.current.length !== pre.length) {
+        commitAnnotationsWithUndo(annotationsRef.current, pre);
+      }
+      isDrawingRef.current = false;
+      activeDrawPointerIdRef.current = null;
       return;
     }
     const curDraft = draftAnnRef.current;
-    if (isDrawingRef.current && curDraft) {
-      // For caliper: if user tapped to place Point A (didn't drag yet), pin Point A so they can drag/tap Point B!
-      if (
-        curDraft.tool === 'caliper' &&
-        curDraft.start &&
-        curDraft.end &&
-        Math.hypot(curDraft.end.x - curDraft.start.x, curDraft.end.y - curDraft.start.y) < 10
-      ) {
+    if (
+      isDrawingRef.current &&
+      curDraft &&
+      (activeDrawPointerIdRef.current === null || e.pointerId === activeDrawPointerIdRef.current)
+    ) {
+      // For caliper: if user tapped to place Point A (didn't drag >= 18 screen px), pin Point A so they can tap/drag Point B!
+      const { scale } = getViewTransform();
+      const screenSpan =
+        curDraft.start && curDraft.end
+          ? Math.hypot(curDraft.end.x - curDraft.start.x, curDraft.end.y - curDraft.start.y) * scale
+          : 0;
+      if (curDraft.tool === 'caliper' && curDraft.start && curDraft.end && screenSpan < 18) {
         const anchor: Annotation = { ...curDraft, end: curDraft.start };
         pinnedCaliperRef.current = anchor;
         draftAnnRef.current = anchor;
         setDraftAnn(anchor);
         scheduleRedraw();
         isDrawingRef.current = false;
+        activeDrawPointerIdRef.current = null;
         return;
       }
 
       const finished: Annotation =
         curDraft.points ? { ...curDraft, points: [...curDraft.points] } : { ...curDraft };
       draftAnnRef.current = null;
-      setAnnotations((prev) => [...prev, finished]);
-      setRedoStack([]);
       setDraftAnn(null);
+      commitAnnotationsWithUndo([...annotationsRef.current, finished]);
     }
-    isDrawingRef.current = false;
+    if (e.pointerId === laserPointerIdRef.current || activePointersRef.current.size === 0) {
+      laserPointerIdRef.current = null;
+    }
+    if (e.pointerId === activeDrawPointerIdRef.current || activePointersRef.current.size === 0) {
+      activeDrawPointerIdRef.current = null;
+      isDrawingRef.current = false;
+    }
   };
 
   const commitPendingText = () => {
@@ -3083,42 +3434,34 @@ export const WhiteboardView: React.FC = () => {
         start: pendingTextPt,
         text: trimmed,
       };
-      setAnnotations((prev) => [...prev, newAnn]);
-      setRedoStack([]);
+      commitAnnotationsWithUndo([...annotationsRef.current, newAnn]);
     }
     setPendingTextPt(null);
     setPendingTextValue('');
   };
 
-  const handleUndo = () => {
-    setAnnotations((prev) => {
-      if (prev.length === 0) return prev;
-      const last = prev[prev.length - 1];
-      setRedoStack((r) => [...r, last]);
-      return prev.slice(0, -1);
-    });
-  };
-
-  const handleRedo = () => {
-    setRedoStack((prev) => {
-      if (prev.length === 0) return prev;
-      const last = prev[prev.length - 1];
-      setAnnotations((a) => [...a, last]);
-      return prev.slice(0, -1);
-    });
-  };
-
   const handleClearAll = () => {
     if (!confirmClear) {
       setConfirmClear(true);
-      setTimeout(() => setConfirmClear(false), 3200);
+      if (confirmClearTimerRef.current !== null) {
+        window.clearTimeout(confirmClearTimerRef.current);
+      }
+      confirmClearTimerRef.current = window.setTimeout(() => {
+        setConfirmClear(false);
+        confirmClearTimerRef.current = null;
+      }, 3200);
       return;
+    }
+    if (confirmClearTimerRef.current !== null) {
+      window.clearTimeout(confirmClearTimerRef.current);
+      confirmClearTimerRef.current = null;
     }
     pinnedCaliperRef.current = null;
     draftAnnRef.current = null;
     setDraftAnn(null);
-    setAnnotations([]);
-    setRedoStack([]);
+    if (annotationsRef.current.length > 0) {
+      commitAnnotationsWithUndo([]);
+    }
     setConfirmClear(false);
   };
 
@@ -3146,8 +3489,47 @@ export const WhiteboardView: React.FC = () => {
       if (a.end) expand(a.end.x, a.end.y, 60);
     });
 
-    // Export at 2x HD sharpness (capped at 3840px max side for safe mobile memory)
+    const trimmedQuestion = showQuestion ? questionText.trim() : '';
+    const hasQuestion = Boolean(trimmedQuestion);
     const rawW = Math.ceil(maxX - minX);
+    let questionLines: string[] = [];
+    let questionBarH = 0;
+    const questionFont = '700 20px "IBM Plex Mono", sans-serif';
+    if (hasQuestion) {
+      const measureCtx = document.createElement('canvas').getContext('2d');
+      const maxLineW = Math.max(240, rawW - 56);
+      if (measureCtx) {
+        measureCtx.font = questionFont;
+        const paragraphs = trimmedQuestion.split(/\r?\n/);
+        for (const para of paragraphs) {
+          const words = para.trim().split(/\s+/).filter(Boolean);
+          if (words.length === 0) {
+            questionLines.push('');
+            continue;
+          }
+          let line = words[0];
+          for (let wi = 1; wi < words.length; wi++) {
+            const candidate = `${line} ${words[wi]}`;
+            if (measureCtx.measureText(candidate).width <= maxLineW) {
+              line = candidate;
+            } else {
+              questionLines.push(line);
+              line = words[wi];
+            }
+          }
+          questionLines.push(line);
+        }
+      } else {
+        questionLines = [trimmedQuestion];
+      }
+      if (questionLines.length === 0) {
+        questionLines = [trimmedQuestion];
+      }
+      questionBarH = questionLines.length * 28 + 26;
+      maxY += questionBarH + 4;
+    }
+
+    // Export at 2x HD sharpness (capped at 3840px max side for safe mobile memory)
     const rawH = Math.ceil(maxY - minY);
     const maxDim = 3840;
     const scaleOut = Math.min(BG_SCALE, maxDim / Math.max(rawW, rawH));
@@ -3170,22 +3552,35 @@ export const WhiteboardView: React.FC = () => {
     for (let i = 0; i < annotations.length; i++) {
       renderAnnotationToCtx(ctx, annotations[i], activePxPerMm);
     }
-    if (showQuestion && questionText.trim()) {
-      ctx.fillStyle = 'rgba(10, 18, 16, 0.90)';
-      ctx.fillRect(0, WORLD_H - 54, WORLD_W, 54);
+    if (hasQuestion) {
+      const barY = maxY - questionBarH;
+      ctx.fillStyle = 'rgba(10, 18, 16, 0.92)';
+      ctx.fillRect(minX, barY, rawW, questionBarH);
       ctx.fillStyle = '#20D69A';
-      ctx.font = '700 20px "IBM Plex Mono", sans-serif';
+      ctx.font = questionFont;
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      ctx.fillText(questionText.trim(), WORLD_W / 2, WORLD_H - 27);
+      const lineStep = 28;
+      const firstLineY = barY + (questionBarH - (questionLines.length - 1) * lineStep) / 2;
+      for (let li = 0; li < questionLines.length; li++) {
+        ctx.fillText(
+          questionLines[li],
+          minX + rawW / 2,
+          firstLineY + li * lineStep,
+          Math.max(240, rawW - 56)
+        );
+      }
     }
     ctx.restore();
 
     const dataUrl = exportCanvas.toDataURL('image/png');
     const stamp = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19);
     const res = await savePngDataUrl(dataUrl, `ECG-Pizarra-${stamp}.png`);
-    setStatusMsg(res.message);
-    setTimeout(() => setStatusMsg(null), 4000);
+    const widgetNote =
+      pinnedWidgetsRef.current.length > 0
+        ? ' (Nota: las tarjetas flotantes ancladas no se incluyen en el PNG)'
+        : '';
+    showStatus(`${res.message}${widgetNote}`, 4200);
   };
 
   const handleUploadCustomImage = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -3203,6 +3598,15 @@ export const WhiteboardView: React.FC = () => {
     };
     reader.readAsDataURL(file);
     e.target.value = '';
+  };
+
+  const handleRemoveCustomImage = () => {
+    loadedImageRef.current = null;
+    setCustomImageUrl(null);
+    setCustomImageName('Imagen clínica');
+    setBgKind('blank_grid');
+    resetView();
+    showStatus('Imagen quitada · Pizarra en blanco lista para dibujar.', 2600);
   };
 
   // Search filters for background picker
@@ -3253,14 +3657,20 @@ export const WhiteboardView: React.FC = () => {
     setBlindMode(true);
     setRevealed(false);
     pinnedCaliperRef.current = null;
+    draggingMarchRef.current = null;
+    draggingCaliperHandleRef.current = null;
+    erasePreSnapshotRef.current = null;
     draftAnnRef.current = null;
     setDraftAnn(null);
+    undoSnapshotsRef.current = [];
+    redoSnapshotsRef.current = [];
+    annotationsRef.current = [];
     setAnnotations([]);
-    setRedoStack([]);
+    setUndoSnapshots([]);
+    setRedoSnapshots([]);
     setConfirmClear(false);
     resetView();
-    setStatusMsg('Caso aleatorio cargado en modo ciego. Toca "Revelar" para mostrar el diagnóstico.');
-    setTimeout(() => setStatusMsg(null), 3500);
+    showStatus('Caso aleatorio cargado en modo ciego. Toca "Revelar" para mostrar el diagnóstico.');
   };
 
   const saveCurrentSlideToMemory = useCallback(
@@ -3270,7 +3680,8 @@ export const WhiteboardView: React.FC = () => {
       if (!currSlide) return;
       slideSessionMemory.set(`${deck.id}::${currSlide.id}`, {
         annotations: [...annotationsRef.current],
-        redoStack: [...redoStackRef.current],
+        undoSnapshots: [...undoSnapshotsRef.current],
+        redoSnapshots: [...redoSnapshotsRef.current],
         zoom: zoomRef.current,
         pan: { ...panRef.current },
         lastFocusWorld: lastFocusWorldRef.current ? { ...lastFocusWorldRef.current } : null,
@@ -3314,14 +3725,16 @@ export const WhiteboardView: React.FC = () => {
 
       const saved = slideSessionMemory.get(`${deckId}::${slide.id}`);
       const shouldBlind =
-        (slide.bgKind === 'ecg_strip' || slide.bgKind === 'ecg_12lead') &&
-        (forceBlind || !!slide.blindMode);
+        slide.bgKind === 'ecg_strip' || slide.bgKind === 'ecg_12lead';
       setBlindMode(shouldBlind);
       setRevealed(saved ? saved.revealed : false);
 
-      if (slide.question) {
+      if (slide.question && slide.question.trim()) {
         setQuestionText(slide.question);
         setShowQuestion(true);
+        setEditingQuestion(false);
+      } else {
+        setShowQuestion(false);
         setEditingQuestion(false);
       }
 
@@ -3331,6 +3744,10 @@ export const WhiteboardView: React.FC = () => {
           setRefPanelCategory(slide.openRefPanel.criteriaCategory);
         }
         setRefPanelOpen(true);
+        slideAutoOpenedRefPanelRef.current = true;
+      } else if (slideAutoOpenedRefPanelRef.current) {
+        setRefPanelOpen(false);
+        slideAutoOpenedRefPanelRef.current = false;
       }
 
       if (slide.autoMarching) {
@@ -3350,11 +3767,21 @@ export const WhiteboardView: React.FC = () => {
       }
 
       pinnedCaliperRef.current = null;
+      draggingMarchRef.current = null;
+      draggingCaliperHandleRef.current = null;
+      erasePreSnapshotRef.current = null;
       draftAnnRef.current = null;
       setDraftAnn(null);
-      setRedoStack(saved ? [...saved.redoStack] : []);
+      const nextAnns = saved ? [...saved.annotations] : [];
+      const nextUndo = saved ? [...saved.undoSnapshots] : [];
+      const nextRedo = saved ? [...saved.redoSnapshots] : [];
+      annotationsRef.current = nextAnns;
+      undoSnapshotsRef.current = nextUndo;
+      redoSnapshotsRef.current = nextRedo;
+      setUndoSnapshots(nextUndo);
+      setRedoSnapshots(nextRedo);
       setConfirmClear(false);
-      setAnnotations(saved ? [...saved.annotations] : []);
+      setAnnotations(nextAnns);
 
       const nextZoom = saved ? saved.zoom : 1;
       const nextPan = saved ? { ...saved.pan } : { x: 0, y: 0 };
@@ -3398,11 +3825,10 @@ export const WhiteboardView: React.FC = () => {
       const targetSlide = deck.slides[clampedIdx];
       if (targetSlide) {
         applyClassSlide(deck.id, targetSlide, forceBlind);
-        setStatusMsg(`Clase iniciada: ${deck.title} (${clampedIdx + 1}/${deck.slides.length})`);
-        setTimeout(() => setStatusMsg(null), 3200);
+        showStatus(`Clase iniciada: ${deck.title} (${clampedIdx + 1}/${deck.slides.length})`, 3200);
       }
     },
-    [activeClassDeck, activeSlideIdx, applyClassSlide, saveCurrentSlideToMemory]
+    [activeClassDeck, activeSlideIdx, applyClassSlide, saveCurrentSlideToMemory, showStatus]
   );
 
   const handleGoToClassSlide = useCallback(
@@ -3419,14 +3845,32 @@ export const WhiteboardView: React.FC = () => {
     [activeClassDeck, activeSlideIdx, applyClassSlide, classForceBlind, saveCurrentSlideToMemory]
   );
 
+  keyboardDepsRef.current = {
+    fullscreen,
+    liveFocusMode,
+    measuresOpen,
+    pickerOpen,
+    classesModalOpen,
+    pendingTextPt,
+    confirmClear,
+    loupePinned,
+    activeClassDeck,
+    activeSlideIdx,
+    goToSlide: handleGoToClassSlide,
+  };
+
   const handleExitClass = () => {
     saveCurrentSlideToMemory(activeClassDeck, activeSlideIdx);
     setActiveClassDeck(null);
     setActiveSlideIdx(0);
     setShowTeacherNotes(false);
+    if (slideAutoOpenedRefPanelRef.current) {
+      setRefPanelOpen(false);
+      slideAutoOpenedRefPanelRef.current = false;
+    }
   };
 
-  // Drag handler for horizontal sliding split pane divider (uses sync ref for instant touch response)
+  // Drag handler for horizontal/vertical sliding split pane divider (uses sync ref for instant touch response)
   const isDraggingSplitRef = useRef<boolean>(false);
 
   const handleSplitDividerPointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
@@ -3442,10 +3886,19 @@ export const WhiteboardView: React.FC = () => {
     e.preventDefault();
     e.stopPropagation();
     const rect = splitContainerRef.current.getBoundingClientRect();
-    if (rect.width <= 0) return;
-    const panelWidthPx = rect.right - e.clientX;
-    const nextPct = Math.max(12, Math.min(82, Math.round((panelWidthPx / rect.width) * 100)));
-    setRefPanelPercent(nextPct);
+    if (isPortraitSplit) {
+      if (rect.height <= 0) return;
+      const panelHeightPx = rect.bottom - e.clientY;
+      const nextPct = Math.max(12, Math.min(78, Math.round((panelHeightPx / rect.height) * 100)));
+      refPanelPercentRef.current = nextPct;
+      setRefPanelPercent(nextPct);
+    } else {
+      if (rect.width <= 0) return;
+      const panelWidthPx = rect.right - e.clientX;
+      const nextPct = Math.max(12, Math.min(82, Math.round((panelWidthPx / rect.width) * 100)));
+      refPanelPercentRef.current = nextPct;
+      setRefPanelPercent(nextPct);
+    }
   };
 
   const handleSplitDividerPointerUp = (e: React.PointerEvent<HTMLDivElement>) => {
@@ -3455,14 +3908,18 @@ export const WhiteboardView: React.FC = () => {
     }
     isDraggingSplitRef.current = false;
     setIsDraggingSplit(false);
-    // Natural swipe-to-close if dragged almost all the way right
-    setRefPanelPercent((curr) => {
-      if (curr < 18) {
-        setRefPanelOpen(false);
-        return 38;
-      }
-      return Math.max(24, Math.min(80, curr));
-    });
+    // Natural swipe-to-close if dragged almost all the way out (outside state updater for React 19 purity)
+    const curr = refPanelPercentRef.current;
+    if (curr < 18) {
+      slideAutoOpenedRefPanelRef.current = false;
+      setRefPanelOpen(false);
+      refPanelPercentRef.current = 38;
+      setRefPanelPercent(38);
+    } else {
+      const clamped = Math.max(24, Math.min(80, curr));
+      refPanelPercentRef.current = clamped;
+      setRefPanelPercent(clamped);
+    }
   };
 
   const selectTool = (next: DrawTool) => {
@@ -3547,12 +4004,15 @@ export const WhiteboardView: React.FC = () => {
     Math.abs(zoom - 1) > 0.02 || Math.abs(pan.x) > 4 || Math.abs(pan.y) > 4;
 
   const shellClasses = fullscreen
-    ? 'fixed inset-0 z-50 bg-[#101A18] flex flex-col'
+    ? 'fixed inset-0 z-50 h-[100dvh] bg-[#101A18] flex flex-col pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)]'
     : 'space-y-2.5 flex flex-col';
+
+  const isLiveFocus = fullscreen && liveFocusMode;
 
   return (
     <div className={shellClasses}>
       {/* Top Clinical Bar */}
+      {!isLiveFocus && (
       <div
         className={`border border-[#263B35] bg-[#192824] px-3 py-2 flex flex-wrap items-center justify-between gap-2 max-w-full overflow-hidden ${
           fullscreen ? 'border-x-0 border-t-0 shrink-0' : ''
@@ -3692,6 +4152,18 @@ export const WhiteboardView: React.FC = () => {
             </button>
           )}
 
+          {bgKind === 'custom_image' && (
+            <button
+              type="button"
+              onClick={handleRemoveCustomImage}
+              title="Quitar la imagen subida y dejar la pizarra en blanco"
+              className="min-h-[34px] px-2.5 border border-[#E34F55]/60 bg-[#E34F55]/12 hover:bg-[#E34F55]/22 text-[11px] font-medium text-[#FCA5A5] inline-flex items-center gap-1 transition-colors"
+            >
+              <X className="w-3.5 h-3.5" aria-hidden="true" />
+              <span>Quitar imagen</span>
+            </button>
+          )}
+
           {/* Blind / Reveal Case Mode */}
           {isEcgBg && (
             <button
@@ -3700,30 +4172,25 @@ export const WhiteboardView: React.FC = () => {
                 if (!blindMode) {
                   setBlindMode(true);
                   setRevealed(false);
-                } else if (!revealed) {
-                  setRevealed(true);
                 } else {
-                  setBlindMode(false);
-                  setRevealed(false);
+                  setRevealed((v) => !v);
                 }
               }}
               className={`min-h-[34px] px-2.5 border text-[11px] font-medium inline-flex items-center gap-1 transition-colors ${
-                blindMode && !revealed
-                  ? 'bg-[#E5B85C]/15 border-[#E5B85C] text-[#E5B85C]'
-                  : blindMode && revealed
-                    ? 'bg-[#20D69A]/15 border-[#20D69A] text-[#20D69A]'
-                    : 'bg-[#101A18] border-[#263B35] text-[#8FA89F] hover:text-[#EAF3EF]'
+                !blindMode || revealed
+                  ? 'bg-[#20D69A]/15 border-[#20D69A] text-[#20D69A]'
+                  : 'bg-[#E5B85C]/15 border-[#E5B85C] text-[#E5B85C]'
               }`}
             >
-              {blindMode && !revealed ? (
+              {!blindMode || revealed ? (
                 <>
-                  <Eye className="w-3.5 h-3.5" aria-hidden="true" />
-                  Revelar
+                  <EyeOff className="w-3.5 h-3.5" aria-hidden="true" />
+                  Ocultar
                 </>
               ) : (
                 <>
-                  <EyeOff className="w-3.5 h-3.5" aria-hidden="true" />
-                  {blindMode ? 'Ocultar' : 'Caso ciego'}
+                  <Eye className="w-3.5 h-3.5" aria-hidden="true" />
+                  Revelar
                 </>
               )}
             </button>
@@ -3746,7 +4213,10 @@ export const WhiteboardView: React.FC = () => {
           {/* Side-by-Side Interactive Reference Panel (Criteria / Hexaxial / Atlas) */}
           <button
             type="button"
-            onClick={() => setRefPanelOpen((v) => !v)}
+            onClick={() => {
+              slideAutoOpenedRefPanelRef.current = false;
+              setRefPanelOpen((v) => !v);
+            }}
             aria-pressed={refPanelOpen}
             title="Abrir criterios clínicos y atlas interactivo a la par del trazado"
             className={`min-h-[34px] px-2.5 border text-[11px] font-medium inline-flex items-center gap-1 transition-colors ${
@@ -3780,10 +4250,31 @@ export const WhiteboardView: React.FC = () => {
             <span className="hidden sm:inline">PNG</span>
           </button>
 
+          {/* 1-Tap TikTok / Live Teaching Focus Mode */}
+          <button
+            type="button"
+            onClick={() => {
+              setFullscreen(true);
+              setLiveFocusMode(true);
+            }}
+            title="Modo Enfoque / TikTok Live: pantalla limpia con herramientas flotantes esenciales"
+            aria-label="Activar modo enfoque para clase en vivo o TikTok"
+            className="min-h-[34px] px-2.5 border border-[#263B35] bg-[#101A18] hover:border-[#38BDF8] text-[11px] font-medium text-[#38BDF8] inline-flex items-center gap-1 transition-colors"
+          >
+            <Video className="w-3.5 h-3.5" aria-hidden="true" />
+            <span className="hidden sm:inline">Enfoque Live</span>
+          </button>
+
           {/* Fullscreen clean presentation */}
           <button
             type="button"
-            onClick={() => setFullscreen((v) => !v)}
+            onClick={() =>
+              setFullscreen((v) => {
+                const next = !v;
+                if (!next) setLiveFocusMode(false);
+                return next;
+              })
+            }
             aria-label={fullscreen ? 'Salir de pantalla completa' : 'Modo presentación pantalla completa'}
             className="min-h-[34px] px-2.5 border border-[#263B35] bg-[#101A18] hover:bg-[#1F322D] text-[11px] font-medium text-[#CFE0D9] inline-flex items-center gap-1 transition-colors"
           >
@@ -3795,33 +4286,42 @@ export const WhiteboardView: React.FC = () => {
           </button>
         </div>
       </div>
+      )}
 
       {/* Optional Editable Clinical Question Banner */}
-      {showQuestion && (
+      {showQuestion && (!isLiveFocus || questionText.trim().length > 0) && (
         <div
-          className={`border border-[#263B35] bg-[#13201D] px-3 py-2 flex items-center justify-between gap-2 ${
+          className={`border border-[#263B35] bg-[#13201D] px-3 py-2 flex items-start justify-between gap-2 ${
             fullscreen ? 'border-x-0 border-t-0 shrink-0' : ''
           }`}
         >
           {editingQuestion ? (
             <form
-              className="flex-1 flex items-center gap-2"
+              className="flex-1 min-w-0 flex flex-col sm:flex-row sm:items-end gap-2"
               onSubmit={(e) => {
                 e.preventDefault();
                 setEditingQuestion(false);
               }}
             >
-              <input
-                type="text"
+              <textarea
+                rows={2}
                 autoFocus
                 value={questionText}
                 onChange={(e) => setQuestionText(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' && !e.shiftKey) {
+                    e.preventDefault();
+                    setEditingQuestion(false);
+                  } else if (e.key === 'Escape') {
+                    setEditingQuestion(false);
+                  }
+                }}
                 placeholder="Escribe una pregunta clínica para la clase..."
-                className="flex-1 min-h-[32px] px-2.5 bg-[#101A18] border border-[#20D69A] text-xs text-[#EAF3EF] focus:outline-none"
+                className="flex-1 min-w-0 w-full min-h-[46px] max-h-[140px] resize-y px-2.5 py-1.5 bg-[#101A18] border border-[#20D69A] text-xs sm:text-sm leading-snug text-[#EAF3EF] select-text focus:outline-none"
               />
               <button
                 type="submit"
-                className="min-h-[32px] px-3 bg-[#20D69A] text-[#08110F] text-xs font-semibold"
+                className="min-h-[34px] px-3 bg-[#20D69A] text-[#08110F] text-xs font-semibold shrink-0 self-end"
               >
                 Listo
               </button>
@@ -3831,7 +4331,7 @@ export const WhiteboardView: React.FC = () => {
               <button
                 type="button"
                 onClick={() => setEditingQuestion(true)}
-                className="text-left text-xs sm:text-sm font-semibold text-[#B8F3D9] hover:text-[#20D69A] flex-1 truncate"
+                className="text-left text-xs sm:text-sm font-semibold text-[#B8F3D9] hover:text-[#20D69A] flex-1 min-w-0 whitespace-pre-wrap break-words leading-snug"
                 title="Toca para editar la pregunta"
               >
                 {questionText || 'Toca para escribir una pregunta clínica...'}
@@ -3839,7 +4339,7 @@ export const WhiteboardView: React.FC = () => {
               <button
                 type="button"
                 onClick={() => setEditingQuestion(true)}
-                className="text-[10px] font-mono-tabular text-[#8FA89F] hover:text-[#EAF3EF] shrink-0"
+                className="text-[10px] font-mono-tabular text-[#8FA89F] hover:text-[#EAF3EF] shrink-0 pt-0.5"
               >
                 Editar
               </button>
@@ -3880,6 +4380,7 @@ export const WhiteboardView: React.FC = () => {
       )}
 
       {/* Drawing Tools + Undo/Redo + Colors + Zoom Bar */}
+      {!isLiveFocus && (
       <div
         className={`border border-[#263B35] bg-[#13201D] px-2.5 py-1.5 flex items-center gap-2 overflow-x-auto no-scrollbar ${
           fullscreen ? 'border-x-0 border-t-0 shrink-0' : ''
@@ -3911,7 +4412,7 @@ export const WhiteboardView: React.FC = () => {
           <button
             type="button"
             onClick={handleUndo}
-            disabled={annotations.length === 0}
+            disabled={annotations.length === 0 && undoSnapshots.length === 0}
             aria-label="Deshacer"
             title="Deshacer (Ctrl+Z)"
             className="min-h-[34px] px-2 border border-[#263B35] bg-[#101A18] text-[#CFE0D9] disabled:opacity-40 hover:bg-[#1F322D]"
@@ -3921,9 +4422,9 @@ export const WhiteboardView: React.FC = () => {
           <button
             type="button"
             onClick={handleRedo}
-            disabled={redoStack.length === 0}
+            disabled={redoSnapshots.length === 0}
             aria-label="Rehacer"
-            title="Rehacer"
+            title="Rehacer (Ctrl+Y)"
             className="min-h-[34px] px-2 border border-[#263B35] bg-[#101A18] text-[#CFE0D9] disabled:opacity-40 hover:bg-[#1F322D]"
           >
             <Redo2 className="w-3.5 h-3.5" aria-hidden="true" />
@@ -4132,9 +4633,10 @@ export const WhiteboardView: React.FC = () => {
           </button>
         </div>
       </div>
+      )}
 
       {/* Active Prepared Class Presenter Strip */}
-      {activeClassDeck && (() => {
+      {activeClassDeck && !isLiveFocus && (() => {
         const currentSlide = activeClassDeck.slides[activeSlideIdx];
         return (
           <div
@@ -4248,16 +4750,20 @@ export const WhiteboardView: React.FC = () => {
         );
       })()}
 
-      {/* Main Interactive Zoomable Canvas Stage + Horizontal Sliding Split-Screen Reference Panel */}
+      {/* Main Interactive Zoomable Canvas Stage + Responsive Split-Screen Reference Panel */}
       <div
         ref={splitContainerRef}
-        className={`relative flex flex-row min-h-0 w-full overflow-hidden border border-[#263B35] bg-[#101A18] ${
+        className={`relative flex ${
+          isPortraitSplit ? 'flex-col' : 'flex-row'
+        } min-h-0 w-full overflow-hidden border border-[#263B35] bg-[#101A18] ${
           fullscreen ? 'flex-1 border-0' : 'h-[60vh] min-h-[360px] max-h-[700px]'
         }`}
       >
         <div
           ref={stageRef}
-          className="relative flex-1 min-w-0 h-full overflow-hidden bg-white"
+          className={`relative flex-1 overflow-hidden bg-white ${
+            isPortraitSplit ? 'w-full min-h-0' : 'min-w-0 h-full'
+          }`}
         >
           {/* Layer 1 (z-1): Background ECG / Grid / Plate canvas (handles pan/pinch on empty white space) */}
           <canvas
@@ -4302,9 +4808,220 @@ export const WhiteboardView: React.FC = () => {
             }`}
           />
 
+          {/* Minimal Floating Live / TikTok HUD (Top) */}
+          {isLiveFocus && (
+            <div className="absolute top-2 inset-x-2 z-30 flex flex-col gap-1 pointer-events-none">
+              <div className="flex items-center justify-between gap-1.5">
+                <div className="pointer-events-auto flex items-center gap-1 bg-[#101A18]/90 backdrop-blur-sm border border-[#263B35] px-1.5 py-1 shadow-lg">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setLiveFocusMode(false);
+                      setLiveStyleOpen(false);
+                    }}
+                    className="min-h-[28px] px-2 border border-[#263B35] bg-[#192824] hover:border-[#20D69A] text-[11px] font-semibold text-[#EAF3EF] inline-flex items-center gap-1"
+                  >
+                    <Layers className="w-3 h-3 text-[#20D69A]" aria-hidden="true" />
+                    <span>Controles</span>
+                  </button>
+                  {isEcgBg && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (!blindMode) {
+                          setBlindMode(true);
+                          setRevealed(true);
+                        } else {
+                          setRevealed((v) => !v);
+                        }
+                      }}
+                      className={`min-h-[28px] px-2 border text-[11px] font-semibold inline-flex items-center gap-1 ${
+                        blindMode && revealed
+                          ? 'bg-[#20D69A]/20 border-[#20D69A] text-[#20D69A]'
+                          : 'bg-[#E5B85C]/20 border-[#E5B85C] text-[#E5B85C]'
+                      }`}
+                    >
+                      {blindMode && revealed ? (
+                        <>
+                          <EyeOff className="w-3 h-3" aria-hidden="true" />
+                          <span>Ocultar</span>
+                        </>
+                      ) : (
+                        <>
+                          <Eye className="w-3 h-3" aria-hidden="true" />
+                          <span>Revelar</span>
+                        </>
+                      )}
+                    </button>
+                  )}
+                  {bgKind === 'custom_image' && (
+                    <button
+                      type="button"
+                      onClick={handleRemoveCustomImage}
+                      title="Quitar la imagen subida y dejar la pizarra en blanco"
+                      className="min-h-[28px] px-2 border border-[#E34F55]/70 bg-[#E34F55]/15 hover:bg-[#E34F55]/25 text-[11px] font-semibold text-[#FCA5A5] inline-flex items-center gap-1"
+                    >
+                      <X className="w-3 h-3" aria-hidden="true" />
+                      <span>Quitar imagen</span>
+                    </button>
+                  )}
+                </div>
+
+                <div className="pointer-events-auto flex items-center gap-1 bg-[#101A18]/90 backdrop-blur-sm border border-[#263B35] px-1.5 py-1 shadow-lg">
+                  {activeClassDeck && (
+                    <div className="flex items-center gap-0.5 mr-0.5">
+                      <button
+                        type="button"
+                        onClick={() => handleGoToClassSlide(activeSlideIdx - 1)}
+                        disabled={activeSlideIdx === 0}
+                        aria-label="Diapositiva anterior"
+                        className="min-h-[28px] px-1.5 border border-[#263B35] bg-[#192824] text-[#CFE0D9] disabled:opacity-35"
+                      >
+                        <ChevronLeft className="w-3.5 h-3.5" aria-hidden="true" />
+                      </button>
+                      <span className="px-1.5 text-[10px] font-mono-tabular font-semibold text-[#38BDF8]">
+                        {activeSlideIdx + 1}/{activeClassDeck.slides.length}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => handleGoToClassSlide(activeSlideIdx + 1)}
+                        disabled={activeSlideIdx >= activeClassDeck.slides.length - 1}
+                        aria-label="Siguiente diapositiva"
+                        className="min-h-[28px] px-1.5 border border-[#263B35] bg-[#192824] text-[#CFE0D9] disabled:opacity-35"
+                      >
+                        <ChevronRight className="w-3.5 h-3.5" aria-hidden="true" />
+                      </button>
+                    </div>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setLiveFocusMode(false);
+                      setLiveStyleOpen(false);
+                      setFullscreen(false);
+                    }}
+                    aria-label="Salir de pantalla completa"
+                    title="Salir de pantalla completa"
+                    className="min-h-[28px] px-2 border border-[#263B35] bg-[#192824] hover:border-[#E34F55] text-[11px] font-semibold text-[#CFE0D9] hover:text-[#E34F55] inline-flex items-center gap-1"
+                  >
+                    <Minimize2 className="w-3 h-3" aria-hidden="true" />
+                    <span className="hidden sm:inline">Salir</span>
+                  </button>
+                </div>
+              </div>
+
+              {/* Quick Lead & 12-Lead Switcher Bar in TikTok / Live Mode */}
+              {isEcgBg && (
+                <div className="pointer-events-auto self-start max-w-full flex items-center gap-1 bg-[#101A18]/90 backdrop-blur-sm border border-[#263B35] px-1.5 py-1 shadow-lg overflow-x-auto no-scrollbar">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (bgKind !== 'ecg_12lead') {
+                        setBgKind('ecg_12lead');
+                        resetView();
+                      }
+                    }}
+                    aria-pressed={bgKind === 'ecg_12lead'}
+                    className={`min-h-[26px] px-2 border text-[10.5px] font-mono-tabular font-semibold shrink-0 transition-colors ${
+                      bgKind === 'ecg_12lead'
+                        ? 'bg-[#20D69A]/20 border-[#20D69A] text-[#20D69A]'
+                        : 'bg-[#192824] border-[#263B35] text-[#CFE0D9] hover:text-[#EAF3EF]'
+                    }`}
+                  >
+                    12 Deriv.
+                  </button>
+
+                  <div className="w-px h-4 bg-[#263B35] shrink-0" />
+
+                  {ALL_LEADS.map((lead) => {
+                    const active = bgKind === 'ecg_strip' && selectedLead === lead;
+                    return (
+                      <button
+                        key={lead}
+                        type="button"
+                        onClick={() => {
+                          const fromOtherLayout = bgKind !== 'ecg_strip';
+                          setSelectedLead(lead);
+                          if (fromOtherLayout) {
+                            setBgKind('ecg_strip');
+                            resetView();
+                          }
+                        }}
+                        aria-pressed={active}
+                        aria-label={`Derivación ${lead}`}
+                        className={`min-h-[26px] px-2 border text-[10.5px] font-mono-tabular font-semibold shrink-0 transition-colors ${
+                          active
+                            ? 'bg-[#20D69A]/20 border-[#20D69A] text-[#20D69A]'
+                            : 'bg-[#192824] border-[#263B35] text-[#8FA89F] hover:text-[#EAF3EF]'
+                        }`}
+                      >
+                        {lead}
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* Floating Ruler / Caliper Precision Controls */}
+          {tool === 'caliper' && (
+            <div
+              className={`absolute ${
+                isLiveFocus
+                  ? isEcgBg
+                    ? loupePinned
+                      ? 'top-31'
+                      : 'top-21'
+                    : loupePinned
+                      ? 'top-23'
+                      : 'top-13'
+                  : loupePinned
+                    ? 'top-12'
+                    : 'top-2'
+              } left-2 z-20 flex items-center gap-1 bg-[#101A18]/95 border border-[#345149] px-2 py-1 shadow-lg text-[11px]`}
+            >
+              <Ruler className="w-3.5 h-3.5 text-[#20D69A] shrink-0" aria-hidden="true" />
+              <span className="font-mono-tabular text-[#EAF3EF] font-semibold mr-0.5 hidden sm:inline">
+                Regla
+              </span>
+              <button
+                type="button"
+                onClick={() => setCaliperFineMode((v) => !v)}
+                aria-pressed={caliperFineMode}
+                title="Amortiguación fina al ajustar extremos A y B para evitar saltos"
+                className={`min-h-[26px] px-2 border text-[10px] font-mono-tabular transition-colors ${
+                  caliperFineMode
+                    ? 'bg-[#20D69A]/20 border-[#20D69A] text-[#20D69A] font-bold'
+                    : 'bg-[#192824] border-[#263B35] text-[#CFE0D9] hover:border-[#20D69A]'
+                }`}
+              >
+                {caliperFineMode ? 'Fino 0.45×' : 'Normal 1×'}
+              </button>
+              {pinnedCaliperRef.current && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    pinnedCaliperRef.current = null;
+                    draftAnnRef.current = null;
+                    setDraftAnn(null);
+                    scheduleRedraw();
+                  }}
+                  className="min-h-[26px] px-2 border border-[#E5B85C]/70 bg-[#E5B85C]/15 text-[10px] font-semibold text-[#E5B85C]"
+                >
+                  Soltar A
+                </button>
+              )}
+            </div>
+          )}
+
           {/* Floating Magnifier Loupe Controls */}
           {(tool === 'loupe' || loupePinned) && (
-            <div className="absolute top-2 left-2 z-20 flex items-center gap-1 bg-[#101A18]/95 border border-[#20D69A] px-2 py-1 shadow-lg text-[11px]">
+            <div
+              className={`absolute ${
+                isLiveFocus ? (isEcgBg ? 'top-21' : 'top-13') : 'top-2'
+              } left-2 z-20 flex items-center gap-1 bg-[#101A18]/95 border border-[#20D69A] px-2 py-1 shadow-lg text-[11px]`}
+            >
               <Search className="w-3.5 h-3.5 text-[#20D69A] shrink-0" aria-hidden="true" />
               <span className="font-mono-tabular text-[#EAF3EF] font-semibold mr-1 hidden sm:inline">
                 Lupa
@@ -4359,7 +5076,11 @@ export const WhiteboardView: React.FC = () => {
 
           {/* Floating Marching Calipers (R-R / P-P) Controls */}
           {marching.active && (
-            <div className="absolute top-2 right-2 z-20 flex flex-wrap items-center justify-end gap-1 max-w-[96%] bg-[#101A18]/95 border border-[#345149] px-2 py-1 shadow-lg text-[11px]">
+            <div
+              className={`absolute ${
+                isLiveFocus ? (isEcgBg ? 'top-21' : 'top-13') : 'top-2'
+              } right-2 z-20 flex flex-wrap items-center justify-end gap-1 max-w-[96%] bg-[#101A18]/95 border border-[#345149] px-2 py-1 shadow-lg text-[11px]`}
+            >
               <button
                 type="button"
                 onClick={() =>
@@ -4866,6 +5587,14 @@ export const WhiteboardView: React.FC = () => {
                               draggingWidgetRef.current = null;
                             }
                           }}
+                          onPointerCancel={(e) => {
+                            if (draggingWidgetRef.current?.id === w.id) {
+                              if (e.currentTarget.hasPointerCapture(e.pointerId)) {
+                                e.currentTarget.releasePointerCapture(e.pointerId);
+                              }
+                              draggingWidgetRef.current = null;
+                            }
+                          }}
                           className="absolute bottom-0 right-0 w-6 h-6 cursor-nwse-resize touch-none flex items-end justify-end p-0.5 bg-[#192824]/80 border-t border-l border-[#20D69A]/70"
                         >
                           <div className="w-2.5 h-2.5 border-r-2 border-b-2 border-[#20D69A]" />
@@ -5021,6 +5750,35 @@ export const WhiteboardView: React.FC = () => {
                             />
                           );
                         }
+                        if (ann.tool === 'caliper' && ann.start && ann.end) {
+                          const midX = (ann.start.x + ann.end.x) / 2;
+                          const midY = (ann.start.y + ann.end.y) / 2;
+                          const badgeText = formatDurationBadge(ann.start, ann.end, activePxPerMm);
+                          return (
+                            <g key={`la-${ann.id}`}>
+                              <line
+                                x1={ann.start.x}
+                                y1={ann.start.y}
+                                x2={ann.end.x}
+                                y2={ann.end.y}
+                                stroke={ann.color}
+                                strokeWidth={ann.width}
+                              />
+                              <circle cx={ann.start.x} cy={ann.start.y} r="5" fill={ann.color} />
+                              <circle cx={ann.end.x} cy={ann.end.y} r="5" fill={ann.color} />
+                              <text
+                                x={midX}
+                                y={midY - 12}
+                                fill={ann.color}
+                                fontSize="22"
+                                fontWeight="700"
+                                textAnchor="middle"
+                              >
+                                {badgeText}
+                              </text>
+                            </g>
+                          );
+                        }
                         if (ann.tool === 'text' && ann.start && ann.text) {
                           return (
                             <text
@@ -5028,7 +5786,7 @@ export const WhiteboardView: React.FC = () => {
                               x={ann.start.x}
                               y={ann.start.y}
                               fill={ann.color}
-                              fontSize="26"
+                              fontSize={Math.round(20 + ann.width * 2.2)}
                               fontWeight="700"
                             >
                               {ann.text}
@@ -5188,8 +5946,294 @@ export const WhiteboardView: React.FC = () => {
             </div>
           )}
 
+          {/* Floating Pen Thickness & Ink Color Popover in TikTok / Live Mode */}
+          {isLiveFocus && liveStyleOpen && (
+            <div className="absolute bottom-13 left-1/2 -translate-x-1/2 z-40 w-[min(94vw,360px)] bg-[#101A18]/95 backdrop-blur-md border border-[#20D69A] p-2.5 shadow-2xl space-y-2">
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <span
+                    aria-hidden="true"
+                    className="inline-flex items-center justify-center w-6 h-6 bg-[#08110F] border border-[#263B35] shrink-0"
+                  >
+                    <span
+                      className="rounded-full"
+                      style={{
+                        backgroundColor: inkColor,
+                        opacity: tool === 'highlighter' ? 0.5 : 1,
+                        width: `${
+                          tool === 'highlighter'
+                            ? Math.max(6, Math.min(18, highlighterWidth * 0.4))
+                            : Math.max(3, Math.min(17, strokeWidth))
+                        }px`,
+                        height: `${
+                          tool === 'highlighter'
+                            ? Math.max(6, Math.min(18, highlighterWidth * 0.4))
+                            : Math.max(3, Math.min(17, strokeWidth))
+                        }px`,
+                      }}
+                    />
+                  </span>
+                  <span className="text-[11px] font-semibold text-[#EAF3EF]">
+                    {tool === 'highlighter' ? 'Grosor del marcador' : 'Grosor de pluma'}
+                  </span>
+                  <span className="text-[11px] font-mono-tabular text-[#20D69A] font-bold">
+                    {tool === 'highlighter' ? `${highlighterWidth}px` : `${strokeWidth.toFixed(1)}px`}
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setLiveStyleOpen(false)}
+                  aria-label="Cerrar panel de grosor y color"
+                  className="min-h-[26px] px-2 border border-[#263B35] bg-[#192824] text-[10px] font-semibold text-[#CFE0D9] hover:border-[#20D69A]"
+                >
+                  Listo
+                </button>
+              </div>
+
+              {tool === 'highlighter' ? (
+                <div className="space-y-1.5">
+                  <input
+                    type="range"
+                    min={8}
+                    max={48}
+                    step={1}
+                    value={highlighterWidth}
+                    aria-label="Grosor del marcador"
+                    onChange={(e) => setHighlighterWidth(Number(e.target.value))}
+                    className="w-full accent-[#20D69A] cursor-pointer"
+                  />
+                  <div className="grid grid-cols-4 gap-1">
+                    {HIGHLIGHTER_WIDTHS.map((hw) => (
+                      <button
+                        key={hw.id}
+                        type="button"
+                        onClick={() => setHighlighterWidth(hw.value)}
+                        className={`min-h-[28px] border text-[10px] font-mono-tabular ${
+                          Math.abs(highlighterWidth - hw.value) < 0.5
+                            ? 'bg-[#20D69A]/20 border-[#20D69A] text-[#20D69A] font-bold'
+                            : 'bg-[#192824] border-[#263B35] text-[#CFE0D9]'
+                        }`}
+                      >
+                        {hw.label} px
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              ) : (
+                <div className="space-y-1.5">
+                  <input
+                    type="range"
+                    min={1.5}
+                    max={20}
+                    step={0.5}
+                    value={strokeWidth}
+                    aria-label="Grosor de pluma"
+                    onChange={(e) => setStrokeWidth(Number(e.target.value))}
+                    className="w-full accent-[#20D69A] cursor-pointer"
+                  />
+                  <div className="grid grid-cols-4 gap-1">
+                    {STROKE_WIDTHS.map((sw) => (
+                      <button
+                        key={sw.id}
+                        type="button"
+                        onClick={() => setStrokeWidth(sw.value)}
+                        className={`min-h-[28px] border text-[10px] font-medium ${
+                          Math.abs(strokeWidth - sw.value) < 0.25
+                            ? 'bg-[#20D69A]/20 border-[#20D69A] text-[#20D69A] font-bold'
+                            : 'bg-[#192824] border-[#263B35] text-[#CFE0D9]'
+                        }`}
+                      >
+                        {sw.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              <div className="flex items-center justify-between gap-1.5 pt-1 border-t border-[#263B35]">
+                <span className="text-[10px] text-[#8FA89F] shrink-0">Color:</span>
+                <div className="flex items-center gap-1.5">
+                  {INK_COLORS.map((c) => {
+                    const active = inkColor === c.hex;
+                    return (
+                      <button
+                        key={c.id}
+                        type="button"
+                        onClick={() => setInkColor(c.hex)}
+                        aria-label={c.label}
+                        title={c.label}
+                        className={`w-6 h-6 border transition-transform ${
+                          active ? 'border-[#20D69A] scale-110 ring-1 ring-[#20D69A]' : 'border-[#345149]'
+                        }`}
+                        style={{ backgroundColor: c.hex }}
+                      />
+                    );
+                  })}
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* Bottom Floating Live Quick Tool Dock (Thumb-Reachable for TikTok / Live Teaching) */}
+          {isLiveFocus && (
+            <div className="absolute bottom-2.5 left-1/2 -translate-x-1/2 z-30 max-w-[96vw] flex items-center gap-1 px-1.5 py-1 bg-[#101A18]/92 backdrop-blur-sm border border-[#263B35] shadow-xl overflow-x-auto no-scrollbar">
+              {(['pen', 'eraser', 'loupe', 'caliper', 'march', 'laser', 'pan'] as const).map((tid) => {
+                const meta = toolsMeta.find((t) => t.id === tid);
+                if (!meta) return null;
+                const Icon = meta.icon;
+                const active = tool === tid;
+                return (
+                  <button
+                    key={tid}
+                    type="button"
+                    onClick={() => {
+                      selectTool(tid);
+                      if (tid === 'eraser' || tid === 'loupe' || tid === 'pan' || tid === 'caliper' || tid === 'march' || tid === 'laser') {
+                        setLiveStyleOpen(false);
+                      }
+                    }}
+                    aria-pressed={active}
+                    aria-label={meta.label}
+                    title={meta.label}
+                    className={`w-8 h-8 shrink-0 border flex items-center justify-center transition-colors ${
+                      active
+                        ? 'bg-[#20D69A]/20 border-[#20D69A] text-[#20D69A]'
+                        : 'bg-[#192824] border-[#263B35] text-[#CFE0D9] hover:text-[#EAF3EF]'
+                    }`}
+                  >
+                    <Icon className="w-4 h-4" aria-hidden="true" />
+                  </button>
+                );
+              })}
+
+              <div className="w-px h-5 bg-[#263B35] shrink-0" />
+
+              {/* Pen / Highlighter Stroke Width Toggle */}
+              <button
+                type="button"
+                onClick={() => setLiveStyleOpen((v) => !v)}
+                aria-pressed={liveStyleOpen}
+                aria-label="Grosor de pluma"
+                title="Grosor de pluma y color"
+                className={`min-w-[44px] h-8 px-1.5 shrink-0 border flex items-center justify-center gap-1 transition-colors ${
+                  liveStyleOpen
+                    ? 'bg-[#20D69A]/20 border-[#20D69A] text-[#20D69A]'
+                    : 'bg-[#192824] border-[#263B35] text-[#CFE0D9] hover:text-[#EAF3EF]'
+                }`}
+              >
+                <span
+                  aria-hidden="true"
+                  className="inline-flex items-center justify-center w-4 h-4"
+                >
+                  <span
+                    className="rounded-full"
+                    style={{
+                      backgroundColor: inkColor,
+                      width: `${
+                        tool === 'highlighter'
+                          ? Math.max(6, Math.min(14, highlighterWidth * 0.34))
+                          : Math.max(3, Math.min(13, strokeWidth * 0.78))
+                      }px`,
+                      height: `${
+                        tool === 'highlighter'
+                          ? Math.max(6, Math.min(14, highlighterWidth * 0.34))
+                          : Math.max(3, Math.min(13, strokeWidth * 0.78))
+                      }px`,
+                    }}
+                  />
+                </span>
+                <span className="text-[9px] font-mono-tabular font-semibold leading-none">
+                  {tool === 'highlighter' ? highlighterWidth : strokeWidth.toFixed(1).replace(/\.0$/, '')}
+                </span>
+              </button>
+
+              {/* Quick Color Cycle */}
+              <button
+                type="button"
+                onClick={() => {
+                  const idx = INK_COLORS.findIndex((c) => c.hex === inkColor);
+                  const next = INK_COLORS[(idx + 1) % INK_COLORS.length];
+                  setInkColor(next.hex);
+                }}
+                aria-label="Cambiar color de tinta"
+                title="Cambiar color de tinta"
+                className="w-8 h-8 shrink-0 border border-[#345149] bg-[#192824] flex items-center justify-center"
+              >
+                <span
+                  className="w-4 h-4 rounded-full border border-white/40"
+                  style={{ backgroundColor: inkColor }}
+                />
+              </button>
+
+              <button
+                type="button"
+                onClick={handleUndo}
+                disabled={annotations.length === 0 && undoSnapshots.length === 0}
+                aria-label="Deshacer"
+                title="Deshacer"
+                className="w-8 h-8 shrink-0 border border-[#263B35] bg-[#192824] text-[#CFE0D9] disabled:opacity-35 flex items-center justify-center"
+              >
+                <Undo2 className="w-4 h-4" aria-hidden="true" />
+              </button>
+              <button
+                type="button"
+                onClick={handleRedo}
+                disabled={redoSnapshots.length === 0}
+                aria-label="Rehacer"
+                title="Rehacer"
+                className="w-8 h-8 shrink-0 border border-[#263B35] bg-[#192824] text-[#CFE0D9] disabled:opacity-35 flex items-center justify-center"
+              >
+                <Redo2 className="w-4 h-4" aria-hidden="true" />
+              </button>
+              <button
+                type="button"
+                onClick={handleClearAll}
+                disabled={annotations.length === 0 && !draftAnn}
+                aria-label="Limpiar anotaciones"
+                title={confirmClear ? 'Toca otra vez para confirmar' : 'Limpiar anotaciones'}
+                className={`w-8 h-8 shrink-0 border flex items-center justify-center disabled:opacity-35 ${
+                  confirmClear
+                    ? 'bg-[#E34F55]/25 border-[#E34F55] text-[#E34F55]'
+                    : 'border-[#263B35] bg-[#192824] text-[#CFE0D9] hover:text-[#E34F55]'
+                }`}
+              >
+                <Trash2 className="w-4 h-4" aria-hidden="true" />
+              </button>
+
+              <div className="w-px h-5 bg-[#263B35] shrink-0" />
+
+              {(['highlighter', 'arrow', 'circle', 'text'] as const).map((tid) => {
+                const meta = toolsMeta.find((t) => t.id === tid);
+                if (!meta) return null;
+                const Icon = meta.icon;
+                const active = tool === tid;
+                return (
+                  <button
+                    key={tid}
+                    type="button"
+                    onClick={() => selectTool(tid)}
+                    aria-pressed={active}
+                    aria-label={meta.label}
+                    title={meta.label}
+                    className={`w-8 h-8 shrink-0 border flex items-center justify-center transition-colors ${
+                      active
+                        ? 'bg-[#20D69A]/20 border-[#20D69A] text-[#20D69A]'
+                        : 'bg-[#192824] border-[#263B35] text-[#CFE0D9] hover:text-[#EAF3EF]'
+                    }`}
+                  >
+                    <Icon className="w-4 h-4" aria-hidden="true" />
+                  </button>
+                );
+              })}
+            </div>
+          )}
+
           {/* Interactive Lock + Subtle Active Tool Hint */}
-          <div className="absolute bottom-2 left-2 z-20 flex items-center flex-wrap gap-1.5 max-w-[calc(100%-145px)] pointer-events-none">
+          <div
+            className={`absolute ${
+              isLiveFocus ? 'bottom-14' : 'bottom-2'
+            } left-2 z-20 flex items-center flex-wrap gap-1.5 max-w-[calc(100%-145px)] pointer-events-none`}
+          >
 
             {pinnedWidgets.length > 0 && (
               <button
@@ -5218,7 +6262,7 @@ export const WhiteboardView: React.FC = () => {
 
             <div
               className={`${
-                fullscreen ? (isViewMoved ? 'hidden sm:block' : 'block') : 'hidden md:block'
+                fullscreen ? (isLiveFocus || isViewMoved ? 'hidden sm:block' : 'block') : 'hidden md:block'
               } truncate px-2 py-0.5 bg-[#080E0C]/80 border border-[#263B35] text-[10px] font-mono-tabular text-[#CFE0D9] pointer-events-none`}
             >
               {tool === 'loupe'
@@ -5246,32 +6290,51 @@ export const WhiteboardView: React.FC = () => {
             <button
               type="button"
               onClick={resetView}
-              className="absolute bottom-2 right-2 z-10 min-h-[32px] px-2.5 py-1 bg-[#101A18]/92 hover:bg-[#192824] border border-[#20D69A] text-[#20D69A] text-[11px] font-semibold inline-flex items-center gap-1.5 shadow-md transition-colors"
+              className={`absolute ${
+                isLiveFocus ? 'bottom-14' : 'bottom-2'
+              } right-2 z-10 min-h-[32px] px-2.5 py-1 bg-[#101A18]/92 hover:bg-[#192824] border border-[#20D69A] text-[#20D69A] text-[11px] font-semibold inline-flex items-center gap-1.5 shadow-md transition-colors`}
             >
               <Crosshair className="w-3.5 h-3.5" aria-hidden="true" />
               <span ref={centrarBtnZoomRef}>Centrar ({Math.round(zoom * 100)}%)</span>
             </button>
           )}
-          {/* Subtle slim right-edge pull-tab to slide open the side reference panel */}
-          {!refPanelOpen && (
+          {/* Subtle slim edge pull-tab to slide open the reference panel */}
+          {!refPanelOpen && !isLiveFocus && (
             <button
               type="button"
-              onClick={() => setRefPanelOpen(true)}
+              onClick={() => {
+                slideAutoOpenedRefPanelRef.current = false;
+                setRefPanelOpen(true);
+              }}
               aria-label="Deslizar panel interactivo de Atlas y Criterios"
               title="Abrir panel interactivo"
-              className="absolute right-0 top-1/2 -translate-y-1/2 z-10 w-5 h-9 bg-[#13201D]/80 hover:bg-[#192824] border border-r-0 border-[#20D69A]/60 text-[#20D69A] rounded-l flex items-center justify-center shadow transition-colors"
+              className={
+                isPortraitSplit
+                  ? 'absolute bottom-0 left-1/2 -translate-x-1/2 z-10 h-5 w-10 bg-[#13201D]/85 hover:bg-[#192824] border border-b-0 border-[#20D69A]/60 text-[#20D69A] rounded-t flex items-center justify-center shadow transition-colors'
+                  : 'absolute right-0 top-1/2 -translate-y-1/2 z-10 w-5 h-9 bg-[#13201D]/80 hover:bg-[#192824] border border-r-0 border-[#20D69A]/60 text-[#20D69A] rounded-l flex items-center justify-center shadow transition-colors'
+              }
             >
-              <ChevronLeft className="w-3.5 h-3.5" aria-hidden="true" />
+              {isPortraitSplit ? (
+                <ChevronUp className="w-3.5 h-3.5" aria-hidden="true" />
+              ) : (
+                <ChevronLeft className="w-3.5 h-3.5" aria-hidden="true" />
+              )}
             </button>
           )}
         </div>
 
-        {/* Draggable Horizontal Sliding Divider Handle (slim visual bar + wide 44px touch hit-zone) */}
+        {/* Draggable Sliding Divider Handle (vertical on wide screens, horizontal on portrait phones) */}
         {refPanelOpen && (
-          <div className="relative w-2 h-full shrink-0 z-20 select-none">
+          <div
+            className={`relative shrink-0 z-20 select-none ${
+              isPortraitSplit ? 'h-2 w-full' : 'w-2 h-full'
+            }`}
+          >
             {/* Slim visible seam */}
             <div
-              className={`w-full h-full border-x transition-colors ${
+              className={`w-full h-full transition-colors ${
+                isPortraitSplit ? 'border-y' : 'border-x'
+              } ${
                 isDraggingSplit
                   ? 'bg-[#20D69A]/40 border-[#20D69A]'
                   : 'bg-[#192824] border-[#263B35]'
@@ -5280,34 +6343,55 @@ export const WhiteboardView: React.FC = () => {
             {/* Generous 44px invisible touch/pointer grab zone straddling the seam */}
             <div
               role="separator"
-              aria-orientation="vertical"
+              aria-orientation={isPortraitSplit ? 'horizontal' : 'vertical'}
               aria-label="Arrastra para redimensionar o cerrar el panel interactivo"
               onPointerDown={handleSplitDividerPointerDown}
               onPointerMove={handleSplitDividerPointerMove}
               onPointerUp={handleSplitDividerPointerUp}
               onPointerCancel={handleSplitDividerPointerUp}
-              title="Arrastra a la izquierda o derecha para deslizar (o hasta el borde para cerrar)"
-              className="absolute inset-y-0 -left-5 -right-5 cursor-col-resize touch-none flex items-center justify-center group"
+              title={
+                isPortraitSplit
+                  ? 'Arrastra arriba o abajo para ajustar (o hasta abajo para cerrar)'
+                  : 'Arrastra a la izquierda o derecha para deslizar (o hasta el borde para cerrar)'
+              }
+              className={
+                isPortraitSplit
+                  ? 'absolute inset-x-0 -top-5 -bottom-5 cursor-row-resize touch-none flex items-center justify-center group'
+                  : 'absolute inset-y-0 -left-5 -right-5 cursor-col-resize touch-none flex items-center justify-center group'
+              }
             >
               <div
-                className={`w-5 h-12 rounded-full border flex items-center justify-center shadow-md transition-colors ${
+                className={`${
+                  isPortraitSplit ? 'h-5 w-12' : 'w-5 h-12'
+                } rounded-full border flex items-center justify-center shadow-md transition-colors ${
                   isDraggingSplit
                     ? 'bg-[#20D69A] border-[#20D69A] text-[#08110F] scale-105'
                     : 'bg-[#13201D]/95 border-[#20D69A]/80 text-[#20D69A] group-hover:bg-[#192824]'
                 }`}
               >
-                <GripVertical className="w-3.5 h-3.5" aria-hidden="true" />
+                <GripVertical
+                  className={`w-3.5 h-3.5 ${isPortraitSplit ? 'rotate-90' : ''}`}
+                  aria-hidden="true"
+                />
               </div>
             </div>
           </div>
         )}
 
-        {/* Sliding Side-by-Side Interactive Reference Panel */}
+        {/* Sliding Side-by-Side / Bottom-Docked Interactive Reference Panel */}
         <div
-          className={`h-full shrink-0 overflow-hidden ${
-            isDraggingSplit ? '' : 'transition-[width] duration-200 ease-out'
+          className={`${isPortraitSplit ? 'w-full' : 'h-full'} shrink-0 overflow-hidden ${
+            isDraggingSplit
+              ? ''
+              : isPortraitSplit
+                ? 'transition-[height] duration-200 ease-out'
+                : 'transition-[width] duration-200 ease-out'
           }`}
-          style={{ width: refPanelOpen ? `${refPanelPercent}%` : '0%' }}
+          style={
+            isPortraitSplit
+              ? { height: refPanelOpen ? `${refPanelPercent}%` : '0%' }
+              : { width: refPanelOpen ? `${refPanelPercent}%` : '0%' }
+          }
         >
           {refPanelOpen && (
             <WhiteboardReferencePanel
@@ -5317,7 +6401,10 @@ export const WhiteboardView: React.FC = () => {
               splitPercent={refPanelPercent}
               onSetSplitPercent={setRefPanelPercent}
               onPinToBoard={handlePinWidgetToBoard}
-              onClose={() => setRefPanelOpen(false)}
+              onClose={() => {
+                slideAutoOpenedRefPanelRef.current = false;
+                setRefPanelOpen(false);
+              }}
               fullscreen={fullscreen}
             />
           )}
@@ -5425,6 +6512,7 @@ export const WhiteboardView: React.FC = () => {
                           sourceKind: 'base',
                         });
                         if (!isEcgBg) setBgKind('ecg_strip');
+                        setBlindMode(true);
                         setRevealed(false);
                         setPickerOpen(false);
                         resetView();
@@ -5461,6 +6549,7 @@ export const WhiteboardView: React.FC = () => {
                         sourceKind: 'archive500',
                       });
                       if (!isEcgBg) setBgKind('ecg_strip');
+                      setBlindMode(true);
                       setRevealed(false);
                       setPickerOpen(false);
                       resetView();

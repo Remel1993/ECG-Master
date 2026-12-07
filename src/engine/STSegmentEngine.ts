@@ -50,6 +50,7 @@ export function synthesizeBeatStSegment(
   const isAslanger = rId === 'aslanger_pattern';
   const isSubacuteQs = rId === 'subacute_stemi_qs';
   const isPrinzmetal = rId === 'prinzmetal_vasospasm';
+  const isKounis = rId === 'kounis_syndrome';
   const isReperfusionT = rId === 'reperfusion_t_inversion';
   const isWellens = rId === 'wellens_type_a';
   const isWellensB = rId === 'wellens_type_b';
@@ -59,6 +60,7 @@ export function synthesizeBeatStSegment(
   const isNonspecificStT = rId === 'nonspecific_st_t';
   const isPericarditis = rId === 'pericarditis';
   const isEarlyRepol = rId === 'early_repolarization';
+  const isHaissaguerre = rId === 'haissaguerre_syndrome';
   const isTakotsubo = rId === 'takotsubo';
   const isS1Q3T3 = rId === 's1q3t3';
   const isEpsilon = rId === 'epsilon_waves';
@@ -97,6 +99,7 @@ export function synthesizeBeatStSegment(
     !isAslanger &&
     !isSubacuteQs &&
     !isPrinzmetal &&
+    !isKounis &&
     !isReperfusionT &&
     !isBrugada &&
     !isBrugada2 &&
@@ -114,6 +117,7 @@ export function synthesizeBeatStSegment(
     !isS1Q3T3 &&
     !isPericarditis &&
     !isEarlyRepol &&
+    !isHaissaguerre &&
     !isJuvenileT &&
     !isLowVoltage &&
     !isOldQuiet &&
@@ -139,8 +143,10 @@ export function synthesizeBeatStSegment(
     !isAslanger &&
     !isSubacuteQs &&
     !isPrinzmetal &&
+    !isKounis &&
     !isReperfusionT &&
     !isPericarditis &&
+    !isHaissaguerre &&
     !isBrugada &&
     !isBrugada2 &&
     !isDeWinter &&
@@ -266,6 +272,12 @@ export function synthesizeBeatStSegment(
     const dome = skewWave(localT, jPoint + 0.066, 0.058, 0.068);
     acc.stAnteriorMv += 0.36 * stemiScale * inBlend * dome;
     acc.stInferiorMv += 0.20 * stemiScale * inBlend * dome;
+  } else if (isKounis) {
+    const kounisScale = Math.max(0.4, (params.stDeviationMv || 0.26) / 0.26) * respAmp;
+    const inBlend = smoothstep(qrsCenter - 0.002, jPoint + 0.008, localT);
+    const dome = skewWave(localT, jPoint + 0.060, 0.052, 0.064);
+    acc.stInferiorMv += 0.40 * kounisScale * inBlend * dome;
+    acc.stInferiorRecipV12Mv += -0.14 * kounisScale * inBlend * dome;
   } else if (isDeWinter) {
     const jDep = -0.27 * respAmp * skewWave(localT, jPoint + 0.012, 0.020, 0.030);
     const tallSymT =
@@ -280,6 +292,13 @@ export function synthesizeBeatStSegment(
     if (rId === 'lmca_avr_pattern') {
       acc.stReciprocalMv += -0.14 * respAmp * inBlend * outBlend;
     }
+  } else if (isHaissaguerre) {
+    const inBlend = smoothstep(jPoint - 0.008, jPoint + 0.010, localT);
+    const outBlend = 1 - smoothstep(tPeakCenter - 0.030, tPeakCenter + 0.015, localT);
+    const slopeSpan = Math.max(0.04, tPeakCenter - jPoint);
+    const slopeFrac = Math.max(0, Math.min(1, (localT - jPoint) / slopeSpan));
+    const plateauMv = (0.095 - 0.115 * slopeFrac) * respAmp;
+    acc.stPericarditisMv += plateauMv * inBlend * outBlend;
   } else if (isPericarditis || isEarlyRepol || params.variantMod === 'myocarditis') {
     const inBlend = smoothstep(jPoint - 0.012, jPoint + 0.018, localT);
     const outBlend = 1 - smoothstep(tPeakCenter - 0.015, tPeakCenter + 0.05, localT);

@@ -42,8 +42,10 @@ export function synthesizeBeatTWaveAndU(
   const isWellens = rId === 'wellens_type_a';
   const isWellensB = rId === 'wellens_type_b';
   const isTakotsubo = rId === 'takotsubo';
+  const isCerebralT = rId === 'cerebral_t_waves';
+  const isAndersenTawil = rId === 'andersen_tawil';
   const isHypocalcemia = rId === 'hypocalcemia';
-  const isEarlyRepol = rId === 'early_repolarization';
+  const isEarlyRepol = rId === 'early_repolarization' || rId === 'haissaguerre_syndrome';
   const isRvh = rId === 'rvh';
   const isEpsilon = rId === 'epsilon_waves';
   const isS1Q3T3 = rId === 's1q3t3';
@@ -144,6 +146,13 @@ export function synthesizeBeatTWaveAndU(
     tWave = -0.22 * beatTJitter * respAmp * skewWave(localT, tPeakCenter, 0.048, 0.042);
     acc.tAnteriorInvMv +=
       -0.64 * beatTJitter * respAmp * skewWave(localT, tPeakCenter, 0.052, 0.044);
+  } else if (isCerebralT) {
+    const tLeft = Math.max(0.064, qtSec * 0.24);
+    const tRight = Math.max(0.040, qtSec * 0.15);
+    tWave = -0.46 * beatTJitter * respAmp * skewWave(localT, tPeakCenter + 0.016, tLeft, tRight);
+    acc.tAnteriorInvMv +=
+      -0.84 * beatTJitter * respAmp * skewWave(localT, tPeakCenter + 0.016, tLeft * 1.06, tRight * 1.04);
+    acc.uWaveVal += 0.11 * beatTJitter * respAmp * skewWave(localT, tPeakCenter + 0.155, 0.040, 0.048);
   } else {
     const tLeft = isHypocalcemia
       ? 0.034
@@ -192,13 +201,13 @@ export function synthesizeBeatTWaveAndU(
     }
   }
 
-  if (isHypoK) {
-    const uCenter = tPeakCenter + (isHypomagnesemia ? 0.124 : 0.142);
+  if (isHypoK || isAndersenTawil) {
+    const uCenter = tPeakCenter + (isAndersenTawil ? 0.132 : isHypomagnesemia ? 0.124 : 0.142);
     acc.uWaveVal +=
-      (isHypomagnesemia ? 0.13 : 0.21) *
+      (isAndersenTawil ? 0.27 : isHypomagnesemia ? 0.13 : 0.21) *
       beatTJitter *
       respAmp *
-      skewWave(localT, uCenter, 0.042, 0.050);
+      skewWave(localT, uCenter, 0.044, 0.054);
   }
 
   return tWave;

@@ -378,6 +378,7 @@ export function sampleDipoleAtTime(
     qInferiorMv: 0,
     qLateralMv: 0,
     t3InvExtraMv: 0,
+    pBayesIExtraMv: 0,
     limbScale: 1,
     axisBeatShiftDeg: 0,
     isVentricularBeat: false,

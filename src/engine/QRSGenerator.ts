@@ -349,6 +349,7 @@ export function synthesizeBeatQrs(
     rId === 'stemi_lateral' || rId === 'stemi_anterolateral' || rId === 'stemi_low_lateral';
   const isStemiPost = rId === 'stemi_posterior' || rId === 'stemi_inferoposterior';
   const isEarlyRepol = rId === 'early_repolarization';
+  const isHaissaguerre = rId === 'haissaguerre_syndrome';
   const isS1Q3T3 = rId === 's1q3t3';
   const isEpsilon = rId === 'epsilon_waves';
   const isLvh = rId === 'lvh_strain';
@@ -517,6 +518,9 @@ export function synthesizeBeatQrs(
     if (isEarlyRepol) {
       acc.rVal += 0.24 * gaussian(localT, sCenter + halfQrs * 0.16, 0.011) * ampScale;
       acc.precordialBias += -0.14 * gaussian(localT, sCenter + halfQrs * 0.16, 0.011) * ampScale;
+    } else if (isHaissaguerre) {
+      acc.rVal += 0.34 * gaussian(localT, sCenter + halfQrs * 0.14, 0.010) * ampScale;
+      acc.precordialBias += -0.16 * gaussian(localT, sCenter + halfQrs * 0.14, 0.010) * ampScale;
     }
     if (isS1Q3T3) {
       acc.s1IExtraMv += -0.52 * crispQrsDeflection(localT, sCenter, sRise, sFall) * ampScale;

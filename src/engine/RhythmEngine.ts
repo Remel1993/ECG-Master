@@ -109,7 +109,8 @@ export function buildBeatDescriptor(
   const isAtrialTrigeminyPac = isAtrialTrigeminyMod && ((beatIdx % 3) + 3) % 3 === 2;
   const isNsvtBurst = rId === 'nsvt' && pos10 >= nsvtStart && pos10 < nsvtStart + nsvtLen;
 
-  const isIsoPvcRhythm = rId === 'pvc' || rId === 'pvc_polymorphic' || rId === 'pvc_r_on_t';
+  const isIsoPvcRhythm =
+    rId === 'pvc' || rId === 'pvc_polymorphic' || rId === 'pvc_r_on_t' || rId === 'andersen_tawil';
   const isIsoPacRhythm = rId === 'pac' || rId === 'blocked_pac';
   const isIsoPjcRhythm = rId === 'pjc';
   const isAshmanAberrant = rId === 'ashman_phenomenon' && pos6 === 3;
@@ -332,7 +333,7 @@ export function buildBeatDescriptor(
     false;
 
   const ectopicFocusIndex = isEctopicPvc
-    ? rId === 'pvc_polymorphic'
+    ? rId === 'pvc_polymorphic' || rId === 'andersen_tawil'
       ? Math.abs(epoch5) % 3
       : 0
     : undefined;
@@ -686,6 +687,12 @@ export function getRhythmDisplayLabel(id: RhythmId): string {
     rvh: 'Hipertrofia Ventricular Derecha',
     lae: 'Crecimiento Auricular Izquierdo (P Mitral)',
     rae: 'Crecimiento Auricular Derecho (P Pulmonar)',
+    lgl_syndrome: 'Síndrome de Lown-Ganong-Levine (LGL)',
+    bayes_syndrome: 'Síndrome de Bayés (Bloqueo Interauricular Avanzado)',
+    haissaguerre_syndrome: 'Síndrome de Haïssaguerre (Repolarización Precoz Maligna)',
+    kounis_syndrome: 'Síndrome de Kounis (Infarto / Vasoespasmo Alérgico)',
+    andersen_tawil: 'Síndrome de Andersen-Tawil (LQT7)',
+    cerebral_t_waves: 'Síndrome Neurocardíaco (Ondas T Cerebrales)',
     // H. Electrolitos, Metabólicas y Fármacos
     hyperkalemia: 'Hiperpotasemia Severa',
     hyperkalemia_sine_wave: 'Hiperpotasemia Extrema (Patrón Sinusoidal)',

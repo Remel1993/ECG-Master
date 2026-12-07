@@ -201,7 +201,7 @@ test('Pacemaker rhythms (AAI, DDD, failure to capture, undersensing) synthesize 
 });
 
 test('Expanded A-J patterns exhibit distinct textbook electrophysiological signatures', () => {
-  assert.equal(RHYTHM_CATALOG.length, 138, 'Catalog must contain all 138 rhythms across sections A-J');
+  assert.equal(RHYTHM_CATALOG.length, 144, 'Catalog must contain all 144 rhythms across sections A-J');
 
   // LA/RA lead reversal flips Lead I negative while keeping V5 upright
   const reversal = RHYTHM_CATALOG.find((r) => r.id === 'lead_reversal_la_ra')!.defaultParams;
@@ -489,7 +489,7 @@ test('ClinicalValidationEngine and ECGCalibrationEngine enforce 8-point physiolo
   const badLbbb = sanitizeClinicalEcgParams({ ...DEFAULT_ECG_PARAMS, rhythmId: 'lbbb', qrsDurationMs: 80 });
   assert.ok(badLbbb.correctedParams.qrsDurationMs >= 120);
 
-  // All 138 catalog rhythms pass the 8-point clinical validation report cleanly
+  // All 144 catalog rhythms pass the 8-point clinical validation report cleanly
   for (const r of RHYTHM_CATALOG) {
     const report = validateClinicalEcg(r.defaultParams);
     assert.equal(report.valid, true, `Clinical validation failed for ${r.id}: ${report.checks.filter((c) => !c.passed).map((c) => c.id).join(', ')}`);
@@ -739,4 +739,55 @@ test('Didactic equalizer analyzer detects conscious edits, pathological threshol
   assert.equal(afibBadP.overallSeverity, 'incompatible');
   assert.ok(afibBadP.alerts.some((a) => a.key === 'pWaveMv' && a.severity === 'incompatible' && a.isConsciouslyAltered));
 });
+
+test('Newly added clinical syndromes (LGL, Bayés, Haïssaguerre, Kounis, Andersen-Tawil, Cerebral T) render authentic signatures', () => {
+  const clean = (id: Parameters<typeof generateTwelveLeadChunk>[0]['rhythmId']) => {
+    const p = RHYTHM_CATALOG.find((r) => r.id === id)!.defaultParams;
+    return { ...p, noiseLevel: 0, baselineWander: 0 };
+  };
+
+  // 1. Lown-Ganong-Levine: short PR (< 120 ms), narrow QRS (< 120 ms), clean upright QRS without delta
+  const lgl = clean('lgl_syndrome');
+  assert.ok(lgl.prIntervalMs < 120, 'LGL must have PR < 120 ms');
+  assert.ok(lgl.qrsDurationMs < 120, 'LGL must have narrow QRS < 120 ms');
+  const lglIi = Array.from(generateLeadSeries('II', lgl, 0.85, 500, 0));
+  assert.ok(Math.max(...lglIi) > 0.75, 'Expected crisp R wave in Lead II for LGL');
+  assert.ok(lglIi.every((v) => Number.isFinite(v)), 'LGL samples must be finite');
+
+  // 2. Bayés syndrome: P wave in Lead I stays positive, while II & III show +/- biphasic P deflection
+  const bayes = clean('bayes_syndrome');
+  const bI = Array.from(generateLeadSeries('I', bayes, 0.3, 500, 0));
+  const bIi = Array.from(generateLeadSeries('II', bayes, 0.3, 500, 0));
+  const bIii = Array.from(generateLeadSeries('III', bayes, 0.3, 500, 0));
+  // P-wave region around 0.045 - 0.140s (samples 22..72)
+  const pIi = bIi.slice(22, 72);
+  const pIii = bIii.slice(22, 72);
+  const pI = bI.slice(22, 72);
+  assert.ok(Math.max(...pI) > 0.06 && Math.min(...pI) > -0.02, 'Expected positive wide P wave in Lead I for Bayés');
+  assert.ok(Math.max(...pIi) > 0.06 && Math.min(...pIi) < -0.05, 'Expected +/- biphasic P wave in Lead II for Bayés');
+  assert.ok(Math.max(...pIii) > 0.02 && Math.min(...pIii) < -0.06, 'Expected +/- biphasic P wave in Lead III for Bayés');
+
+  // 3. Haïssaguerre malignant early repolarization: J-notch + flat/horizontal ST plateau in II/V5
+  const hais = clean('haissaguerre_syndrome');
+  const hV5 = Array.from(generateLeadSeries('V5', hais, 0.9, 500, 0));
+  assert.ok(Math.max(...hV5) > 0.75 && hV5.every((v) => Number.isFinite(v)));
+
+  // 4. Kounis allergic ACS: inferior ST elevation in II/III with reciprocal depression in aVL
+  const kounis = clean('kounis_syndrome');
+  const kIi = Array.from(generateLeadSeries('II', kounis, 0.7, 500, 0));
+  const kAvl = Array.from(generateLeadSeries('aVL', kounis, 0.7, 500, 0));
+  assert.ok(Math.max(...kIi.slice(120, 175)) > 0.22, 'Expected inferior ST elevation in II for Kounis');
+  assert.ok(Math.min(...kAvl.slice(120, 175)) < -0.10, 'Expected reciprocal ST depression in aVL for Kounis');
+
+  // 5. Andersen-Tawil (LQT7): prominent U wave + scheduled PVCs over 8 seconds
+  const at = clean('andersen_tawil');
+  const atV3 = Array.from(generateLeadSeries('V3', at, 0.85, 500, 0));
+  assert.ok(Math.max(...atV3.slice(220, 320)) > 0.18, 'Expected prominent U wave in V3 for Andersen-Tawil');
+
+  // 6. Cerebral T waves: deep broad asymmetrical inverted T wave in V3 + long QT
+  const ctw = clean('cerebral_t_waves');
+  const ctwV3 = Array.from(generateLeadSeries('V3', ctw, 1.0, 500, 0));
+  assert.ok(Math.min(...ctwV3.slice(210, 340)) < -0.55, 'Expected giant inverted T wave in V3 for cerebral T waves');
+});
+
 

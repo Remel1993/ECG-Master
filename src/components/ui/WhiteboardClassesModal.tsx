@@ -102,6 +102,23 @@ interface WhiteboardClassesModalProps {
   activeClassId?: string | null;
 }
 
+const CUSTOM_DECK_STORAGE_KEY = 'ecg_pro_custom_wb_deck_v1';
+
+function loadSavedCustomDeck(): { title: string; slides: WhiteboardClassSlide[] } {
+  try {
+    if (typeof window === 'undefined') return { title: 'Mi clase personalizada', slides: [] };
+    const raw = window.localStorage.getItem(CUSTOM_DECK_STORAGE_KEY);
+    if (!raw) return { title: 'Mi clase personalizada', slides: [] };
+    const parsed = JSON.parse(raw) as { title?: unknown; slides?: unknown };
+    return {
+      title: typeof parsed.title === 'string' && parsed.title.trim() ? parsed.title : 'Mi clase personalizada',
+      slides: Array.isArray(parsed.slides) ? (parsed.slides as WhiteboardClassSlide[]) : [],
+    };
+  } catch {
+    return { title: 'Mi clase personalizada', slides: [] };
+  }
+}
+
 export const WhiteboardClassesModal: React.FC<WhiteboardClassesModalProps> = ({
   open,
   onClose,
@@ -115,8 +132,21 @@ export const WhiteboardClassesModal: React.FC<WhiteboardClassesModalProps> = ({
   const [expandedDeckId, setExpandedDeckId] = useState<string | null>(null);
   const [collapsedGroups, setCollapsedGroups] = useState<Record<string, boolean>>({});
   const [showBuilder, setShowBuilder] = useState(false);
-  const [customTitle, setCustomTitle] = useState('Mi clase personalizada');
-  const [customSlides, setCustomSlides] = useState<WhiteboardClassSlide[]>([]);
+  const [customTitle, setCustomTitle] = useState(() => loadSavedCustomDeck().title);
+  const [customSlides, setCustomSlides] = useState<WhiteboardClassSlide[]>(
+    () => loadSavedCustomDeck().slides
+  );
+
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(
+        CUSTOM_DECK_STORAGE_KEY,
+        JSON.stringify({ title: customTitle, slides: customSlides })
+      );
+    } catch {
+      // Ignore storage quota / restricted mode errors
+    }
+  }, [customTitle, customSlides]);
 
   useEffect(() => {
     if (open) {

@@ -27,9 +27,9 @@ function countRPeaks(series: Float32Array, sampleRate: number, thresholdMv = 0.4
   return peaks;
 }
 
-test('Automated rhythm catalog quality audit passes with zero errors across all 138 patterns', () => {
+test('Automated rhythm catalog quality audit passes with zero errors across all 144 patterns', () => {
   const report = auditRhythmCatalog(RHYTHM_CATALOG);
-  assert.equal(report.totalCount, 138, `Expected 138 rhythms, got ${report.totalCount}`);
+  assert.equal(report.totalCount, 144, `Expected 144 rhythms, got ${report.totalCount}`);
   assert.deepEqual(report.errors, [], `Quality audit found errors: ${report.errors.join(' | ')}`);
   assert.equal(report.valid, true);
 });
@@ -176,6 +176,15 @@ test('Smart clinical search resolves natural-language morphology queries accurat
 
   const stemiSeptalHits = searchRhythmsSmart('anteroseptal', RHYTHM_CATALOG);
   assert.ok(stemiSeptalHits.some((h) => h.rhythm.id === 'stemi_anteroseptal'));
+
+  const lglHits = searchRhythmsSmart('Lown Ganong Levine', RHYTHM_CATALOG);
+  assert.equal(lglHits[0]?.rhythm.id, 'lgl_syndrome');
+
+  const bayesHits = searchRhythmsSmart('bloqueo interauricular Bayes', RHYTHM_CATALOG);
+  assert.equal(bayesHits[0]?.rhythm.id, 'bayes_syndrome');
+
+  const kounisHits = searchRhythmsSmart('Kounis anafilaxia', RHYTHM_CATALOG);
+  assert.equal(kounisHits[0]?.rhythm.id, 'kounis_syndrome');
 });
 
 test('Document extractor parses chapters, classifies ECG topics, and returns cited page snippets', () => {
