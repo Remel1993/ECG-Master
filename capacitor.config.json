@@ -1,0 +1,8 @@
+{
+  "appId": "com.ecgmaster.app",
+  "appName": "ECG MASTER",
+  "webDir": "dist",
+  "server": {
+    "androidScheme": "https"
+  }
+}

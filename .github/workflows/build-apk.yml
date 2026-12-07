@@ -1,0 +1,63 @@
+name: Build Offline Android APK
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  build-apk:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Setup Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: Install dependencies
+        run: npm install
+
+      - name: Typecheck
+        run: npm run lint
+
+      - name: Run unit tests
+        run: npx tsx --test src/**/*.test.ts
+
+      - name: Build web bundle for offline APK
+        env:
+          VITE_BASE_PATH: '/'
+        run: npm run build
+
+      - name: Install Capacitor Android tooling
+        run: npm install --no-save @capacitor/core@6 @capacitor/cli@6 @capacitor/android@6
+
+      - name: Generate and sync Android project
+        run: |
+          rm -rf android
+          npx cap add android
+          npx cap sync android
+
+      - name: Build Debug APK
+        run: |
+          cd android
+          chmod +x gradlew
+          ./gradlew assembleDebug
+
+      - name: Rename APK for download
+        run: cp android/app/build/outputs/apk/debug/app-debug.apk ECG-MASTER-offline.apk
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ECG-MASTER-offline-apk
+          path: ECG-MASTER-offline.apk
+          if-no-files-found: error

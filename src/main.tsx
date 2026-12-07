@@ -3,7 +3,12 @@ import {registerSW} from 'virtual:pwa-register';
 import App from './App.tsx';
 import './index.css';
 
-registerSW({immediate: true});
+const isCapacitorNative = Boolean(
+  (window as unknown as { Capacitor?: { isNativePlatform?: () => boolean } }).Capacitor?.isNativePlatform?.()
+);
+if (!isCapacitorNative) {
+  registerSW({immediate: true});
+}
 
 if (typeof document !== 'undefined') {
   const preventGesture = (e: Event) => e.preventDefault();
