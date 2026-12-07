@@ -29,8 +29,19 @@ import {
   UserProfile,
 } from '../types/ecg';
 
+export interface NavigationSnapshot {
+  module: ModuleId;
+  simulatorMode: 'monitor' | 'lab';
+  viewMode: MonitorSettings['viewMode'];
+  librarySelectedRhythmId: RhythmId;
+  librarySelectedMegaCategory: 'all' | MegaCategoryId;
+}
+
+const MAX_NAV_HISTORY = 60;
+
 interface AppState {
   activeModule: ModuleId;
+  navigationHistory: NavigationSnapshot[];
   isHydrated: boolean;
   storageMode: 'indexeddb' | 'localstorage' | 'memory';
   persisted: PersistedUserData;
@@ -58,6 +69,7 @@ interface AppState {
   // Navigation & actions
   initPersistence: () => Promise<void>;
   setActiveModule: (module: ModuleId) => void;
+  goBack: () => boolean;
   setSimulatorMode: (mode: 'monitor' | 'lab') => void;
   openTwelveLeadViewer: () => void;
   openClinicalCases: () => void;
@@ -97,8 +109,51 @@ function persistHelper(next: PersistedUserData) {
   void savePersistedData(next);
 }
 
+function captureNavSnapshot(state: AppState): NavigationSnapshot {
+  return {
+    module: state.activeModule,
+    simulatorMode: state.simulatorMode,
+    viewMode: state.monitorSettings.viewMode,
+    librarySelectedRhythmId: state.librarySelectedRhythmId,
+    librarySelectedMegaCategory: state.librarySelectedMegaCategory,
+  };
+}
+
+function isSameNavSnapshot(a: NavigationSnapshot, b: NavigationSnapshot): boolean {
+  if (a.module !== b.module) return false;
+  if (a.module === 'simulador') {
+    if (a.simulatorMode !== b.simulatorMode) return false;
+    if (a.simulatorMode === 'monitor' && a.viewMode !== b.viewMode) return false;
+  }
+  if (a.module === 'biblioteca') {
+    if (
+      a.librarySelectedRhythmId !== b.librarySelectedRhythmId ||
+      a.librarySelectedMegaCategory !== b.librarySelectedMegaCategory
+    ) {
+      return false;
+    }
+  }
+  return true;
+}
+
+function pushNavHistory(
+  state: AppState,
+  nextPartial: Partial<NavigationSnapshot>
+): NavigationSnapshot[] {
+  const current = captureNavSnapshot(state);
+  const next: NavigationSnapshot = { ...current, ...nextPartial };
+  if (isSameNavSnapshot(current, next)) {
+    return state.navigationHistory;
+  }
+  const updated = [...state.navigationHistory, current];
+  return updated.length > MAX_NAV_HISTORY
+    ? updated.slice(updated.length - MAX_NAV_HISTORY)
+    : updated;
+}
+
 export const useAppStore = create<AppState>((set, get) => ({
   activeModule: 'inicio',
+  navigationHistory: [],
   isHydrated: false,
   storageMode: 'indexeddb',
   persisted: INITIAL_PERSISTED_DATA,
@@ -173,6 +228,11 @@ export const useAppStore = create<AppState>((set, get) => ({
   setActiveModule: (module) => {
     set((state) => {
       const resolvedModule = module === 'laboratorio' ? 'simulador' : module;
+      const nextSimMode = module === 'laboratorio' ? 'lab' : state.simulatorMode;
+      const nextHistory = pushNavHistory(state, {
+        module: resolvedModule,
+        simulatorMode: nextSimMode,
+      });
       const nextPersisted: PersistedUserData = {
         ...state.persisted,
         lastModule: resolvedModule,
@@ -180,16 +240,78 @@ export const useAppStore = create<AppState>((set, get) => ({
       persistHelper(nextPersisted);
       return {
         activeModule: resolvedModule,
-        simulatorMode: module === 'laboratorio' ? 'lab' : state.simulatorMode,
+        navigationHistory: nextHistory,
+        simulatorMode: nextSimMode,
         persisted: nextPersisted,
       };
     });
   },
 
-  setSimulatorMode: (mode) => set({ simulatorMode: mode }),
+  goBack: () => {
+    const state = get();
+    if (state.navigationHistory.length > 0) {
+      const nextHistory = state.navigationHistory.slice(0, -1);
+      const prev = state.navigationHistory[state.navigationHistory.length - 1];
+      const nextPersisted: PersistedUserData = {
+        ...state.persisted,
+        lastModule: prev.module,
+      };
+      persistHelper(nextPersisted);
+      set({
+        activeModule: prev.module,
+        navigationHistory: nextHistory,
+        simulatorMode: prev.module === 'simulador' ? prev.simulatorMode : state.simulatorMode,
+        monitorSettings:
+          prev.module === 'simulador'
+            ? { ...state.monitorSettings, viewMode: prev.viewMode }
+            : state.monitorSettings,
+        librarySelectedRhythmId:
+          prev.module === 'biblioteca'
+            ? prev.librarySelectedRhythmId
+            : state.librarySelectedRhythmId,
+        librarySelectedMegaCategory:
+          prev.module === 'biblioteca'
+            ? prev.librarySelectedMegaCategory
+            : state.librarySelectedMegaCategory,
+        pendingTraining500Mode: null,
+        persisted: nextPersisted,
+      });
+      return true;
+    }
+
+    if (state.activeModule !== 'inicio') {
+      const nextPersisted: PersistedUserData = {
+        ...state.persisted,
+        lastModule: 'inicio',
+      };
+      persistHelper(nextPersisted);
+      set({
+        activeModule: 'inicio',
+        pendingTraining500Mode: null,
+        persisted: nextPersisted,
+      });
+      return true;
+    }
+
+    return false;
+  },
+
+  setSimulatorMode: (mode) =>
+    set((state) => ({
+      simulatorMode: mode,
+      navigationHistory:
+        state.activeModule === 'simulador'
+          ? pushNavHistory(state, { module: 'simulador', simulatorMode: mode })
+          : state.navigationHistory,
+    })),
 
   openTwelveLeadViewer: () => {
     set((state) => {
+      const nextHistory = pushNavHistory(state, {
+        module: 'simulador',
+        simulatorMode: 'monitor',
+        viewMode: 'twelve',
+      });
       const nextPersisted: PersistedUserData = {
         ...state.persisted,
         lastModule: 'simulador',
@@ -198,6 +320,7 @@ export const useAppStore = create<AppState>((set, get) => ({
       persistHelper(nextPersisted);
       return {
         activeModule: 'simulador',
+        navigationHistory: nextHistory,
         simulatorMode: 'monitor',
         monitorSettings: {
           ...state.monitorSettings,
@@ -210,6 +333,7 @@ export const useAppStore = create<AppState>((set, get) => ({
 
   openClinicalCases: () => {
     set((state) => {
+      const nextHistory = pushNavHistory(state, { module: 'evaluaciones' });
       const nextPersisted: PersistedUserData = {
         ...state.persisted,
         lastModule: 'evaluaciones',
@@ -218,6 +342,7 @@ export const useAppStore = create<AppState>((set, get) => ({
       persistHelper(nextPersisted);
       return {
         activeModule: 'evaluaciones',
+        navigationHistory: nextHistory,
         pendingTraining500Mode: 'casos',
         persisted: nextPersisted,
       };
@@ -229,6 +354,11 @@ export const useAppStore = create<AppState>((set, get) => ({
   openRhythmInLibrary: (rhythmId) => {
     const def = getRhythmById(rhythmId);
     set((state) => {
+      const nextHistory = pushNavHistory(state, {
+        module: 'biblioteca',
+        librarySelectedRhythmId: def.id,
+        librarySelectedMegaCategory: 'all',
+      });
       const nextPersisted: PersistedUserData = {
         ...state.persisted,
         lastModule: 'biblioteca',
@@ -239,6 +369,7 @@ export const useAppStore = create<AppState>((set, get) => ({
         librarySelectedRhythmId: def.id,
         librarySelectedMegaCategory: 'all',
         activeModule: 'biblioteca',
+        navigationHistory: nextHistory,
         persisted: nextPersisted,
       };
     });
@@ -250,6 +381,11 @@ export const useAppStore = create<AppState>((set, get) => ({
         ? getRhythmById('nsr')
         : undefined;
     set((state) => {
+      const nextHistory = pushNavHistory(state, {
+        module: 'biblioteca',
+        librarySelectedMegaCategory: megaCategory,
+        ...(firstMatch ? { librarySelectedRhythmId: firstMatch.id } : {}),
+      });
       const nextPersisted: PersistedUserData = {
         ...state.persisted,
         lastModule: 'biblioteca',
@@ -263,6 +399,7 @@ export const useAppStore = create<AppState>((set, get) => ({
         librarySelectedMegaCategory: megaCategory,
         ...(firstMatch ? { librarySelectedRhythmId: firstMatch.id } : {}),
         activeModule: 'biblioteca',
+        navigationHistory: nextHistory,
         persisted: nextPersisted,
       };
     });
@@ -284,8 +421,12 @@ export const useAppStore = create<AppState>((set, get) => ({
   loadRhythmInSimulator: (rhythmId, navigateToSim = true) => {
     const def = getRhythmById(rhythmId);
     set((state) => {
+      const nextHistory = navigateToSim
+        ? pushNavHistory(state, { module: 'simulador', simulatorMode: 'monitor' })
+        : state.navigationHistory;
       const nextPersisted: PersistedUserData = {
         ...state.persisted,
+        ...(navigateToSim ? { lastModule: 'simulador' as ModuleId } : {}),
         lastActivityLabel: `Simulación de ${def.name}`,
       };
       persistHelper(nextPersisted);
@@ -297,6 +438,7 @@ export const useAppStore = create<AppState>((set, get) => ({
         simRunning: true,
         simulatorMode: navigateToSim ? 'monitor' : state.simulatorMode,
         activeModule: navigateToSim ? 'simulador' : state.activeModule,
+        navigationHistory: nextHistory,
         persisted: nextPersisted,
       };
     });
@@ -304,9 +446,13 @@ export const useAppStore = create<AppState>((set, get) => ({
 
   loadEcgParamsInSimulator: (params, label, navigateToSim = true) => {
     set((state) => {
+      const nextHistory = navigateToSim
+        ? pushNavHistory(state, { module: 'simulador', simulatorMode: 'monitor' })
+        : state.navigationHistory;
       const displayLabel = label ?? getRhythmById(params.rhythmId).name;
       const nextPersisted: PersistedUserData = {
         ...state.persisted,
+        ...(navigateToSim ? { lastModule: 'simulador' as ModuleId } : {}),
         lastActivityLabel: `Simulación de ${displayLabel}`,
       };
       persistHelper(nextPersisted);
@@ -318,6 +464,7 @@ export const useAppStore = create<AppState>((set, get) => ({
         simRunning: true,
         simulatorMode: navigateToSim ? 'monitor' : state.simulatorMode,
         activeModule: navigateToSim ? 'simulador' : state.activeModule,
+        navigationHistory: nextHistory,
         persisted: nextPersisted,
       };
     });
@@ -325,6 +472,10 @@ export const useAppStore = create<AppState>((set, get) => ({
 
   loadEcgPairInLab: (paramsA, paramsB, lead = 'II') => {
     set((state) => {
+      const nextHistory = pushNavHistory(state, {
+        module: 'simulador',
+        simulatorMode: 'lab',
+      });
       const cleanA = sanitizeClinicalEcgParams(
         applyNoisePreset(paramsA, state.persisted.settings.noisePreset)
       ).correctedParams;
@@ -344,6 +495,7 @@ export const useAppStore = create<AppState>((set, get) => ({
         labLead: lead,
         simulatorMode: 'lab',
         activeModule: 'simulador',
+        navigationHistory: nextHistory,
         persisted: nextPersisted,
       };
     });

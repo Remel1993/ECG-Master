@@ -54,10 +54,12 @@ interface AppShellProps {
 
 export const AppShell: React.FC<AppShellProps> = ({ children }) => {
   const activeModule = useAppStore((s) => s.activeModule);
+  const navigationHistory = useAppStore((s) => s.navigationHistory);
   const simulatorMode = useAppStore((s) => s.simulatorMode);
   const librarySelectedRhythmId = useAppStore((s) => s.librarySelectedRhythmId);
   const librarySelectedMegaCategory = useAppStore((s) => s.librarySelectedMegaCategory);
   const setActiveModule = useAppStore((s) => s.setActiveModule);
+  const goBack = useAppStore((s) => s.goBack);
   const openTwelveLeadViewer = useAppStore((s) => s.openTwelveLeadViewer);
   const openClinicalCases = useAppStore((s) => s.openClinicalCases);
   const profile = useAppStore((s) => s.persisted.profile);
@@ -103,12 +105,11 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
       setMobileMenuOpen(false);
       return;
     }
-    if (activeModuleRef.current !== 'inicio') {
-      setActiveModule('inicio');
-      return;
+    const navigatedBack = goBack();
+    if (!navigatedBack) {
+      setExitModalOpen(true);
     }
-    setExitModalOpen(true);
-  }, [setActiveModule]);
+  }, [goBack]);
 
   useEffect(() => {
     if (typeof window === 'undefined') return;
@@ -206,15 +207,19 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
     };
   }, [armHistoryGuard, handleBackAction]);
 
-  // Whenever the user navigates to a module other than inicio, push a fresh
-  // user-activated history entry so browser/PWA/WebView back always catches it.
+  const prevHistoryLenRef = useRef(navigationHistory.length);
+
+  // Whenever the user advances forward into a new screen/sub-view, push a fresh
+  // user-activated history entry so browser/PWA/WebView back catches every step.
   useEffect(() => {
     if (typeof window === 'undefined' || allowExitRef.current) return;
-    if (activeModule !== 'inicio') {
+    const grew = navigationHistory.length > prevHistoryLenRef.current;
+    prevHistoryLenRef.current = navigationHistory.length;
+    if (grew || (activeModule !== 'inicio' && !guardArmedWithGestureRef.current)) {
       guardArmedWithGestureRef.current = true;
       armHistoryGuard(true);
     }
-  }, [activeModule, armHistoryGuard]);
+  }, [activeModule, navigationHistory.length, armHistoryGuard]);
 
   useEffect(() => {
     if (!exitModalOpen) return;
@@ -262,6 +267,19 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
   }, [activeModule, simulatorMode, librarySelectedRhythmId, librarySelectedMegaCategory]);
 
   const activeItem = NAV_ITEMS.find((i) => i.id === activeModule) ?? NAV_ITEMS[0];
+  const canGoBack = navigationHistory.length > 0 || activeModule !== 'inicio';
+  const previousEntry =
+    navigationHistory.length > 0 ? navigationHistory[navigationHistory.length - 1] : null;
+  const backTargetLabel = (() => {
+    if (!previousEntry) return 'Inicio';
+    if (previousEntry.module === 'simulador' && activeModule === 'simulador') {
+      if (previousEntry.simulatorMode !== simulatorMode) {
+        return previousEntry.simulatorMode === 'lab' ? 'Lab A+B' : 'Monitor';
+      }
+      return previousEntry.viewMode === 'twelve' ? '12 Deriv.' : 'Simulador';
+    }
+    return NAV_ITEMS.find((i) => i.id === previousEntry.module)?.shortLabel ?? 'Atrás';
+  })();
 
   const handleSelect = (id: ModuleId) => {
     setActiveModule(id);
@@ -431,11 +449,12 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
       {/* Mobile Compact App Header */}
       <header className="lg:hidden mobile-landscape-header sticky top-0 z-30 min-h-[48px] px-3 py-1.5 flex items-center justify-between gap-2 bg-[#13201D] border-b border-[#263B35]">
         <div className="flex items-center gap-2 min-w-0">
-          {activeModule !== 'inicio' && (
+          {canGoBack && (
             <button
               type="button"
-              onClick={() => handleSelect('inicio')}
-              aria-label="Volver a inicio"
+              onClick={handleBackAction}
+              aria-label={`Volver a ${backTargetLabel}`}
+              title={`Volver a ${backTargetLabel}`}
               className="w-8 h-8 rounded-sm border border-[#263B35] bg-[#192824] text-[#EAF3EF] hover:border-[#20D69A] flex items-center justify-center shrink-0 transition-colors"
             >
               <ArrowLeft className="w-4 h-4" aria-hidden="true" />
@@ -547,15 +566,15 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
         {/* Desktop Top Ribbon */}
         <div className="hidden lg:flex items-center justify-between gap-6 px-5 h-12 border-b border-[#263B35] bg-[#13201D]">
           <div className="flex items-center gap-3 min-w-0">
-            {activeModule !== 'inicio' && (
+            {canGoBack && (
               <button
                 type="button"
-                onClick={() => handleSelect('inicio')}
-                aria-label="Volver a inicio"
+                onClick={handleBackAction}
+                aria-label={`Volver a ${backTargetLabel}`}
                 className="px-2.5 py-1.5 border border-[#263B35] bg-[#192824] hover:border-[#20D69A] text-[#8FA89F] hover:text-[#EAF3EF] text-xs font-medium inline-flex items-center gap-1.5 rounded-sm transition-colors whitespace-nowrap shrink-0"
               >
                 <ArrowLeft className="w-3.5 h-3.5" aria-hidden="true" />
-                <span>Inicio</span>
+                <span>{backTargetLabel}</span>
               </button>
             )}
             <h1 className="text-sm font-semibold text-[#EAF3EF] whitespace-nowrap">
