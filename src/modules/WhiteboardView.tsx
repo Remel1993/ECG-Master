@@ -2,19 +2,29 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   ArrowUpRight,
   Camera,
+  ChevronLeft,
+  ChevronRight,
   Circle,
   Crosshair,
   Eraser,
   Eye,
   EyeOff,
+  FileText,
+  GraduationCap,
+  GripVertical,
   Hand,
   HelpCircle,
   Highlighter,
   Image as ImageIcon,
   Layers,
+  Lock,
   Maximize2,
   Minimize2,
+  MoveHorizontal,
+  PanelRight,
   PenTool,
+  Pin,
+  PinOff,
   Radio,
   Redo2,
   Ruler,
@@ -23,6 +33,7 @@ import {
   Trash2,
   Type,
   Undo2,
+  Unlock,
   Upload,
   X,
   ZoomIn,
@@ -30,8 +41,23 @@ import {
 } from 'lucide-react';
 import torsoCleanImg from '../assets/images/ecg_torso_clean_1796634185360.jpg';
 import conductionSystemImg from '../assets/images/cardiac_conduction_system_1796634056969.jpg';
+import { ClinicalAnatomyAtlas } from '../components/ui/ClinicalAnatomyAtlas';
 import { ClinicalSelect } from '../components/ui/ClinicalSelect';
 import { EcgWaveMeasurementsCard } from '../components/ui/EcgWaveMeasurementsCard';
+import { HexaxialAxisCard } from '../components/ui/HexaxialAxisCard';
+import { WhiteboardClassesModal } from '../components/ui/WhiteboardClassesModal';
+import {
+  BoardWidgetKind,
+  BoardWidgetRequest,
+  CriteriaCategory,
+  PinnedCriteriaWidget,
+  ReferencePanelTab,
+  WhiteboardReferencePanel,
+} from '../components/ui/WhiteboardReferencePanel';
+import {
+  WhiteboardClassDeck,
+  WhiteboardClassSlide,
+} from '../data/whiteboardClasses';
 import { ECG_500_CATALOG } from '../data/ecg500';
 import { RHYTHM_CATALOG, getRhythmById } from '../data/rhythms';
 import {
@@ -53,6 +79,8 @@ const BG_SCALE = 2; // 3200x1920 native high-definition ECG & Atlas buffer for c
 type DrawTool =
   | 'pen'
   | 'laser'
+  | 'loupe'
+  | 'march'
   | 'highlighter'
   | 'arrow'
   | 'circle'
@@ -60,6 +88,24 @@ type DrawTool =
   | 'text'
   | 'pan'
   | 'eraser';
+
+interface MarchingCaliperState {
+  active: boolean;
+  x1: number;
+  x2: number;
+  y: number;
+  mode: 'RR' | 'PP';
+  locked: boolean;
+  showGhostSteps: boolean;
+}
+
+interface LoupeState {
+  screenX: number;
+  screenY: number;
+  worldX: number;
+  worldY: number;
+  isTouch: boolean;
+}
 
 type BoardBgKind =
   | 'ecg_strip'
@@ -476,7 +522,7 @@ export const WhiteboardView: React.FC = () => {
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
 
   // Drawing state
-  const [tool, setTool] = useState<DrawTool>('pen');
+  const [tool, setTool] = useState<DrawTool>('pan');
   const [inkColor, setInkColor] = useState<string>(
     storeTheme === 'paper' ? '#E34F55' : '#F59E0B'
   );
@@ -520,6 +566,162 @@ export const WhiteboardView: React.FC = () => {
   const draggingCaliperHandleRef = useRef<{ id: string; endpoint: 'start' | 'end' } | null>(null);
   const [imageReadyVersion, setImageReadyVersion] = useState(0);
   const [bgVersion, setBgVersion] = useState(0);
+
+  // Floating Magnifier Loupe (optical temporary overlay, never saved to PNG)
+  const [loupeZoom, setLoupeZoom] = useState<number>(2.5);
+  const [loupePinned, setLoupePinned] = useState<boolean>(false);
+  const [loupePos, setLoupePos] = useState<LoupeState | null>(null);
+  const loupePosRef = useRef<LoupeState | null>(null);
+  loupePosRef.current = loupePos;
+
+  // Marching Calipers (R-R / P-P walking divider overlay, persists while switching to pen/laser!)
+  const [marching, setMarching] = useState<MarchingCaliperState>({
+    active: false,
+    x1: 520,
+    x2: 708,
+    y: 360,
+    mode: 'RR',
+    locked: false,
+    showGhostSteps: true,
+  });
+  const marchingRef = useRef(marching);
+  marchingRef.current = marching;
+  const draggingMarchRef = useRef<
+    | { part: 'leg1' | 'leg2'; startWorldX: number; origX1: number; origX2: number }
+    | { part: 'bridge'; startWorldX: number; startWorldY: number; origX1: number; origX2: number; origY: number }
+    | null
+  >(null);
+
+  // Interactive Side-by-Side Sliding Reference Panel (Criteria / Hexaxial / Atlas / Measurements)
+  const [refPanelOpen, setRefPanelOpen] = useState<boolean>(false);
+  const [refPanelTab, setRefPanelTab] = useState<ReferencePanelTab>('criteria');
+  const [refPanelCategory, setRefPanelCategory] = useState<CriteriaCategory>('all');
+  const [refPanelPercent, setRefPanelPercent] = useState<number>(38);
+  const [isDraggingSplit, setIsDraggingSplit] = useState<boolean>(false);
+  const splitContainerRef = useRef<HTMLDivElement>(null);
+
+  // Prepared Interactive Classes (Clases para pizarra)
+  const [classesModalOpen, setClassesModalOpen] = useState<boolean>(false);
+  const [activeClassDeck, setActiveClassDeck] = useState<WhiteboardClassDeck | null>(null);
+  const [activeSlideIdx, setActiveSlideIdx] = useState<number>(0);
+  const [classForceBlind, setClassForceBlind] = useState<boolean>(false);
+  const [showTeacherNotes, setShowTeacherNotes] = useState<boolean>(false);
+  const slideAnnotationsRef = useRef<Map<string, Annotation[]>>(new Map());
+
+  // Live interactive widgets pinned directly onto the infinite white canvas (Hexaxial, Atlas, Measures, Criteria)
+  interface PinnedBoardWidget {
+    id: string;
+    kind: BoardWidgetKind;
+    title: string;
+    criteriaId?: string;
+    x: number; // world X
+    y: number; // world Y
+    w: number; // world width
+    innerW: number; // logical CSS width for crisp internal layout
+    maxInnerH: number; // max scrollable body height in logical CSS px
+  }
+  const [pinnedWidgets, setPinnedWidgets] = useState<PinnedBoardWidget[]>([]);
+  const [stageSize, setStageSize] = useState<{ w: number; h: number }>({ w: 800, h: 480 });
+  const draggingWidgetRef = useRef<
+    | { mode: 'move'; id: string; startClientX: number; startClientY: number; origX: number; origY: number }
+    | { mode: 'resize'; id: string; startClientX: number; origW: number }
+    | null
+  >(null);
+
+  const handlePinWidgetToBoard = useCallback((req: BoardWidgetRequest) => {
+    const isNarrow = typeof window !== 'undefined' && window.innerWidth < 900;
+    const stage = stageRef.current;
+    // Estimate post-close stage dimensions on narrow mobile so placement lands right in open white space
+    const containerW = splitContainerRef.current?.clientWidth ?? stage?.clientWidth ?? 400;
+    const cw = isNarrow ? containerW : (stage?.clientWidth ?? 800);
+    const ch = stage?.clientHeight ?? 520;
+    const baseScale = Math.min(cw / WORLD_W, ch / WORLD_H);
+    const curScale = Math.max(0.08, baseScale * zoomRef.current);
+    const ox = (cw - WORLD_W * curScale) / 2 + panRef.current.x;
+    const oy = (ch - WORLD_H * curScale) / 2 + panRef.current.y;
+    const isPortrait = ch > cw * 1.05;
+
+    const innerW = req.kind === 'criteria_card' ? 360 : 440;
+    const maxInnerH = req.kind === 'criteria_card' ? 320 : 360;
+
+    setPinnedWidgets((prev) => {
+      const idx = prev.length;
+      let worldW: number;
+      let x: number;
+      let y: number;
+
+      if (isPortrait) {
+        worldW = Math.round(WORLD_W * 0.88);
+        x = Math.round((WORLD_W - worldW) / 2) + (idx % 2 === 1 ? 24 : 0);
+        // Alternate above ECG (idx 0, 2...) and below ECG (idx 1, 3...) right inside visible white space!
+        const estWorldH = Math.round((maxInnerH * 0.72) * (worldW / innerW));
+        if (idx % 2 === 0) {
+          const visTop = -oy / curScale + 40;
+          y = Math.round(Math.max(visTop, -estWorldH - 40));
+        } else {
+          y = WORLD_H + 45;
+        }
+      } else {
+        // Landscape: place beside the ECG plate (right side first, then left, then below)
+        worldW = req.kind === 'criteria_card' ? 680 : 820;
+        if (idx % 3 === 0) {
+          x = WORLD_W + 45;
+          y = 30;
+        } else if (idx % 3 === 1) {
+          x = -worldW - 45;
+          y = 30;
+        } else {
+          x = 120 + (idx * 60) % 600;
+          y = WORLD_H + 45;
+        }
+      }
+
+      const next: PinnedBoardWidget = {
+        id: `pw_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+        kind: req.kind,
+        title: req.title,
+        criteriaId: req.criteriaId,
+        x,
+        y,
+        w: worldW,
+        innerW,
+        maxInnerH,
+      };
+      return [...prev, next];
+    });
+
+    if (isNarrow) {
+      setRefPanelOpen(false);
+    }
+    setTool('pan');
+    setStatusMsg(`"${req.title}" colocado en la pizarra. Arrastra su cabecera para moverlo.`);
+    setTimeout(() => setStatusMsg(null), 3200);
+  }, []);
+
+  const bringWidgetToFront = useCallback((id: string) => {
+    setPinnedWidgets((prev) => {
+      const idx = prev.findIndex((w) => w.id === id);
+      if (idx === -1 || idx === prev.length - 1) return prev;
+      const copy = [...prev];
+      const [item] = copy.splice(idx, 1);
+      copy.push(item);
+      return copy;
+    });
+  }, []);
+
+  const removePinnedWidget = useCallback((id: string) => {
+    setPinnedWidgets((prev) => prev.filter((w) => w.id !== id));
+  }, []);
+
+  const nudgeWidgetSize = useCallback((id: string, factor: number) => {
+    setPinnedWidgets((prev) =>
+      prev.map((w) =>
+        w.id === id
+          ? { ...w, w: Math.max(420, Math.min(2200, Math.round(w.w * factor))) }
+          : w
+      )
+    );
+  }, []);
 
   // Current calibrated pxPerMm for ECG caliper tool
   const activePxPerMm = useMemo<number | null>(() => {
@@ -1190,8 +1392,264 @@ export const WhiteboardView: React.FC = () => {
       ctx.restore();
     }
 
+    // Draw interactive Marching Calipers (R-R / P-P walking divider, optical overlay)
+    const mc = marchingRef.current;
+    if (mc.active) {
+      const leftX = Math.min(mc.x1, mc.x2);
+      const rightX = Math.max(mc.x1, mc.x2);
+      const span = Math.max(8, rightX - leftX);
+      const accent = mc.mode === 'RR' ? '#0EA5E9' : '#F59E0B';
+      const accentDark = mc.mode === 'RR' ? '#0369A1' : '#B45309';
+      const invS = 1 / Math.max(0.35, scale);
+      const legTop = Math.max(24, mc.y - 120 * invS);
+      const legBottom = mc.y + 135 * invS;
+
+      ctx.save();
+      // Dashed marching ghost steps extending left and right across visible world
+      if (mc.showGhostSteps && span >= 12) {
+        const minK = Math.max(-18, Math.floor((viewMinX - leftX) / span) - 1);
+        const maxK = Math.min(18, Math.ceil((viewMaxX - rightX) / span) + 1);
+        ctx.strokeStyle = mc.mode === 'RR' ? 'rgba(14, 165, 233, 0.52)' : 'rgba(245, 158, 11, 0.58)';
+        ctx.lineWidth = Math.max(1.1, 1.6 * invS);
+        ctx.setLineDash([7 * invS, 6 * invS]);
+        ctx.font = `600 ${Math.round(11 * invS)}px ui-monospace, SFMono-Regular, monospace`;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'bottom';
+
+        for (let k = minK; k <= maxK; k++) {
+          if (k === 0 || k === 1) continue;
+          const gx = leftX + k * span;
+          if (gx < viewMinX - 40 || gx > viewMaxX + 40) continue;
+          ctx.beginPath();
+          ctx.moveTo(gx, Math.max(0, viewMinY));
+          ctx.lineTo(gx, Math.min(WORLD_H, viewMaxY));
+          ctx.stroke();
+
+          // Step index badge (+1, +2, -1...) near crossbar height
+          const label = k > 1 ? `+${k - 1}` : `${k}`;
+          ctx.fillStyle = accentDark;
+          ctx.fillText(label, gx, mc.y - 8 * invS);
+        }
+        ctx.setLineDash([]);
+      }
+
+      // Soft vertical hairline projection for Leg 1 & Leg 2 across ECG plate
+      ctx.strokeStyle = mc.mode === 'RR' ? 'rgba(14, 165, 233, 0.35)' : 'rgba(245, 158, 11, 0.38)';
+      ctx.lineWidth = Math.max(1, 1.3 * invS);
+      ctx.beginPath();
+      ctx.moveTo(mc.x1, 0);
+      ctx.lineTo(mc.x1, WORLD_H);
+      ctx.moveTo(mc.x2, 0);
+      ctx.lineTo(mc.x2, WORLD_H);
+      ctx.stroke();
+
+      // Subtle translucent band between the two main legs
+      ctx.fillStyle = mc.mode === 'RR' ? 'rgba(14, 165, 233, 0.08)' : 'rgba(245, 158, 11, 0.09)';
+      ctx.fillRect(leftX, mc.y, span, legBottom - mc.y);
+
+      // Solid main caliper needle legs
+      ctx.strokeStyle = accent;
+      ctx.lineWidth = Math.max(2, 3 * invS);
+      ctx.beginPath();
+      ctx.moveTo(mc.x1, legTop + 34 * invS);
+      ctx.lineTo(mc.x1, legBottom);
+      ctx.moveTo(mc.x2, legTop + 34 * invS);
+      ctx.lineTo(mc.x2, legBottom);
+      ctx.stroke();
+
+      // Sharp inverted triangle tips at bottom of legs
+      const tipH = 12 * invS;
+      const tipW = 5 * invS;
+      ctx.fillStyle = accent;
+      for (const lx of [mc.x1, mc.x2]) {
+        ctx.beginPath();
+        ctx.moveTo(lx, legBottom + tipH);
+        ctx.lineTo(lx - tipW, legBottom - 1 * invS);
+        ctx.lineTo(lx + tipW, legBottom - 1 * invS);
+        ctx.closePath();
+        ctx.fill();
+      }
+
+      // Bridge crossbar (draggable handle to slide entire caliper)
+      ctx.fillStyle = accentDark;
+      const barH = 10 * invS;
+      ctx.fillRect(leftX, mc.y - barH / 2, span, barH);
+      ctx.strokeStyle = '#FFFFFF';
+      ctx.lineWidth = 1.2 * invS;
+      ctx.strokeRect(leftX, mc.y - barH / 2, span, barH);
+
+      // Center grip notch on bridge
+      const midX = (leftX + rightX) / 2;
+      ctx.fillStyle = '#FFFFFF';
+      for (const offset of [-6, 0, 6]) {
+        if (span > 42 * invS) {
+          ctx.fillRect(midX + offset * invS - 1 * invS, mc.y - 3 * invS, 2 * invS, 6 * invS);
+        }
+      }
+
+      // Circular endpoint handles on Leg A and Leg B
+      const handleR = 11 * invS;
+      for (const [lx, tag] of [
+        [mc.x1, 'A'],
+        [mc.x2, 'B'],
+      ] as const) {
+        ctx.beginPath();
+        ctx.arc(lx, mc.y, handleR, 0, Math.PI * 2);
+        ctx.fillStyle = '#101A18';
+        ctx.fill();
+        ctx.strokeStyle = accent;
+        ctx.lineWidth = 2.6 * invS;
+        ctx.stroke();
+        ctx.fillStyle = '#FFFFFF';
+        ctx.font = `700 ${Math.round(10 * invS)}px ui-monospace, SFMono-Regular, monospace`;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(tag, lx, mc.y + 0.5 * invS);
+      }
+
+      // Floating measurement badge directly above crossbar
+      const badgeLabel = (() => {
+        if (!activePxPerMm || activePxPerMm <= 0) {
+          return `${mc.mode} · ${Math.round(span)} px`;
+        }
+        const mm = span / activePxPerMm;
+        const ms = Math.round(mm * 40);
+        const bpm = ms >= 160 && ms <= 2500 ? ` · ${Math.round(60000 / ms)} lpm` : '';
+        return `${mc.mode} ${ms} ms (${mm.toFixed(1)} mm)${bpm}`;
+      })();
+
+      const fontSize = Math.round(12 * invS);
+      ctx.font = `700 ${fontSize}px ui-monospace, SFMono-Regular, monospace`;
+      const textW = ctx.measureText(badgeLabel).width;
+      const padX = 10 * invS;
+      const boxW = textW + padX * 2;
+      const boxH = 22 * invS;
+      const boxX = midX - boxW / 2;
+      const boxY = mc.y - 36 * invS;
+
+      ctx.fillStyle = 'rgba(16, 26, 24, 0.94)';
+      ctx.fillRect(boxX, boxY, boxW, boxH);
+      ctx.strokeStyle = accent;
+      ctx.lineWidth = 1.5 * invS;
+      ctx.strokeRect(boxX, boxY, boxW, boxH);
+      ctx.fillStyle = '#F8FAFC';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(badgeLabel, midX, boxY + boxH / 2 + 0.5 * invS);
+
+      ctx.restore();
+    }
+
     ctx.restore();
-  }, [annotations, draftAnn, activePxPerMm, getViewTransform]);
+
+    // Draw Floating Magnifier Loupe in screen-space using native HD bgCanvas + crisp vector annotations
+    const lp = loupePosRef.current;
+    if (lp && (tool === 'loupe' || loupePinned)) {
+      const radius = cw < 520 ? 68 : 88;
+      // Offset upward on touch so the user's finger never hides the magnified wave
+      const rawLensX = lp.screenX;
+      const rawLensY = lp.isTouch ? lp.screenY - radius - 28 : lp.screenY;
+      const lensX = Math.max(radius + 10, Math.min(cw - radius - 10, rawLensX));
+      const lensY = Math.max(radius + 10, Math.min(ch - radius - 10, rawLensY));
+      const magScale = scale * loupeZoom;
+
+      ctx.save();
+      ctx.scale(dpr, dpr);
+
+      // On touch offset, draw subtle leader line & target ring at exact finger point
+      if (lp.isTouch && Math.hypot(lensX - lp.screenX, lensY - lp.screenY) > radius * 0.6) {
+        ctx.strokeStyle = 'rgba(32, 214, 154, 0.85)';
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.moveTo(lp.screenX, lp.screenY);
+        ctx.lineTo(lensX, lensY + radius);
+        ctx.stroke();
+
+        ctx.beginPath();
+        ctx.arc(lp.screenX, lp.screenY, 6, 0, Math.PI * 2);
+        ctx.strokeStyle = '#20D69A';
+        ctx.lineWidth = 2;
+        ctx.stroke();
+      }
+
+      // Drop shadow behind circular lens
+      ctx.save();
+      ctx.shadowColor = 'rgba(8, 14, 12, 0.45)';
+      ctx.shadowBlur = 20;
+      ctx.shadowOffsetY = 6;
+      ctx.beginPath();
+      ctx.arc(lensX, lensY, radius, 0, Math.PI * 2);
+      ctx.fillStyle = '#FFFFFF';
+      ctx.fill();
+      ctx.restore();
+
+      // Clip interior of lens and render HD zoomed view
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(lensX, lensY, radius - 1, 0, Math.PI * 2);
+      ctx.clip();
+
+      ctx.fillStyle = '#FFFFFF';
+      ctx.fillRect(lensX - radius, lensY - radius, radius * 2, radius * 2);
+
+      ctx.translate(lensX, lensY);
+      ctx.scale(magScale, magScale);
+      ctx.translate(-lp.worldX, -lp.worldY);
+      ctx.imageSmoothingEnabled = true;
+      ctx.imageSmoothingQuality = 'high';
+      ctx.drawImage(bg, 0, 0, WORLD_W, WORLD_H);
+
+      for (let i = 0; i < annotations.length; i++) {
+        renderAnnotationToCtx(ctx, annotations[i], activePxPerMm);
+      }
+      if (draftAnn) {
+        renderAnnotationToCtx(ctx, draftAnn, activePxPerMm);
+      }
+      ctx.restore();
+
+      // Delicate optical crosshair at center of lens
+      ctx.strokeStyle = 'rgba(32, 214, 154, 0.55)';
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(lensX - 14, lensY);
+      ctx.lineTo(lensX - 3, lensY);
+      ctx.moveTo(lensX + 3, lensY);
+      ctx.lineTo(lensX + 14, lensY);
+      ctx.moveTo(lensX, lensY - 14);
+      ctx.lineTo(lensX, lensY - 3);
+      ctx.moveTo(lensX, lensY + 3);
+      ctx.lineTo(lensX, lensY + 14);
+      ctx.stroke();
+
+      // Clinical double bezel ring
+      ctx.beginPath();
+      ctx.arc(lensX, lensY, radius, 0, Math.PI * 2);
+      ctx.strokeStyle = '#101A18';
+      ctx.lineWidth = 5;
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(lensX, lensY, radius, 0, Math.PI * 2);
+      ctx.strokeStyle = '#20D69A';
+      ctx.lineWidth = 2;
+      ctx.stroke();
+
+      // Magnification readout tag at bottom rim of lens
+      const magLabel = `${loupeZoom}×${loupePinned ? ' FIJA' : ''}`;
+      ctx.font = '700 10px ui-monospace, SFMono-Regular, monospace';
+      const mw = ctx.measureText(magLabel).width + 12;
+      ctx.fillStyle = '#101A18';
+      ctx.fillRect(lensX - mw / 2, lensY + radius - 11, mw, 16);
+      ctx.strokeStyle = '#20D69A';
+      ctx.lineWidth = 1;
+      ctx.strokeRect(lensX - mw / 2, lensY + radius - 11, mw, 16);
+      ctx.fillStyle = '#20D69A';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(magLabel, lensX, lensY + radius - 3);
+
+      ctx.restore();
+    }
+  }, [annotations, draftAnn, activePxPerMm, getViewTransform, tool, loupeZoom, loupePinned]);
 
   const laserTrailRef = useRef<Array<{ x: number; y: number; t: number }>>([]);
   const laserRafRef = useRef<number>(0);
@@ -1219,12 +1677,20 @@ export const WhiteboardView: React.FC = () => {
 
   useEffect(() => {
     redrawDisplay();
-  }, [redrawDisplay, zoom, pan, bgVersion, fullscreen]);
+  }, [redrawDisplay, zoom, pan, bgVersion, fullscreen, marching, loupePos, refPanelOpen, refPanelPercent]);
 
   useEffect(() => {
     const stage = stageRef.current;
     if (!stage || typeof ResizeObserver === 'undefined') return;
-    const obs = new ResizeObserver(() => redrawDisplay());
+    const syncSize = () => {
+      setStageSize({
+        w: Math.max(200, stage.clientWidth),
+        h: Math.max(200, stage.clientHeight),
+      });
+      redrawDisplay();
+    };
+    syncSize();
+    const obs = new ResizeObserver(syncSize);
     obs.observe(stage);
     return () => obs.disconnect();
   }, [redrawDisplay]);
@@ -1302,6 +1768,105 @@ export const WhiteboardView: React.FC = () => {
     }
 
     const wp = clientToWorld(e.clientX, e.clientY);
+
+    // Floating Magnifier Loupe interaction
+    if (tool === 'loupe') {
+      const rect = e.currentTarget.getBoundingClientRect();
+      setLoupePos({
+        screenX: e.clientX - rect.left,
+        screenY: e.clientY - rect.top,
+        worldX: wp.x,
+        worldY: wp.y,
+        isTouch: e.pointerType === 'touch',
+      });
+      return;
+    }
+
+    // Marching Caliper interaction (hit-test Leg A, Leg B, or top bridge crossbar)
+    if (tool === 'march') {
+      const mc = marchingRef.current;
+      if (!mc.active) {
+        const defaultSpan = activePxPerMm ? Math.round(activePxPerMm * 20) : 180;
+        const nextX1 = wp.x - defaultSpan / 2;
+        const nextX2 = wp.x + defaultSpan / 2;
+        setMarching((prev) => ({ ...prev, active: true, x1: nextX1, x2: nextX2, y: wp.y }));
+        return;
+      }
+      const { scale } = getViewTransform();
+      const invS = 1 / Math.max(0.35, scale);
+      const hitR = 26 * invS;
+      const leftX = Math.min(mc.x1, mc.x2);
+      const rightX = Math.max(mc.x1, mc.x2);
+
+      if (Math.hypot(wp.x - mc.x1, wp.y - mc.y) <= hitR || (Math.abs(wp.x - mc.x1) <= 16 * invS && wp.y >= mc.y - 30 * invS && wp.y <= mc.y + 150 * invS)) {
+        if (mc.locked) {
+          draggingMarchRef.current = {
+            part: 'bridge',
+            startWorldX: wp.x,
+            startWorldY: wp.y,
+            origX1: mc.x1,
+            origX2: mc.x2,
+            origY: mc.y,
+          };
+        } else {
+          draggingMarchRef.current = {
+            part: 'leg1',
+            startWorldX: wp.x,
+            origX1: mc.x1,
+            origX2: mc.x2,
+          };
+        }
+        return;
+      }
+
+      if (Math.hypot(wp.x - mc.x2, wp.y - mc.y) <= hitR || (Math.abs(wp.x - mc.x2) <= 16 * invS && wp.y >= mc.y - 30 * invS && wp.y <= mc.y + 150 * invS)) {
+        if (mc.locked) {
+          draggingMarchRef.current = {
+            part: 'bridge',
+            startWorldX: wp.x,
+            startWorldY: wp.y,
+            origX1: mc.x1,
+            origX2: mc.x2,
+            origY: mc.y,
+          };
+        } else {
+          draggingMarchRef.current = {
+            part: 'leg2',
+            startWorldX: wp.x,
+            origX1: mc.x1,
+            origX2: mc.x2,
+          };
+        }
+        return;
+      }
+
+      if (wp.x >= leftX - 10 * invS && wp.x <= rightX + 10 * invS && wp.y >= mc.y - 45 * invS && wp.y <= mc.y + 140 * invS) {
+        draggingMarchRef.current = {
+          part: 'bridge',
+          startWorldX: wp.x,
+          startWorldY: wp.y,
+          origX1: mc.x1,
+          origX2: mc.x2,
+          origY: mc.y,
+        };
+        return;
+      }
+
+      // Tap anywhere else while in 'march' mode: jump caliper centered at tapped point keeping current width!
+      const halfSpan = Math.abs(mc.x2 - mc.x1) / 2;
+      const nextX1 = wp.x - halfSpan;
+      const nextX2 = wp.x + halfSpan;
+      setMarching((prev) => ({ ...prev, x1: nextX1, x2: nextX2, y: wp.y }));
+      draggingMarchRef.current = {
+        part: 'bridge',
+        startWorldX: wp.x,
+        startWorldY: wp.y,
+        origX1: nextX1,
+        origX2: nextX2,
+        origY: wp.y,
+      };
+      return;
+    }
 
     if (tool === 'text') {
       setPendingTextPt(wp);
@@ -1387,6 +1952,24 @@ export const WhiteboardView: React.FC = () => {
   };
 
   const handlePointerMove = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    // Live hover tracking for floating magnifier loupe (mouse/stylus when not pinned)
+    if (
+      tool === 'loupe' &&
+      !loupePinned &&
+      e.pointerType !== 'touch' &&
+      activePointersRef.current.size < 2
+    ) {
+      const rect = e.currentTarget.getBoundingClientRect();
+      const wp = clientToWorld(e.clientX, e.clientY);
+      setLoupePos({
+        screenX: e.clientX - rect.left,
+        screenY: e.clientY - rect.top,
+        worldX: wp.x,
+        worldY: wp.y,
+        isTouch: false,
+      });
+    }
+
     // Allow live hover preview from a pinned caliper Point A (mouse/stylus)
     if (
       !activePointersRef.current.has(e.pointerId) &&
@@ -1430,6 +2013,45 @@ export const WhiteboardView: React.FC = () => {
         x: panDragStartRef.current.panX + dx,
         y: panDragStartRef.current.panY + dy,
       });
+      return;
+    }
+
+    if (tool === 'loupe' && activePointersRef.current.size === 1) {
+      const rect = e.currentTarget.getBoundingClientRect();
+      const wp = clientToWorld(e.clientX, e.clientY);
+      setLoupePos({
+        screenX: e.clientX - rect.left,
+        screenY: e.clientY - rect.top,
+        worldX: wp.x,
+        worldY: wp.y,
+        isTouch: e.pointerType === 'touch',
+      });
+      return;
+    }
+
+    if (draggingMarchRef.current) {
+      const drag = draggingMarchRef.current;
+      const wp = clientToWorld(e.clientX, e.clientY);
+      const dx = wp.x - drag.startWorldX;
+      if (drag.part === 'bridge') {
+        const dy = wp.y - drag.startWorldY;
+        setMarching((prev) => ({
+          ...prev,
+          x1: drag.origX1 + dx,
+          x2: drag.origX2 + dx,
+          y: Math.max(40, Math.min(WORLD_H - 60, drag.origY + dy)),
+        }));
+      } else if (drag.part === 'leg1') {
+        setMarching((prev) => ({
+          ...prev,
+          x1: drag.origX1 + dx,
+        }));
+      } else {
+        setMarching((prev) => ({
+          ...prev,
+          x2: drag.origX2 + dx,
+        }));
+      }
       return;
     }
 
@@ -1481,6 +2103,14 @@ export const WhiteboardView: React.FC = () => {
     }
     if (panDragStartRef.current && activePointersRef.current.size === 0) {
       panDragStartRef.current = null;
+    }
+    if (draggingMarchRef.current) {
+      draggingMarchRef.current = null;
+      return;
+    }
+    if (tool === 'loupe' && e.pointerType === 'touch' && !loupePinned) {
+      setLoupePos(null);
+      return;
     }
     if (draggingCaliperHandleRef.current) {
       draggingCaliperHandleRef.current = null;
@@ -1698,6 +2328,227 @@ export const WhiteboardView: React.FC = () => {
     setTimeout(() => setStatusMsg(null), 3500);
   };
 
+  // Apply a prepared interactive class slide to the whiteboard
+  const applyClassSlide = useCallback(
+    (slide: WhiteboardClassSlide, forceBlind: boolean) => {
+      if (slide.rhythmId && (slide.bgKind === 'ecg_strip' || slide.bgKind === 'ecg_12lead')) {
+        const rhythm = getRhythmById(slide.rhythmId);
+        if (rhythm) {
+          const params: EcgParameters = {
+            ...DEFAULT_ECG_PARAMS,
+            ...rhythm.defaultParams,
+            rhythmId: rhythm.id,
+          };
+          const hr = Math.max(20, getDisplayedHeartRate(params) ?? params.heartRate);
+          const rrSec = 60 / hr;
+          const qtc = Math.round(params.qtIntervalMs / Math.sqrt(rrSec));
+          setEcgSource({
+            title: rhythm.name,
+            subtitle: rhythm.category,
+            params,
+            findings: rhythm.characteristics.slice(0, 3),
+            prLabel:
+              params.pWaveMv <= 0.01 ? 'No medible' : `${Math.round(params.prIntervalMs)} ms`,
+            qrsLabel: `${Math.round(params.qrsDurationMs)} ms`,
+            qtcLabel: `${qtc} ms`,
+            sourceKind: 'base',
+          });
+        }
+      }
+
+      setBgKind(slide.bgKind);
+      if (slide.lead) setSelectedLead(slide.lead);
+      if (slide.theme) setBoardTheme(slide.theme);
+
+      const shouldBlind =
+        (slide.bgKind === 'ecg_strip' || slide.bgKind === 'ecg_12lead') &&
+        (forceBlind || !!slide.blindMode);
+      setBlindMode(shouldBlind);
+      setRevealed(false);
+
+      if (slide.question) {
+        setQuestionText(slide.question);
+        setShowQuestion(true);
+        setEditingQuestion(false);
+      }
+
+      if (slide.openRefPanel) {
+        setRefPanelTab(slide.openRefPanel.tab);
+        if (slide.openRefPanel.criteriaCategory) {
+          setRefPanelCategory(slide.openRefPanel.criteriaCategory);
+        }
+        setRefPanelOpen(true);
+      }
+
+      if (slide.autoMarching) {
+        const pxPerMm = slide.bgKind === 'ecg_12lead' ? 5.4 : 9.4;
+        const defaultSpan = Math.round(pxPerMm * 20);
+        setMarching({
+          active: true,
+          x1: Math.round(WORLD_W / 2 - defaultSpan / 2),
+          x2: Math.round(WORLD_W / 2 + defaultSpan / 2),
+          y: slide.bgKind === 'ecg_12lead' ? 760 : 380,
+          mode: slide.autoMarching,
+          locked: false,
+          showGhostSteps: true,
+        });
+      } else {
+        setMarching((prev) => (prev.active ? { ...prev, active: false } : prev));
+      }
+
+      pinnedCaliperRef.current = null;
+      setDraftAnn(null);
+      setRedoStack([]);
+      setConfirmClear(false);
+      // Restore previously drawn annotations for this slide during the session
+      const saved = slideAnnotationsRef.current.get(slide.id);
+      setAnnotations(saved ? [...saved] : []);
+      setZoom(1);
+      setPan({ x: 0, y: 0 });
+    },
+    []
+  );
+
+  const handleLaunchClass = useCallback(
+    (deck: WhiteboardClassDeck, startIndex = 0, forceBlind = false) => {
+      slideAnnotationsRef.current.clear();
+      const clampedIdx = Math.max(0, Math.min(deck.slides.length - 1, startIndex));
+      setActiveClassDeck(deck);
+      setActiveSlideIdx(clampedIdx);
+      setClassForceBlind(forceBlind);
+      setShowTeacherNotes(false);
+      const targetSlide = deck.slides[clampedIdx];
+      if (targetSlide) {
+        applyClassSlide(targetSlide, forceBlind);
+        setStatusMsg(`Clase iniciada: ${deck.title} (${clampedIdx + 1}/${deck.slides.length})`);
+        setTimeout(() => setStatusMsg(null), 3200);
+      }
+    },
+    [applyClassSlide]
+  );
+
+  const handleGoToClassSlide = useCallback(
+    (nextIdx: number) => {
+      if (!activeClassDeck) return;
+      if (nextIdx < 0 || nextIdx >= activeClassDeck.slides.length) return;
+      // Save current slide's drawings before switching
+      const currSlide = activeClassDeck.slides[activeSlideIdx];
+      if (currSlide) {
+        slideAnnotationsRef.current.set(currSlide.id, annotations);
+      }
+      setActiveSlideIdx(nextIdx);
+      const nextSlide = activeClassDeck.slides[nextIdx];
+      if (nextSlide) {
+        applyClassSlide(nextSlide, classForceBlind);
+      }
+    },
+    [activeClassDeck, activeSlideIdx, annotations, applyClassSlide, classForceBlind]
+  );
+
+  const handleExitClass = () => {
+    setActiveClassDeck(null);
+    setActiveSlideIdx(0);
+    setShowTeacherNotes(false);
+    slideAnnotationsRef.current.clear();
+  };
+
+  // Drag handler for horizontal sliding split pane divider (uses sync ref for instant touch response)
+  const isDraggingSplitRef = useRef<boolean>(false);
+
+  const handleSplitDividerPointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
+    e.preventDefault();
+    e.stopPropagation();
+    e.currentTarget.setPointerCapture(e.pointerId);
+    isDraggingSplitRef.current = true;
+    setIsDraggingSplit(true);
+  };
+
+  const handleSplitDividerPointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (!isDraggingSplitRef.current || !splitContainerRef.current) return;
+    e.preventDefault();
+    e.stopPropagation();
+    const rect = splitContainerRef.current.getBoundingClientRect();
+    if (rect.width <= 0) return;
+    const panelWidthPx = rect.right - e.clientX;
+    const nextPct = Math.max(12, Math.min(82, Math.round((panelWidthPx / rect.width) * 100)));
+    setRefPanelPercent(nextPct);
+  };
+
+  const handleSplitDividerPointerUp = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (!isDraggingSplitRef.current) return;
+    if (e.currentTarget.hasPointerCapture(e.pointerId)) {
+      e.currentTarget.releasePointerCapture(e.pointerId);
+    }
+    isDraggingSplitRef.current = false;
+    setIsDraggingSplit(false);
+    // Natural swipe-to-close if dragged almost all the way right
+    setRefPanelPercent((curr) => {
+      if (curr < 18) {
+        setRefPanelOpen(false);
+        return 38;
+      }
+      return Math.max(24, Math.min(80, curr));
+    });
+  };
+
+  const selectTool = (next: DrawTool) => {
+    // Tapping an already active tool a second time disables it and returns to hand drag ('pan')
+    if (next !== 'pan' && tool === next) {
+      if (next === 'loupe') {
+        setLoupePinned(false);
+        setLoupePos(null);
+      }
+      if (next === 'march') {
+        setMarching((prev) => ({ ...prev, active: false }));
+      }
+      if (next === 'caliper' && pinnedCaliperRef.current) {
+        pinnedCaliperRef.current = null;
+        setDraftAnn(null);
+      }
+      setTool('pan');
+      return;
+    }
+
+    setTool(next);
+    if (next === 'march' && !marching.active) {
+      const defaultSpan = activePxPerMm ? Math.round(activePxPerMm * 20) : 180; // ~800 ms (75 lpm)
+      setMarching((prev) => ({
+        ...prev,
+        active: true,
+        x1: Math.round(WORLD_W / 2 - defaultSpan / 2),
+        x2: Math.round(WORLD_W / 2 + defaultSpan / 2),
+        y: bgKind === 'ecg_12lead' ? 760 : 380,
+      }));
+    }
+    if (next !== 'loupe' && !loupePinned) {
+      setLoupePos(null);
+    }
+    if (next !== 'caliper' && pinnedCaliperRef.current) {
+      pinnedCaliperRef.current = null;
+      setDraftAnn(null);
+    }
+  };
+
+  const stepMarching = (direction: -1 | 1) => {
+    setMarching((prev) => {
+      const span = Math.abs(prev.x2 - prev.x1);
+      if (span < 4) return prev;
+      const delta = span * direction;
+      return { ...prev, x1: prev.x1 + delta, x2: prev.x2 + delta };
+    });
+  };
+
+  const marchingReadout = useMemo(() => {
+    const span = Math.abs(marching.x2 - marching.x1);
+    if (!activePxPerMm || activePxPerMm <= 0) {
+      return `${Math.round(span)} px`;
+    }
+    const mm = span / activePxPerMm;
+    const ms = Math.round(mm * 40);
+    const bpm = ms >= 160 && ms <= 2500 ? ` · ${Math.round(60000 / ms)} lpm` : '';
+    return `${ms} ms · ${mm.toFixed(1)} mm${bpm}`;
+  }, [marching.x1, marching.x2, activePxPerMm]);
+
   const toolsMeta: Array<{
     id: DrawTool;
     label: string;
@@ -1706,6 +2557,8 @@ export const WhiteboardView: React.FC = () => {
     { id: 'pen', label: 'Lápiz', icon: PenTool },
     { id: 'eraser', label: 'Borrar', icon: Eraser },
     { id: 'laser', label: 'Láser', icon: Radio },
+    { id: 'loupe', label: 'Lupa', icon: Search },
+    { id: 'march', label: 'Compás', icon: MoveHorizontal },
     { id: 'highlighter', label: 'Resaltar', icon: Highlighter },
     { id: 'arrow', label: 'Flecha', icon: ArrowUpRight },
     { id: 'circle', label: 'Círculo', icon: Circle },
@@ -1737,6 +2590,21 @@ export const WhiteboardView: React.FC = () => {
           >
             <Layers className="w-3.5 h-3.5" aria-hidden="true" />
             Elegir ECG / Fondo
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setClassesModalOpen(true)}
+            aria-pressed={!!activeClassDeck}
+            title="Abrir clases interactivas preparadas y reagrupables para pizarra"
+            className={`min-h-[36px] px-2.5 py-1.5 border text-xs font-semibold inline-flex items-center gap-1.5 shrink-0 transition-colors ${
+              activeClassDeck
+                ? 'bg-[#38BDF8]/20 border-[#38BDF8] text-[#38BDF8]'
+                : 'bg-[#101A18] hover:bg-[#1F322D] border-[#263B35] hover:border-[#38BDF8] text-[#CFE0D9] hover:text-[#38BDF8]'
+            }`}
+          >
+            <GraduationCap className="w-3.5 h-3.5 text-[#38BDF8]" aria-hidden="true" />
+            <span>Clases</span>
           </button>
 
           <button
@@ -1898,6 +2766,22 @@ export const WhiteboardView: React.FC = () => {
             <span className="hidden sm:inline">Pregunta</span>
           </button>
 
+          {/* Side-by-Side Interactive Reference Panel (Criteria / Hexaxial / Atlas) */}
+          <button
+            type="button"
+            onClick={() => setRefPanelOpen((v) => !v)}
+            aria-pressed={refPanelOpen}
+            title="Abrir criterios clínicos y atlas interactivo a la par del trazado"
+            className={`min-h-[34px] px-2.5 border text-[11px] font-medium inline-flex items-center gap-1 transition-colors ${
+              refPanelOpen
+                ? 'bg-[#20D69A]/15 border-[#20D69A] text-[#20D69A]'
+                : 'bg-[#101A18] border-[#263B35] text-[#CFE0D9] hover:border-[#20D69A]'
+            }`}
+          >
+            <PanelRight className="w-3.5 h-3.5 text-[#20D69A]" aria-hidden="true" />
+            <span>Atlas / Criterios</span>
+          </button>
+
           {/* Quick Normal Measurements Reference */}
           <button
             type="button"
@@ -2033,7 +2917,7 @@ export const WhiteboardView: React.FC = () => {
               <button
                 key={t.id}
                 type="button"
-                onClick={() => setTool(t.id)}
+                onClick={() => selectTool(t.id)}
                 aria-pressed={active}
                 title={t.label}
                 className={`min-h-[34px] px-2 py-1 border text-[11px] font-medium inline-flex items-center gap-1 whitespace-nowrap transition-colors ${
@@ -2095,7 +2979,7 @@ export const WhiteboardView: React.FC = () => {
               <button
                 key={t.id}
                 type="button"
-                onClick={() => setTool(t.id)}
+                onClick={() => selectTool(t.id)}
                 aria-pressed={active}
                 title={t.label}
                 className={`min-h-[34px] px-2 py-1 border text-[11px] font-medium inline-flex items-center gap-1 whitespace-nowrap transition-colors ${
@@ -2193,95 +3077,640 @@ export const WhiteboardView: React.FC = () => {
         </div>
       </div>
 
-      {/* Main Interactive Zoomable Canvas Stage */}
-      <div
-        ref={stageRef}
-        className={`relative w-full overflow-hidden bg-white border border-[#263B35] ${
-          fullscreen ? 'flex-1 border-0' : 'h-[58vh] min-h-[340px] max-h-[680px]'
-        }`}
-      >
-        <canvas
-          ref={displayCanvasRef}
-          onWheel={handleWheel}
-          onPointerDown={handlePointerDown}
-          onPointerMove={handlePointerMove}
-          onPointerUp={handlePointerUpOrCancel}
-          onPointerCancel={handlePointerUpOrCancel}
-          className={`block w-full h-full touch-none ${
-            tool === 'pan'
-              ? 'cursor-grab active:cursor-grabbing'
-              : tool === 'text'
-                ? 'cursor-text'
-                : tool === 'eraser'
-                  ? 'cursor-cell'
-                  : 'cursor-crosshair'
-          }`}
-        />
-
-        {/* Inline floating text input dialog when user taps with Text tool */}
-        {pendingTextPt && (
-          <div className="absolute inset-0 bg-[#080E0C]/45 flex items-center justify-center p-4">
-            <form
-              onSubmit={(e) => {
-                e.preventDefault();
-                commitPendingText();
-              }}
-              className="w-full max-w-sm border border-[#20D69A] bg-[#13201D] p-3.5 space-y-2.5 shadow-xl"
-            >
-              <div className="text-xs font-semibold text-[#EAF3EF]">
-                Agregar etiqueta sobre la pizarra
+      {/* Active Prepared Class Presenter Strip */}
+      {activeClassDeck && (() => {
+        const currentSlide = activeClassDeck.slides[activeSlideIdx];
+        return (
+          <div
+            className={`border border-[#38BDF8]/60 bg-[#101A18] shrink-0 ${
+              fullscreen ? 'border-x-0 border-t-0' : ''
+            }`}
+          >
+            <div className="px-3 py-1.5 flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2 min-w-0">
+                <GraduationCap className="w-4 h-4 text-[#38BDF8] shrink-0" aria-hidden="true" />
+                <div className="min-w-0">
+                  <div className="text-[11px] font-semibold text-[#EAF3EF] truncate">
+                    {activeClassDeck.title}
+                    {currentSlide ? ` · ${currentSlide.title}` : ''}
+                  </div>
+                  {currentSlide && (
+                    <div className="text-[10px] text-[#8FA89F] truncate">
+                      Diapositiva {activeSlideIdx + 1} de {activeClassDeck.slides.length} ·{' '}
+                      {currentSlide.subtitle}
+                    </div>
+                  )}
+                </div>
               </div>
-              <input
-                type="text"
-                autoFocus
-                value={pendingTextValue}
-                onChange={(e) => setPendingTextValue(e.target.value)}
-                placeholder='Ej: "Onda delta", "ST ↑ 3 mm", "PR 280 ms"...'
-                className="w-full min-h-[38px] px-3 bg-[#101A18] border border-[#263B35] text-xs text-[#EAF3EF] focus:outline-none focus:border-[#20D69A]"
-              />
-              <div className="flex items-center justify-end gap-2">
+
+              <div className="flex items-center gap-1 flex-wrap">
                 <button
                   type="button"
-                  onClick={() => setPendingTextPt(null)}
-                  className="min-h-[34px] px-3 border border-[#263B35] bg-[#101A18] text-xs text-[#8FA89F]"
+                  onClick={() => handleGoToClassSlide(activeSlideIdx - 1)}
+                  disabled={activeSlideIdx === 0}
+                  className="min-h-[30px] px-2 border border-[#263B35] bg-[#13201D] hover:border-[#38BDF8] text-[#CFE0D9] text-[11px] font-medium inline-flex items-center gap-0.5 disabled:opacity-35"
                 >
-                  Cancelar
+                  <ChevronLeft className="w-3.5 h-3.5" aria-hidden="true" />
+                  <span className="hidden sm:inline">Anterior</span>
                 </button>
+
+                {/* Quick slide step buttons */}
+                <div className="flex items-center gap-0.5 px-0.5">
+                  {activeClassDeck.slides.map((s, idx) => (
+                    <button
+                      key={`${s.id}_${idx}`}
+                      type="button"
+                      onClick={() => handleGoToClassSlide(idx)}
+                      title={`${idx + 1}. ${s.title}`}
+                      className={`min-w-[24px] min-h-[28px] px-1 border text-[10px] font-mono-tabular font-semibold transition-colors ${
+                        idx === activeSlideIdx
+                          ? 'bg-[#38BDF8] border-[#38BDF8] text-[#08110F]'
+                          : 'bg-[#13201D] border-[#263B35] text-[#8FA89F] hover:text-[#EAF3EF]'
+                      }`}
+                    >
+                      {idx + 1}
+                    </button>
+                  ))}
+                </div>
+
                 <button
-                  type="submit"
-                  className="min-h-[34px] px-3 bg-[#20D69A] text-[#08110F] text-xs font-semibold"
+                  type="button"
+                  onClick={() => handleGoToClassSlide(activeSlideIdx + 1)}
+                  disabled={activeSlideIdx >= activeClassDeck.slides.length - 1}
+                  className="min-h-[30px] px-2 border border-[#263B35] bg-[#13201D] hover:border-[#38BDF8] text-[#CFE0D9] text-[11px] font-medium inline-flex items-center gap-0.5 disabled:opacity-35"
                 >
-                  Insertar texto
+                  <span className="hidden sm:inline">Siguiente</span>
+                  <ChevronRight className="w-3.5 h-3.5" aria-hidden="true" />
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setShowTeacherNotes((v) => !v)}
+                  aria-pressed={showTeacherNotes}
+                  title="Mostrar u ocultar puntos clave para el docente"
+                  className={`min-h-[30px] px-2 border text-[11px] font-medium inline-flex items-center gap-1 transition-colors ${
+                    showTeacherNotes
+                      ? 'bg-[#20D69A]/15 border-[#20D69A] text-[#20D69A]'
+                      : 'bg-[#13201D] border-[#263B35] text-[#CFE0D9] hover:text-[#EAF3EF]'
+                  }`}
+                >
+                  <FileText className="w-3.5 h-3.5" aria-hidden="true" />
+                  <span className="hidden sm:inline">Guía</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setClassesModalOpen(true)}
+                  className="min-h-[30px] px-2 border border-[#263B35] bg-[#13201D] hover:border-[#38BDF8] text-[10px] text-[#8FA89F] hover:text-[#EAF3EF]"
+                >
+                  Cambiar
+                </button>
+
+                <button
+                  type="button"
+                  onClick={handleExitClass}
+                  aria-label="Salir de la clase"
+                  title="Salir de la clase"
+                  className="min-h-[30px] px-1.5 border border-[#263B35] bg-[#13201D] text-[#8FA89F] hover:border-[#E34F55] hover:text-[#E34F55]"
+                >
+                  <X className="w-3.5 h-3.5" aria-hidden="true" />
                 </button>
               </div>
-            </form>
+            </div>
+
+            {showTeacherNotes && currentSlide && currentSlide.teacherNotes.length > 0 && (
+              <div className="px-3 py-2 border-t border-[#263B35] bg-[#13201D] flex flex-wrap gap-x-5 gap-y-1 text-[11px] text-[#CFE0D9]">
+                {currentSlide.teacherNotes.map((note, i) => (
+                  <div key={i} className="flex items-start gap-1.5">
+                    <span className="text-[#20D69A] font-mono-tabular font-bold">{i + 1}.</span>
+                    <span>{note}</span>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        );
+      })()}
+
+      {/* Main Interactive Zoomable Canvas Stage + Horizontal Sliding Split-Screen Reference Panel */}
+      <div
+        ref={splitContainerRef}
+        className={`relative flex flex-row min-h-0 w-full overflow-hidden border border-[#263B35] bg-[#101A18] ${
+          fullscreen ? 'flex-1 border-0' : 'h-[60vh] min-h-[360px] max-h-[700px]'
+        }`}
+      >
+        <div
+          ref={stageRef}
+          className="relative flex-1 min-w-0 h-full overflow-hidden bg-white"
+        >
+          <canvas
+            ref={displayCanvasRef}
+            onWheel={handleWheel}
+            onPointerDown={handlePointerDown}
+            onPointerMove={handlePointerMove}
+            onPointerUp={handlePointerUpOrCancel}
+            onPointerCancel={handlePointerUpOrCancel}
+            onPointerLeave={() => {
+              if (tool === 'loupe' && !loupePinned) {
+                setLoupePos(null);
+              }
+            }}
+            className={`block w-full h-full touch-none ${
+              tool === 'pan'
+                ? 'cursor-grab active:cursor-grabbing'
+                : tool === 'text'
+                  ? 'cursor-text'
+                  : tool === 'eraser'
+                    ? 'cursor-cell'
+                    : tool === 'loupe'
+                      ? 'cursor-zoom-in'
+                      : tool === 'march'
+                        ? 'cursor-ew-resize'
+                        : 'cursor-crosshair'
+            }`}
+          />
+
+          {/* Floating Magnifier Loupe Controls */}
+          {(tool === 'loupe' || loupePinned) && (
+            <div className="absolute top-2 left-2 z-10 flex items-center gap-1 bg-[#101A18]/95 border border-[#20D69A] px-2 py-1 shadow-lg text-[11px]">
+              <Search className="w-3.5 h-3.5 text-[#20D69A] shrink-0" aria-hidden="true" />
+              <span className="font-mono-tabular text-[#EAF3EF] font-semibold mr-1 hidden sm:inline">
+                Lupa
+              </span>
+              {[2, 2.5, 3, 4].map((lvl) => (
+                <button
+                  key={lvl}
+                  type="button"
+                  onClick={() => setLoupeZoom(lvl)}
+                  className={`min-h-[26px] px-1.5 font-mono-tabular border text-[10px] transition-colors ${
+                    loupeZoom === lvl
+                      ? 'bg-[#20D69A] border-[#20D69A] text-[#08110F] font-bold'
+                      : 'bg-[#192824] border-[#263B35] text-[#CFE0D9] hover:border-[#20D69A]'
+                  }`}
+                >
+                  {lvl}×
+                </button>
+              ))}
+              <button
+                type="button"
+                onClick={() => setLoupePinned((v) => !v)}
+                disabled={!loupePos && !loupePinned}
+                title={loupePinned ? 'Soltar lupa' : 'Fijar lupa en su posición actual'}
+                className={`min-h-[26px] px-1.5 border text-[10px] inline-flex items-center gap-1 disabled:opacity-40 ${
+                  loupePinned
+                    ? 'bg-[#F59E0B]/20 border-[#F59E0B] text-[#F59E0B]'
+                    : 'bg-[#192824] border-[#263B35] text-[#CFE0D9] hover:text-[#EAF3EF]'
+                }`}
+              >
+                {loupePinned ? (
+                  <PinOff className="w-3 h-3" aria-hidden="true" />
+                ) : (
+                  <Pin className="w-3 h-3" aria-hidden="true" />
+                )}
+                <span className="hidden sm:inline">{loupePinned ? 'Soltar' : 'Fijar'}</span>
+              </button>
+              {loupePinned && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setLoupePinned(false);
+                    if (tool !== 'loupe') setLoupePos(null);
+                  }}
+                  aria-label="Ocultar lupa fijada"
+                  className="min-h-[26px] px-1.5 border border-[#263B35] bg-[#192824] text-[#8FA89F] hover:text-[#E34F55]"
+                >
+                  <X className="w-3 h-3" aria-hidden="true" />
+                </button>
+              )}
+            </div>
+          )}
+
+          {/* Floating Marching Calipers (R-R / P-P) Controls */}
+          {marching.active && (
+            <div className="absolute top-2 right-2 z-10 flex flex-wrap items-center justify-end gap-1 max-w-[96%] bg-[#101A18]/95 border border-[#345149] px-2 py-1 shadow-lg text-[11px]">
+              <button
+                type="button"
+                onClick={() =>
+                  setMarching((prev) => ({
+                    ...prev,
+                    mode: prev.mode === 'RR' ? 'PP' : 'RR',
+                  }))
+                }
+                title="Alternar entre compás R-R y P-P"
+                className={`min-h-[26px] px-2 font-mono-tabular font-bold border text-[10px] ${
+                  marching.mode === 'RR'
+                    ? 'bg-[#0EA5E9]/20 border-[#0EA5E9] text-[#38BDF8]'
+                    : 'bg-[#F59E0B]/20 border-[#F59E0B] text-[#F59E0B]'
+                }`}
+              >
+                {marching.mode === 'RR' ? 'R-R' : 'P-P'}
+              </button>
+              <span className="font-mono-tabular text-[10px] text-[#EAF3EF] px-1 whitespace-nowrap">
+                {marchingReadout}
+              </span>
+              <button
+                type="button"
+                onClick={() => stepMarching(-1)}
+                title="Caminar compás un paso a la izquierda"
+                className="min-h-[26px] px-1.5 border border-[#263B35] bg-[#192824] hover:border-[#20D69A] text-[#CFE0D9] text-[10px] inline-flex items-center"
+              >
+                <ChevronLeft className="w-3.5 h-3.5" aria-hidden="true" />
+                <span className="hidden sm:inline">Paso</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => stepMarching(1)}
+                title="Caminar compás un paso a la derecha"
+                className="min-h-[26px] px-1.5 border border-[#263B35] bg-[#192824] hover:border-[#20D69A] text-[#CFE0D9] text-[10px] inline-flex items-center"
+              >
+                <span className="hidden sm:inline">Paso</span>
+                <ChevronRight className="w-3.5 h-3.5" aria-hidden="true" />
+              </button>
+              <button
+                type="button"
+                onClick={() =>
+                  setMarching((prev) => ({ ...prev, locked: !prev.locked }))
+                }
+                aria-pressed={marching.locked}
+                title={marching.locked ? 'Desbloquear apertura' : 'Bloquear apertura del compás'}
+                className={`min-h-[26px] px-1.5 border text-[10px] inline-flex items-center ${
+                  marching.locked
+                    ? 'bg-[#20D69A]/20 border-[#20D69A] text-[#20D69A]'
+                    : 'bg-[#192824] border-[#263B35] text-[#8FA89F] hover:text-[#EAF3EF]'
+                }`}
+              >
+                {marching.locked ? (
+                  <Lock className="w-3 h-3" aria-hidden="true" />
+                ) : (
+                  <Unlock className="w-3 h-3" aria-hidden="true" />
+                )}
+              </button>
+              <button
+                type="button"
+                onClick={() =>
+                  setMarching((prev) => ({
+                    ...prev,
+                    showGhostSteps: !prev.showGhostSteps,
+                  }))
+                }
+                aria-pressed={marching.showGhostSteps}
+                title="Mostrar u ocultar líneas de marcha periódicas"
+                className={`min-h-[26px] px-1.5 border text-[10px] ${
+                  marching.showGhostSteps
+                    ? 'bg-[#1F322D] border-[#20D69A] text-[#B8F3D9]'
+                    : 'bg-[#192824] border-[#263B35] text-[#8FA89F]'
+                }`}
+              >
+                Pasos
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setMarching((prev) => ({ ...prev, active: false }));
+                  if (tool === 'march') setTool('pan');
+                }}
+                aria-label="Cerrar compás de marcha"
+                className="min-h-[26px] px-1.5 border border-[#263B35] bg-[#192824] text-[#8FA89F] hover:border-[#E34F55] hover:text-[#E34F55]"
+              >
+                <X className="w-3 h-3" aria-hidden="true" />
+              </button>
+            </div>
+          )}
+
+          {/* Inline floating text input dialog when user taps with Text tool */}
+          {pendingTextPt && (
+            <div className="absolute inset-0 bg-[#080E0C]/45 flex items-center justify-center p-4">
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  commitPendingText();
+                }}
+                className="w-full max-w-sm border border-[#20D69A] bg-[#13201D] p-3.5 space-y-2.5 shadow-xl"
+              >
+                <div className="text-xs font-semibold text-[#EAF3EF]">
+                  Agregar etiqueta sobre la pizarra
+                </div>
+                <input
+                  type="text"
+                  autoFocus
+                  value={pendingTextValue}
+                  onChange={(e) => setPendingTextValue(e.target.value)}
+                  placeholder='Ej: "Onda delta", "ST ↑ 3 mm", "PR 280 ms"...'
+                  className="w-full min-h-[38px] px-3 bg-[#101A18] border border-[#263B35] text-xs text-[#EAF3EF] focus:outline-none focus:border-[#20D69A]"
+                />
+                <div className="flex items-center justify-end gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setPendingTextPt(null)}
+                    className="min-h-[34px] px-3 border border-[#263B35] bg-[#101A18] text-xs text-[#8FA89F]"
+                  >
+                    Cancelar
+                  </button>
+                  <button
+                    type="submit"
+                    className="min-h-[34px] px-3 bg-[#20D69A] text-[#08110F] text-xs font-semibold"
+                  >
+                    Insertar texto
+                  </button>
+                </div>
+              </form>
+            </div>
+          )}
+
+          {/* Live Interactive Pinned Widgets on the Infinite White Canvas */}
+          {pinnedWidgets.length > 0 && (() => {
+            const baseScale = Math.min(stageSize.w / WORLD_W, stageSize.h / WORLD_H);
+            const curScale = Math.max(0.05, baseScale * zoom);
+            const ox = (stageSize.w - WORLD_W * curScale) / 2 + pan.x;
+            const oy = (stageSize.h - WORLD_H * curScale) / 2 + pan.y;
+            const interactive = tool === 'pan';
+
+            return (
+              <div
+                className="absolute inset-0 overflow-hidden pointer-events-none"
+                style={{ zIndex: 5 }}
+              >
+                {pinnedWidgets.map((w) => {
+                  const leftPx = ox + w.x * curScale;
+                  const topPx = oy + w.y * curScale;
+                  const cssScale = (w.w * curScale) / w.innerW;
+
+                  return (
+                    <div
+                      key={w.id}
+                      onPointerDown={() => {
+                        if (interactive) bringWidgetToFront(w.id);
+                      }}
+                      style={{
+                        position: 'absolute',
+                        left: 0,
+                        top: 0,
+                        width: `${w.innerW}px`,
+                        transform: `translate3d(${leftPx}px, ${topPx}px, 0) scale(${cssScale})`,
+                        transformOrigin: 'top left',
+                      }}
+                      className={`border-2 border-[#20D69A]/85 bg-[#13201D] shadow-2xl overflow-hidden ${
+                        interactive ? 'pointer-events-auto' : 'pointer-events-none opacity-95'
+                      }`}
+                    >
+                      {/* Draggable Widget Header Bar */}
+                      <div
+                        onPointerDown={(e) => {
+                          if (!interactive) return;
+                          e.stopPropagation();
+                          e.currentTarget.setPointerCapture(e.pointerId);
+                          bringWidgetToFront(w.id);
+                          draggingWidgetRef.current = {
+                            mode: 'move',
+                            id: w.id,
+                            startClientX: e.clientX,
+                            startClientY: e.clientY,
+                            origX: w.x,
+                            origY: w.y,
+                          };
+                        }}
+                        onPointerMove={(e) => {
+                          const d = draggingWidgetRef.current;
+                          if (!d || d.mode !== 'move' || d.id !== w.id) return;
+                          e.stopPropagation();
+                          const dxWorld = (e.clientX - d.startClientX) / curScale;
+                          const dyWorld = (e.clientY - d.startClientY) / curScale;
+                          setPinnedWidgets((prev) =>
+                            prev.map((item) =>
+                              item.id === w.id
+                                ? { ...item, x: d.origX + dxWorld, y: d.origY + dyWorld }
+                                : item
+                            )
+                          );
+                        }}
+                        onPointerUp={(e) => {
+                          if (draggingWidgetRef.current?.id === w.id) {
+                            if (e.currentTarget.hasPointerCapture(e.pointerId)) {
+                              e.currentTarget.releasePointerCapture(e.pointerId);
+                            }
+                            draggingWidgetRef.current = null;
+                          }
+                        }}
+                        onPointerCancel={() => {
+                          if (draggingWidgetRef.current?.id === w.id) {
+                            draggingWidgetRef.current = null;
+                          }
+                        }}
+                        className="px-2.5 py-1.5 bg-[#192824] border-b border-[#263B35] flex items-center justify-between gap-2 cursor-move touch-none select-none"
+                      >
+                        <div className="flex items-center gap-1.5 min-w-0">
+                          <GripVertical
+                            className="w-3.5 h-3.5 text-[#20D69A] shrink-0"
+                            aria-hidden="true"
+                          />
+                          <span className="text-xs font-semibold text-[#EAF3EF] truncate">
+                            {w.title}
+                          </span>
+                        </div>
+                        <div
+                          className="flex items-center gap-1 shrink-0"
+                          onPointerDown={(e) => e.stopPropagation()}
+                        >
+                          <button
+                            type="button"
+                            onClick={() => nudgeWidgetSize(w.id, 0.85)}
+                            aria-label="Reducir tamaño"
+                            title="Reducir tamaño"
+                            className="w-6 h-6 border border-[#263B35] bg-[#101A18] text-[#CFE0D9] hover:border-[#20D69A] text-xs font-mono-tabular flex items-center justify-center"
+                          >
+                            −
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => nudgeWidgetSize(w.id, 1.18)}
+                            aria-label="Aumentar tamaño"
+                            title="Aumentar tamaño"
+                            className="w-6 h-6 border border-[#263B35] bg-[#101A18] text-[#CFE0D9] hover:border-[#20D69A] text-xs font-mono-tabular flex items-center justify-center"
+                          >
+                            +
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => removePinnedWidget(w.id)}
+                            aria-label={`Quitar ${w.title} de la pizarra`}
+                            title="Quitar de la pizarra"
+                            className="w-6 h-6 border border-[#263B35] bg-[#101A18] text-[#8FA89F] hover:border-[#E34F55] hover:text-[#E34F55] flex items-center justify-center"
+                          >
+                            <X className="w-3.5 h-3.5" aria-hidden="true" />
+                          </button>
+                        </div>
+                      </div>
+
+                      {/* Interactive Widget Body */}
+                      <div
+                        className="overflow-y-auto p-1.5 bg-[#101A18]"
+                        style={{ maxHeight: `${w.maxInnerH}px` }}
+                      >
+                        {w.kind === 'hexaxial' && <HexaxialAxisCard />}
+                        {w.kind === 'electrodes' && (
+                          <ClinicalAnatomyAtlas initialTab="electrodes" />
+                        )}
+                        {w.kind === 'conduction' && (
+                          <ClinicalAnatomyAtlas initialTab="conduction" />
+                        )}
+                        {w.kind === 'measures' && <EcgWaveMeasurementsCard compact />}
+                        {w.kind === 'criteria_card' && w.criteriaId && (
+                          <PinnedCriteriaWidget criteriaId={w.criteriaId} />
+                        )}
+                      </div>
+
+                      {/* Bottom-right corner drag-to-resize handle */}
+                      {interactive && (
+                        <div
+                          role="separator"
+                          aria-label="Redimensionar tarjeta"
+                          title="Arrastra para cambiar tamaño"
+                          onPointerDown={(e) => {
+                            e.stopPropagation();
+                            e.currentTarget.setPointerCapture(e.pointerId);
+                            draggingWidgetRef.current = {
+                              mode: 'resize',
+                              id: w.id,
+                              startClientX: e.clientX,
+                              origW: w.w,
+                            };
+                          }}
+                          onPointerMove={(e) => {
+                            const d = draggingWidgetRef.current;
+                            if (!d || d.mode !== 'resize' || d.id !== w.id) return;
+                            e.stopPropagation();
+                            const nextW = Math.max(
+                              420,
+                              Math.min(2200, Math.round(d.origW + (e.clientX - d.startClientX) / curScale))
+                            );
+                            setPinnedWidgets((prev) =>
+                              prev.map((item) => (item.id === w.id ? { ...item, w: nextW } : item))
+                            );
+                          }}
+                          onPointerUp={(e) => {
+                            if (draggingWidgetRef.current?.id === w.id) {
+                              if (e.currentTarget.hasPointerCapture(e.pointerId)) {
+                                e.currentTarget.releasePointerCapture(e.pointerId);
+                              }
+                              draggingWidgetRef.current = null;
+                            }
+                          }}
+                          className="absolute bottom-0 right-0 w-6 h-6 cursor-nwse-resize touch-none flex items-end justify-end p-0.5 bg-[#192824]/80 border-t border-l border-[#20D69A]/70"
+                        >
+                          <div className="w-2.5 h-2.5 border-r-2 border-b-2 border-[#20D69A]" />
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            );
+          })()}
+
+          {/* Subtle active tool hint (hidden on narrow screens while Centrar is visible to prevent overlap) */}
+          <div
+            className={`absolute bottom-2 left-2 z-10 max-w-[calc(100%-140px)] truncate px-2 py-0.5 bg-[#080E0C]/80 border border-[#263B35] text-[10px] font-mono-tabular text-[#CFE0D9] pointer-events-none ${
+              isViewMoved ? 'hidden sm:block' : 'block'
+            }`}
+          >
+            {tool === 'loupe'
+              ? 'Mantén y desliza para ampliar en alta definición · Usa Fijar para dejar el lente quieto'
+              : tool === 'march'
+                ? 'Arrastra A o B para medir · Arrastra la barra para deslizar · Sigue visible al usar Lápiz o Láser'
+                : tool === 'caliper'
+                  ? pinnedCaliperRef.current
+                    ? 'Punto A fijado · Arrastra o toca el Punto B para medir'
+                    : 'Coloca el punto A y arrastra hasta B (o mueve los extremos para ajustar)'
+                  : tool === 'pan'
+                    ? pinnedWidgets.length > 0
+                      ? 'Arrastra tarjetas desde su cabecera · Cambia a Lápiz/Láser para rayar encima'
+                      : 'Arrastra para desplazar · 2 dedos para zoom'
+                    : tool === 'text'
+                      ? 'Toca cualquier punto para escribir una etiqueta'
+                      : `${toolsMeta.find((t) => t.id === tool)?.label ?? tool} · 2 dedos: zoom/mover`}
+          </div>
+
+          {/* Floating quick Centrar button whenever user zooms or pans away */}
+          {isViewMoved && (
+            <button
+              type="button"
+              onClick={resetView}
+              className="absolute bottom-2 right-2 z-10 min-h-[32px] px-2.5 py-1 bg-[#101A18]/92 hover:bg-[#192824] border border-[#20D69A] text-[#20D69A] text-[11px] font-semibold inline-flex items-center gap-1.5 shadow-md transition-colors"
+            >
+              <Crosshair className="w-3.5 h-3.5" aria-hidden="true" />
+              Centrar ({Math.round(zoom * 100)}%)
+            </button>
+          )}
+          {/* Subtle slim right-edge pull-tab to slide open the side reference panel */}
+          {!refPanelOpen && (
+            <button
+              type="button"
+              onClick={() => setRefPanelOpen(true)}
+              aria-label="Deslizar panel interactivo de Atlas y Criterios"
+              title="Abrir panel interactivo"
+              className="absolute right-0 top-1/2 -translate-y-1/2 z-10 w-5 h-9 bg-[#13201D]/80 hover:bg-[#192824] border border-r-0 border-[#20D69A]/60 text-[#20D69A] rounded-l flex items-center justify-center shadow transition-colors"
+            >
+              <ChevronLeft className="w-3.5 h-3.5" aria-hidden="true" />
+            </button>
+          )}
+        </div>
+
+        {/* Draggable Horizontal Sliding Divider Handle (slim visual bar + wide 44px touch hit-zone) */}
+        {refPanelOpen && (
+          <div className="relative w-2 h-full shrink-0 z-20 select-none">
+            {/* Slim visible seam */}
+            <div
+              className={`w-full h-full border-x transition-colors ${
+                isDraggingSplit
+                  ? 'bg-[#20D69A]/40 border-[#20D69A]'
+                  : 'bg-[#192824] border-[#263B35]'
+              }`}
+            />
+            {/* Generous 44px invisible touch/pointer grab zone straddling the seam */}
+            <div
+              role="separator"
+              aria-orientation="vertical"
+              aria-label="Arrastra para redimensionar o cerrar el panel interactivo"
+              onPointerDown={handleSplitDividerPointerDown}
+              onPointerMove={handleSplitDividerPointerMove}
+              onPointerUp={handleSplitDividerPointerUp}
+              onPointerCancel={handleSplitDividerPointerUp}
+              title="Arrastra a la izquierda o derecha para deslizar (o hasta el borde para cerrar)"
+              className="absolute inset-y-0 -left-5 -right-5 cursor-col-resize touch-none flex items-center justify-center group"
+            >
+              <div
+                className={`w-5 h-12 rounded-full border flex items-center justify-center shadow-md transition-colors ${
+                  isDraggingSplit
+                    ? 'bg-[#20D69A] border-[#20D69A] text-[#08110F] scale-105'
+                    : 'bg-[#13201D]/95 border-[#20D69A]/80 text-[#20D69A] group-hover:bg-[#192824]'
+                }`}
+              >
+                <GripVertical className="w-3.5 h-3.5" aria-hidden="true" />
+              </div>
+            </div>
           </div>
         )}
 
-        {/* Subtle active tool hint */}
-        <div className="absolute bottom-2 left-2 px-2 py-0.5 bg-[#080E0C]/80 border border-[#263B35] text-[10px] font-mono-tabular text-[#CFE0D9] pointer-events-none">
-          {tool === 'caliper'
-            ? pinnedCaliperRef.current
-              ? 'Punto A fijado · Arrastra o toca el Punto B para medir'
-              : 'Coloca el punto A y arrastra hasta B (o mueve los extremos para ajustar)'
-            : tool === 'pan'
-              ? 'Arrastra para desplazar · 2 dedos para zoom'
-              : tool === 'text'
-                ? 'Toca cualquier punto para escribir una etiqueta'
-                : `${toolsMeta.find((t) => t.id === tool)?.label ?? tool} · 2 dedos: zoom/mover`}
+        {/* Sliding Side-by-Side Interactive Reference Panel */}
+        <div
+          className={`h-full shrink-0 overflow-hidden ${
+            isDraggingSplit ? '' : 'transition-[width] duration-200 ease-out'
+          }`}
+          style={{ width: refPanelOpen ? `${refPanelPercent}%` : '0%' }}
+        >
+          {refPanelOpen && (
+            <WhiteboardReferencePanel
+              activeTab={refPanelTab}
+              onChangeTab={setRefPanelTab}
+              initialCategory={refPanelCategory}
+              splitPercent={refPanelPercent}
+              onSetSplitPercent={setRefPanelPercent}
+              onPinToBoard={handlePinWidgetToBoard}
+              onClose={() => setRefPanelOpen(false)}
+              fullscreen={fullscreen}
+            />
+          )}
         </div>
-
-        {/* Floating quick Centrar button whenever user zooms or pans away */}
-        {isViewMoved && (
-          <button
-            type="button"
-            onClick={resetView}
-            className="absolute bottom-2 right-2 min-h-[32px] px-2.5 py-1 bg-[#101A18]/92 hover:bg-[#192824] border border-[#20D69A] text-[#20D69A] text-[11px] font-semibold inline-flex items-center gap-1.5 shadow-md transition-colors"
-          >
-            <Crosshair className="w-3.5 h-3.5" aria-hidden="true" />
-            Centrar ({Math.round(zoom * 100)}%)
-          </button>
-        )}
       </div>
 
       {/* Hidden file input for local image upload */}
@@ -2599,6 +4028,13 @@ export const WhiteboardView: React.FC = () => {
           </div>
         </div>
       )}
+      {/* Prepared Interactive Classes Modal */}
+      <WhiteboardClassesModal
+        open={classesModalOpen}
+        onClose={() => setClassesModalOpen(false)}
+        onLaunchClass={handleLaunchClass}
+        activeClassId={activeClassDeck?.id ?? null}
+      />
     </div>
   );
 };

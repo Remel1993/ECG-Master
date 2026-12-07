@@ -1,0 +1,1091 @@
+import React, { useMemo, useState } from 'react';
+import {
+  BookOpen,
+  CheckSquare,
+  ChevronDown,
+  ChevronRight,
+  Compass,
+  HeartPulse,
+  Maximize2,
+  Minimize2,
+  Pin,
+  RotateCcw,
+  Ruler,
+  Search,
+  Square,
+  X,
+} from 'lucide-react';
+import { ClinicalAnatomyAtlas } from './ClinicalAnatomyAtlas';
+import { EcgWaveMeasurementsCard } from './EcgWaveMeasurementsCard';
+import { HexaxialAxisCard } from './HexaxialAxisCard';
+
+export type ReferencePanelTab = 'criteria' | 'hexaxial' | 'atlas' | 'measures';
+
+export type BoardWidgetKind =
+  | 'hexaxial'
+  | 'electrodes'
+  | 'conduction'
+  | 'measures'
+  | 'criteria_card';
+
+export interface BoardWidgetRequest {
+  kind: BoardWidgetKind;
+  title: string;
+  criteriaId?: string;
+}
+
+export type CriteriaCategory =
+  | 'all'
+  | 'bloqueos_av'
+  | 'bloqueos_rama'
+  | 'hemibloqueos'
+  | 'hipertrofias'
+  | 'isquemia'
+  | 'arritmias'
+  | 'electrolitos';
+
+interface CriteriaCardItem {
+  id: string;
+  category: Exclude<CriteriaCategory, 'all'>;
+  categoryLabel: string;
+  title: string;
+  subtitle: string;
+  keyMetric: string;
+  leads: string;
+  criteria: string[];
+  pearl: string;
+  diagram?: 'brdhh' | 'brihh' | 'hbai' | 'hbpi' | 'mobitz1' | 'mobitz2' | 'bav3' | 'wpw';
+}
+
+const CATEGORY_OPTIONS: Array<{ id: CriteriaCategory; label: string }> = [
+  { id: 'all', label: 'Todos' },
+  { id: 'bloqueos_av', label: 'Bloqueos AV' },
+  { id: 'bloqueos_rama', label: 'Ramas' },
+  { id: 'hemibloqueos', label: 'Hemibloqueos' },
+  { id: 'hipertrofias', label: 'Crecimientos' },
+  { id: 'isquemia', label: 'Isquemia / ST' },
+  { id: 'arritmias', label: 'Arritmias / WPW' },
+  { id: 'electrolitos', label: 'Electrolitos / TEP' },
+];
+
+const CRITERIA_LIBRARY: CriteriaCardItem[] = [
+  // BLOQUEOS AV
+  {
+    id: 'bav1',
+    category: 'bloqueos_av',
+    categoryLabel: 'Bloqueos AV',
+    title: 'Bloqueo AV de 1.er grado',
+    subtitle: 'Retraso de conducción nodal AV',
+    keyMetric: 'PR > 200 ms constante',
+    leads: 'II · V1',
+    criteria: [
+      'Intervalo PR > 200 ms (> 5 cuadros pequeños) constante en todos los latidos.',
+      'Cada onda P conduce y va seguida de un complejo QRS (relación 1:1).',
+      'QRS habitualmente estrecho (< 120 ms) salvo bloqueo de rama asociado.',
+    ],
+    pearl: 'Si el PR es muy largo (> 300 ms), la onda P puede quedar oculta sobre la onda T previa.',
+  },
+  {
+    id: 'bav2_m1',
+    category: 'bloqueos_av',
+    categoryLabel: 'Bloqueos AV',
+    title: 'Bloqueo AV 2.° grado Mobitz I',
+    subtitle: 'Fenómeno de Wenckebach (suprahisiano)',
+    keyMetric: 'PR progresivo + pausa',
+    leads: 'II · V1',
+    diagram: 'mobitz1',
+    criteria: [
+      'Alargamiento progresivo del intervalo PR hasta que una onda P no conduce.',
+      'El mayor incremento del PR suele ocurrir entre el 1.er y 2.° latido del ciclo.',
+      'Acortamiento progresivo de los intervalos R-R antes de la pausa (latidos agrupados).',
+      'El intervalo PR tras la pausa es más corto que el PR previo a la P bloqueada.',
+      'Pausa menor al doble del intervalo R-R previo.',
+    ],
+    pearl: 'Usa el compás de marcha sobre las ondas P (P-P constante) para confirmar que la P bloqueada cae a tiempo.',
+  },
+  {
+    id: 'bav2_m2',
+    category: 'bloqueos_av',
+    categoryLabel: 'Bloqueos AV',
+    title: 'Bloqueo AV 2.° grado Mobitz II',
+    subtitle: 'Lesión infrahisiana (His-Purkinje)',
+    keyMetric: 'PR fijo + P bloqueada súbita',
+    leads: 'II · V1',
+    diagram: 'mobitz2',
+    criteria: [
+      'Intervalos PR constantes en todos los latidos conducidos (normal o prolongado).',
+      'Fallo súbito e intermitente de una onda P que no genera QRS.',
+      'Intervalos P-P constantes (descartar extrasístole auricular bloqueada).',
+      'Frecuentemente asociado a QRS ancho (> 120 ms).',
+    ],
+    pearl: 'Alto riesgo de progresión a bloqueo AV completo y síncope; suele requerir marcapasos.',
+  },
+  {
+    id: 'bav2_21',
+    category: 'bloqueos_av',
+    categoryLabel: 'Bloqueos AV',
+    title: 'Bloqueo AV 2:1 y Alto Grado',
+    subtitle: 'No clasificable solo como Mobitz I o II',
+    keyMetric: '≥ 2 ondas P por cada QRS',
+    leads: 'II · V1 · Tira larga',
+    criteria: [
+      'Bloqueo 2:1: alterna una onda P conducida y una P bloqueada (PR conducido constante).',
+      'Alto grado / avanzado: ≥ 2 ondas P consecutivas bloqueadas (3:1, 4:1) con conducción residual.',
+      'QRS estrecho + PR largo sugiere nivel nodal; QRS ancho + PR normal sugiere nivel infrahisiano.',
+    ],
+    pearl: 'Nunca llames a un 2:1 "Mobitz I o II" sin ver al menos dos latidos conducidos consecutivos.',
+  },
+  {
+    id: 'bav3',
+    category: 'bloqueos_av',
+    categoryLabel: 'Bloqueos AV',
+    title: 'Bloqueo AV de 3.er grado (Completo)',
+    subtitle: 'Disociación AV total (P > QRS)',
+    keyMetric: 'P-P y R-R independientes',
+    leads: 'II · V1',
+    diagram: 'bav3',
+    criteria: [
+      'Ninguna onda P se conduce a los ventrículos: disociación AV completa.',
+      'Intervalos P-P regulares e intervalos R-R regulares, pero sin relación (PR variable).',
+      'Frecuencia auricular (P) mayor que la frecuencia ventricular (QRS).',
+      'Escape nodal: QRS estrecho, 40–60 lpm. Escape ventricular: QRS ancho, 20–40 lpm.',
+    ],
+    pearl: 'Mide con el compás de marcha en modo P-P (ámbar) para descubrir ondas P escondidas dentro del QRS o la onda T.',
+  },
+
+  // BLOQUEOS DE RAMA
+  {
+    id: 'brdhh',
+    category: 'bloqueos_rama',
+    categoryLabel: 'Bloqueos de Rama',
+    title: 'Bloqueo de Rama Derecha (BRDHH)',
+    subtitle: 'Retraso de activación del VD',
+    keyMetric: 'QRS ≥ 120 ms · rSR’ en V1',
+    leads: 'V1–V2 · I · aVL · V5–V6',
+    diagram: 'brdhh',
+    criteria: [
+      'Completo: QRS ≥ 120 ms (incompleto: 110–119 ms con la misma morfología).',
+      'Patrón rSR’, rsR’ o rsr’ ("orejas de conejo") en V1–V2 (R’ suele ser más alta).',
+      'Onda S ancha y empastada (> 40 ms o mayor que R) en I y V6.',
+      'Tiempo al pico de R > 50 ms en V1 (normal en V5–V6).',
+      'Alteración secundaria ST-T: descenso ST y T invertida asimétrica en V1–V3.',
+    ],
+    pearl: 'En BRDHH el eje frontal suele ser normal; si está desviado (< -30° o > +90°), busca un hemibloqueo asociado.',
+  },
+  {
+    id: 'brihh',
+    category: 'bloqueos_rama',
+    categoryLabel: 'Bloqueos de Rama',
+    title: 'Bloqueo de Rama Izquierda (BRIHH)',
+    subtitle: 'Activación septal de derecha a izquierda',
+    keyMetric: 'QRS ≥ 120 ms · R ancha I, V6',
+    leads: 'I · aVL · V1–V2 · V5–V6',
+    diagram: 'brihh',
+    criteria: [
+      'Completo: QRS ≥ 120 ms (incompleto: 110–119 ms).',
+      'Onda R ancha, mellada o empastada (en meseta) en I, aVL, V5 y V6.',
+      'Ausencia de ondas Q septales fisiológicas en I, V5 y V6.',
+      'Complejo QS o rS profundo y ancho en V1–V2 (pobre progresión de R en V1–V3).',
+      'Tiempo al pico de R > 60 ms en V5–V6.',
+      'Discordancia apropiada: segmento ST y onda T opuestos a la polaridad terminal del QRS.',
+    ],
+    pearl: 'Si hay dolor torácico con BRIHH, aplica inmediatamente los criterios de Sgarbossa modificados.',
+  },
+  {
+    id: 'sgarbossa',
+    category: 'bloqueos_rama',
+    categoryLabel: 'Bloqueos de Rama',
+    title: 'Sgarbossa Modificados (Smith)',
+    subtitle: 'Diagnóstico de IAMCEST en BRIHH / marcapasos',
+    keyMetric: 'Cualquiera positivo = OMI',
+    leads: '12 derivaciones',
+    criteria: [
+      'Elevación del ST concordante ≥ 1 mm en ≥ 1 derivación con QRS positivo.',
+      'Descenso del ST concordante ≥ 1 mm en V1, V2 o V3.',
+      'Elevación del ST discordante excesiva: relación ST / S ≤ -0.25 (≥ 25% de la profundidad de la onda S, con ST ≥ 1 mm).',
+    ],
+    pearl: 'La regla proporcional ST/S ≥ 25% mejora mucho la sensibilidad frente al umbral clásico fijo de ≥ 5 mm.',
+  },
+
+  // HEMIBLOQUEOS (FASCICULARES)
+  {
+    id: 'hbai',
+    category: 'hemibloqueos',
+    categoryLabel: 'Hemibloqueos',
+    title: 'Hemibloqueo Anterior Izquierdo (HBAI)',
+    subtitle: 'Bloqueo del fascículo anterior izquierdo',
+    keyMetric: 'Eje -45° a -90° · qR aVL · rS II, III',
+    leads: 'I · aVL · II · III · aVF',
+    diagram: 'hbai',
+    criteria: [
+      'Desviación extrema del eje frontal a la izquierda: entre -45° y -90°.',
+      'Patrón qR (o R) en derivaciones laterales altas: I y aVL.',
+      'Patrón rS en derivaciones inferiores: II, III y aVF (con S III > S II).',
+      'Duración del QRS < 120 ms (suele prolongarse solo 10–20 ms si es aislado).',
+      'Tiempo al pico de R en aVL ≥ 45 ms.',
+      'Descartar otras causas de eje izquierdo (IAM inferior previo, HVI marcada, WPW).',
+    ],
+    pearl: 'Truco nemotécnico "PeNe / DaD": Positivo en I/aVL, Negativo en II/III/aVF (recuerda verificar II predominantemente negativo para superar -30°).',
+  },
+  {
+    id: 'hbpi',
+    category: 'hemibloqueos',
+    categoryLabel: 'Hemibloqueos',
+    title: 'Hemibloqueo Posterior Izquierdo (HBPI)',
+    subtitle: 'Bloqueo del fascículo posterior izquierdo',
+    keyMetric: 'Eje +90° a +180° · rS I, aVL · qR III',
+    leads: 'I · aVL · II · III · aVF',
+    diagram: 'hbpi',
+    criteria: [
+      'Desviación del eje frontal a la derecha: entre +90° y +180° (usualmente ≥ +110°).',
+      'Patrón rS en derivaciones I y aVL.',
+      'Patrón qR en derivaciones inferiores II, III y aVF.',
+      'Duración del QRS < 120 ms (si es aislado).',
+      'DIAGNÓSTICO DE EXCLUSIÓN: descartar HVD, cor pulmonale/EPOC, TEP, IAM lateral alto, hábito asténico y electrodos invertidos.',
+    ],
+    pearl: 'Es mucho más raro que el HBAI porque el fascículo posterior es más grueso y tiene doble irrigación; suele acompañar a BRDHH.',
+  },
+  {
+    id: 'bifascicular',
+    category: 'hemibloqueos',
+    categoryLabel: 'Hemibloqueos',
+    title: 'Bloqueo Bifascicular y Trifascicular',
+    subtitle: 'Enfermedad combinada del sistema His-Purkinje',
+    keyMetric: 'BRDHH + HBAI / HBPI',
+    leads: '12 derivaciones',
+    criteria: [
+      'Bifascicular clásico: BRDHH + HBAI (el más frecuente) o BRDHH + HBPI (mayor riesgo).',
+      'Trifascicular incompleto: bloqueo bifascicular + bloqueo AV de 1.er o 2.° grado.',
+      'Bloqueo alternante de rama (BRDHH ↔ BRIHH): equivale a enfermedad trifascicular severa.',
+    ],
+    pearl: 'En pacientes con síncope y bloqueo bifascicular o alternante, evalúa indicación urgente de marcapasos.',
+  },
+
+  // CRECIMIENTOS / HIPERTROFIAS
+  {
+    id: 'hvi',
+    category: 'hipertrofias',
+    categoryLabel: 'Crecimientos',
+    title: 'Hipertrofia Ventricular Izquierda (HVI)',
+    subtitle: 'Criterios de voltaje y sobrecarga',
+    keyMetric: 'Sokolow ≥ 35 mm · Cornell',
+    leads: 'V1–V6 · aVL · I · III',
+    criteria: [
+      'Sokolow-Lyon: S en V1 + R en V5 o V6 ≥ 35 mm (o R en aVL ≥ 11 mm).',
+      'Cornell: R en aVL + S en V3 > 28 mm (hombres) o > 20 mm (mujeres).',
+      'Peguero-Lo Presti: S más profunda (cualquier deriv.) + S en V4 ≥ 28 mm (H) / ≥ 23 mm (M).',
+      'Sobrecarga sistólica ("strain"): descenso ST y T invertida asimétrica en I, aVL, V5–V6.',
+    ],
+    pearl: 'La especificidad sube mucho cuando el voltaje se acompaña de patrón de sobrecarga ST-T o crecimiento auricular izquierdo.',
+  },
+  {
+    id: 'hvd',
+    category: 'hipertrofias',
+    categoryLabel: 'Crecimientos',
+    title: 'Hipertrofia Ventricular Derecha (HVD)',
+    subtitle: 'Predominio de fuerzas derechas',
+    keyMetric: 'Eje > +100° · R/S V1 > 1',
+    leads: 'V1 · V5–V6 · I · aVF',
+    criteria: [
+      'Desviación del eje derecho > +100° (en ausencia de HBPI o IAM lateral).',
+      'Onda R dominante en V1: R/S > 1 o R ≥ 7 mm (o patrón qR en V1).',
+      'Onda S profunda en V5–V6 (R/S < 1 o S ≥ 7 mm).',
+      'Sokolow derecho: R en V1 + S en V5/V6 > 10.5 mm.',
+      'Sobrecarga derecha: descenso ST y T invertida en V1–V3.',
+    ],
+    pearl: 'Diagnóstico diferencial de R alta en V1: BRDHH, IAM posterior, WPW tipo A, miocardiopatía hipertrófica y variante pediátrica.',
+  },
+  {
+    id: 'auriculas',
+    category: 'hipertrofias',
+    categoryLabel: 'Crecimientos',
+    title: 'Crecimiento Auricular (CAI / CAD)',
+    subtitle: 'Alteraciones de la onda P',
+    keyMetric: 'II (duración/altura) · V1 (fase -)',
+    leads: 'II · V1',
+    criteria: [
+      'Aurícula izquierda (CAI / P mitrale): P ≥ 120 ms mellada en II (distancia entre picos ≥ 40 ms).',
+      'Índice de Morris (CAI): porción negativa terminal de P en V1 ≥ 1 mm de profundidad × ≥ 40 ms de ancho.',
+      'Aurícula derecha (CAD / P pulmonale): P picuda ≥ 2.5 mm en II, III o aVF (duración normal < 120 ms).',
+      'Porción positiva inicial de P en V1 ≥ 1.5 mm (CAD).',
+    ],
+    pearl: 'Si hay P ≥ 2.5 mm en II y además fase negativa profunda en V1, piensa en crecimiento biauricular.',
+  },
+
+  // ISQUEMIA / IAMCEST
+  {
+    id: 'st_territories',
+    category: 'isquemia',
+    categoryLabel: 'Isquemia / ST',
+    title: 'Territorios IAMCEST y Umbrales ST',
+    subtitle: 'Elevación en ≥ 2 derivaciones contiguas',
+    keyMetric: 'Punto J vs segmento PR/TP',
+    leads: '12 deriv. + V3R–V4R · V7–V9',
+    criteria: [
+      'Umbral general: ≥ 1 mm (0.1 mV) en todas las derivaciones excepto V2–V3.',
+      'V2–V3: ≥ 2 mm (hombres ≥ 40 a), ≥ 2.5 mm (hombres < 40 a), ≥ 1.5 mm (mujeres).',
+      'Septal: V1–V2 (DA) · Anterior: V3–V4 (DA) · Lateral: I, aVL, V5–V6 (Cx / Diag).',
+      'Inferior: II, III, aVF (CD 80% si ST III > II; Cx si ST II ≥ III).',
+      'Posterior (V7–V9) y VD (V3R–V4R): umbral ≥ 0.5 mm (≥ 1 mm en H < 30 a).',
+    ],
+    pearl: 'Ante todo IAM inferior, pide siempre derivaciones derechas (V3R–V4R) antes de dar nitroglicerina.',
+  },
+  {
+    id: 'omi_equiv',
+    category: 'isquemia',
+    categoryLabel: 'Isquemia / ST',
+    title: 'Equivalentes de IAMCEST (OMI)',
+    subtitle: 'Patrones de alto riesgo coronario',
+    keyMetric: 'Wellens · de Winter · aVR',
+    leads: 'V1–V6 · aVR · V7–V9',
+    criteria: [
+      'Wellens (DA proximal, paciente sin dolor): Tipo A ondas T bifásicas (+/-) en V2–V3; Tipo B ondas T invertidas profundas y simétricas.',
+      'de Winter (oclusión DA proximal): descenso ST ascendente 1–3 mm en punto J + ondas T picudas y simétricas en V1–V6.',
+      'Posterior aislado: descenso ST horizontal en V1–V3 + R alta + T positiva (confirmar con ↑ST en V7–V9).',
+      'Lesión de tronco / 3 vasos: ↑ST ≥ 1 mm en aVR + descenso ST difuso en ≥ 6–8 derivaciones.',
+    ],
+    pearl: 'En síndrome de Wellens está contraindicada la prueba de esfuerzo por riesgo de IAM anterior extenso.',
+  },
+
+  // ARRITMIAS / PREEXCITACIÓN
+  {
+    id: 'wpw',
+    category: 'arritmias',
+    categoryLabel: 'Arritmias / WPW',
+    title: 'Preexcitación / Wolff-Parkinson-White',
+    subtitle: 'Vía accesoria (haz de Kent)',
+    keyMetric: 'PR < 120 ms + Onda Delta',
+    leads: '12 derivaciones',
+    diagram: 'wpw',
+    criteria: [
+      'Intervalo PR corto (< 120 ms / < 3 cuadros pequeños).',
+      'Empastamiento inicial del QRS: onda delta (δ).',
+      'QRS ensanchado (≥ 110–120 ms) a expensas de la onda delta.',
+      'Alteraciones secundarias de la repolarización (ST-T discordante).',
+    ],
+    pearl: 'En FA preexcitada (irregular, rápida, QRS ancho variable), NUNCA uses adenosina, verapamilo, diltiazem, digoxina ni betabloqueadores (riesgo de FV).',
+  },
+  {
+    id: 'brugada_pat',
+    category: 'arritmias',
+    categoryLabel: 'Arritmias / WPW',
+    title: 'Patrón de Brugada y QT Largo',
+    subtitle: 'Canalopatías de riesgo arrítmico',
+    keyMetric: 'V1–V2 "coved" · QTc Bazett',
+    leads: 'V1–V2 · II · V5',
+    criteria: [
+      'Brugada Tipo 1 (diagnóstico): ↑ST ≥ 2 mm en "aleta de tiburón" (convexo/descendente) + T negativa en ≥ 1 derivación (V1–V2 en 2.°, 3.° o 4.° EIC).',
+      'Brugada Tipo 2 ("silla de montar"): ↑ST ≥ 2 mm con descenso ≥ 1 mm y T positiva o bifásica.',
+      'QTc (Bazett = QT / √RR): prolongado si > 450 ms (hombres) o > 460 ms (mujeres); alto riesgo de Torsades si ≥ 500 ms.',
+    ],
+    pearl: 'Regla rápida del QT: si el QT supera la mitad del intervalo R-R (a FC normal 60–90 lpm), mídelo formalmente.',
+  },
+  {
+    id: 'tv_brugada',
+    category: 'arritmias',
+    categoryLabel: 'Arritmias / WPW',
+    title: 'TV vs TSV con Aberrancia (Brugada)',
+    subtitle: 'Taquicardia regular de QRS ancho',
+    keyMetric: '4 pasos secuenciales',
+    leads: 'V1–V6 · aVR · II',
+    criteria: [
+      'Paso 1: Ausencia de complejo RS en TODAS las precordiales (concordancia positiva o negativa) → TV.',
+      'Paso 2: Intervalo R-S > 100 ms (inicio de R a nadir de S) en cualquier precordial → TV.',
+      'Paso 3: Disociación AV (latidos de captura o fusión, ondas P marchando) → TV.',
+      'Paso 4: Criterios morfológicos en V1–V2 y V6 discordantes con BRDHH/BRIHH típicos → TV.',
+    ],
+    pearl: 'Si el paciente tiene cardiopatía estructural previa, > 80–90% de las taquicardias de QRS ancho son TV. En duda, trátala como TV.',
+  },
+
+  // ELECTROLITOS / TEP
+  {
+    id: 'potasio',
+    category: 'electrolitos',
+    categoryLabel: 'Electrolitos / TEP',
+    title: 'Hiperkalemia e Hipokalemia',
+    subtitle: 'Cambios electrocardiográficos secuenciales',
+    keyMetric: 'K+ > 5.5 vs < 3.5 mEq/L',
+    leads: 'V2–V4 · II',
+    criteria: [
+      'Hiperkalemia leve (5.5–6.5): ondas T picudas, estrechas y simétricas ("en tienda de campaña").',
+      'Moderada (6.5–7.5): aplanamiento/pérdida de P, PR prolongado, ensanchamiento del QRS.',
+      'Severa (> 7.5–8.0): patrón sinusoidal → FV / asistolia (gluconato de calcio inmediato).',
+      'Hipokalemia (< 3.5): aplanamiento/inversión de T, descenso ST, onda U prominente (> 1 mm o > T), QU largo.',
+    ],
+    pearl: 'La ausencia de cambios en el ECG NO descarta hiperkalemia grave; pero su presencia exige cardioprotección inmediata.',
+  },
+  {
+    id: 'tep',
+    category: 'electrolitos',
+    categoryLabel: 'Electrolitos / TEP',
+    title: 'Tromboembolismo Pulmonar (TEP)',
+    subtitle: 'Sobrecarga aguda de cavidades derechas',
+    keyMetric: 'Taquicardia sinusal · S1Q3T3',
+    leads: 'I · III · V1–V4',
+    criteria: [
+      'Hallazgo más frecuente: taquicardia sinusal (> 100 lpm).',
+      'Inversión de ondas T en precordiales derechas (V1–V4) y derivación III (signo más específico de sobrecarga).',
+      'Patrón de McGinn-White (S1Q3T3): S profunda en I, Q patológica en III, T invertida en III.',
+      'BRDHH nuevo (completo o incompleto) y desviación del eje a la derecha.',
+    ],
+    pearl: 'La inversión simultánea de la onda T en V1–V3 y en III/aVF sugiere fuertemente TEP frente a SCA aislado.',
+  },
+];
+
+const MiniWaveformDiagram: React.FC<{ kind: NonNullable<CriteriaCardItem['diagram']> }> = ({
+  kind,
+}) => {
+  return (
+    <div className="bg-[#101A18] border border-[#263B35] p-2">
+      <svg
+        viewBox="0 0 260 54"
+        className="w-full h-11 overflow-visible"
+        role="img"
+        aria-label={`Esquema de ${kind}`}
+      >
+        {/* Subtle horizontal baseline */}
+        <line x1="0" y1="34" x2="260" y2="34" stroke="#263B35" strokeWidth="1" strokeDasharray="3 3" />
+
+        {kind === 'brdhh' && (
+          <>
+            <text x="6" y="11" fill="#8FA89F" fontSize="8" fontFamily="monospace">V1 (rSR’)</text>
+            <path
+              d="M12 34 L28 34 L34 22 L40 42 L48 10 L57 38 Q68 46 80 34 L108 34"
+              fill="none"
+              stroke="#20D69A"
+              strokeWidth="2.2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            />
+            <text x="136" y="11" fill="#8FA89F" fontSize="8" fontFamily="monospace">I / V6 (S ancha)</text>
+            <path
+              d="M140 34 L158 34 L164 12 L171 44 L190 44 L196 34 Q210 24 224 34 L248 34"
+              fill="none"
+              stroke="#38BDF8"
+              strokeWidth="2.2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            />
+          </>
+        )}
+
+        {kind === 'brihh' && (
+          <>
+            <text x="6" y="11" fill="#8FA89F" fontSize="8" fontFamily="monospace">V1 (rS / QS)</text>
+            <path
+              d="M12 34 L28 34 L32 30 L39 50 L54 48 L60 28 Q74 18 88 34 L112 34"
+              fill="none"
+              stroke="#F59E0B"
+              strokeWidth="2.2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            />
+            <text x="136" y="11" fill="#8FA89F" fontSize="8" fontFamily="monospace">I / V6 (R mellada)</text>
+            <path
+              d="M140 34 L156 34 L164 12 L173 17 L182 11 L192 38 Q206 49 220 34 L248 34"
+              fill="none"
+              stroke="#20D69A"
+              strokeWidth="2.2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            />
+          </>
+        )}
+
+        {kind === 'hbai' && (
+          <>
+            <text x="6" y="11" fill="#8FA89F" fontSize="8" fontFamily="monospace">I / aVL (qR)</text>
+            <path
+              d="M14 34 L34 34 L38 39 L45 11 L52 34 Q66 26 78 34 L106 34"
+              fill="none"
+              stroke="#20D69A"
+              strokeWidth="2.2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            />
+            <text x="136" y="11" fill="#8FA89F" fontSize="8" fontFamily="monospace">II, III, aVF (rS)</text>
+            <path
+              d="M142 34 L162 34 L166 25 L173 50 L182 34 Q196 26 210 34 L246 34"
+              fill="none"
+              stroke="#E34F55"
+              strokeWidth="2.2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            />
+          </>
+        )}
+
+        {kind === 'hbpi' && (
+          <>
+            <text x="6" y="11" fill="#8FA89F" fontSize="8" fontFamily="monospace">I / aVL (rS)</text>
+            <path
+              d="M14 34 L34 34 L38 25 L45 50 L54 34 Q68 26 80 34 L106 34"
+              fill="none"
+              stroke="#E34F55"
+              strokeWidth="2.2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            />
+            <text x="136" y="11" fill="#8FA89F" fontSize="8" fontFamily="monospace">II, III, aVF (qR)</text>
+            <path
+              d="M142 34 L162 34 L166 39 L173 11 L180 34 Q194 26 208 34 L246 34"
+              fill="none"
+              stroke="#20D69A"
+              strokeWidth="2.2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            />
+          </>
+        )}
+
+        {kind === 'mobitz1' && (
+          <>
+            <path
+              d="M6 34 Q12 26 18 34 L24 34 L28 12 L33 40 L37 34 Q46 27 54 34 L66 34 Q72 26 78 34 L94 34 L98 12 L103 40 L107 34 Q116 27 124 34 L132 34 Q138 26 144 34 L168 34 L172 12 L177 40 L181 34 Q190 27 198 34 L204 34 Q210 26 216 34 L254 34"
+              fill="none"
+              stroke="#20D69A"
+              strokeWidth="2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            />
+            <text x="14" y="11" fill="#F59E0B" fontSize="7.5" fontFamily="monospace">PR1</text>
+            <text x="76" y="11" fill="#F59E0B" fontSize="7.5" fontFamily="monospace">PR2↑</text>
+            <text x="144" y="11" fill="#F59E0B" fontSize="7.5" fontFamily="monospace">PR3↑↑</text>
+            <text x="206" y="20" fill="#E34F55" fontSize="8" fontFamily="monospace">P✕</text>
+          </>
+        )}
+
+        {kind === 'mobitz2' && (
+          <>
+            <path
+              d="M8 34 Q14 26 20 34 L29 34 L33 12 L38 40 L42 34 Q52 27 60 34 L78 34 Q84 26 90 34 L99 34 L103 12 L108 40 L112 34 Q122 27 130 34 L148 34 Q154 26 160 34 L214 34 Q220 26 226 34 L235 34 L239 12 L244 40 L248 34"
+              fill="none"
+              stroke="#20D69A"
+              strokeWidth="2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            />
+            <text x="14" y="11" fill="#38BDF8" fontSize="7.5" fontFamily="monospace">PR fijo</text>
+            <text x="84" y="11" fill="#38BDF8" fontSize="7.5" fontFamily="monospace">PR fijo</text>
+            <text x="150" y="20" fill="#E34F55" fontSize="8" fontFamily="monospace">P✕</text>
+          </>
+        )}
+
+        {kind === 'bav3' && (
+          <>
+            <path
+              d="M4 34 Q10 26 16 34 L36 34 L42 10 L49 44 L55 34 Q63 26 69 34 L108 34 Q114 26 120 34 L146 34 L152 10 L159 44 L165 34 Q173 26 179 34 L212 34 Q218 26 224 34 L256 34"
+              fill="none"
+              stroke="#20D69A"
+              strokeWidth="2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            />
+            {[10, 62, 114, 166, 218].map((px) => (
+              <g key={px}>
+                <line x1={px} y1="14" x2={px} y2="23" stroke="#F59E0B" strokeWidth="1.4" />
+                <text x={px - 3} y="11" fill="#F59E0B" fontSize="7" fontFamily="monospace">P</text>
+              </g>
+            ))}
+          </>
+        )}
+
+        {kind === 'wpw' && (
+          <>
+            <text x="8" y="11" fill="#8FA89F" fontSize="8" fontFamily="monospace">PR &lt; 120 ms · Onda δ</text>
+            <path
+              d="M28 34 L56 34 Q65 24 74 34 L88 22 L95 9 L103 40 L110 34 Q126 44 142 34 L232 34"
+              fill="none"
+              stroke="#20D69A"
+              strokeWidth="2.2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            />
+            <line x1="74" y1="34" x2="88" y2="22" stroke="#E34F55" strokeWidth="3.2" strokeLinecap="round" />
+            <text x="72" y="48" fill="#E34F55" fontSize="8" fontFamily="monospace">δ (delta)</text>
+          </>
+        )}
+      </svg>
+    </div>
+  );
+};
+
+/** Standalone interactive criteria card rendered when pinned directly on the whiteboard canvas */
+export const PinnedCriteriaWidget: React.FC<{ criteriaId: string }> = ({ criteriaId }) => {
+  const card = useMemo(
+    () => CRITERIA_LIBRARY.find((c) => c.id === criteriaId),
+    [criteriaId]
+  );
+  const [checked, setChecked] = useState<Record<number, boolean>>({});
+
+  if (!card) return null;
+
+  return (
+    <div className="bg-[#13201D] p-3 space-y-2 text-left">
+      <div>
+        <div className="text-[10px] font-mono-tabular text-[#8FA89F]">
+          {card.categoryLabel} · {card.leads}
+        </div>
+        <div className="text-sm font-semibold text-[#EAF3EF] leading-snug">{card.title}</div>
+        <div className="text-[11px] font-mono-tabular text-[#20D69A]">{card.keyMetric}</div>
+      </div>
+
+      {card.diagram && <MiniWaveformDiagram kind={card.diagram} />}
+
+      <ul className="space-y-1.5">
+        {card.criteria.map((line, idx) => {
+          const isChecked = !!checked[idx];
+          return (
+            <li key={idx}>
+              <button
+                type="button"
+                onClick={() => setChecked((prev) => ({ ...prev, [idx]: !prev[idx] }))}
+                className="w-full text-left flex items-start gap-2 text-[11px] leading-snug"
+              >
+                {isChecked ? (
+                  <CheckSquare
+                    className="w-3.5 h-3.5 text-[#20D69A] shrink-0 mt-0.5"
+                    aria-hidden="true"
+                  />
+                ) : (
+                  <Square
+                    className="w-3.5 h-3.5 text-[#6D857C] shrink-0 mt-0.5"
+                    aria-hidden="true"
+                  />
+                )}
+                <span className={isChecked ? 'text-[#B8F3D9] font-medium' : 'text-[#CFE0D9]'}>
+                  {line}
+                </span>
+              </button>
+            </li>
+          );
+        })}
+      </ul>
+
+      <div className="border-l-2 border-[#F59E0B] pl-2.5 py-1 text-[11px] text-[#CFE0D9] bg-[#101A18]/60">
+        <span className="text-[#F59E0B] font-semibold">Perla: </span>
+        {card.pearl}
+      </div>
+    </div>
+  );
+};
+
+interface WhiteboardReferencePanelProps {
+  activeTab: ReferencePanelTab;
+  onChangeTab: (tab: ReferencePanelTab) => void;
+  initialCategory?: CriteriaCategory;
+  splitPercent: number;
+  onSetSplitPercent: (pct: number) => void;
+  onPinToBoard?: (req: BoardWidgetRequest) => void;
+  onClose: () => void;
+  fullscreen?: boolean;
+}
+
+export const WhiteboardReferencePanel: React.FC<WhiteboardReferencePanelProps> = ({
+  activeTab,
+  onChangeTab,
+  initialCategory,
+  splitPercent,
+  onSetSplitPercent,
+  onPinToBoard,
+  onClose,
+}) => {
+  const [category, setCategory] = useState<CriteriaCategory>(initialCategory ?? 'all');
+  const [query, setQuery] = useState('');
+  const [expandedIds, setExpandedIds] = useState<Record<string, boolean>>({
+    bav2_m1: true,
+    brdhh: true,
+    hbai: true,
+  });
+  const [checkedItems, setCheckedItems] = useState<Record<string, boolean>>({});
+
+  React.useEffect(() => {
+    if (initialCategory) {
+      setCategory(initialCategory);
+    }
+  }, [initialCategory]);
+
+  const filteredCards = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    return CRITERIA_LIBRARY.filter((card) => {
+      if (category !== 'all' && card.category !== category) return false;
+      if (!q) return true;
+      return (
+        card.title.toLowerCase().includes(q) ||
+        card.subtitle.toLowerCase().includes(q) ||
+        card.categoryLabel.toLowerCase().includes(q) ||
+        card.keyMetric.toLowerCase().includes(q) ||
+        card.leads.toLowerCase().includes(q) ||
+        card.criteria.some((c) => c.toLowerCase().includes(q)) ||
+        card.pearl.toLowerCase().includes(q)
+      );
+    });
+  }, [category, query]);
+
+  const checkedCount = useMemo(
+    () => Object.values(checkedItems).filter(Boolean).length,
+    [checkedItems]
+  );
+
+  const toggleExpand = (id: string) => {
+    setExpandedIds((prev) => ({ ...prev, [id]: !prev[id] }));
+  };
+
+  const toggleCheck = (key: string) => {
+    setCheckedItems((prev) => ({ ...prev, [key]: !prev[key] }));
+  };
+
+  return (
+    <aside
+      aria-label="Panel de referencia clínica interactivo"
+      className="bg-[#13201D] flex flex-col overflow-hidden h-full w-full min-w-0"
+    >
+      {/* Header */}
+      <div className="px-2.5 py-1.5 bg-[#192824] border-b border-[#263B35] flex items-center justify-between gap-1.5 shrink-0">
+        <div className="min-w-0">
+          <div className="text-xs font-semibold text-[#EAF3EF] truncate">
+            Panel interactivo
+          </div>
+          <div className="text-[10px] text-[#8FA89F] truncate hidden sm:block">
+            Arrastra el divisor para deslizar
+          </div>
+        </div>
+        <div className="flex items-center gap-1 shrink-0">
+          {[35, 50, 70].map((pct) => (
+            <button
+              key={pct}
+              type="button"
+              onClick={() => onSetSplitPercent(pct)}
+              title={`Ajustar panel al ${pct}%`}
+              className={`hidden sm:inline-flex min-h-[26px] px-1.5 border text-[10px] font-mono-tabular items-center transition-colors ${
+                Math.abs(splitPercent - pct) <= 4
+                  ? 'bg-[#20D69A]/15 border-[#20D69A] text-[#20D69A]'
+                  : 'bg-[#101A18] border-[#263B35] text-[#8FA89F] hover:text-[#EAF3EF]'
+              }`}
+            >
+              {pct}%
+            </button>
+          ))}
+          <button
+            type="button"
+            onClick={() => onSetSplitPercent(splitPercent >= 62 ? 42 : 76)}
+            aria-label={splitPercent >= 62 ? 'Reducir panel' : 'Ampliar panel'}
+            title={splitPercent >= 62 ? 'Reducir panel' : 'Ampliar panel'}
+            className="sm:hidden min-h-[28px] px-1.5 border border-[#263B35] bg-[#101A18] text-[#8FA89F] hover:text-[#EAF3EF] inline-flex items-center"
+          >
+            {splitPercent >= 62 ? (
+              <Minimize2 className="w-3.5 h-3.5" aria-hidden="true" />
+            ) : (
+              <Maximize2 className="w-3.5 h-3.5" aria-hidden="true" />
+            )}
+          </button>
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Cerrar panel de referencia"
+            className="min-h-[28px] px-1.5 border border-[#263B35] bg-[#101A18] hover:border-[#E34F55] text-[#8FA89F] hover:text-[#E34F55] inline-flex items-center"
+          >
+            <X className="w-3.5 h-3.5" aria-hidden="true" />
+          </button>
+        </div>
+      </div>
+
+      {/* Mode tabs (compact icon-above-label on narrow widths so text never clips!) */}
+      <div className="grid grid-cols-4 border-b border-[#263B35] bg-[#101A18] shrink-0">
+        {(
+          [
+            { id: 'criteria', label: 'Criterios', icon: BookOpen },
+            { id: 'hexaxial', label: 'Hexaxial', icon: Compass },
+            { id: 'atlas', label: 'Atlas', icon: HeartPulse },
+            { id: 'measures', label: 'Medidas', icon: Ruler },
+          ] as const
+        ).map((t) => {
+          const Icon = t.icon;
+          const active = activeTab === t.id;
+          return (
+            <button
+              key={t.id}
+              type="button"
+              onClick={() => onChangeTab(t.id)}
+              aria-pressed={active}
+              title={t.label}
+              className={`min-h-[40px] px-0.5 py-1 text-[9px] sm:text-[10px] font-medium flex flex-col sm:flex-row items-center justify-center gap-0.5 sm:gap-1 border-b-2 transition-colors min-w-0 ${
+                active
+                  ? 'border-[#20D69A] bg-[#192824] text-[#20D69A]'
+                  : 'border-transparent text-[#8FA89F] hover:text-[#EAF3EF] hover:bg-[#13201D]'
+              }`}
+            >
+              <Icon className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+              <span className="truncate max-w-full leading-none">{t.label}</span>
+            </button>
+          );
+        })}
+      </div>
+
+      {/* Scrollable Body */}
+      <div className="flex-1 overflow-y-auto p-2.5 space-y-2.5">
+        {activeTab === 'criteria' && (
+          <>
+            {/* Search input */}
+            <div className="relative">
+              <Search
+                className="w-3.5 h-3.5 text-[#8FA89F] absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none"
+                aria-hidden="true"
+              />
+              <input
+                type="text"
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                placeholder="Buscar: HBAI, BRDHH, Mobitz, Sgarbossa, WPW..."
+                className="w-full min-h-[34px] pl-8 pr-8 bg-[#101A18] border border-[#263B35] text-xs text-[#EAF3EF] placeholder:text-[#6D857C] focus:outline-none focus:border-[#20D69A]"
+              />
+              {query && (
+                <button
+                  type="button"
+                  onClick={() => setQuery('')}
+                  aria-label="Limpiar búsqueda"
+                  className="absolute right-2 top-1/2 -translate-y-1/2 text-[#8FA89F] hover:text-[#EAF3EF]"
+                >
+                  <X className="w-3.5 h-3.5" aria-hidden="true" />
+                </button>
+              )}
+            </div>
+
+            {/* Category filter strip */}
+            <div className="flex flex-wrap gap-1">
+              {CATEGORY_OPTIONS.map((opt) => {
+                const active = category === opt.id;
+                return (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    onClick={() => setCategory(opt.id)}
+                    aria-pressed={active}
+                    className={`min-h-[28px] px-2 py-0.5 border text-[10px] font-medium transition-colors ${
+                      active
+                        ? 'bg-[#20D69A]/15 border-[#20D69A] text-[#20D69A]'
+                        : 'bg-[#101A18] border-[#263B35] text-[#8FA89F] hover:text-[#EAF3EF]'
+                    }`}
+                  >
+                    {opt.label}
+                  </button>
+                );
+              })}
+            </div>
+
+            {/* Result count & checklist reset */}
+            <div className="flex items-center justify-between text-[10px] text-[#8FA89F] px-0.5">
+              <span>
+                {filteredCards.length}{' '}
+                {filteredCards.length === 1 ? 'cuadro clínico' : 'cuadros clínicos'}
+                {checkedCount > 0 ? ` · ${checkedCount} marcados` : ''}
+              </span>
+              {checkedCount > 0 && (
+                <button
+                  type="button"
+                  onClick={() => setCheckedItems({})}
+                  className="inline-flex items-center gap-1 text-[#20D69A] hover:underline"
+                >
+                  <RotateCcw className="w-3 h-3" aria-hidden="true" />
+                  Reiniciar check
+                </button>
+              )}
+            </div>
+
+            {/* Criteria Cards */}
+            <div className="space-y-2">
+              {filteredCards.map((card) => {
+                const isOpen = !!expandedIds[card.id] || query.trim().length > 0;
+                const cardChecked = card.criteria.reduce(
+                  (acc, _, idx) => acc + (checkedItems[`${card.id}_${idx}`] ? 1 : 0),
+                  0
+                );
+                return (
+                  <div
+                    key={card.id}
+                    className="border border-[#263B35] bg-[#192824] overflow-hidden"
+                  >
+                    <button
+                      type="button"
+                      onClick={() => toggleExpand(card.id)}
+                      aria-expanded={isOpen}
+                      className="w-full px-3 py-2 text-left flex items-start justify-between gap-2 hover:bg-[#1F322D] transition-colors"
+                    >
+                      <div className="min-w-0">
+                        <div className="text-[10px] text-[#8FA89F] font-mono-tabular truncate">
+                          {card.categoryLabel} · {card.leads}
+                          {cardChecked > 0 ? ` · ${cardChecked}/${card.criteria.length}` : ''}
+                        </div>
+                        <div className="text-xs font-semibold text-[#EAF3EF] leading-snug">
+                          {card.title}
+                        </div>
+                        <div className="text-[11px] font-mono-tabular text-[#20D69A] mt-0.5">
+                          {card.keyMetric}
+                        </div>
+                      </div>
+                      {isOpen ? (
+                        <ChevronDown className="w-4 h-4 text-[#8FA89F] shrink-0 mt-1" aria-hidden="true" />
+                      ) : (
+                        <ChevronRight className="w-4 h-4 text-[#8FA89F] shrink-0 mt-1" aria-hidden="true" />
+                      )}
+                    </button>
+
+                    {isOpen && (
+                      <div className="px-3 pb-3 pt-1.5 border-t border-[#263B35] space-y-2 bg-[#13201D]">
+                        <div className="text-[11px] text-[#8FA89F]">{card.subtitle}</div>
+                        {card.diagram && <MiniWaveformDiagram kind={card.diagram} />}
+
+                        <ul className="space-y-1.5">
+                          {card.criteria.map((line, idx) => {
+                            const key = `${card.id}_${idx}`;
+                            const checked = !!checkedItems[key];
+                            return (
+                              <li key={key}>
+                                <button
+                                  type="button"
+                                  onClick={() => toggleCheck(key)}
+                                  className="w-full text-left flex items-start gap-2 text-[11px] leading-snug group"
+                                >
+                                  {checked ? (
+                                    <CheckSquare
+                                      className="w-3.5 h-3.5 text-[#20D69A] shrink-0 mt-0.5"
+                                      aria-hidden="true"
+                                    />
+                                  ) : (
+                                    <Square
+                                      className="w-3.5 h-3.5 text-[#6D857C] group-hover:text-[#CFE0D9] shrink-0 mt-0.5"
+                                      aria-hidden="true"
+                                    />
+                                  )}
+                                  <span
+                                    className={
+                                      checked
+                                        ? 'text-[#B8F3D9] font-medium'
+                                        : 'text-[#CFE0D9]'
+                                    }
+                                  >
+                                    {line}
+                                  </span>
+                                </button>
+                              </li>
+                            );
+                          })}
+                        </ul>
+
+                        <div className="border-l-2 border-[#F59E0B] pl-2.5 py-1 text-[11px] text-[#CFE0D9] bg-[#101A18]/60">
+                          <span className="text-[#F59E0B] font-semibold">Perla: </span>
+                          {card.pearl}
+                        </div>
+
+                        {onPinToBoard && (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              onPinToBoard({
+                                kind: 'criteria_card',
+                                title: card.title,
+                                criteriaId: card.id,
+                              })
+                            }
+                            className="w-full min-h-[30px] px-2.5 border border-[#20D69A]/70 bg-[#20D69A]/12 hover:bg-[#20D69A]/22 text-[#20D69A] text-[11px] font-semibold inline-flex items-center justify-center gap-1.5 transition-colors"
+                          >
+                            <Pin className="w-3 h-3" aria-hidden="true" />
+                            <span>Sacar a la pizarra</span>
+                          </button>
+                        )}
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
+
+              {filteredCards.length === 0 && (
+                <div className="border border-[#263B35] bg-[#101A18] p-4 text-center text-xs text-[#8FA89F]">
+                  No se encontraron criterios para "{query}".
+                </div>
+              )}
+            </div>
+          </>
+        )}
+
+        {activeTab === 'hexaxial' && (
+          <div className="space-y-2">
+            {onPinToBoard && (
+              <button
+                type="button"
+                onClick={() =>
+                  onPinToBoard({
+                    kind: 'hexaxial',
+                    title: 'Sistema Hexaxial (Bailey)',
+                  })
+                }
+                className="w-full min-h-[34px] px-3 bg-[#20D69A] hover:bg-[#19BD87] text-[#08110F] text-xs font-semibold inline-flex items-center justify-center gap-1.5 shadow-sm transition-colors"
+              >
+                <Pin className="w-3.5 h-3.5" aria-hidden="true" />
+                <span>Sacar Hexaxial a la pizarra</span>
+              </button>
+            )}
+            <HexaxialAxisCard />
+          </div>
+        )}
+
+        {activeTab === 'atlas' && (
+          <div className="space-y-2">
+            {onPinToBoard && (
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
+                <button
+                  type="button"
+                  onClick={() =>
+                    onPinToBoard({
+                      kind: 'electrodes',
+                      title: 'Atlas · Electrodos 12D',
+                    })
+                  }
+                  className="min-h-[32px] px-2.5 bg-[#20D69A] hover:bg-[#19BD87] text-[#08110F] text-[11px] font-semibold inline-flex items-center justify-center gap-1 transition-colors"
+                >
+                  <Pin className="w-3 h-3 shrink-0" aria-hidden="true" />
+                  <span className="truncate">Sacar Electrodos</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() =>
+                    onPinToBoard({
+                      kind: 'conduction',
+                      title: 'Atlas · Conducción',
+                    })
+                  }
+                  className="min-h-[32px] px-2.5 border border-[#20D69A] bg-[#20D69A]/15 hover:bg-[#20D69A]/25 text-[#20D69A] text-[11px] font-semibold inline-flex items-center justify-center gap-1 transition-colors"
+                >
+                  <Pin className="w-3 h-3 shrink-0" aria-hidden="true" />
+                  <span className="truncate">Sacar Conducción</span>
+                </button>
+              </div>
+            )}
+            <ClinicalAnatomyAtlas initialTab="electrodes" />
+          </div>
+        )}
+
+        {activeTab === 'measures' && (
+          <div className="space-y-2">
+            {onPinToBoard && (
+              <button
+                type="button"
+                onClick={() =>
+                  onPinToBoard({
+                    kind: 'measures',
+                    title: 'Medidas P–QRS–T',
+                  })
+                }
+                className="w-full min-h-[34px] px-3 bg-[#20D69A] hover:bg-[#19BD87] text-[#08110F] text-xs font-semibold inline-flex items-center justify-center gap-1.5 shadow-sm transition-colors"
+              >
+                <Pin className="w-3.5 h-3.5" aria-hidden="true" />
+                <span>Sacar Medidas a la pizarra</span>
+              </button>
+            )}
+            <EcgWaveMeasurementsCard />
+          </div>
+        )}
+      </div>
+    </aside>
+  );
+};
