@@ -1,20 +1,24 @@
 import React, { useEffect, useState } from 'react';
 import {
   Activity,
+  Compass,
   Eye,
   EyeOff,
   HeartPulse,
   Maximize2,
+  Ruler,
   Stethoscope,
   X,
 } from 'lucide-react';
 import torsoCleanImg from '../../assets/images/ecg_torso_clean_1796634185360.jpg';
 import conductionSystemImg from '../../assets/images/cardiac_conduction_system_1796634056969.jpg';
+import { EcgWaveMeasurementsCard } from './EcgWaveMeasurementsCard';
+import { HexaxialAxisCard } from './HexaxialAxisCard';
 import { useAppStore } from '../../store/useAppStore';
 import { LeadName, RhythmId } from '../../types/ecg';
 import { notifySubViewPushed, useBackInterceptor } from '../../utils/backNavigation';
 
-type AtlasTab = 'electrodes' | 'conduction';
+type AtlasTab = 'electrodes' | 'conduction' | 'measurements' | 'hexaxial';
 type ColorStandard = 'iec' | 'aha';
 
 interface ElectrodePoint {
@@ -700,6 +704,30 @@ export const ClinicalAnatomyAtlas: React.FC<ClinicalAnatomyAtlasProps> = ({
               <HeartPulse className="w-3.5 h-3.5" aria-hidden="true" />
               Sistema de Conducción
             </button>
+            <button
+              type="button"
+              onClick={() => setTab('measurements')}
+              className={`min-h-[36px] px-3 py-1.5 text-xs font-medium inline-flex items-center gap-1.5 transition-colors ${
+                tab === 'measurements'
+                  ? 'bg-[#20D69A]/15 text-[#20D69A]'
+                  : 'text-[#8FA89F] hover:text-[#EAF3EF]'
+              }`}
+            >
+              <Ruler className="w-3.5 h-3.5" aria-hidden="true" />
+              Medidas P–QRS–T
+            </button>
+            <button
+              type="button"
+              onClick={() => setTab('hexaxial')}
+              className={`min-h-[36px] px-3 py-1.5 text-xs font-medium inline-flex items-center gap-1.5 transition-colors ${
+                tab === 'hexaxial'
+                  ? 'bg-[#20D69A]/15 text-[#20D69A]'
+                  : 'text-[#8FA89F] hover:text-[#EAF3EF]'
+              }`}
+            >
+              <Compass className="w-3.5 h-3.5" aria-hidden="true" />
+              Sistema Hexaxial
+            </button>
           </div>
 
           {/* IEC / AHA standard toggle (only for electrodes) */}
@@ -731,27 +759,36 @@ export const ClinicalAnatomyAtlas: React.FC<ClinicalAnatomyAtlasProps> = ({
           )}
 
           {/* Clean artwork toggle */}
-          <button
-            type="button"
-            onClick={() => setShowMarkers((v) => !v)}
-            className="min-h-[36px] px-2.5 py-1.5 border border-[#263B35] bg-[#101A18] hover:bg-[#1F322D] text-[11px] font-medium text-[#CFE0D9] inline-flex items-center gap-1.5 transition-colors"
-          >
-            {showMarkers ? (
-              <>
-                <EyeOff className="w-3.5 h-3.5 text-[#8FA89F]" aria-hidden="true" />
-                Ocultar marcas
-              </>
-            ) : (
-              <>
-                <Eye className="w-3.5 h-3.5 text-[#20D69A]" aria-hidden="true" />
-                Mostrar marcas
-              </>
-            )}
-          </button>
+          {(tab === 'electrodes' || tab === 'conduction') && (
+            <button
+              type="button"
+              onClick={() => setShowMarkers((v) => !v)}
+              className="min-h-[36px] px-2.5 py-1.5 border border-[#263B35] bg-[#101A18] hover:bg-[#1F322D] text-[11px] font-medium text-[#CFE0D9] inline-flex items-center gap-1.5 transition-colors"
+            >
+              {showMarkers ? (
+                <>
+                  <EyeOff className="w-3.5 h-3.5 text-[#8FA89F]" aria-hidden="true" />
+                  Ocultar marcas
+                </>
+              ) : (
+                <>
+                  <Eye className="w-3.5 h-3.5 text-[#20D69A]" aria-hidden="true" />
+                  Mostrar marcas
+                </>
+              )}
+            </button>
+          )}
         </div>
       </div>
 
-      {/* Main Split Stage */}
+      {tab === 'measurements' ? (
+        <div className="p-3.5 sm:p-4 bg-[#192824]">
+          <EcgWaveMeasurementsCard />
+        </div>
+      ) : tab === 'hexaxial' ? (
+        <HexaxialAxisCard />
+      ) : (
+      /* Main Split Stage */
       <div className="grid grid-cols-1 xl:grid-cols-12 divide-y xl:divide-y-0 xl:divide-x divide-[#263B35]">
         {/* Illustration Frame */}
         <div className="xl:col-span-7 p-3 sm:p-4 bg-[#13201D]">
@@ -958,6 +995,7 @@ export const ClinicalAnatomyAtlas: React.FC<ClinicalAnatomyAtlasProps> = ({
           )}
         </div>
       </div>
+      )}
 
       {/* Fullscreen Zoom Modal */}
       {fullscreen && (

@@ -10,6 +10,7 @@ import { ProfileView } from './modules/ProfileView';
 import { ProgressView } from './modules/ProgressView';
 import { SettingsView } from './modules/SettingsView';
 import { SimulatorView } from './modules/SimulatorView';
+import { WhiteboardView } from './modules/WhiteboardView';
 import { useAppStore } from './store/useAppStore';
 
 export default function App() {
@@ -31,6 +32,8 @@ export default function App() {
         return <SimulatorView />;
       case 'biblioteca':
         return <LibraryView />;
+      case 'pizarra':
+        return <WhiteboardView />;
       case 'bibliografia':
         return <BibliographyView />;
       case 'emergencias':

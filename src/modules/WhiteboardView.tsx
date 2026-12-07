@@ -1,0 +1,2434 @@
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  ArrowUpRight,
+  Camera,
+  Circle,
+  Crosshair,
+  Eraser,
+  Eye,
+  EyeOff,
+  Hand,
+  HelpCircle,
+  Highlighter,
+  Image as ImageIcon,
+  Layers,
+  Maximize2,
+  Minimize2,
+  PenTool,
+  Redo2,
+  Ruler,
+  Search,
+  Trash2,
+  Type,
+  Undo2,
+  Upload,
+  X,
+  ZoomIn,
+  ZoomOut,
+} from 'lucide-react';
+import torsoCleanImg from '../assets/images/ecg_torso_clean_1796634185360.jpg';
+import conductionSystemImg from '../assets/images/cardiac_conduction_system_1796634056969.jpg';
+import { EcgWaveMeasurementsCard } from '../components/ui/EcgWaveMeasurementsCard';
+import { ECG_500_CATALOG } from '../data/ecg500';
+import { RHYTHM_CATALOG, getRhythmById } from '../data/rhythms';
+import {
+  DEFAULT_ECG_PARAMS,
+  applyNoisePreset,
+  generateLeadSeries,
+  getDisplayedHeartRate,
+} from '../engine/ecgMath';
+import { useAppStore } from '../store/useAppStore';
+import { ALL_LEADS, DisplayTheme, EcgParameters, LeadName } from '../types/ecg';
+import { notifySubViewPushed, useBackInterceptor } from '../utils/backNavigation';
+import { getEcgPalette, savePngDataUrl } from '../utils/ecgCanvasTheme';
+import { playCaptureShutterSound } from '../utils/monitorAudio';
+
+const WORLD_W = 1600;
+const WORLD_H = 960;
+
+type DrawTool =
+  | 'pen'
+  | 'highlighter'
+  | 'arrow'
+  | 'circle'
+  | 'caliper'
+  | 'text'
+  | 'pan'
+  | 'eraser';
+
+type BoardBgKind =
+  | 'ecg_strip'
+  | 'ecg_12lead'
+  | 'blank_grid'
+  | 'atlas_electrodes'
+  | 'atlas_conduction'
+  | 'atlas_hexaxial'
+  | 'custom_image';
+
+interface Point {
+  x: number;
+  y: number;
+}
+
+interface Annotation {
+  id: string;
+  tool: 'pen' | 'highlighter' | 'arrow' | 'circle' | 'caliper' | 'text';
+  color: string;
+  width: number;
+  points?: Point[];
+  start?: Point;
+  end?: Point;
+  text?: string;
+}
+
+interface ActiveEcgSource {
+  title: string;
+  subtitle: string;
+  params: EcgParameters;
+  findings: string[];
+  prLabel: string;
+  qrsLabel: string;
+  qtcLabel: string;
+  sourceKind: 'base' | 'archive500' | 'simulator';
+}
+
+const INK_COLORS = [
+  { id: 'red', hex: '#E34F55', label: 'Rojo clínico' },
+  { id: 'amber', hex: '#F59E0B', label: 'Ámbar' },
+  { id: 'emerald', hex: '#20D69A', label: 'Verde esmeralda' },
+  { id: 'sky', hex: '#38BDF8', label: 'Azul cian' },
+  { id: 'white', hex: '#F8FAFC', label: 'Blanco' },
+  { id: 'dark', hex: '#0F172A', label: 'Negro tinta' },
+];
+
+const STROKE_WIDTHS = [
+  { id: 'thin', value: 2.6, label: 'Fino' },
+  { id: 'med', value: 4.5, label: 'Medio' },
+  { id: 'thick', value: 7.5, label: 'Grueso' },
+];
+
+const TWELVE_LEAD_GRID: LeadName[][] = [
+  ['I', 'aVR', 'V1', 'V4'],
+  ['II', 'aVL', 'V2', 'V5'],
+  ['III', 'aVF', 'V3', 'V6'],
+];
+
+function formatDurationBadge(
+  start: Point,
+  end: Point,
+  pxPerMm: number | null
+): string {
+  const dx = Math.abs(end.x - start.x);
+  const dy = Math.abs(end.y - start.y);
+  if (!pxPerMm || pxPerMm <= 0) {
+    return `${Math.round(Math.hypot(dx, dy))} px`;
+  }
+  const mmX = dx / pxPerMm;
+  const mmY = dy / pxPerMm;
+  const ms = Math.round(mmX * 40);
+  const mv = (mmY * 0.1).toFixed(2);
+  if (dy > dx * 1.4) {
+    return `${mmY.toFixed(1)} mm · ${mv} mV`;
+  }
+  const bpm = ms >= 160 && ms <= 2500 ? ` · ${Math.round(60000 / ms)} lpm` : '';
+  return `${ms} ms (${mmX.toFixed(1)} mm)${bpm}`;
+}
+
+function drawAlignedGrid(
+  ctx: CanvasRenderingContext2D,
+  w: number,
+  h: number,
+  originX: number,
+  originY: number,
+  step: number,
+  strokeStyle: string,
+  lineWidth: number
+) {
+  ctx.beginPath();
+  ctx.strokeStyle = strokeStyle;
+  ctx.lineWidth = lineWidth;
+  for (let x = originX; x <= w; x += step) {
+    ctx.moveTo(x, 0);
+    ctx.lineTo(x, h);
+  }
+  for (let x = originX - step; x >= 0; x -= step) {
+    ctx.moveTo(x, 0);
+    ctx.lineTo(x, h);
+  }
+  for (let y = originY; y <= h; y += step) {
+    ctx.moveTo(0, y);
+    ctx.lineTo(w, y);
+  }
+  for (let y = originY - step; y >= 0; y -= step) {
+    ctx.moveTo(0, y);
+    ctx.lineTo(w, y);
+  }
+  ctx.stroke();
+}
+
+function renderAnnotationToCtx(
+  ctx: CanvasRenderingContext2D,
+  ann: Annotation,
+  pxPerMm: number | null
+) {
+  ctx.save();
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+
+  if (ann.tool === 'pen' || ann.tool === 'highlighter') {
+    const pts = ann.points ?? [];
+    if (pts.length === 0) {
+      ctx.restore();
+      return;
+    }
+    ctx.strokeStyle = ann.color;
+    ctx.lineWidth = ann.tool === 'highlighter' ? ann.width * 4.4 : ann.width;
+    ctx.globalAlpha = ann.tool === 'highlighter' ? 0.32 : 1;
+    ctx.beginPath();
+    if (pts.length === 1) {
+      ctx.moveTo(pts[0].x, pts[0].y);
+      ctx.lineTo(pts[0].x + 0.1, pts[0].y + 0.1);
+    } else {
+      ctx.moveTo(pts[0].x, pts[0].y);
+      for (let i = 1; i < pts.length - 1; i++) {
+        const mx = (pts[i].x + pts[i + 1].x) / 2;
+        const my = (pts[i].y + pts[i + 1].y) / 2;
+        ctx.quadraticCurveTo(pts[i].x, pts[i].y, mx, my);
+      }
+      const last = pts[pts.length - 1];
+      ctx.lineTo(last.x, last.y);
+    }
+    ctx.stroke();
+  } else if (ann.tool === 'arrow' && ann.start && ann.end) {
+    const { start, end } = ann;
+    const angle = Math.atan2(end.y - start.y, end.x - start.x);
+    const headLen = Math.max(16, ann.width * 4.5);
+    ctx.strokeStyle = ann.color;
+    ctx.fillStyle = ann.color;
+    ctx.lineWidth = ann.width;
+    ctx.beginPath();
+    ctx.moveTo(start.x, start.y);
+    ctx.lineTo(end.x, end.y);
+    ctx.stroke();
+
+    ctx.beginPath();
+    ctx.moveTo(end.x, end.y);
+    ctx.lineTo(
+      end.x - headLen * Math.cos(angle - Math.PI / 6.5),
+      end.y - headLen * Math.sin(angle - Math.PI / 6.5)
+    );
+    ctx.lineTo(
+      end.x - headLen * Math.cos(angle + Math.PI / 6.5),
+      end.y - headLen * Math.sin(angle + Math.PI / 6.5)
+    );
+    ctx.closePath();
+    ctx.fill();
+  } else if (ann.tool === 'circle' && ann.start && ann.end) {
+    const cx = (ann.start.x + ann.end.x) / 2;
+    const cy = (ann.start.y + ann.end.y) / 2;
+    const rx = Math.max(4, Math.abs(ann.end.x - ann.start.x) / 2);
+    const ry = Math.max(4, Math.abs(ann.end.y - ann.start.y) / 2);
+    ctx.strokeStyle = ann.color;
+    ctx.lineWidth = ann.width;
+    ctx.beginPath();
+    ctx.ellipse(cx, cy, rx, ry, 0, 0, Math.PI * 2);
+    ctx.stroke();
+  } else if (ann.tool === 'caliper' && ann.start && ann.end) {
+    const { start, end } = ann;
+    const dist = Math.hypot(end.x - start.x, end.y - start.y);
+    const vertical = Math.abs(end.y - start.y) > Math.abs(end.x - start.x) * 1.4;
+    ctx.strokeStyle = ann.color;
+    ctx.lineWidth = Math.max(2.6, ann.width * 0.78);
+
+    // If only anchor Point A is pinned (dist < 4), draw clear crosshair target + pulsing ring
+    if (dist < 4) {
+      ctx.save();
+      ctx.setLineDash([6, 4]);
+      ctx.globalAlpha = 0.85;
+      ctx.beginPath();
+      ctx.moveTo(start.x, start.y - 68);
+      ctx.lineTo(start.x, start.y + 68);
+      ctx.moveTo(start.x - 40, start.y);
+      ctx.lineTo(start.x + 40, start.y);
+      ctx.stroke();
+      ctx.restore();
+
+      ctx.beginPath();
+      ctx.arc(start.x, start.y, 15, 0, Math.PI * 2);
+      ctx.strokeStyle = ann.color;
+      ctx.lineWidth = 2;
+      ctx.stroke();
+
+      ctx.beginPath();
+      ctx.arc(start.x, start.y, 7, 0, Math.PI * 2);
+      ctx.fillStyle = ann.color;
+      ctx.fill();
+      ctx.strokeStyle = '#FFFFFF';
+      ctx.lineWidth = 2;
+      ctx.stroke();
+
+      const hint = 'PUNTO A · Arrastra o toca Punto B';
+      ctx.font = '700 15px "IBM Plex Mono", monospace';
+      const tw = ctx.measureText(hint).width;
+      const bw = tw + 20;
+      const bh = 28;
+      const bx = Math.max(8, Math.min(WORLD_W - bw - 8, start.x - bw / 2));
+      const by = Math.max(8, start.y - 52);
+      ctx.fillStyle = 'rgba(10, 18, 16, 0.92)';
+      ctx.strokeStyle = ann.color;
+      ctx.lineWidth = 1.6;
+      ctx.fillRect(bx, by, bw, bh);
+      ctx.strokeRect(bx, by, bw, bh);
+      ctx.fillStyle = '#F8FAFC';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(hint, bx + bw / 2, by + bh / 2 + 1);
+      ctx.restore();
+      return;
+    }
+
+    // Reference vertical/horizontal guide hairlines spanning wave height
+    ctx.save();
+    ctx.setLineDash([7, 5]);
+    ctx.globalAlpha = 0.78;
+    ctx.beginPath();
+    if (vertical) {
+      ctx.moveTo(start.x - 54, start.y);
+      ctx.lineTo(start.x + 54, start.y);
+      ctx.moveTo(end.x - 54, end.y);
+      ctx.lineTo(end.x + 54, end.y);
+    } else {
+      ctx.moveTo(start.x, start.y - 72);
+      ctx.lineTo(start.x, start.y + 72);
+      ctx.moveTo(end.x, end.y - 72);
+      ctx.lineTo(end.x, end.y + 72);
+    }
+    ctx.stroke();
+    ctx.restore();
+
+    // Solid measurement bar (snapped slightly cleaner display)
+    ctx.beginPath();
+    ctx.moveTo(start.x, start.y);
+    ctx.lineTo(end.x, end.y);
+    ctx.stroke();
+
+    // Draggable high-contrast circular handles at start (A) and end (B)
+    [start, end].forEach((p) => {
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, 11, 0, Math.PI * 2);
+      ctx.fillStyle = 'rgba(10, 18, 16, 0.65)';
+      ctx.fill();
+
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, 7.2, 0, Math.PI * 2);
+      ctx.fillStyle = ann.color;
+      ctx.fill();
+      ctx.strokeStyle = '#FFFFFF';
+      ctx.lineWidth = 2;
+      ctx.stroke();
+    });
+
+    // Floating measurement readout pill
+    const label = formatDurationBadge(start, end, pxPerMm);
+    ctx.font = '700 18px "IBM Plex Mono", monospace';
+    const textW = ctx.measureText(label).width;
+    const padX = 12;
+    const boxW = textW + padX * 2;
+    const boxH = 30;
+    const midX = (start.x + end.x) / 2;
+    const midY = Math.min(start.y, end.y) - 28;
+    const bx = Math.max(8, Math.min(WORLD_W - boxW - 8, midX - boxW / 2));
+    const by = Math.max(8, midY - boxH / 2);
+
+    ctx.fillStyle = 'rgba(10, 18, 16, 0.94)';
+    ctx.strokeStyle = ann.color;
+    ctx.lineWidth = 1.8;
+    ctx.fillRect(bx, by, boxW, boxH);
+    ctx.strokeRect(bx, by, boxW, boxH);
+
+    ctx.fillStyle = '#F8FAFC';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(label, bx + boxW / 2, by + boxH / 2 + 1);
+  } else if (ann.tool === 'text' && ann.start && ann.text) {
+    const fontSize = Math.round(20 + ann.width * 2.2);
+    ctx.font = `700 ${fontSize}px "IBM Plex Mono", system-ui, sans-serif`;
+    const metrics = ctx.measureText(ann.text);
+    const padX = 10;
+    const padY = 6;
+    const boxW = metrics.width + padX * 2;
+    const boxH = fontSize + padY * 2;
+    const bx = ann.start.x;
+    const by = ann.start.y - boxH / 2;
+
+    const isDarkInk = ann.color === '#0F172A';
+    ctx.fillStyle = isDarkInk ? 'rgba(255, 250, 248, 0.92)' : 'rgba(10, 18, 16, 0.86)';
+    ctx.strokeStyle = ann.color;
+    ctx.lineWidth = 2;
+    ctx.fillRect(bx, by, boxW, boxH);
+    ctx.strokeRect(bx, by, boxW, boxH);
+
+    ctx.fillStyle = ann.color;
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(ann.text, bx + padX, ann.start.y + 1);
+  }
+
+  ctx.restore();
+}
+
+function hitTestAnnotation(ann: Annotation, p: Point, threshold = 22): boolean {
+  if (ann.tool === 'pen' || ann.tool === 'highlighter') {
+    const pts = ann.points ?? [];
+    for (let i = 0; i < pts.length; i++) {
+      if (Math.hypot(pts[i].x - p.x, pts[i].y - p.y) <= threshold + ann.width) {
+        return true;
+      }
+    }
+    return false;
+  }
+  if ((ann.tool === 'arrow' || ann.tool === 'caliper') && ann.start && ann.end) {
+    const { start, end } = ann;
+    const l2 = (end.x - start.x) ** 2 + (end.y - start.y) ** 2;
+    if (l2 === 0) return Math.hypot(p.x - start.x, p.y - start.y) <= threshold;
+    const t = Math.max(
+      0,
+      Math.min(1, ((p.x - start.x) * (end.x - start.x) + (p.y - start.y) * (end.y - start.y)) / l2)
+    );
+    const projX = start.x + t * (end.x - start.x);
+    const projY = start.y + t * (end.y - start.y);
+    return Math.hypot(p.x - projX, p.y - projY) <= threshold;
+  }
+  if (ann.tool === 'circle' && ann.start && ann.end) {
+    const cx = (ann.start.x + ann.end.x) / 2;
+    const cy = (ann.start.y + ann.end.y) / 2;
+    const rx = Math.max(8, Math.abs(ann.end.x - ann.start.x) / 2);
+    const ry = Math.max(8, Math.abs(ann.end.y - ann.start.y) / 2);
+    const norm = ((p.x - cx) / rx) ** 2 + ((p.y - cy) / ry) ** 2;
+    return norm >= 0.45 && norm <= 1.55;
+  }
+  if (ann.tool === 'text' && ann.start && ann.text) {
+    const approxW = Math.max(60, ann.text.length * 16 + 24);
+    const approxH = 44;
+    return (
+      p.x >= ann.start.x - 8 &&
+      p.x <= ann.start.x + approxW + 8 &&
+      p.y >= ann.start.y - approxH / 2 - 8 &&
+      p.y <= ann.start.y + approxH / 2 + 8
+    );
+  }
+  return false;
+}
+
+export const WhiteboardView: React.FC = () => {
+  const storeParams = useAppStore((s) => s.ecgParams);
+  const storeLead = useAppStore((s) => s.monitorSettings.activeLead);
+  const storeTheme = useAppStore((s) => s.monitorSettings.displayTheme ?? 'monitor');
+  const noisePreset = useAppStore((s) => s.persisted.settings.noisePreset);
+  const uiSoundEnabled = useAppStore((s) => s.persisted.settings.uiSoundEnabled ?? true);
+
+  // Build initial ECG source from currently active simulator rhythm
+  const initialSource = useMemo<ActiveEcgSource>(() => {
+    const def = getRhythmById(storeParams.rhythmId);
+    const params = { ...DEFAULT_ECG_PARAMS, ...storeParams };
+    const rrSec = 60 / Math.max(25, params.heartRate);
+    const qtc = Math.round(params.qtIntervalMs / Math.sqrt(rrSec));
+    return {
+      title: def.name,
+      subtitle: `${def.category} · Trazo del Simulador`,
+      params,
+      findings: def.characteristics.slice(0, 3),
+      prLabel: params.pWaveMv <= 0.01 ? 'No medible' : `${Math.round(params.prIntervalMs)} ms`,
+      qrsLabel: `${Math.round(params.qrsDurationMs)} ms`,
+      qtcLabel: `${qtc} ms`,
+      sourceKind: 'simulator',
+    };
+  }, [storeParams]);
+
+  const [ecgSource, setEcgSource] = useState<ActiveEcgSource>(initialSource);
+  const [bgKind, setBgKind] = useState<BoardBgKind>('ecg_strip');
+  const [boardTheme, setBoardTheme] = useState<DisplayTheme>(storeTheme);
+  const [selectedLead, setSelectedLead] = useState<LeadName>(storeLead || 'II');
+  const [customImageUrl, setCustomImageUrl] = useState<string | null>(null);
+  const [customImageName, setCustomImageName] = useState<string>('Imagen clínica');
+
+  // Teaching / blind mode controls
+  const [blindMode, setBlindMode] = useState<boolean>(false);
+  const [revealed, setRevealed] = useState<boolean>(false);
+  const [showQuestion, setShowQuestion] = useState<boolean>(false);
+  const [questionText, setQuestionText] = useState<string>(
+    '¿Qué ritmo observas y cuál sería tu conducta inicial?'
+  );
+  const [editingQuestion, setEditingQuestion] = useState<boolean>(false);
+
+  // Modals / fullscreen
+  const [pickerOpen, setPickerOpen] = useState<boolean>(false);
+  const [pickerTab, setPickerTab] = useState<'archive500' | 'base124' | 'templates'>('base124');
+  const [pickerQuery, setPickerQuery] = useState<string>('');
+  const [measuresOpen, setMeasuresOpen] = useState<boolean>(false);
+  const [fullscreen, setFullscreen] = useState<boolean>(false);
+  const [confirmClear, setConfirmClear] = useState<boolean>(false);
+  const [statusMsg, setStatusMsg] = useState<string | null>(null);
+
+  // Drawing state
+  const [tool, setTool] = useState<DrawTool>('pen');
+  const [inkColor, setInkColor] = useState<string>(
+    storeTheme === 'paper' ? '#E34F55' : '#F59E0B'
+  );
+  const [strokeWidth, setStrokeWidth] = useState<number>(4.5);
+  const [annotations, setAnnotations] = useState<Annotation[]>([]);
+  const [redoStack, setRedoStack] = useState<Annotation[]>([]);
+  const [draftAnn, setDraftAnn] = useState<Annotation | null>(null);
+
+  // Inline text placement
+  const [pendingTextPt, setPendingTextPt] = useState<Point | null>(null);
+  const [pendingTextValue, setPendingTextValue] = useState<string>('');
+
+  // Zoom & Pan (1 = fit inside viewport)
+  const [zoom, setZoom] = useState<number>(1);
+  const [pan, setPan] = useState<Point>({ x: 0, y: 0 });
+  const zoomRef = useRef(zoom);
+  const panRef = useRef(pan);
+  zoomRef.current = zoom;
+  panRef.current = pan;
+
+  // Refs for canvases & images
+  const stageRef = useRef<HTMLDivElement>(null);
+  const displayCanvasRef = useRef<HTMLCanvasElement>(null);
+  const bgCanvasRef = useRef<HTMLCanvasElement | null>(null);
+  const loadedImageRef = useRef<HTMLImageElement | null>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
+
+  // Active pointers for pinch-to-zoom & smooth touch handling
+  const activePointersRef = useRef<Map<number, { x: number; y: number }>>(new Map());
+  const pinchStartRef = useRef<{
+    dist: number;
+    zoom: number;
+    midX: number;
+    midY: number;
+    panX: number;
+    panY: number;
+  } | null>(null);
+  const isDrawingRef = useRef(false);
+  const panDragStartRef = useRef<{ clientX: number; clientY: number; panX: number; panY: number } | null>(null);
+  const pinnedCaliperRef = useRef<Annotation | null>(null);
+  const draggingCaliperHandleRef = useRef<{ id: string; endpoint: 'start' | 'end' } | null>(null);
+  const [imageReadyVersion, setImageReadyVersion] = useState(0);
+  const [bgVersion, setBgVersion] = useState(0);
+
+  // Current calibrated pxPerMm for ECG caliper tool
+  const activePxPerMm = useMemo<number | null>(() => {
+    if (bgKind === 'ecg_strip') return 9.4;
+    if (bgKind === 'ecg_12lead') return 5.4;
+    if (bgKind === 'blank_grid') return 10;
+    return null;
+  }, [bgKind]);
+
+  // Back interceptor for modals / fullscreen
+  useEffect(() => {
+    if (pickerOpen || measuresOpen || fullscreen) {
+      notifySubViewPushed();
+    }
+  }, [pickerOpen, measuresOpen, fullscreen]);
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        if (pendingTextPt) setPendingTextPt(null);
+        else if (pickerOpen) setPickerOpen(false);
+        else if (measuresOpen) setMeasuresOpen(false);
+        else if (fullscreen) setFullscreen(false);
+      } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z' && !pendingTextPt) {
+        if (e.shiftKey) {
+          setRedoStack((r) => {
+            if (r.length === 0) return r;
+            const last = r[r.length - 1];
+            setAnnotations((a) => [...a, last]);
+            return r.slice(0, -1);
+          });
+        } else {
+          setAnnotations((a) => {
+            if (a.length === 0) return a;
+            const last = a[a.length - 1];
+            setRedoStack((r) => [...r, last]);
+            return a.slice(0, -1);
+          });
+        }
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [fullscreen, measuresOpen, pendingTextPt, pickerOpen]);
+
+  useBackInterceptor(() => {
+    if (pendingTextPt) {
+      setPendingTextPt(null);
+      return true;
+    }
+    if (pickerOpen) {
+      setPickerOpen(false);
+      return true;
+    }
+    if (measuresOpen) {
+      setMeasuresOpen(false);
+      return true;
+    }
+    if (fullscreen) {
+      setFullscreen(false);
+      return true;
+    }
+    return false;
+  });
+
+  // Clear any pinned caliper anchor if user switches away from the ruler tool
+  useEffect(() => {
+    if (tool !== 'caliper' && pinnedCaliperRef.current) {
+      pinnedCaliperRef.current = null;
+      setDraftAnn(null);
+    }
+  }, [tool]);
+
+  // Load raster image when switching to atlas or custom image
+  useEffect(() => {
+    let src: string | null = null;
+    if (bgKind === 'atlas_electrodes') src = torsoCleanImg;
+    else if (bgKind === 'atlas_conduction') src = conductionSystemImg;
+    else if (bgKind === 'custom_image' && customImageUrl) src = customImageUrl;
+
+    if (!src) {
+      loadedImageRef.current = null;
+      return;
+    }
+    let cancelled = false;
+    const img = new Image();
+    const markReady = () => {
+      if (!cancelled && img.naturalWidth > 0) {
+        loadedImageRef.current = img;
+        setImageReadyVersion((v) => v + 1);
+      }
+    };
+    img.onload = markReady;
+    img.src = src;
+    if (img.complete && img.naturalWidth > 0) {
+      markReady();
+    }
+    return () => {
+      cancelled = true;
+    };
+  }, [bgKind, customImageUrl]);
+
+  // Render high-res offscreen background (1600x960)
+  useEffect(() => {
+    if (!bgCanvasRef.current) {
+      bgCanvasRef.current = document.createElement('canvas');
+      bgCanvasRef.current.width = WORLD_W;
+      bgCanvasRef.current.height = WORLD_H;
+    }
+    const bgCanvas = bgCanvasRef.current;
+    const ctx = bgCanvas.getContext('2d');
+    if (!ctx) return;
+
+    const palette = getEcgPalette(boardTheme);
+    const mergedParams = applyNoisePreset(
+      { ...DEFAULT_ECG_PARAMS, ...ecgSource.params },
+      noisePreset
+    );
+    const hideDiagnosis = blindMode && !revealed;
+
+    ctx.clearRect(0, 0, WORLD_W, WORLD_H);
+
+    if (bgKind === 'blank_grid') {
+      const pxPerMm = 10;
+      ctx.fillStyle = palette.bg;
+      ctx.fillRect(0, 0, WORLD_W, WORLD_H);
+      drawAlignedGrid(ctx, WORLD_W, WORLD_H, 50, WORLD_H / 2, pxPerMm, palette.gridMinor, 0.85);
+      drawAlignedGrid(ctx, WORLD_W, WORLD_H, 50, WORLD_H / 2, pxPerMm * 5, palette.gridMajor, 1.5);
+      ctx.font = '600 17px "IBM Plex Mono", monospace';
+      ctx.fillStyle = palette.textMuted;
+      ctx.fillText('PIZARRA MILIMETRADA · 25 mm/s · 10 mm/mV (1 cuadro = 40 ms × 0,1 mV)', 28, 36);
+      setBgVersion((v) => v + 1);
+      return;
+    }
+
+    if (bgKind === 'atlas_hexaxial') {
+      const cx = WORLD_W / 2;
+      const cy = WORLD_H / 2 + 12;
+      const R = 345;
+      ctx.fillStyle = '#0B1412';
+      ctx.fillRect(0, 0, WORLD_W, WORLD_H);
+
+      // Subtle technical grid
+      drawAlignedGrid(ctx, WORLD_W, WORLD_H, cx, cy, 40, 'rgba(38,68,60,0.22)', 1);
+
+      // Colored quadrant sectors (ECG angle: 0° right, +90° down, -90° up, ±180° left)
+      const drawSector = (startDeg: number, endDeg: number, fill: string) => {
+        ctx.beginPath();
+        ctx.moveTo(cx, cy);
+        ctx.arc(cx, cy, R, (startDeg * Math.PI) / 180, (endDeg * Math.PI) / 180, false);
+        ctx.closePath();
+        ctx.fillStyle = fill;
+        ctx.fill();
+      };
+      drawSector(-30, 90, 'rgba(32, 214, 154, 0.14)'); // Normal
+      drawSector(-90, -30, 'rgba(229, 184, 92, 0.14)'); // Left axis deviation
+      drawSector(90, 180, 'rgba(56, 189, 248, 0.14)'); // Right axis deviation
+      drawSector(180, 270, 'rgba(227, 79, 85, 0.14)'); // Extreme axis
+
+      // Concentric circles
+      [0.33, 0.66, 1].forEach((f, idx) => {
+        ctx.beginPath();
+        ctx.arc(cx, cy, R * f, 0, Math.PI * 2);
+        ctx.strokeStyle = idx === 2 ? 'rgba(184,243,217,0.55)' : 'rgba(143,168,159,0.22)';
+        ctx.lineWidth = idx === 2 ? 2.4 : 1.2;
+        ctx.stroke();
+      });
+
+      // 6 Hexaxial leads (positive & negative poles)
+      const leads = [
+        { name: 'I', deg: 0, neg: '±180°' },
+        { name: 'II', deg: 60, neg: '−120°' },
+        { name: 'aVF', deg: 90, neg: '−90°' },
+        { name: 'III', deg: 120, neg: '−60°' },
+        { name: 'aVR', deg: -150, neg: '+30°' },
+        { name: 'aVL', deg: -30, neg: '+150°' },
+      ];
+      leads.forEach((ld) => {
+        const rad = (ld.deg * Math.PI) / 180;
+        const px = cx + Math.cos(rad) * R;
+        const py = cy + Math.sin(rad) * R;
+        const nx = cx - Math.cos(rad) * R;
+        const ny = cy - Math.sin(rad) * R;
+
+        // Negative dashed half
+        ctx.save();
+        ctx.setLineDash([8, 6]);
+        ctx.beginPath();
+        ctx.moveTo(cx, cy);
+        ctx.lineTo(nx, ny);
+        ctx.strokeStyle = 'rgba(143, 168, 159, 0.45)';
+        ctx.lineWidth = 1.8;
+        ctx.stroke();
+        ctx.restore();
+
+        // Positive solid half
+        ctx.beginPath();
+        ctx.moveTo(cx, cy);
+        ctx.lineTo(px, py);
+        ctx.strokeStyle = '#B8F3D9';
+        ctx.lineWidth = 2.6;
+        ctx.stroke();
+
+        // Positive dot
+        ctx.beginPath();
+        ctx.arc(px, py, 6, 0, Math.PI * 2);
+        ctx.fillStyle = '#20D69A';
+        ctx.fill();
+
+        // Labels outside ring
+        const lx = cx + Math.cos(rad) * (R + 48);
+        const ly = cy + Math.sin(rad) * (R + 48);
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.font = '700 22px "IBM Plex Mono", monospace';
+        ctx.fillStyle = '#20D69A';
+        ctx.fillText(`+${ld.name}`, lx, ly - 10);
+        ctx.font = '600 15px "IBM Plex Mono", monospace';
+        ctx.fillStyle = '#CFE0D9';
+        const degText = ld.deg === 0 ? '0°' : ld.deg > 0 ? `+${ld.deg}°` : `−${Math.abs(ld.deg)}°`;
+        ctx.fillText(degText, lx, ly + 12);
+
+        const nlx = cx - Math.cos(rad) * (R + 36);
+        const nly = cy - Math.sin(rad) * (R + 36);
+        ctx.font = '600 14px "IBM Plex Mono", monospace';
+        ctx.fillStyle = '#8FA89F';
+        ctx.fillText(ld.neg, nlx, nly);
+      });
+
+      // Center origin
+      ctx.beginPath();
+      ctx.arc(cx, cy, 7, 0, Math.PI * 2);
+      ctx.fillStyle = '#EAF3EF';
+      ctx.fill();
+
+      // Quadrant legend cards on corners
+      const quadCards = [
+        { x: 36, y: 120, color: '#E34F55', title: 'EJE EXTREMO', range: '−90° a ±180° (DI − · aVF −)' },
+        { x: WORLD_W - 320, y: 120, color: '#E5B85C', title: 'DESV. IZQUIERDA', range: '−30° a −90° (DI + · aVF −)' },
+        { x: 36, y: WORLD_H - 120, color: '#38BDF8', title: 'DESV. DERECHA', range: '+90° a +180° (DI − · aVF +)' },
+        { x: WORLD_W - 320, y: WORLD_H - 120, color: '#20D69A', title: 'EJE NORMAL', range: '−30° a +90° (DI + · aVF +)' },
+      ];
+      quadCards.forEach((qc) => {
+        ctx.fillStyle = 'rgba(19, 32, 29, 0.88)';
+        ctx.strokeStyle = qc.color;
+        ctx.lineWidth = 1.8;
+        ctx.fillRect(qc.x, qc.y, 284, 62);
+        ctx.strokeRect(qc.x, qc.y, 284, 62);
+        ctx.textAlign = 'left';
+        ctx.font = '700 15px "IBM Plex Mono", monospace';
+        ctx.fillStyle = qc.color;
+        ctx.fillText(qc.title, qc.x + 14, qc.y + 24);
+        ctx.font = '500 13px "IBM Plex Mono", monospace';
+        ctx.fillStyle = '#CFE0D9';
+        ctx.fillText(qc.range, qc.x + 14, qc.y + 45);
+      });
+
+      ctx.textAlign = 'left';
+      ctx.font = '700 20px "IBM Plex Mono", monospace';
+      ctx.fillStyle = '#EAF3EF';
+      ctx.fillText('SISTEMA HEXAXIAL DE BAILEY · EJE ELÉCTRICO CARDÍACO (PLANO FRONTAL)', 32, 42);
+      setBgVersion((v) => v + 1);
+      return;
+    }
+
+    if (
+      bgKind === 'atlas_electrodes' ||
+      bgKind === 'atlas_conduction' ||
+      bgKind === 'custom_image'
+    ) {
+      ctx.fillStyle = '#0B1412';
+      ctx.fillRect(0, 0, WORLD_W, WORLD_H);
+      const img = loadedImageRef.current;
+      if (img && img.naturalWidth > 0) {
+        const scale = Math.min(WORLD_W / img.naturalWidth, WORLD_H / img.naturalHeight);
+        const dw = img.naturalWidth * scale;
+        const dh = img.naturalHeight * scale;
+        const dx = (WORLD_W - dw) / 2;
+        const dy = (WORLD_H - dh) / 2;
+        ctx.drawImage(img, dx, dy, dw, dh);
+      }
+      ctx.font = '600 16px "IBM Plex Mono", monospace';
+      ctx.fillStyle = 'rgba(207, 224, 217, 0.78)';
+      const caption =
+        bgKind === 'atlas_electrodes'
+          ? 'LÁMINA ANATÓMICA · COLOCACIÓN DE ELECTRODOS (12 DERIV.)'
+          : bgKind === 'atlas_conduction'
+            ? 'LÁMINA ANATÓMICA · SISTEMA DE CONDUCCIÓN CARDÍACO'
+            : `IMAGEN CLÍNICA · ${customImageName.toUpperCase()}`;
+      ctx.fillText(caption, 24, 34);
+      setBgVersion((v) => v + 1);
+      return;
+    }
+
+    if (bgKind === 'ecg_strip') {
+      const pxPerMm = 9.4; // 6 s = 150 mm = 1410 px
+      const pxPerMv = 10 * pxPerMm;
+      const baseline = WORLD_H * 0.56;
+      const pulseStartX = 48;
+      const pulseW = 5 * pxPerMm;
+      const pulseH = pxPerMv;
+      const traceStartX = pulseStartX + pulseW + 18;
+      const traceW = 150 * pxPerMm; // exact 6.0 s
+
+      ctx.fillStyle = palette.bg;
+      ctx.fillRect(0, 0, WORLD_W, WORLD_H);
+      drawAlignedGrid(ctx, WORLD_W, WORLD_H, traceStartX, baseline, pxPerMm, palette.gridMinor, 0.85);
+      drawAlignedGrid(ctx, WORLD_W, WORLD_H, traceStartX, baseline, pxPerMm * 5, palette.gridMajor, 1.55);
+
+      // Calibration pulse 1.0 mV x 200 ms
+      ctx.beginPath();
+      ctx.strokeStyle = palette.tracePrimary;
+      ctx.lineWidth = 2.6;
+      ctx.moveTo(28, baseline);
+      ctx.lineTo(pulseStartX, baseline);
+      ctx.lineTo(pulseStartX, baseline - pulseH);
+      ctx.lineTo(pulseStartX + pulseW, baseline - pulseH);
+      ctx.lineTo(pulseStartX + pulseW, baseline);
+      ctx.lineTo(traceStartX, baseline);
+      ctx.stroke();
+
+      // Waveform (6.0 seconds at 500 Hz)
+      const samples = generateLeadSeries(selectedLead, mergedParams, 6.0, 500, 0);
+      const denom = Math.max(1, samples.length - 1);
+      ctx.beginPath();
+      ctx.lineJoin = 'round';
+      ctx.lineCap = 'round';
+      for (let i = 0; i < samples.length; i++) {
+        const x = traceStartX + (i / denom) * traceW;
+        const y = baseline - samples[i] * pxPerMv;
+        if (i === 0) ctx.moveTo(x, y);
+        else ctx.lineTo(x, y);
+      }
+      if (palette.traceGlow !== 'transparent') {
+        ctx.strokeStyle = palette.traceGlow;
+        ctx.lineWidth = 6;
+        ctx.stroke();
+      }
+      ctx.strokeStyle = palette.tracePrimary;
+      ctx.lineWidth = boardTheme === 'paper' ? 2.7 : 2.6;
+      ctx.stroke();
+
+      // 0s / 3s / 6s time ruler along bottom
+      const yRuler = WORLD_H - 42;
+      ctx.strokeStyle = palette.textAccent;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(traceStartX, yRuler - 12);
+      ctx.lineTo(traceStartX, yRuler);
+      ctx.lineTo(traceStartX + traceW, yRuler);
+      ctx.lineTo(traceStartX + traceW, yRuler - 12);
+      ctx.moveTo(traceStartX + traceW / 2, yRuler - 10);
+      ctx.lineTo(traceStartX + traceW / 2, yRuler);
+      ctx.stroke();
+      ctx.font = '700 18px "IBM Plex Mono", monospace';
+      ctx.fillStyle = palette.textAccent;
+      ctx.fillText('0 s', traceStartX + 6, yRuler - 16);
+      ctx.fillText('3 s (15 cg)', traceStartX + traceW / 2 + 6, yRuler - 16);
+      ctx.textAlign = 'right';
+      ctx.fillText('6 s (30 cuadros grandes)', traceStartX + traceW - 6, yRuler - 16);
+      ctx.textAlign = 'left';
+
+      // Top clinical header
+      ctx.font = '700 26px "IBM Plex Mono", monospace';
+      ctx.fillStyle = palette.textPrimary;
+      ctx.fillText(`DERIV. ${selectedLead}`, 34, 48);
+
+      ctx.font = '600 18px "IBM Plex Mono", monospace';
+      ctx.fillStyle = palette.textMuted;
+      ctx.fillText(
+        hideDiagnosis ? 'CASO CLÍNICO OCULTO · 25 mm/s · 10 mm/mV' : `${ecgSource.title} · 25 mm/s · 10 mm/mV`,
+        215,
+        46
+      );
+
+      if (!hideDiagnosis) {
+        const hr = getDisplayedHeartRate(mergedParams);
+        ctx.font = '700 28px "IBM Plex Mono", monospace';
+        ctx.fillStyle = hr !== null ? palette.hrColor : palette.alertColor;
+        ctx.textAlign = 'right';
+        ctx.fillText(hr !== null ? `FC ${hr} lpm` : 'FC —', WORLD_W - 34, 48);
+        ctx.textAlign = 'left';
+      }
+
+      setBgVersion((v) => v + 1);
+      return;
+    }
+
+    // 12-Lead complete sheet (4x3 columns of 2.5 s + full 10 s Lead II rhythm strip)
+    const pxPerMm = 5.4; // 250 mm = 1350 px
+    const pxPerMv = 10 * pxPerMm;
+    const leftPad = 110;
+    const colW = 62.5 * pxPerMm; // 2.5 s = 62.5 mm = 337.5 px
+    const sheetW = colW * 4;
+    const rowBaselines = [215, 420, 625];
+    const rhythmBaseline = 828;
+
+    ctx.fillStyle = palette.bg;
+    ctx.fillRect(0, 0, WORLD_W, WORLD_H);
+    drawAlignedGrid(ctx, WORLD_W, WORLD_H, leftPad, rowBaselines[0], pxPerMm, palette.gridMinor, 0.7);
+    drawAlignedGrid(ctx, WORLD_W, WORLD_H, leftPad, rowBaselines[0], pxPerMm * 5, palette.gridMajor, 1.3);
+
+    // Header bar
+    ctx.font = '700 22px "IBM Plex Mono", monospace';
+    ctx.fillStyle = palette.textPrimary;
+    ctx.fillText(
+      hideDiagnosis ? 'ECG 12 DERIVACIONES · CASO INCÓGNITO' : `ECG 12 DERIVACIONES · ${ecgSource.title}`,
+      36,
+      46
+    );
+    ctx.font = '600 16px "IBM Plex Mono", monospace';
+    ctx.fillStyle = palette.textMuted;
+    ctx.fillText('25 mm/s · 10 mm/mV · 0,05–150 Hz · ECG PROFESSIONAL', 36, 72);
+
+    if (!hideDiagnosis) {
+      const hr = getDisplayedHeartRate(mergedParams);
+      ctx.textAlign = 'right';
+      ctx.font = '700 22px "IBM Plex Mono", monospace';
+      ctx.fillStyle = hr !== null ? palette.hrColor : palette.alertColor;
+      ctx.fillText(
+        hr !== null ? `FC ${hr} lpm · PR ${ecgSource.prLabel} · QRS ${ecgSource.qrsLabel} · QTc ${ecgSource.qtcLabel}` : 'FC —',
+        WORLD_W - 36,
+        50
+      );
+      ctx.textAlign = 'left';
+    }
+
+    // Draw 4 calibration pulses on left
+    const drawCalPulse = (by: number) => {
+      const pw = 5 * pxPerMm;
+      const ph = pxPerMv;
+      const sx = leftPad - pw - 22;
+      ctx.beginPath();
+      ctx.strokeStyle = palette.tracePrimary;
+      ctx.lineWidth = 2;
+      ctx.moveTo(sx - 12, by);
+      ctx.lineTo(sx, by);
+      ctx.lineTo(sx, by - ph);
+      ctx.lineTo(sx + pw, by - ph);
+      ctx.lineTo(sx + pw, by);
+      ctx.lineTo(sx + pw + 12, by);
+      ctx.stroke();
+    };
+
+    rowBaselines.forEach((by, rIdx) => {
+      drawCalPulse(by);
+      TWELVE_LEAD_GRID[rIdx].forEach((leadName, cIdx) => {
+        const startX = leftPad + cIdx * colW;
+        const startSec = cIdx * 2.5;
+        const samples = generateLeadSeries(leadName, mergedParams, 2.5, 400, startSec);
+        const denom = Math.max(1, samples.length - 1);
+
+        // Separator notch between columns
+        if (cIdx > 0) {
+          ctx.beginPath();
+          ctx.strokeStyle = palette.divider;
+          ctx.lineWidth = 1.6;
+          ctx.moveTo(startX, by - 26);
+          ctx.lineTo(startX, by + 26);
+          ctx.stroke();
+        }
+
+        // Lead label
+        ctx.font = '700 18px "IBM Plex Mono", monospace';
+        ctx.fillStyle = palette.textPrimary;
+        ctx.fillText(leadName, startX + 8, by - 70);
+
+        ctx.beginPath();
+        ctx.lineJoin = 'round';
+        ctx.lineCap = 'round';
+        for (let i = 0; i < samples.length; i++) {
+          const x = startX + (i / denom) * colW;
+          const y = by - samples[i] * pxPerMv;
+          if (i === 0) ctx.moveTo(x, y);
+          else ctx.lineTo(x, y);
+        }
+        ctx.strokeStyle = palette.tracePrimary;
+        ctx.lineWidth = 2.0;
+        ctx.stroke();
+      });
+    });
+
+    // Rhythm strip Lead II (10 s)
+    drawCalPulse(rhythmBaseline);
+    ctx.font = '700 18px "IBM Plex Mono", monospace';
+    ctx.fillStyle = palette.textPrimary;
+    ctx.fillText('II (Tira de ritmo · 10 s)', leftPad + 8, rhythmBaseline - 68);
+    const rhythmSamples = generateLeadSeries('II', mergedParams, 10.0, 400, 0);
+    const rDenom = Math.max(1, rhythmSamples.length - 1);
+    ctx.beginPath();
+    ctx.lineJoin = 'round';
+    ctx.lineCap = 'round';
+    for (let i = 0; i < rhythmSamples.length; i++) {
+      const x = leftPad + (i / rDenom) * sheetW;
+      const y = rhythmBaseline - rhythmSamples[i] * pxPerMv;
+      if (i === 0) ctx.moveTo(x, y);
+      else ctx.lineTo(x, y);
+    }
+    ctx.strokeStyle = palette.tracePrimary;
+    ctx.lineWidth = 2.0;
+    ctx.stroke();
+
+    setBgVersion((v) => v + 1);
+  }, [
+    bgKind,
+    boardTheme,
+    blindMode,
+    revealed,
+    ecgSource,
+    selectedLead,
+    noisePreset,
+    customImageName,
+    customImageUrl,
+    imageReadyVersion,
+  ]);
+
+  // Compute current view transform mapping WORLD -> display CSS pixels
+  const getViewTransform = useCallback(() => {
+    const stage = stageRef.current;
+    if (!stage) return { cw: 800, ch: 480, scale: 0.5, ox: 0, oy: 0 };
+    const cw = Math.max(200, stage.clientWidth);
+    const ch = Math.max(200, stage.clientHeight);
+    const baseScale = Math.min(cw / WORLD_W, ch / WORLD_H);
+    const scale = baseScale * zoomRef.current;
+    const ox = (cw - WORLD_W * scale) / 2 + panRef.current.x;
+    const oy = (ch - WORLD_H * scale) / 2 + panRef.current.y;
+    return { cw, ch, scale, ox, oy };
+  }, []);
+
+  const clientToWorld = useCallback(
+    (clientX: number, clientY: number): Point => {
+      const canvas = displayCanvasRef.current;
+      if (!canvas) return { x: 0, y: 0 };
+      const rect = canvas.getBoundingClientRect();
+      const sx = clientX - rect.left;
+      const sy = clientY - rect.top;
+      const { scale, ox, oy } = getViewTransform();
+      return {
+        x: (sx - ox) / scale,
+        y: (sy - oy) / scale,
+      };
+    },
+    [getViewTransform]
+  );
+
+  // Composite display canvas
+  const redrawDisplay = useCallback(() => {
+    const canvas = displayCanvasRef.current;
+    const stage = stageRef.current;
+    const bg = bgCanvasRef.current;
+    if (!canvas || !stage || !bg) return;
+
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const cw = Math.max(200, stage.clientWidth);
+    const ch = Math.max(200, stage.clientHeight);
+    if (canvas.width !== Math.floor(cw * dpr) || canvas.height !== Math.floor(ch * dpr)) {
+      canvas.width = Math.floor(cw * dpr);
+      canvas.height = Math.floor(ch * dpr);
+    }
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+
+    ctx.save();
+    ctx.scale(dpr, dpr);
+    // Clean writable white whiteboard background beyond the central ECG/atlas plate
+    ctx.fillStyle = '#FFFFFF';
+    ctx.fillRect(0, 0, cw, ch);
+
+    const { scale, ox, oy } = getViewTransform();
+    ctx.translate(ox, oy);
+    ctx.scale(scale, scale);
+
+    // Subtle light dot/grid guide across the infinite white writable canvas
+    const viewMinX = -ox / scale;
+    const viewMinY = -oy / scale;
+    const viewMaxX = (cw - ox) / scale;
+    const viewMaxY = (ch - oy) / scale;
+    const dotStep = 40;
+    const startX = Math.floor(viewMinX / dotStep) * dotStep;
+    const startY = Math.floor(viewMinY / dotStep) * dotStep;
+    ctx.fillStyle = '#CBD5E1';
+    for (let gx = startX; gx <= viewMaxX; gx += dotStep) {
+      for (let gy = startY; gy <= viewMaxY; gy += dotStep) {
+        if (gx >= 0 && gx <= WORLD_W && gy >= 0 && gy <= WORLD_H) continue;
+        ctx.fillRect(gx - 1, gy - 1, 2, 2);
+      }
+    }
+
+    // Crisp subtle frame around the central ECG / Atlas plate
+    ctx.save();
+    ctx.shadowColor = 'rgba(15, 23, 42, 0.14)';
+    ctx.shadowBlur = 18;
+    ctx.shadowOffsetY = 4;
+    ctx.drawImage(bg, 0, 0, WORLD_W, WORLD_H);
+    ctx.restore();
+
+    ctx.strokeStyle = '#94A3B8';
+    ctx.lineWidth = Math.max(1.2, 1.5 / scale);
+    ctx.strokeRect(0, 0, WORLD_W, WORLD_H);
+
+    // Draw saved annotations (works seamlessly both on the ECG/atlas and anywhere on the white canvas!)
+    for (let i = 0; i < annotations.length; i++) {
+      renderAnnotationToCtx(ctx, annotations[i], activePxPerMm);
+    }
+    if (draftAnn) {
+      renderAnnotationToCtx(ctx, draftAnn, activePxPerMm);
+    }
+
+    ctx.restore();
+  }, [annotations, draftAnn, activePxPerMm, getViewTransform]);
+
+  useEffect(() => {
+    redrawDisplay();
+  }, [redrawDisplay, zoom, pan, bgVersion, fullscreen]);
+
+  useEffect(() => {
+    const stage = stageRef.current;
+    if (!stage || typeof ResizeObserver === 'undefined') return;
+    const obs = new ResizeObserver(() => redrawDisplay());
+    obs.observe(stage);
+    return () => obs.disconnect();
+  }, [redrawDisplay]);
+
+  // Smooth mouse wheel zoom around pointer
+  const handleWheel = (e: React.WheelEvent<HTMLCanvasElement>) => {
+    e.preventDefault();
+    const rect = e.currentTarget.getBoundingClientRect();
+    const sx = e.clientX - rect.left;
+    const sy = e.clientY - rect.top;
+    const prevZoom = zoomRef.current;
+    const factor = e.deltaY < 0 ? 1.14 : 0.88;
+    const nextZoom = Math.max(0.4, Math.min(5, prevZoom * factor));
+    if (nextZoom === prevZoom) return;
+
+    const { cw, ch } = getViewTransform();
+    const baseScale = Math.min(cw / WORLD_W, ch / WORLD_H);
+    const prevScale = baseScale * prevZoom;
+    const nextScale = baseScale * nextZoom;
+    const prevOx = (cw - WORLD_W * prevScale) / 2 + panRef.current.x;
+    const prevOy = (ch - WORLD_H * prevScale) / 2 + panRef.current.y;
+    const wx = (sx - prevOx) / prevScale;
+    const wy = (sy - prevOy) / prevScale;
+    const nextPanX = sx - wx * nextScale - (cw - WORLD_W * nextScale) / 2;
+    const nextPanY = sy - wy * nextScale - (ch - WORLD_H * nextScale) / 2;
+
+    setZoom(nextZoom);
+    setPan({ x: nextPanX, y: nextPanY });
+  };
+
+  const resetView = () => {
+    setZoom(1);
+    setPan({ x: 0, y: 0 });
+  };
+
+  const adjustZoom = (deltaFactor: number) => {
+    setZoom((z) => {
+      const next = Math.max(0.4, Math.min(5, Number((z * deltaFactor).toFixed(2))));
+      return next;
+    });
+  };
+
+  // Pointer events (supports single-finger draw + 2-finger pinch-to-zoom/pan!)
+  const handlePointerDown = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    e.currentTarget.setPointerCapture(e.pointerId);
+    activePointersRef.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
+
+    // If 2 pointers down -> switch smoothly into pinch-to-zoom / two-finger pan
+    if (activePointersRef.current.size === 2) {
+      isDrawingRef.current = false;
+      setDraftAnn(null);
+      panDragStartRef.current = null;
+      const pts = Array.from(activePointersRef.current.values());
+      pinchStartRef.current = {
+        dist: Math.max(10, Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y)),
+        zoom: zoomRef.current,
+        midX: (pts[0].x + pts[1].x) / 2,
+        midY: (pts[0].y + pts[1].y) / 2,
+        panX: panRef.current.x,
+        panY: panRef.current.y,
+      };
+      return;
+    }
+
+    if (activePointersRef.current.size > 2) return;
+
+    if (tool === 'pan') {
+      panDragStartRef.current = {
+        clientX: e.clientX,
+        clientY: e.clientY,
+        panX: panRef.current.x,
+        panY: panRef.current.y,
+      };
+      return;
+    }
+
+    const wp = clientToWorld(e.clientX, e.clientY);
+
+    if (tool === 'text') {
+      setPendingTextPt(wp);
+      setPendingTextValue('');
+      return;
+    }
+
+    if (tool === 'eraser') {
+      isDrawingRef.current = true;
+      setAnnotations((prev) => prev.filter((a) => !hitTestAnnotation(a, wp, 24 / Math.max(1, zoomRef.current * 0.6))));
+      return;
+    }
+
+    if (tool === 'caliper') {
+      // 1) If a Point A was already pinned by tap, start dragging / place Point B from that anchor
+      if (pinnedCaliperRef.current && pinnedCaliperRef.current.start) {
+        isDrawingRef.current = true;
+        const updated: Annotation = {
+          ...pinnedCaliperRef.current,
+          end: wp,
+        };
+        pinnedCaliperRef.current = null;
+        setDraftAnn(updated);
+        return;
+      }
+
+      // 2) Check if user grabbed an existing caliper's A or B endpoint handle to adjust it
+      const handleRadius = 28 / Math.max(1, zoomRef.current * 0.65);
+      for (let i = annotations.length - 1; i >= 0; i--) {
+        const a = annotations[i];
+        if (a.tool !== 'caliper' || !a.start || !a.end) continue;
+        if (Math.hypot(wp.x - a.end.x, wp.y - a.end.y) <= handleRadius) {
+          draggingCaliperHandleRef.current = { id: a.id, endpoint: 'end' };
+          return;
+        }
+        if (Math.hypot(wp.x - a.start.x, wp.y - a.start.y) <= handleRadius) {
+          draggingCaliperHandleRef.current = { id: a.id, endpoint: 'start' };
+          return;
+        }
+      }
+
+      // 3) Otherwise place new Point A anchor and drag out to Point B
+      isDrawingRef.current = true;
+      const id = `cal_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
+      setDraftAnn({
+        id,
+        tool: 'caliper',
+        color: inkColor,
+        width: strokeWidth,
+        start: wp,
+        end: wp,
+      });
+      return;
+    }
+
+    isDrawingRef.current = true;
+    const id = `ann_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+    if (tool === 'pen' || tool === 'highlighter') {
+      setDraftAnn({
+        id,
+        tool,
+        color: inkColor,
+        width: strokeWidth,
+        points: [wp],
+      });
+    } else {
+      setDraftAnn({
+        id,
+        tool,
+        color: inkColor,
+        width: strokeWidth,
+        start: wp,
+        end: wp,
+      });
+    }
+  };
+
+  const handlePointerMove = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    // Allow live hover preview from a pinned caliper Point A (mouse/stylus)
+    if (
+      !activePointersRef.current.has(e.pointerId) &&
+      tool === 'caliper' &&
+      pinnedCaliperRef.current &&
+      pinnedCaliperRef.current.start
+    ) {
+      const wp = clientToWorld(e.clientX, e.clientY);
+      setDraftAnn({
+        ...pinnedCaliperRef.current,
+        end: wp,
+      });
+      return;
+    }
+
+    if (!activePointersRef.current.has(e.pointerId)) return;
+    activePointersRef.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
+
+    // 2-finger pinch zoom & pan
+    if (activePointersRef.current.size === 2 && pinchStartRef.current) {
+      const pts = Array.from(activePointersRef.current.values());
+      const dist = Math.max(10, Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y));
+      const midX = (pts[0].x + pts[1].x) / 2;
+      const midY = (pts[0].y + pts[1].y) / 2;
+      const ratio = dist / pinchStartRef.current.dist;
+      const nextZoom = Math.max(0.4, Math.min(5, pinchStartRef.current.zoom * ratio));
+      const dx = midX - pinchStartRef.current.midX;
+      const dy = midY - pinchStartRef.current.midY;
+      setZoom(nextZoom);
+      setPan({
+        x: pinchStartRef.current.panX + dx,
+        y: pinchStartRef.current.panY + dy,
+      });
+      return;
+    }
+
+    if (tool === 'pan' && panDragStartRef.current) {
+      const dx = e.clientX - panDragStartRef.current.clientX;
+      const dy = e.clientY - panDragStartRef.current.clientY;
+      setPan({
+        x: panDragStartRef.current.panX + dx,
+        y: panDragStartRef.current.panY + dy,
+      });
+      return;
+    }
+
+    if (draggingCaliperHandleRef.current) {
+      const { id, endpoint } = draggingCaliperHandleRef.current;
+      const wp = clientToWorld(e.clientX, e.clientY);
+      setAnnotations((prev) =>
+        prev.map((a) => (a.id === id ? { ...a, [endpoint]: wp } : a))
+      );
+      return;
+    }
+
+    if (!isDrawingRef.current) return;
+    const wp = clientToWorld(e.clientX, e.clientY);
+
+    if (tool === 'eraser') {
+      setAnnotations((prev) => prev.filter((a) => !hitTestAnnotation(a, wp, 24 / Math.max(1, zoomRef.current * 0.6))));
+      return;
+    }
+
+    setDraftAnn((curr) => {
+      if (!curr) return curr;
+      if (curr.tool === 'pen' || curr.tool === 'highlighter') {
+        const pts = curr.points ?? [];
+        const last = pts[pts.length - 1];
+        if (last && Math.hypot(wp.x - last.x, wp.y - last.y) < 1.8) return curr;
+        return { ...curr, points: [...pts, wp] };
+      }
+      return { ...curr, end: wp };
+    });
+  };
+
+  const handlePointerUpOrCancel = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    activePointersRef.current.delete(e.pointerId);
+    if (activePointersRef.current.size < 2) {
+      pinchStartRef.current = null;
+    }
+    if (panDragStartRef.current && activePointersRef.current.size === 0) {
+      panDragStartRef.current = null;
+    }
+    if (draggingCaliperHandleRef.current) {
+      draggingCaliperHandleRef.current = null;
+      return;
+    }
+    if (isDrawingRef.current && draftAnn) {
+      // For caliper: if user tapped to place Point A (didn't drag yet), pin Point A so they can drag/tap Point B!
+      if (
+        draftAnn.tool === 'caliper' &&
+        draftAnn.start &&
+        draftAnn.end &&
+        Math.hypot(draftAnn.end.x - draftAnn.start.x, draftAnn.end.y - draftAnn.start.y) < 10
+      ) {
+        const anchor: Annotation = { ...draftAnn, end: draftAnn.start };
+        pinnedCaliperRef.current = anchor;
+        setDraftAnn(anchor);
+        isDrawingRef.current = false;
+        return;
+      }
+
+      const finished = draftAnn;
+      setAnnotations((prev) => [...prev, finished]);
+      setRedoStack([]);
+      setDraftAnn(null);
+    }
+    isDrawingRef.current = false;
+  };
+
+  const commitPendingText = () => {
+    const trimmed = pendingTextValue.trim();
+    if (pendingTextPt && trimmed) {
+      const newAnn: Annotation = {
+        id: `txt_${Date.now()}`,
+        tool: 'text',
+        color: inkColor,
+        width: strokeWidth,
+        start: pendingTextPt,
+        text: trimmed,
+      };
+      setAnnotations((prev) => [...prev, newAnn]);
+      setRedoStack([]);
+    }
+    setPendingTextPt(null);
+    setPendingTextValue('');
+  };
+
+  const handleUndo = () => {
+    setAnnotations((prev) => {
+      if (prev.length === 0) return prev;
+      const last = prev[prev.length - 1];
+      setRedoStack((r) => [...r, last]);
+      return prev.slice(0, -1);
+    });
+  };
+
+  const handleRedo = () => {
+    setRedoStack((prev) => {
+      if (prev.length === 0) return prev;
+      const last = prev[prev.length - 1];
+      setAnnotations((a) => [...a, last]);
+      return prev.slice(0, -1);
+    });
+  };
+
+  const handleClearAll = () => {
+    if (!confirmClear) {
+      setConfirmClear(true);
+      setTimeout(() => setConfirmClear(false), 3200);
+      return;
+    }
+    setAnnotations([]);
+    setRedoStack([]);
+    setConfirmClear(false);
+  };
+
+  const handleExportBoardPng = async () => {
+    const bg = bgCanvasRef.current;
+    if (!bg) return;
+    if (uiSoundEnabled) {
+      playCaptureShutterSound();
+    }
+
+    // Expand export bounds automatically if user wrote notes on the surrounding white board
+    let minX = 0;
+    let minY = 0;
+    let maxX = WORLD_W;
+    let maxY = WORLD_H;
+    const expand = (x: number, y: number, pad = 48) => {
+      if (x - pad < minX) minX = x - pad;
+      if (y - pad < minY) minY = y - pad;
+      if (x + pad > maxX) maxX = x + pad;
+      if (y + pad > maxY) maxY = y + pad;
+    };
+    annotations.forEach((a) => {
+      a.points?.forEach((p) => expand(p.x, p.y, 40));
+      if (a.start) expand(a.start.x, a.start.y, a.tool === 'text' ? 220 : 60);
+      if (a.end) expand(a.end.x, a.end.y, 60);
+    });
+
+    // Cap dimensions safely to avoid huge memory allocations on mobile WebViews
+    const rawW = Math.ceil(maxX - minX);
+    const rawH = Math.ceil(maxY - minY);
+    const maxDim = 2600;
+    const scaleOut = Math.min(1, maxDim / Math.max(rawW, rawH));
+
+    const exportCanvas = document.createElement('canvas');
+    exportCanvas.width = Math.max(1, Math.round(rawW * scaleOut));
+    exportCanvas.height = Math.max(1, Math.round(rawH * scaleOut));
+    const ctx = exportCanvas.getContext('2d');
+    if (!ctx) return;
+
+    ctx.fillStyle = '#FFFFFF';
+    ctx.fillRect(0, 0, exportCanvas.width, exportCanvas.height);
+
+    ctx.save();
+    ctx.scale(scaleOut, scaleOut);
+    ctx.translate(-minX, -minY);
+    ctx.drawImage(bg, 0, 0);
+    for (let i = 0; i < annotations.length; i++) {
+      renderAnnotationToCtx(ctx, annotations[i], activePxPerMm);
+    }
+    if (showQuestion && questionText.trim()) {
+      ctx.fillStyle = 'rgba(10, 18, 16, 0.90)';
+      ctx.fillRect(0, WORLD_H - 54, WORLD_W, 54);
+      ctx.fillStyle = '#20D69A';
+      ctx.font = '700 20px "IBM Plex Mono", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(questionText.trim(), WORLD_W / 2, WORLD_H - 27);
+    }
+    ctx.restore();
+
+    const dataUrl = exportCanvas.toDataURL('image/png');
+    const stamp = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19);
+    const res = await savePngDataUrl(dataUrl, `ECG-Pizarra-${stamp}.png`);
+    setStatusMsg(res.message);
+    setTimeout(() => setStatusMsg(null), 4000);
+  };
+
+  const handleUploadCustomImage = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      if (typeof reader.result === 'string') {
+        setCustomImageUrl(reader.result);
+        setCustomImageName(file.name.replace(/\.[^.]+$/, ''));
+        setBgKind('custom_image');
+        setPickerOpen(false);
+        resetView();
+      }
+    };
+    reader.readAsDataURL(file);
+    e.target.value = '';
+  };
+
+  // Search filters for background picker
+  const filteredBase124 = useMemo(() => {
+    const q = pickerQuery.trim().toLowerCase();
+    if (!q) return RHYTHM_CATALOG;
+    return RHYTHM_CATALOG.filter(
+      (r) =>
+        r.name.toLowerCase().includes(q) ||
+        r.category.toLowerCase().includes(q) ||
+        r.physiologicalExplanation.toLowerCase().includes(q) ||
+        r.characteristics.some((c) => c.toLowerCase().includes(q))
+    );
+  }, [pickerQuery]);
+
+  const filteredArchive500 = useMemo(() => {
+    const q = pickerQuery.trim().toLowerCase();
+    if (!q) return ECG_500_CATALOG.slice(0, 80);
+    return ECG_500_CATALOG.filter(
+      (r) =>
+        r.diagnosisName.toLowerCase().includes(q) ||
+        r.categoryLabel.toLowerCase().includes(q) ||
+        r.id.toLowerCase().includes(q)
+    ).slice(0, 80);
+  }, [pickerQuery]);
+
+  const isEcgBg = bgKind === 'ecg_strip' || bgKind === 'ecg_12lead';
+
+  const toolsMeta: Array<{
+    id: DrawTool;
+    label: string;
+    icon: React.ComponentType<{ className?: string }>;
+  }> = [
+    { id: 'pen', label: 'Lápiz', icon: PenTool },
+    { id: 'eraser', label: 'Borrar', icon: Eraser },
+    { id: 'highlighter', label: 'Resaltar', icon: Highlighter },
+    { id: 'arrow', label: 'Flecha', icon: ArrowUpRight },
+    { id: 'circle', label: 'Círculo', icon: Circle },
+    { id: 'caliper', label: 'Regla', icon: Ruler },
+    { id: 'text', label: 'Texto', icon: Type },
+    { id: 'pan', label: 'Mover', icon: Hand },
+  ];
+
+  const isViewMoved =
+    Math.abs(zoom - 1) > 0.02 || Math.abs(pan.x) > 4 || Math.abs(pan.y) > 4;
+
+  const shellClasses = fullscreen
+    ? 'fixed inset-0 z-50 bg-[#101A18] flex flex-col'
+    : 'space-y-2.5 flex flex-col';
+
+  return (
+    <div className={shellClasses}>
+      {/* Top Clinical Bar */}
+      <div
+        className={`border border-[#263B35] bg-[#192824] px-3 py-2 flex flex-wrap items-center justify-between gap-2 ${
+          fullscreen ? 'border-x-0 border-t-0 shrink-0' : ''
+        }`}
+      >
+        <div className="flex items-center gap-2 min-w-0">
+          <button
+            type="button"
+            onClick={() => setPickerOpen(true)}
+            className="min-h-[36px] px-3 py-1.5 bg-[#20D69A]/15 hover:bg-[#20D69A]/25 border border-[#20D69A] text-[#20D69A] text-xs font-semibold inline-flex items-center gap-1.5 shrink-0 transition-colors"
+          >
+            <Layers className="w-3.5 h-3.5" aria-hidden="true" />
+            Elegir ECG / Fondo
+          </button>
+
+          <div className="min-w-0 hidden md:block">
+            <div className="text-xs font-semibold text-[#EAF3EF] truncate">
+              {isEcgBg
+                ? blindMode && !revealed
+                  ? 'Caso clínico oculto'
+                  : ecgSource.title
+                : bgKind === 'blank_grid'
+                  ? 'Papel milimetrado en blanco'
+                  : bgKind === 'atlas_electrodes'
+                    ? 'Lámina: Electrodos (12 Deriv.)'
+                    : bgKind === 'atlas_conduction'
+                      ? 'Lámina: Sistema de Conducción'
+                      : bgKind === 'atlas_hexaxial'
+                        ? 'Lámina: Sistema Hexaxial (Bailey)'
+                        : customImageName}
+            </div>
+            <div className="text-[10px] font-mono-tabular text-[#8FA89F] truncate">
+              Pizarra Clínica Interactiva · Pellizca o usa rueda para zoom ({Math.round(zoom * 100)}%)
+            </div>
+          </div>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-1.5">
+          {/* ECG Layout & Theme Controls */}
+          {isEcgBg && (
+            <>
+              <div className="flex items-center border border-[#263B35] bg-[#101A18] divide-x divide-[#263B35]">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setBgKind('ecg_strip');
+                    resetView();
+                  }}
+                  className={`min-h-[34px] px-2.5 text-[11px] font-medium transition-colors ${
+                    bgKind === 'ecg_strip'
+                      ? 'bg-[#1F322D] text-[#20D69A]'
+                      : 'text-[#8FA89F] hover:text-[#EAF3EF]'
+                  }`}
+                >
+                  Tira 6s
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setBgKind('ecg_12lead');
+                    resetView();
+                  }}
+                  className={`min-h-[34px] px-2.5 text-[11px] font-medium transition-colors ${
+                    bgKind === 'ecg_12lead'
+                      ? 'bg-[#1F322D] text-[#20D69A]'
+                      : 'text-[#8FA89F] hover:text-[#EAF3EF]'
+                  }`}
+                >
+                  12 Deriv.
+                </button>
+              </div>
+
+              {bgKind === 'ecg_strip' && (
+                <select
+                  aria-label="Seleccionar derivación"
+                  value={selectedLead}
+                  onChange={(e) => setSelectedLead(e.target.value as LeadName)}
+                  className="min-h-[34px] px-2 bg-[#101A18] border border-[#263B35] text-[11px] font-mono-tabular font-semibold text-[#EAF3EF] focus:outline-none focus:border-[#20D69A]"
+                >
+                  {ALL_LEADS.map((l) => (
+                    <option key={l} value={l}>
+                      {l}
+                    </option>
+                  ))}
+                </select>
+              )}
+            </>
+          )}
+
+          {(isEcgBg || bgKind === 'blank_grid') && (
+            <button
+              type="button"
+              onClick={() => setBoardTheme((t) => (t === 'paper' ? 'monitor' : 'paper'))}
+              className="min-h-[34px] px-2.5 border border-[#263B35] bg-[#101A18] hover:bg-[#1F322D] text-[11px] font-medium text-[#CFE0D9] transition-colors"
+            >
+              {boardTheme === 'paper' ? 'Papel' : 'OLED'}
+            </button>
+          )}
+
+          {/* Blind / Reveal Case Mode */}
+          {isEcgBg && (
+            <button
+              type="button"
+              onClick={() => {
+                if (!blindMode) {
+                  setBlindMode(true);
+                  setRevealed(false);
+                } else if (!revealed) {
+                  setRevealed(true);
+                } else {
+                  setBlindMode(false);
+                  setRevealed(false);
+                }
+              }}
+              className={`min-h-[34px] px-2.5 border text-[11px] font-medium inline-flex items-center gap-1 transition-colors ${
+                blindMode && !revealed
+                  ? 'bg-[#E5B85C]/15 border-[#E5B85C] text-[#E5B85C]'
+                  : blindMode && revealed
+                    ? 'bg-[#20D69A]/15 border-[#20D69A] text-[#20D69A]'
+                    : 'bg-[#101A18] border-[#263B35] text-[#8FA89F] hover:text-[#EAF3EF]'
+              }`}
+            >
+              {blindMode && !revealed ? (
+                <>
+                  <Eye className="w-3.5 h-3.5" aria-hidden="true" />
+                  Revelar
+                </>
+              ) : (
+                <>
+                  <EyeOff className="w-3.5 h-3.5" aria-hidden="true" />
+                  {blindMode ? 'Ocultar' : 'Caso ciego'}
+                </>
+              )}
+            </button>
+          )}
+
+          {/* Clinical Question Banner Toggle */}
+          <button
+            type="button"
+            onClick={() => setShowQuestion((v) => !v)}
+            className={`min-h-[34px] px-2.5 border text-[11px] font-medium inline-flex items-center gap-1 transition-colors ${
+              showQuestion
+                ? 'bg-[#B8F3D9]/15 border-[#B8F3D9] text-[#B8F3D9]'
+                : 'bg-[#101A18] border-[#263B35] text-[#8FA89F] hover:text-[#EAF3EF]'
+            }`}
+          >
+            <HelpCircle className="w-3.5 h-3.5" aria-hidden="true" />
+            <span className="hidden sm:inline">Pregunta</span>
+          </button>
+
+          {/* Quick Normal Measurements Reference */}
+          <button
+            type="button"
+            onClick={() => setMeasuresOpen(true)}
+            className="min-h-[34px] px-2.5 border border-[#263B35] bg-[#101A18] hover:bg-[#1F322D] text-[11px] font-medium text-[#CFE0D9] inline-flex items-center gap-1 transition-colors"
+          >
+            <Ruler className="w-3.5 h-3.5 text-[#20D69A]" aria-hidden="true" />
+            <span className="hidden sm:inline">Medidas</span>
+          </button>
+
+          {/* Export PNG */}
+          <button
+            type="button"
+            onClick={() => void handleExportBoardPng()}
+            aria-label="Guardar pizarra como imagen PNG"
+            className="min-h-[34px] px-2.5 border border-[#263B35] bg-[#101A18] hover:border-[#20D69A] text-[11px] font-medium text-[#EAF3EF] inline-flex items-center gap-1 transition-colors"
+          >
+            <Camera className="w-3.5 h-3.5 text-[#20D69A]" aria-hidden="true" />
+            <span className="hidden sm:inline">PNG</span>
+          </button>
+
+          {/* Fullscreen clean presentation */}
+          <button
+            type="button"
+            onClick={() => setFullscreen((v) => !v)}
+            aria-label={fullscreen ? 'Salir de pantalla completa' : 'Modo presentación pantalla completa'}
+            className="min-h-[34px] px-2.5 border border-[#263B35] bg-[#101A18] hover:bg-[#1F322D] text-[11px] font-medium text-[#CFE0D9] inline-flex items-center gap-1 transition-colors"
+          >
+            {fullscreen ? (
+              <Minimize2 className="w-3.5 h-3.5" aria-hidden="true" />
+            ) : (
+              <Maximize2 className="w-3.5 h-3.5" aria-hidden="true" />
+            )}
+          </button>
+        </div>
+      </div>
+
+      {/* Optional Editable Clinical Question Banner */}
+      {showQuestion && (
+        <div
+          className={`border border-[#263B35] bg-[#13201D] px-3 py-2 flex items-center justify-between gap-2 ${
+            fullscreen ? 'border-x-0 border-t-0 shrink-0' : ''
+          }`}
+        >
+          {editingQuestion ? (
+            <form
+              className="flex-1 flex items-center gap-2"
+              onSubmit={(e) => {
+                e.preventDefault();
+                setEditingQuestion(false);
+              }}
+            >
+              <input
+                type="text"
+                autoFocus
+                value={questionText}
+                onChange={(e) => setQuestionText(e.target.value)}
+                placeholder="Escribe una pregunta clínica para la clase..."
+                className="flex-1 min-h-[32px] px-2.5 bg-[#101A18] border border-[#20D69A] text-xs text-[#EAF3EF] focus:outline-none"
+              />
+              <button
+                type="submit"
+                className="min-h-[32px] px-3 bg-[#20D69A] text-[#08110F] text-xs font-semibold"
+              >
+                Listo
+              </button>
+            </form>
+          ) : (
+            <>
+              <button
+                type="button"
+                onClick={() => setEditingQuestion(true)}
+                className="text-left text-xs sm:text-sm font-semibold text-[#B8F3D9] hover:text-[#20D69A] flex-1 truncate"
+                title="Toca para editar la pregunta"
+              >
+                {questionText || 'Toca para escribir una pregunta clínica...'}
+              </button>
+              <button
+                type="button"
+                onClick={() => setEditingQuestion(true)}
+                className="text-[10px] font-mono-tabular text-[#8FA89F] hover:text-[#EAF3EF] shrink-0"
+              >
+                Editar
+              </button>
+            </>
+          )}
+        </div>
+      )}
+
+      {/* Revealed Diagnosis Strip (when using Blind Mode) */}
+      {isEcgBg && blindMode && revealed && (
+        <div
+          className={`border border-[#20D69A] bg-[#13201D] px-3.5 py-2 flex flex-wrap items-center justify-between gap-2 text-xs ${
+            fullscreen ? 'border-x-0 border-t-0 shrink-0' : ''
+          }`}
+        >
+          <div>
+            <span className="font-mono-tabular text-[10px] text-[#20D69A] mr-2">DIAGNÓSTICO:</span>
+            <strong className="text-[#EAF3EF]">{ecgSource.title}</strong>
+            <span className="text-[#8FA89F] ml-2">
+              (PR {ecgSource.prLabel} · QRS {ecgSource.qrsLabel} · QTc {ecgSource.qtcLabel})
+            </span>
+          </div>
+          {ecgSource.findings[0] && (
+            <span className="text-[11px] text-[#B8F3D9] truncate max-w-xl">
+              {ecgSource.findings[0]}
+            </span>
+          )}
+        </div>
+      )}
+
+      {statusMsg && (
+        <div
+          role="status"
+          className="border border-[#20D69A]/50 bg-[#192824] px-3 py-1.5 text-xs text-[#B8F3D9]"
+        >
+          {statusMsg}
+        </div>
+      )}
+
+      {/* Drawing Tools + Undo/Redo + Colors + Zoom Bar */}
+      <div
+        className={`border border-[#263B35] bg-[#13201D] px-2.5 py-1.5 flex items-center gap-2 overflow-x-auto no-scrollbar ${
+          fullscreen ? 'border-x-0 border-t-0 shrink-0' : ''
+        }`}
+      >
+        {/* Primary Quick Group: Lápiz, Borrar, Deshacer, Rehacer, Limpiar */}
+        <div className="flex items-center gap-1 shrink-0">
+          {toolsMeta.slice(0, 2).map((t) => {
+            const Icon = t.icon;
+            const active = tool === t.id;
+            return (
+              <button
+                key={t.id}
+                type="button"
+                onClick={() => setTool(t.id)}
+                aria-pressed={active}
+                title={t.label}
+                className={`min-h-[34px] px-2 py-1 border text-[11px] font-medium inline-flex items-center gap-1 whitespace-nowrap transition-colors ${
+                  active
+                    ? 'bg-[#20D69A]/15 border-[#20D69A] text-[#20D69A]'
+                    : 'bg-[#101A18] border-[#263B35] text-[#8FA89F] hover:text-[#EAF3EF]'
+                }`}
+              >
+                <Icon className="w-3.5 h-3.5" aria-hidden="true" />
+                <span className="hidden lg:inline">{t.label}</span>
+              </button>
+            );
+          })}
+          <button
+            type="button"
+            onClick={handleUndo}
+            disabled={annotations.length === 0}
+            aria-label="Deshacer"
+            title="Deshacer (Ctrl+Z)"
+            className="min-h-[34px] px-2 border border-[#263B35] bg-[#101A18] text-[#CFE0D9] disabled:opacity-40 hover:bg-[#1F322D]"
+          >
+            <Undo2 className="w-3.5 h-3.5" aria-hidden="true" />
+          </button>
+          <button
+            type="button"
+            onClick={handleRedo}
+            disabled={redoStack.length === 0}
+            aria-label="Rehacer"
+            title="Rehacer"
+            className="min-h-[34px] px-2 border border-[#263B35] bg-[#101A18] text-[#CFE0D9] disabled:opacity-40 hover:bg-[#1F322D]"
+          >
+            <Redo2 className="w-3.5 h-3.5" aria-hidden="true" />
+          </button>
+          <button
+            type="button"
+            onClick={handleClearAll}
+            disabled={annotations.length === 0}
+            aria-label="Limpiar anotaciones"
+            title="Limpiar todo"
+            className={`min-h-[34px] px-2 border text-[10px] font-medium inline-flex items-center gap-1 disabled:opacity-40 transition-colors ${
+              confirmClear
+                ? 'bg-[#E34F55]/20 border-[#E34F55] text-[#E34F55]'
+                : 'bg-[#101A18] border-[#263B35] text-[#8FA89F] hover:text-[#E34F55]'
+            }`}
+          >
+            <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
+            {confirmClear && <span>Confirmar</span>}
+          </button>
+        </div>
+
+        <div className="w-px h-6 bg-[#263B35] shrink-0" />
+
+        {/* Secondary Drawing & Measurement Tools */}
+        <div className="flex items-center gap-1 shrink-0">
+          {toolsMeta.slice(2).map((t) => {
+            const Icon = t.icon;
+            const active = tool === t.id;
+            return (
+              <button
+                key={t.id}
+                type="button"
+                onClick={() => setTool(t.id)}
+                aria-pressed={active}
+                title={t.label}
+                className={`min-h-[34px] px-2 py-1 border text-[11px] font-medium inline-flex items-center gap-1 whitespace-nowrap transition-colors ${
+                  active
+                    ? 'bg-[#20D69A]/15 border-[#20D69A] text-[#20D69A]'
+                    : 'bg-[#101A18] border-[#263B35] text-[#8FA89F] hover:text-[#EAF3EF]'
+                }`}
+              >
+                <Icon className="w-3.5 h-3.5" aria-hidden="true" />
+                <span className="hidden lg:inline">{t.label}</span>
+              </button>
+            );
+          })}
+        </div>
+
+        <div className="w-px h-6 bg-[#263B35] shrink-0" />
+
+        {/* Color Swatches */}
+        <div className="flex items-center gap-1 shrink-0">
+          {INK_COLORS.map((c) => {
+            const active = inkColor === c.hex;
+            return (
+              <button
+                key={c.id}
+                type="button"
+                onClick={() => setInkColor(c.hex)}
+                aria-label={c.label}
+                title={c.label}
+                className={`w-6 h-6 border transition-transform ${
+                  active ? 'border-[#20D69A] scale-110 ring-1 ring-[#20D69A]' : 'border-[#345149]'
+                }`}
+                style={{ backgroundColor: c.hex }}
+              />
+            );
+          })}
+        </div>
+
+        <div className="w-px h-6 bg-[#263B35] shrink-0" />
+
+        {/* Stroke widths */}
+        <div className="flex items-center gap-1 shrink-0">
+          {STROKE_WIDTHS.map((sw) => (
+            <button
+              key={sw.id}
+              type="button"
+              onClick={() => setStrokeWidth(sw.value)}
+              className={`min-h-[30px] px-1.5 border text-[10px] font-mono-tabular ${
+                strokeWidth === sw.value
+                  ? 'bg-[#1F322D] border-[#20D69A] text-[#20D69A]'
+                  : 'bg-[#101A18] border-[#263B35] text-[#8FA89F]'
+              }`}
+            >
+              {sw.label[0]}
+            </button>
+          ))}
+        </div>
+
+        <div className="w-px h-6 bg-[#263B35] shrink-0 ml-auto" />
+
+        {/* Zoom & Center Controls */}
+        <div className="flex items-center gap-1 shrink-0">
+          <button
+            type="button"
+            onClick={() => adjustZoom(0.8)}
+            aria-label="Alejar zoom"
+            className="min-h-[32px] px-2 border border-[#263B35] bg-[#101A18] text-[#CFE0D9] hover:bg-[#1F322D]"
+          >
+            <ZoomOut className="w-3.5 h-3.5" aria-hidden="true" />
+          </button>
+          <span className="text-[11px] font-mono-tabular text-[#B8F3D9] w-11 text-center">
+            {Math.round(zoom * 100)}%
+          </span>
+          <button
+            type="button"
+            onClick={() => adjustZoom(1.25)}
+            aria-label="Acercar zoom"
+            className="min-h-[32px] px-2 border border-[#263B35] bg-[#101A18] text-[#CFE0D9] hover:bg-[#1F322D]"
+          >
+            <ZoomIn className="w-3.5 h-3.5" aria-hidden="true" />
+          </button>
+          <button
+            type="button"
+            onClick={resetView}
+            aria-label="Centrar pizarra al 100%"
+            title="Centrar pantalla (100%)"
+            className={`min-h-[32px] px-2.5 border text-[11px] font-medium inline-flex items-center gap-1 transition-colors ${
+              isViewMoved
+                ? 'bg-[#20D69A]/15 border-[#20D69A] text-[#20D69A]'
+                : 'bg-[#101A18] border-[#263B35] text-[#8FA89F] hover:text-[#EAF3EF]'
+            }`}
+          >
+            <Crosshair className="w-3.5 h-3.5" aria-hidden="true" />
+            <span>Centrar</span>
+          </button>
+        </div>
+      </div>
+
+      {/* Main Interactive Zoomable Canvas Stage */}
+      <div
+        ref={stageRef}
+        className={`relative w-full overflow-hidden bg-white border border-[#263B35] ${
+          fullscreen ? 'flex-1 border-0' : 'h-[58vh] min-h-[340px] max-h-[680px]'
+        }`}
+      >
+        <canvas
+          ref={displayCanvasRef}
+          onWheel={handleWheel}
+          onPointerDown={handlePointerDown}
+          onPointerMove={handlePointerMove}
+          onPointerUp={handlePointerUpOrCancel}
+          onPointerCancel={handlePointerUpOrCancel}
+          className={`block w-full h-full touch-none ${
+            tool === 'pan'
+              ? 'cursor-grab active:cursor-grabbing'
+              : tool === 'text'
+                ? 'cursor-text'
+                : tool === 'eraser'
+                  ? 'cursor-cell'
+                  : 'cursor-crosshair'
+          }`}
+        />
+
+        {/* Inline floating text input dialog when user taps with Text tool */}
+        {pendingTextPt && (
+          <div className="absolute inset-0 bg-[#080E0C]/45 flex items-center justify-center p-4">
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                commitPendingText();
+              }}
+              className="w-full max-w-sm border border-[#20D69A] bg-[#13201D] p-3.5 space-y-2.5 shadow-xl"
+            >
+              <div className="text-xs font-semibold text-[#EAF3EF]">
+                Agregar etiqueta sobre la pizarra
+              </div>
+              <input
+                type="text"
+                autoFocus
+                value={pendingTextValue}
+                onChange={(e) => setPendingTextValue(e.target.value)}
+                placeholder='Ej: "Onda delta", "ST ↑ 3 mm", "PR 280 ms"...'
+                className="w-full min-h-[38px] px-3 bg-[#101A18] border border-[#263B35] text-xs text-[#EAF3EF] focus:outline-none focus:border-[#20D69A]"
+              />
+              <div className="flex items-center justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={() => setPendingTextPt(null)}
+                  className="min-h-[34px] px-3 border border-[#263B35] bg-[#101A18] text-xs text-[#8FA89F]"
+                >
+                  Cancelar
+                </button>
+                <button
+                  type="submit"
+                  className="min-h-[34px] px-3 bg-[#20D69A] text-[#08110F] text-xs font-semibold"
+                >
+                  Insertar texto
+                </button>
+              </div>
+            </form>
+          </div>
+        )}
+
+        {/* Subtle active tool hint */}
+        <div className="absolute bottom-2 left-2 px-2 py-0.5 bg-[#080E0C]/80 border border-[#263B35] text-[10px] font-mono-tabular text-[#CFE0D9] pointer-events-none">
+          {tool === 'caliper'
+            ? pinnedCaliperRef.current
+              ? 'Punto A fijado · Arrastra o toca el Punto B para medir'
+              : 'Coloca el punto A y arrastra hasta B (o mueve los extremos para ajustar)'
+            : tool === 'pan'
+              ? 'Arrastra para desplazar · 2 dedos para zoom'
+              : tool === 'text'
+                ? 'Toca cualquier punto para escribir una etiqueta'
+                : `${toolsMeta.find((t) => t.id === tool)?.label ?? tool} · 2 dedos: zoom/mover`}
+        </div>
+
+        {/* Floating quick Centrar button whenever user zooms or pans away */}
+        {isViewMoved && (
+          <button
+            type="button"
+            onClick={resetView}
+            className="absolute bottom-2 right-2 min-h-[32px] px-2.5 py-1 bg-[#101A18]/92 hover:bg-[#192824] border border-[#20D69A] text-[#20D69A] text-[11px] font-semibold inline-flex items-center gap-1.5 shadow-md transition-colors"
+          >
+            <Crosshair className="w-3.5 h-3.5" aria-hidden="true" />
+            Centrar ({Math.round(zoom * 100)}%)
+          </button>
+        )}
+      </div>
+
+      {/* Hidden file input for local image upload */}
+      <input
+        ref={fileInputRef}
+        type="file"
+        accept="image/*"
+        onChange={handleUploadCustomImage}
+        className="hidden"
+      />
+
+      {/* Background / Frozen ECG Picker Modal */}
+      {pickerOpen && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Seleccionar trazo ECG congelado o fondo"
+          className="fixed inset-0 z-50 bg-[#080E0C]/85 p-3 sm:p-6 flex items-center justify-center"
+          onClick={() => setPickerOpen(false)}
+        >
+          <div
+            className="w-full max-w-2xl max-h-[85vh] border border-[#345149] bg-[#192824] flex flex-col overflow-hidden"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="px-4 py-3 border-b border-[#263B35] flex items-center justify-between gap-2 bg-[#13201D]">
+              <div>
+                <h3 className="text-sm font-semibold text-[#EAF3EF]">
+                  Seleccionar ECG Congelado o Fondo
+                </h3>
+                <p className="text-[11px] text-[#8FA89F]">
+                  Elige cualquier trazo del catálogo ({RHYTHM_CATALOG.length} base o {ECG_500_CATALOG.length} archivo), una lámina anatómica o una imagen propia.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setPickerOpen(false)}
+                aria-label="Cerrar selector"
+                className="p-1.5 border border-[#263B35] bg-[#101A18] text-[#CFE0D9] hover:text-[#EAF3EF]"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="p-2.5 border-b border-[#263B35] bg-[#101A18] flex flex-wrap items-center gap-1.5">
+              {(
+                [
+                  { id: 'base124', label: `Modelos Base (${RHYTHM_CATALOG.length})` },
+                  { id: 'archive500', label: `Archivo ECG (${ECG_500_CATALOG.length})` },
+                  { id: 'templates', label: 'Papel, Atlas e Imagen' },
+                ] as const
+              ).map((t) => (
+                <button
+                  key={t.id}
+                  type="button"
+                  onClick={() => setPickerTab(t.id)}
+                  className={`min-h-[34px] px-3 text-xs font-semibold border transition-colors ${
+                    pickerTab === t.id
+                      ? 'bg-[#20D69A]/15 border-[#20D69A] text-[#20D69A]'
+                      : 'bg-[#13201D] border-[#263B35] text-[#8FA89F] hover:text-[#EAF3EF]'
+                  }`}
+                >
+                  {t.label}
+                </button>
+              ))}
+            </div>
+
+            {pickerTab !== 'templates' && (
+              <div className="p-2.5 border-b border-[#263B35] bg-[#13201D]">
+                <div className="relative">
+                  <Search className="w-4 h-4 text-[#8FA89F] absolute left-3 top-1/2 -translate-y-1/2" />
+                  <input
+                    type="search"
+                    value={pickerQuery}
+                    onChange={(e) => setPickerQuery(e.target.value)}
+                    placeholder="Buscar por ritmo, bloqueo, arritmia o patología..."
+                    className="w-full min-h-[38px] pl-9 pr-3 bg-[#101A18] border border-[#263B35] text-xs text-[#EAF3EF] focus:outline-none focus:border-[#20D69A]"
+                  />
+                </div>
+              </div>
+            )}
+
+            <div className="flex-1 overflow-y-auto divide-y divide-[#263B35]">
+              {pickerTab === 'base124' &&
+                filteredBase124.map((r) => {
+                  const params = { ...DEFAULT_ECG_PARAMS, ...r.defaultParams };
+                  const rr = 60 / Math.max(25, params.heartRate);
+                  const qtc = Math.round(params.qtIntervalMs / Math.sqrt(rr));
+                  return (
+                    <button
+                      key={r.id}
+                      type="button"
+                      onClick={() => {
+                        setEcgSource({
+                          title: r.name,
+                          subtitle: r.category,
+                          params,
+                          findings: r.characteristics.slice(0, 3),
+                          prLabel: params.pWaveMv <= 0.01 ? 'No medible' : `${Math.round(params.prIntervalMs)} ms`,
+                          qrsLabel: `${Math.round(params.qrsDurationMs)} ms`,
+                          qtcLabel: `${qtc} ms`,
+                          sourceKind: 'base',
+                        });
+                        if (!isEcgBg) setBgKind('ecg_strip');
+                        setRevealed(false);
+                        setPickerOpen(false);
+                        resetView();
+                      }}
+                      className="w-full px-4 py-2.5 text-left hover:bg-[#1F322D] flex items-center justify-between gap-3 transition-colors"
+                    >
+                      <div className="min-w-0">
+                        <div className="text-xs font-semibold text-[#EAF3EF] truncate">{r.name}</div>
+                        <div className="text-[11px] text-[#8FA89F] truncate">
+                          {r.category} · {r.characteristics[0] ?? r.rateRange}
+                        </div>
+                      </div>
+                      <span className="text-[10px] font-mono-tabular text-[#20D69A] shrink-0">
+                        {Math.round(params.heartRate)} lpm
+                      </span>
+                    </button>
+                  );
+                })}
+
+              {pickerTab === 'archive500' &&
+                filteredArchive500.map((rec) => (
+                  <button
+                    key={rec.id}
+                    type="button"
+                    onClick={() => {
+                      setEcgSource({
+                        title: rec.diagnosisName,
+                        subtitle: `${rec.id} · ${rec.categoryLabel}`,
+                        params: { ...DEFAULT_ECG_PARAMS, ...rec.params },
+                        findings: rec.characteristicFindings?.slice(0, 3) ?? [],
+                        prLabel: rec.measurements.prDisplay,
+                        qrsLabel: rec.measurements.qrsDisplay,
+                        qtcLabel: rec.measurements.qtcBazettMs ? `${rec.measurements.qtcBazettMs} ms` : rec.measurements.qtDisplay,
+                        sourceKind: 'archive500',
+                      });
+                      if (!isEcgBg) setBgKind('ecg_strip');
+                      setRevealed(false);
+                      setPickerOpen(false);
+                      resetView();
+                    }}
+                    className="w-full px-4 py-2.5 text-left hover:bg-[#1F322D] flex items-center justify-between gap-3 transition-colors"
+                  >
+                    <div className="min-w-0">
+                      <div className="text-xs font-semibold text-[#EAF3EF] truncate">
+                        <span className="font-mono-tabular text-[#B8F3D9] mr-1.5">{rec.id}</span>
+                        {rec.diagnosisName}
+                      </div>
+                      <div className="text-[11px] text-[#8FA89F] truncate">
+                        {rec.categoryLabel} · {rec.level}
+                      </div>
+                    </div>
+                    <span className="text-[10px] font-mono-tabular text-[#20D69A] shrink-0">
+                      {rec.measurements.rateDisplay}
+                    </span>
+                  </button>
+                ))}
+
+              {pickerTab === 'templates' && (
+                <div className="p-4 grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setBgKind('blank_grid');
+                      setBoardTheme('paper');
+                      setPickerOpen(false);
+                      resetView();
+                    }}
+                    className="p-3.5 border border-[#263B35] bg-[#101A18] hover:border-[#20D69A] text-left space-y-1 transition-colors"
+                  >
+                    <div className="text-xs font-semibold text-[#EAF3EF]">
+                      Papel Milimetrado en Blanco (Térmico)
+                    </div>
+                    <p className="text-[11px] text-[#8FA89F]">
+                      Cuadrícula calibrada roja para dibujar ondas desde cero.
+                    </p>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setBgKind('blank_grid');
+                      setBoardTheme('monitor');
+                      setPickerOpen(false);
+                      resetView();
+                    }}
+                    className="p-3.5 border border-[#263B35] bg-[#101A18] hover:border-[#20D69A] text-left space-y-1 transition-colors"
+                  >
+                    <div className="text-xs font-semibold text-[#EAF3EF]">
+                      Pizarra Milimetrada Oscura (OLED)
+                    </div>
+                    <p className="text-[11px] text-[#8FA89F]">
+                      Fondo oscuro clínico de alto contraste para explicar en clase.
+                    </p>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setBgKind('atlas_electrodes');
+                      setPickerOpen(false);
+                      resetView();
+                    }}
+                    className="p-2.5 border border-[#263B35] bg-[#101A18] hover:border-[#20D69A] text-left space-y-2 transition-colors overflow-hidden"
+                  >
+                    <div className="aspect-[16/10] w-full bg-[#0B1412] border border-[#263B35] overflow-hidden">
+                      <img
+                        src={torsoCleanImg}
+                        alt="Vista previa lámina de electrodos"
+                        className="w-full h-full object-cover"
+                      />
+                    </div>
+                    <div>
+                      <div className="text-xs font-semibold text-[#20D69A] inline-flex items-center gap-1.5">
+                        <ImageIcon className="w-3.5 h-3.5" />
+                        Atlas: Tórax y Electrodos
+                      </div>
+                      <p className="text-[11px] text-[#8FA89F]">
+                        Señala o pregunta dónde va cada electrodo V1–V6 y extremidades.
+                      </p>
+                    </div>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setBgKind('atlas_conduction');
+                      setPickerOpen(false);
+                      resetView();
+                    }}
+                    className="p-2.5 border border-[#263B35] bg-[#101A18] hover:border-[#20D69A] text-left space-y-2 transition-colors overflow-hidden"
+                  >
+                    <div className="aspect-[16/10] w-full bg-[#0B1412] border border-[#263B35] overflow-hidden">
+                      <img
+                        src={conductionSystemImg}
+                        alt="Vista previa sistema de conducción cardíaco"
+                        className="w-full h-full object-cover"
+                      />
+                    </div>
+                    <div>
+                      <div className="text-xs font-semibold text-[#20D69A] inline-flex items-center gap-1.5">
+                        <ImageIcon className="w-3.5 h-3.5" />
+                        Atlas: Sistema de Conducción
+                      </div>
+                      <p className="text-[11px] text-[#8FA89F]">
+                        Dibuja bloqueos de rama, reentradas o focos ectópicos sobre el corazón.
+                      </p>
+                    </div>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setBgKind('atlas_hexaxial');
+                      setPickerOpen(false);
+                      resetView();
+                    }}
+                    className="sm:col-span-2 p-3.5 border border-[#263B35] bg-[#101A18] hover:border-[#20D69A] text-left space-y-1 transition-colors"
+                  >
+                    <div className="text-xs font-semibold text-[#20D69A] inline-flex items-center gap-1.5">
+                      <ImageIcon className="w-3.5 h-3.5" />
+                      Atlas: Sistema Hexaxial de Bailey (Eje Eléctrico 360°)
+                    </div>
+                    <p className="text-[11px] text-[#8FA89F]">
+                      Rueda de 6 derivaciones frontales (I, II, III, aVR, aVL, aVF) y cuadrantes para trazar vectores del eje QRS.
+                    </p>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => fileInputRef.current?.click()}
+                    className="sm:col-span-2 p-4 border border-dashed border-[#345149] bg-[#13201D] hover:border-[#20D69A] text-center space-y-1 transition-colors"
+                  >
+                    <div className="text-xs font-semibold text-[#B8F3D9] inline-flex items-center gap-1.5">
+                      <Upload className="w-4 h-4" />
+                      Cargar imagen propia desde tu dispositivo (100% local)
+                    </div>
+                    <p className="text-[11px] text-[#8FA89F]">
+                      Ideal para analizar una foto o captura de ECG anonimizada con zoom y anotaciones.
+                    </p>
+                  </button>
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Quick Measurements Reference Modal */}
+      {measuresOpen && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Cuadro rápido de medidas normales del ECG"
+          className="fixed inset-0 z-50 bg-[#080E0C]/85 p-3 sm:p-6 flex items-center justify-center"
+          onClick={() => setMeasuresOpen(false)}
+        >
+          <div
+            className="w-full max-w-3xl max-h-[88vh] border border-[#345149] bg-[#192824] flex flex-col overflow-hidden"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="px-4 py-2.5 border-b border-[#263B35] bg-[#13201D] flex items-center justify-between">
+              <span className="text-xs sm:text-sm font-semibold text-[#EAF3EF]">
+                Referencia Rápida · Medidas Normales P–QRS–T
+              </span>
+              <button
+                type="button"
+                onClick={() => setMeasuresOpen(false)}
+                aria-label="Cerrar tabla de medidas"
+                className="p-1.5 border border-[#263B35] bg-[#101A18] text-[#CFE0D9]"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <div className="p-3.5 sm:p-4 overflow-y-auto">
+              <EcgWaveMeasurementsCard compact />
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+};

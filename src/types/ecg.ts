@@ -3,6 +3,7 @@ export type ModuleId =
   | 'academia'
   | 'simulador'
   | 'biblioteca'
+  | 'pizarra'
   | 'bibliografia'
   | 'emergencias'
   | 'evaluaciones'

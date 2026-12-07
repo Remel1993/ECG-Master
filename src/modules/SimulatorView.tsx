@@ -14,6 +14,7 @@ import {
   Minimize2,
   Monitor,
   Pause,
+  PenTool,
   Play,
   RotateCcw,
   Ruler,
@@ -69,6 +70,7 @@ export const SimulatorView: React.FC = () => {
   const updateEcgParams = useAppStore((s) => s.updateEcgParams);
   const loadRhythmInSimulator = useAppStore((s) => s.loadRhythmInSimulator);
   const openRhythmInLibrary = useAppStore((s) => s.openRhythmInLibrary);
+  const setActiveModule = useAppStore((s) => s.setActiveModule);
   const updateMonitorSettings = useAppStore((s) => s.updateMonitorSettings);
   const updateAppSettings = useAppStore((s) => s.updateAppSettings);
 
@@ -287,6 +289,16 @@ export const SimulatorView: React.FC = () => {
               <span>Modo ciego</span>
             </button>
           )}
+
+          <button
+            type="button"
+            onClick={() => setActiveModule('pizarra')}
+            aria-label="Abrir este trazo en Pizarra Clínica"
+            className="min-h-[36px] px-2.5 py-1.5 border border-[#263B35] bg-[#101A18] hover:border-[#20D69A] text-xs font-medium text-[#EAF3EF] inline-flex items-center gap-1.5 transition-colors rounded-sm"
+          >
+            <PenTool className="w-3.5 h-3.5 text-[#20D69A]" aria-hidden="true" />
+            <span className="hidden sm:inline">Pizarra</span>
+          </button>
 
           <button
             type="button"
