@@ -101,6 +101,52 @@ jobs:
           npx cap add android
           npx cap sync android
 
+          # Replace default Capacitor launcher icon with custom ECG PROFESSIONAL logo
+          sudo apt-get update -qq && sudo apt-get install -y -qq librsvg2-bin python3-pil
+          rsvg-convert -w 512 -h 512 public/icon.svg -o /tmp/ecg-icon-512.png
+          python3 - <<'PY'
+          from PIL import Image, ImageDraw
+          import os
+
+          src = Image.open("/tmp/ecg-icon-512.png").convert("RGBA")
+          res_dir = "android/app/src/main/res"
+
+          densities = {
+              "mdpi": (48, 108),
+              "hdpi": (72, 162),
+              "xhdpi": (96, 216),
+              "xxhdpi": (144, 324),
+              "xxxhdpi": (192, 432),
+          }
+
+          for d, (legacy_sz, fg_sz) in densities.items():
+              out_dir = os.path.join(res_dir, f"mipmap-{d}")
+              os.makedirs(out_dir, exist_ok=True)
+
+              sq = src.resize((legacy_sz, legacy_sz), Image.Resampling.LANCZOS)
+              sq.save(os.path.join(out_dir, "ic_launcher.png"), "PNG")
+
+              mask = Image.new("L", (legacy_sz, legacy_sz), 0)
+              ImageDraw.Draw(mask).ellipse((0, 0, legacy_sz - 1, legacy_sz - 1), fill=255)
+              rnd = Image.new("RGBA", (legacy_sz, legacy_sz), (0, 0, 0, 0))
+              rnd.paste(sq, (0, 0), mask)
+              rnd.save(os.path.join(out_dir, "ic_launcher_round.png"), "PNG")
+
+              fg = Image.new("RGBA", (fg_sz, fg_sz), (16, 26, 24, 255))
+              inner_sz = int(fg_sz * 0.72)
+              inner = src.resize((inner_sz, inner_sz), Image.Resampling.LANCZOS)
+              offset = (fg_sz - inner_sz) // 2
+              fg.paste(inner, (offset, offset), inner)
+              fg.save(os.path.join(out_dir, "ic_launcher_foreground.png"), "PNG")
+          PY
+
+          cat <<'EOF' > android/app/src/main/res/values/ic_launcher_background.xml
+          <?xml version="1.0" encoding="utf-8"?>
+          <resources>
+              <color name="ic_launcher_background">#101A18</color>
+          </resources>
+          EOF
+
           PKG_DIR="android/app/src/main/java/com/ecgmaster/app"
           cat <<'EOF' > "$PKG_DIR/EcgMediaPlugin.java"
           package com.ecgmaster.app;

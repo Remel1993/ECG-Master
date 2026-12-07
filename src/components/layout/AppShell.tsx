@@ -50,6 +50,7 @@ export const NAV_ITEMS: NavItem[] = [
 ];
 
 const MOBILE_PRIMARY_IDS: ModuleId[] = ['inicio', 'biblioteca', 'simulador', 'perfil'];
+const APP_LOGO_SRC = `${import.meta.env.BASE_URL}icon.svg`;
 
 interface AppShellProps {
   children: React.ReactNode;
@@ -410,10 +411,17 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
             sidebarCollapsed ? 'justify-center' : 'justify-between gap-2'
           }`}
         >
-          <div className="flex items-center gap-2.5 min-w-0">
-            <div className="w-8 h-8 rounded-sm bg-[#20D69A]/15 border border-[#20D69A]/45 flex items-center justify-center shrink-0">
-              <Activity className="w-4 h-4 text-[#20D69A]" aria-hidden="true" />
-            </div>
+          <button
+            type="button"
+            onClick={() => handleSelect('inicio')}
+            aria-label="Ir a inicio — ECG PROFESSIONAL"
+            className="flex items-center gap-2.5 min-w-0 text-left rounded-sm focus-visible:outline-2"
+          >
+            <img
+              src={APP_LOGO_SRC}
+              alt="Logo ECG PROFESSIONAL"
+              className="w-9 h-9 rounded-md border border-[#20D69A]/40 shrink-0 object-cover shadow-xs"
+            />
             {!sidebarCollapsed && (
               <div className="min-w-0">
                 <div className="text-[13px] font-bold tracking-tight text-[#EAF3EF] whitespace-nowrap">
@@ -424,7 +432,7 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
                 </div>
               </div>
             )}
-          </div>
+          </button>
 
           {!sidebarCollapsed && (
             <button
@@ -512,6 +520,19 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
       {/* Mobile Compact App Header */}
       <header className="lg:hidden mobile-landscape-header sticky top-0 z-30 min-h-[48px] px-3 py-1.5 flex items-center justify-between gap-2 bg-[#13201D] border-b border-[#263B35]">
         <div className="flex items-center gap-2 min-w-0">
+          <button
+            type="button"
+            onClick={() => handleSelect('inicio')}
+            aria-label="Ir a inicio — ECG PROFESSIONAL"
+            title="ECG PROFESSIONAL"
+            className="w-8 h-8 rounded-md overflow-hidden border border-[#20D69A]/45 shrink-0 flex items-center justify-center bg-[#101A18]"
+          >
+            <img
+              src={APP_LOGO_SRC}
+              alt="Logo ECG PROFESSIONAL"
+              className="w-full h-full object-cover"
+            />
+          </button>
           {canGoBack && (
             <button
               type="button"
@@ -523,9 +544,6 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
               <ArrowLeft className="w-4 h-4" aria-hidden="true" />
             </button>
           )}
-          <div className="w-6 h-6 rounded-sm bg-[#20D69A]/15 border border-[#20D69A]/45 flex items-center justify-center shrink-0">
-            <Activity className="w-3.5 h-3.5 text-[#20D69A]" aria-hidden="true" />
-          </div>
           <div className="flex items-baseline gap-1.5 min-w-0 flex-wrap">
             <span className="text-xs font-bold tracking-tight text-[#EAF3EF] whitespace-nowrap">
               {activeModule === 'inicio' ? 'ECG PROFESSIONAL' : activeItem.shortLabel}
@@ -572,9 +590,16 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
           />
           <div className="relative z-10 bg-[#13201D] border-t border-[#263B35] max-h-[84vh] flex flex-col">
             <div className="min-h-[52px] px-4 py-2.5 flex items-center justify-between border-b border-[#263B35] shrink-0">
-              <div>
-                <div className="text-xs font-bold text-[#EAF3EF]">ECG PROFESSIONAL</div>
-                <div className="text-[11px] text-[#8FA89F]">Todas las pantallas y modos clínicos</div>
+              <div className="flex items-center gap-2.5">
+                <img
+                  src={APP_LOGO_SRC}
+                  alt="Logo ECG PROFESSIONAL"
+                  className="w-8 h-8 rounded-md border border-[#20D69A]/40 shrink-0 object-cover"
+                />
+                <div>
+                  <div className="text-xs font-bold text-[#EAF3EF]">ECG PROFESSIONAL</div>
+                  <div className="text-[11px] text-[#8FA89F]">Todas las pantallas y modos clínicos</div>
+                </div>
               </div>
               <button
                 type="button"
