@@ -42,7 +42,9 @@ const CLINICAL_CRITERIA: ClinicalCriterionMatcher[] = [
       r.defaultParams.rrRegularity >= 0.08 ||
       blob.includes('irregular') ||
       r.id === 'pac' ||
+      r.id === 'pjc' ||
       r.id === 'pvc' ||
+      r.id === 'pvc_polymorphic' ||
       r.id === 'sinus_pause' ||
       r.id === 'sinoatrial_block' ||
       r.id === 'avb_2_mobitz1' ||
@@ -156,7 +158,24 @@ const CLINICAL_CRITERIA: ClinicalCriterionMatcher[] = [
   },
   {
     label: 'Isquemia / Síndrome coronario',
-    patterns: [/isquemia/, /infarto/, /coronari/, /wellens/, /de\s*winter/, /hiperagud/, /sgarbossa/, /tronco\s*comun/, /\bavr\b/],
+    patterns: [
+      /isquemia/,
+      /infarto/,
+      /coronari/,
+      /wellens/,
+      /de\s*winter/,
+      /hiperagud/,
+      /sgarbossa/,
+      /tronco\s*comun/,
+      /\bavr\b/,
+      /prinzmetal/,
+      /vasoespasm/,
+      /sudafrica/,
+      /anterolateral/,
+      /inferolateral/,
+      /subagud/,
+      /reperfusion/,
+    ],
     test: (r, blob) => r.megaCategory === 'coronarios_isquemia' || blob.includes('isquemia'),
     boost: 11,
   },

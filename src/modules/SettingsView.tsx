@@ -2,7 +2,8 @@ import React, { useState } from 'react';
 import { Database, Download, RotateCcw, Save, Upload } from 'lucide-react';
 import { PWAInstallButton } from '../components/pwa/PWAInstallButton';
 import { useAppStore } from '../store/useAppStore';
-import { NoisePreset } from '../types/ecg';
+import { DisplayTheme } from '../types/ecg';
+import { unlockMonitorAudio } from '../utils/monitorAudio';
 
 export const SettingsView: React.FC = () => {
   const persisted = useAppStore((s) => s.persisted);
@@ -165,20 +166,20 @@ export const SettingsView: React.FC = () => {
               ))}
             </div>
           </div>
-          <div className="space-y-1.5 sm:col-span-3">
-            <span className="text-[#839BA8] block">Ruido hospitalario en ritmos (miopotenciales, 60 Hz y deriva basal)</span>
-            <div className="grid grid-cols-3 border border-[#192A37] bg-[#050A0E] divide-x divide-[#192A37] max-w-md">
+
+          <div className="space-y-1.5">
+            <span className="text-[#839BA8] block">Estilo visual del trazado</span>
+            <div className="grid grid-cols-2 border border-[#192A37] bg-[#050A0E] divide-x divide-[#192A37]">
               {([
-                { id: 'clean', label: 'Limpio (0%)' },
-                { id: 'hospital', label: 'Hospital (Realista)' },
-                { id: 'intense', label: 'Intenso (Artefacto)' },
-              ] as { id: NoisePreset; label: string }[]).map((opt) => (
+                { id: 'monitor', label: 'Monitor OLED' },
+                { id: 'paper', label: 'Papel ECG' },
+              ] as { id: DisplayTheme; label: string }[]).map((opt) => (
                 <button
                   key={opt.id}
                   type="button"
-                  onClick={() => updateAppSettings({ noisePreset: opt.id })}
+                  onClick={() => updateAppSettings({ displayTheme: opt.id })}
                   className={`py-2 px-2 font-mono-tabular transition-colors ${
-                    persisted.settings.noisePreset === opt.id
+                    (persisted.settings.displayTheme ?? 'monitor') === opt.id
                       ? 'bg-[#00F068]/15 text-[#00F068] font-semibold'
                       : 'text-[#839BA8] hover:text-[#E6EFF4]'
                   }`}
@@ -209,6 +210,21 @@ export const SettingsView: React.FC = () => {
               className="accent-[#00F068]"
             />
             <span>Modo barrido hospitalario en monitor en vivo</span>
+          </label>
+
+          <label className="inline-flex items-center gap-2 text-[#E6EFF4] cursor-pointer">
+            <input
+              type="checkbox"
+              checked={persisted.settings.audioBeepEnabled}
+              onChange={(e) => {
+                if (e.target.checked) {
+                  unlockMonitorAudio(true);
+                }
+                void updateAppSettings({ audioBeepEnabled: e.target.checked });
+              }}
+              className="accent-[#00F068]"
+            />
+            <span>Audio QRS sincronizado (tono SpO₂ del monitor)</span>
           </label>
         </div>
       </section>

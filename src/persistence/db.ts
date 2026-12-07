@@ -22,7 +22,8 @@ export const DEFAULT_SETTINGS: AppSettings = {
   showGridByDefault: true,
   sweepEffect: true,
   audioBeepEnabled: false,
-  noisePreset: 'hospital',
+  noisePreset: 'intense',
+  displayTheme: 'monitor',
 };
 
 export const INITIAL_PERSISTED_DATA: PersistedUserData = {
@@ -118,8 +119,9 @@ export function mergeWithDefaults(partial: Partial<PersistedUserData>): Persiste
   return {
     ...INITIAL_PERSISTED_DATA,
     ...partial,
+    lastModule: partial.lastModule === 'laboratorio' ? 'simulador' : (partial.lastModule ?? 'inicio'),
     profile: { ...DEFAULT_PROFILE, ...(partial.profile ?? {}) },
-    settings: { ...DEFAULT_SETTINGS, ...(partial.settings ?? {}) },
+    settings: { ...DEFAULT_SETTINGS, ...(partial.settings ?? {}), noisePreset: 'intense' },
     completedLessons: Array.isArray(partial.completedLessons) ? partial.completedLessons : [],
     lessonScores: partial.lessonScores ?? {},
     rhythmPractice: partial.rhythmPractice ?? {},

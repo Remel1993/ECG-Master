@@ -1,6 +1,8 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { getDisplayedHeartRate, sampleLeadAtTime } from '../../engine/ecgMath';
 import { EcgParameters, LeadName, MonitorSettings } from '../../types/ecg';
+import { getEcgPalette } from '../../utils/ecgCanvasTheme';
+import { processMonitorAudioSweep } from '../../utils/monitorAudio';
 
 interface EcgMonitorCanvasProps {
   params: EcgParameters;
@@ -11,6 +13,7 @@ interface EcgMonitorCanvasProps {
   height?: number;
   secondaryParams?: EcgParameters | null;
   secondaryLabel?: string;
+  audioEnabled?: boolean;
 }
 
 interface CaliperMeasurement {
@@ -42,6 +45,7 @@ export const EcgMonitorCanvas: React.FC<EcgMonitorCanvasProps> = ({
   height = 380,
   secondaryParams = null,
   secondaryLabel = 'Señal B',
+  audioEnabled = false,
 }) => {
   const containerRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -51,14 +55,17 @@ export const EcgMonitorCanvas: React.FC<EcgMonitorCanvasProps> = ({
   const settingsRef = useRef(settings);
   const runningRef = useRef(running);
   const sweepEffectRef = useRef(sweepEffect);
+  const audioEnabledRef = useRef(audioEnabled);
 
   paramsRef.current = params;
   secondaryParamsRef.current = secondaryParams;
   settingsRef.current = settings;
   runningRef.current = running;
   sweepEffectRef.current = sweepEffect;
+  audioEnabledRef.current = audioEnabled;
 
   const simTimeRef = useRef(6.2);
+  const lastBeepSimTimeRef = useRef(-10);
   const panOffsetSecRef = useRef(0);
   const [panOffsetDisplay, setPanOffsetDisplay] = useState(0);
 
@@ -123,6 +130,7 @@ export const EcgMonitorCanvas: React.FC<EcgMonitorCanvasProps> = ({
   useEffect(() => {
     if (resetToken === 0) return;
     simTimeRef.current = 0;
+    lastBeepSimTimeRef.current = -10;
     panOffsetSecRef.current = 0;
     setPanOffsetDisplay(0);
     chunkCacheRef.current = null;
@@ -164,8 +172,25 @@ export const EcgMonitorCanvas: React.FC<EcgMonitorCanvasProps> = ({
       const dtReal = Math.min(0.05, Math.max(0, (now - lastPerf) / 1000));
       lastPerf = now;
 
+      const curSettings = settingsRef.current;
+      const curParams = paramsRef.current;
+      const secParams = secondaryParamsRef.current;
+      const palette = getEcgPalette(curSettings.displayTheme);
+
       if (runningRef.current) {
-        simTimeRef.current += dtReal;
+        const prevT = simTimeRef.current;
+        const nextT = prevT + dtReal;
+        simTimeRef.current = nextT;
+
+        if (audioEnabledRef.current && dtReal > 0) {
+          lastBeepSimTimeRef.current = processMonitorAudioSweep(
+            prevT,
+            nextT,
+            lastBeepSimTimeRef.current,
+            curParams,
+            98
+          );
+        }
       }
 
       const canvas = canvasRef.current;
@@ -193,12 +218,8 @@ export const EcgMonitorCanvas: React.FC<EcgMonitorCanvasProps> = ({
       ctx.save();
       ctx.scale(dpr, dpr);
 
-      const curSettings = settingsRef.current;
-      const curParams = paramsRef.current;
-      const secParams = secondaryParamsRef.current;
-
-      // Deep OLED clinical monitor screen
-      ctx.fillStyle = '#03080C';
+      // Monitor / Thermal paper screen
+      ctx.fillStyle = palette.bg;
       ctx.fillRect(0, 0, cssWidth, cssHeight);
 
       const { pxPerMm, pulseW, pulseStartX, traceStartX } = getCalibrationGeometry(curSettings);
@@ -236,16 +257,16 @@ export const EcgMonitorCanvas: React.FC<EcgMonitorCanvasProps> = ({
         };
 
         if (smallStep >= 3.0) {
-          drawAlignedGrid(smallStep, 'rgba(38, 72, 92, 0.18)', 0.5);
+          drawAlignedGrid(smallStep, palette.gridMinor, 0.5);
         }
-        drawAlignedGrid(bigStep, 'rgba(46, 92, 115, 0.34)', 0.85);
+        drawAlignedGrid(bigStep, palette.gridMajor, 0.85);
       }
 
       // Calibration pulse (1.0 mV tall, exact 200 ms wide: 5 mm at 25 mm/s, 10 mm at 50 mm/s)
       if (curSettings.showCalibration) {
         const pulseH = 1.0 * pxPerMv;
         ctx.beginPath();
-        ctx.strokeStyle = '#00F068';
+        ctx.strokeStyle = palette.tracePrimary;
         ctx.lineWidth = 1.05;
         ctx.moveTo(6, baselineY);
         ctx.lineTo(pulseStartX, baselineY);
@@ -256,6 +277,7 @@ export const EcgMonitorCanvas: React.FC<EcgMonitorCanvasProps> = ({
         ctx.stroke();
       }
 
+      const isPaper = curSettings.displayTheme === 'paper';
       const effectiveEndTime = Math.max(0, simTimeRef.current + panOffsetSecRef.current);
       const useSweep = sweepEffectRef.current && runningRef.current;
 
@@ -329,14 +351,16 @@ export const EcgMonitorCanvas: React.FC<EcgMonitorCanvasProps> = ({
           ctx.lineTo(xTo, baselineY - evalSample(endT, lead, p, allowCache) * pxPerMv);
         }
 
-        // Subtle tight phosphor glow + razor-sharp clinical monitor trace
-        ctx.globalAlpha = alpha * 0.08;
-        ctx.lineWidth = lineWidth + 0.7;
-        ctx.strokeStyle = color;
-        ctx.stroke();
+        // Subtle tight phosphor glow (OLED monitor only) + razor-sharp clinical trace
+        if (palette.traceGlow !== 'transparent') {
+          ctx.globalAlpha = alpha * 0.08;
+          ctx.lineWidth = lineWidth + 0.7;
+          ctx.strokeStyle = color;
+          ctx.stroke();
+        }
 
         ctx.globalAlpha = alpha;
-        ctx.lineWidth = lineWidth;
+        ctx.lineWidth = isPaper ? Math.max(1.0, lineWidth) : lineWidth;
         ctx.strokeStyle = color;
         ctx.stroke();
         ctx.restore();
@@ -373,7 +397,7 @@ export const EcgMonitorCanvas: React.FC<EcgMonitorCanvasProps> = ({
 
           const headMv = evalSample(effectiveEndTime, lead, p, allowCache);
           const headY = baselineY - headMv * pxPerMv;
-          ctx.fillStyle = '#E6FFF0';
+          ctx.fillStyle = palette.traceTip;
           ctx.beginPath();
           ctx.arc(sweepX, headY, 1.55, 0, Math.PI * 2);
           ctx.fill();
@@ -384,40 +408,48 @@ export const EcgMonitorCanvas: React.FC<EcgMonitorCanvasProps> = ({
       };
 
       if (secParams) {
-        renderTrace(curSettings.activeLead, secParams, '#38BDF8', 0.95, false);
+        renderTrace(curSettings.activeLead, secParams, palette.traceSecondary, 0.95, false);
       } else if (curSettings.compareLead && curSettings.compareLead !== curSettings.activeLead) {
-        renderTrace(curSettings.compareLead, curParams, '#38BDF8', 0.95, false);
+        renderTrace(curSettings.compareLead, curParams, palette.traceSecondary, 0.95, false);
       }
 
-      renderTrace(curSettings.activeLead, curParams, '#00F068', 1.05, true);
+      renderTrace(curSettings.activeLead, curParams, palette.tracePrimary, 1.05, true);
 
       // Monitor channel stamp (top-left, subtle technical monospace)
       ctx.font = '600 12px "IBM Plex Mono", monospace';
-      ctx.fillStyle = '#00F068';
+      ctx.fillStyle = palette.tracePrimary;
       ctx.fillText(curSettings.activeLead, 14, 22);
 
       ctx.font = '500 11px "IBM Plex Mono", monospace';
-      ctx.fillStyle = '#839BA8';
+      ctx.fillStyle = palette.textMuted;
       ctx.fillText(
-        `${curSettings.speedMmPerSec} mm/s · ${curSettings.gainMmPerMv} mm/mV · ${curSettings.samplingRateHz} Hz`,
+        `${curSettings.speedMmPerSec} mm/s · ${curSettings.gainMmPerMv} mm/mV`,
         48,
         22
       );
 
-      // Top-right corner heart rate stamp
-      const displayedHr = getDisplayedHeartRate(curParams);
-      const hrText = displayedHr !== null ? `FC ${displayedHr} lpm` : 'FC —';
-      ctx.font = '700 12px "IBM Plex Mono", monospace';
-      ctx.fillStyle = displayedHr !== null ? '#00F068' : '#EF4444';
-      ctx.textAlign = 'right';
-      ctx.fillText(hrText, cssWidth - 12, 22);
-      ctx.textAlign = 'left';
+      // Top-right corner heart rate stamp (hidden when blindMode is active)
+      if (!curSettings.blindMode) {
+        const displayedHr = getDisplayedHeartRate(curParams);
+        const hrText = displayedHr !== null ? `FC ${displayedHr} lpm` : 'FC —';
+        ctx.font = '700 12px "IBM Plex Mono", monospace';
+        ctx.fillStyle = displayedHr !== null ? palette.hrColor : palette.alertColor;
+        ctx.textAlign = 'right';
+        ctx.fillText(hrText, cssWidth - 12, 22);
+        ctx.textAlign = 'left';
+      } else {
+        ctx.font = '600 11px "IBM Plex Mono", monospace';
+        ctx.fillStyle = palette.textAccent;
+        ctx.textAlign = 'right';
+        ctx.fillText('MODO CIEGO', cssWidth - 12, 22);
+        ctx.textAlign = 'left';
+      }
 
       if (secParams) {
-        ctx.fillStyle = '#38BDF8';
+        ctx.fillStyle = palette.traceSecondary;
         ctx.fillText(secondaryLabel, 14, 38);
       } else if (curSettings.compareLead && curSettings.compareLead !== curSettings.activeLead) {
-        ctx.fillStyle = '#38BDF8';
+        ctx.fillStyle = palette.traceSecondary;
         ctx.fillText(`Ref. ${curSettings.compareLead}`, 14, 38);
       }
 
@@ -425,7 +457,7 @@ export const EcgMonitorCanvas: React.FC<EcgMonitorCanvasProps> = ({
         const x1 = traceStartX + caliper.x1Ratio * traceWidthPx;
         const x2 = traceStartX + caliper.x2Ratio * traceWidthPx;
 
-        ctx.strokeStyle = '#38BDF8';
+        ctx.strokeStyle = palette.caliperColor;
         ctx.lineWidth = 1.2;
         ctx.setLineDash([4, 3]);
         ctx.beginPath();
@@ -763,6 +795,7 @@ export const EcgMonitorCanvas: React.FC<EcgMonitorCanvasProps> = ({
       <canvas
         ref={canvasRef}
         data-testid="ecg-monitor-canvas"
+        data-ecg-export="true"
         data-sim-running={running ? 'true' : 'false'}
         onPointerDown={handlePointerDown}
         onPointerMove={handlePointerMove}

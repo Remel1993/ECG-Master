@@ -1,0 +1,561 @@
+import { ALL_LEADS, EcgParameters, LeadName } from '../types/ecg';
+import { PRECORDIAL_INDEX, projectToLead } from './LeadProjectionEngine';
+import {
+  buildPrecordialNoiseTuple,
+  computeHospitalNoise,
+  computeLeadArtifactsAndNoise,
+} from './NoiseEngine';
+import {
+  synthesizeBeatAtrialActivity,
+  synthesizeContinuousAtrialActivity,
+} from './PWaveGenerator';
+import { synthesizeBeatQrs } from './QRSGenerator';
+import {
+  getBeatWindowAtTime,
+  hasNoPrecedingSinusP,
+} from './RhythmEngine';
+import { chaoticSpline, computeBeatVariability, hashNoise } from './RhythmVariabilityEngine';
+import { synthesizeBeatStSegment } from './STSegmentEngine';
+import { synthesizeBeatTWaveAndU } from './TWaveGenerator';
+import { gaussian, skewWave } from './waveKernels';
+import { BeatContribution, BeatEvent, DipoleSample } from './waveformTypes';
+
+/**
+ * WaveformEngine
+ * -----------------------------------------------------------------
+ * Master multi-component synthesis orchestrator combining:
+ * - RhythmEngine (beat events & pacing/conduction schedules)
+ * - RhythmVariabilityEngine (respiration, HRV, axis drift, Starling filling)
+ * - PWaveGenerator + QRSGenerator + STSegmentEngine + TWaveGenerator
+ * - NoiseEngine + LeadProjectionEngine (simultaneous coherent 12-lead ECG)
+ */
+
+export const DEFAULT_ECG_PARAMS: EcgParameters = {
+  rhythmId: 'nsr',
+  heartRate: 72,
+  rrRegularity: 0.03,
+  amplitudeMv: 1.0,
+  pWaveMv: 0.14,
+  prIntervalMs: 160,
+  qrsDurationMs: 88,
+  stDeviationMv: 0.0,
+  tWaveMv: 0.30,
+  qtIntervalMs: 380,
+  variability: 0.07,
+  noiseLevel: 0.038,
+  baselineWander: 0.055,
+  ectopicRate: 0,
+  ectopicType: 'none',
+  axisDegrees: 60,
+};
+
+function accumulateBeatContribution(
+  tSec: number,
+  beat: BeatEvent,
+  params: EcgParameters,
+  acc: BeatContribution
+): void {
+  const localT = tSec - beat.startTimeSec;
+  if (localT < -0.15 || localT > beat.durationSec + 0.72) return;
+
+  const rId = params.rhythmId;
+  const noPrecedingSinusP = hasNoPrecedingSinusP(rId, beat.isPvc, Boolean(beat.isPjc));
+
+  const pOnset = 0.045;
+  const prSec = Math.min(beat.prMs / 1000, Math.max(0.085, beat.durationSec * 0.48));
+  const pCenter = pOnset + 0.042;
+  const qrsCenter = noPrecedingSinusP
+    ? Math.min(0.11, beat.durationSec * 0.28)
+    : pOnset + prSec + 0.024;
+
+  const varProfile = computeBeatVariability(
+    beat.index,
+    beat.startTimeSec,
+    beat.durationSec,
+    beat.isPvc,
+    Boolean(beat.isPostEctopic),
+    beat.ectopicFocusIndex ?? 0,
+    params
+  );
+
+  if (localT >= 0 && localT <= beat.durationSec) {
+    acc.axisBeatShiftDeg = varProfile.axisBeatShiftDeg;
+  }
+
+  synthesizeBeatAtrialActivity(
+    localT,
+    beat,
+    params,
+    pCenter,
+    qrsCenter,
+    noPrecedingSinusP,
+    varProfile.beatPJitter,
+    acc
+  );
+
+  const wpwFbiFusion =
+    rId === 'wpw_afib'
+      ? 0.85 + 0.32 * (0.5 + 0.5 * hashNoise(beat.index * 53 + 7))
+      : 1.0;
+  const qrsWidthSec =
+    ((beat.isPvc ? Math.max(150, params.qrsDurationMs) : params.qrsDurationMs) / 1000) *
+    varProfile.beatWidthJitter *
+    wpwFbiFusion;
+  const halfQrs = qrsWidthSec * 0.5;
+
+  const qrsRes = synthesizeBeatQrs(
+    localT,
+    beat,
+    params,
+    qrsCenter,
+    qrsWidthSec,
+    halfQrs,
+    varProfile.ampScale,
+    varProfile.beatTJitter,
+    varProfile.beatTShift,
+    acc
+  );
+
+  if (qrsRes.handledFullBeat) {
+    return;
+  }
+
+  const sCenter = qrsCenter + halfQrs * 0.46;
+  const jPoint = sCenter + halfQrs * 0.34;
+  const qtSec = Math.min(params.qtIntervalMs / 1000, Math.max(0.22, beat.durationSec * 0.85));
+  const tFraction =
+    rId === 'hyperkalemia'
+      ? 0.56
+      : rId === 'hypokalemia'
+      ? 0.56
+      : rId === 'avrt'
+      ? 0.72
+      : rId === 'hypocalcemia'
+      ? 0.80
+      : rId === 'short_qt' || rId === 'hypercalcemia'
+      ? 0.50
+      : 0.67;
+  const tPeakCenter = qrsCenter - halfQrs * 0.45 + qtSec * tFraction + varProfile.beatTShift;
+
+  const stSeg = synthesizeBeatStSegment(
+    localT,
+    params,
+    varProfile.respAmp,
+    varProfile.beatTJitter,
+    qrsCenter,
+    halfQrs,
+    jPoint,
+    tPeakCenter,
+    acc
+  );
+
+  const tWave = synthesizeBeatTWaveAndU(
+    localT,
+    params,
+    varProfile.respAmp,
+    varProfile.beatTJitter,
+    qtSec,
+    jPoint,
+    tPeakCenter,
+    acc
+  );
+
+  acc.stTVal += stSeg + tWave;
+}
+
+function emptyDipoleSample(precordialNoise: [number, number, number, number, number, number]): DipoleSample {
+  return {
+    leadI: 0,
+    leadII: 0,
+    pWaveVal: 0,
+    pWaveV1Val: 0,
+    prSegShiftMv: 0,
+    qrsTotal: 0,
+    rVal: 0,
+    sVal: 0,
+    qVal: 0,
+    antR: 0,
+    postS: 0,
+    stTVal: 0,
+    uWaveVal: 0,
+    spikeVal: 0,
+    precordialBias: 0,
+    rbbbV1ExtraMv: 0,
+    rbbbLatSExtraMv: 0,
+    stAnteriorMv: 0,
+    stInferiorMv: 0,
+    stLateralMv: 0,
+    stHighLatV2Mv: 0,
+    stPrecordialLatMv: 0,
+    stInferiorRecipV12Mv: 0,
+    stPericarditisMv: 0,
+    stBrugadaV1Mv: 0,
+    stStrainLatMv: 0,
+    stDiscordantV1Mv: 0,
+    stPosteriorMirrorMv: 0,
+    stDeWinterMv: 0,
+    stRvV1Mv: 0,
+    tAnteriorInvMv: 0,
+    tWellensV23Mv: 0,
+    osbornJMv: 0,
+    normalJTakeoffMv: 0,
+    rvhLatSMv: 0,
+    epsilonNotchMv: 0,
+    wanderNoise: 0,
+    precordialNoise,
+    isChaoticOrFlat: true,
+    isConcordantVentricular: false,
+    isLbbbPrecordial: false,
+    isPosteriorMirror: false,
+    isRvh: false,
+    isOldQ: false,
+    isDextrocardia: false,
+  };
+}
+
+export function sampleDipoleAtTime(
+  tSec: number,
+  params: EcgParameters,
+  precordialOnlyIdx?: number
+): DipoleSample {
+  const rId = params.rhythmId;
+
+  if (rId === 'asystole') {
+    const chII = computeHospitalNoise(tSec, params.noiseLevel, params.baselineWander, 41);
+    const chI = computeHospitalNoise(tSec, params.noiseLevel, params.baselineWander, 97);
+    const wanderNoise = chII.wander + chII.emg;
+    const precordialNoise = buildPrecordialNoiseTuple(
+      tSec,
+      params.noiseLevel,
+      params.baselineWander,
+      chII.wander,
+      chII.emg,
+      precordialOnlyIdx
+    );
+    const flat = emptyDipoleSample(precordialNoise);
+    flat.leadI = chI.wander * 0.85 + chI.emg * 0.9;
+    flat.leadII = wanderNoise;
+    flat.wanderNoise = wanderNoise;
+    return flat;
+  }
+
+  if (rId === 'vfib') {
+    const c1 = chaoticSpline(tSec, 5.7, 101);
+    const c2 = 0.52 * chaoticSpline(tSec + 0.17, 10.6, 307);
+    const c3 = 0.24 * chaoticSpline(tSec + 0.05, 16.2, 613);
+    const env = 0.42 + 0.58 * (0.5 + 0.5 * chaoticSpline(tSec, 0.9, 881));
+    const amp = params.amplitudeMv * 0.56 * env;
+    const chII = computeHospitalNoise(tSec, params.noiseLevel, params.baselineWander, 151);
+    const chI = computeHospitalNoise(tSec, params.noiseLevel, params.baselineWander, 223);
+    const baseII = (c1 + c2 + c3) * amp + chII.wander * 0.65 + chII.emg;
+    const baseI =
+      (0.65 * chaoticSpline(tSec + 0.04, 5.9, 509) + 0.35 * c2 + 0.2 * c3) * amp * 0.85 +
+      chI.wander * 0.6 +
+      chI.emg * 0.9;
+    const prec = (chaoticSpline(tSec + 0.09, 6.4, 701) + 0.35 * c3) * amp * 0.55;
+    const precordialNoise = buildPrecordialNoiseTuple(
+      tSec,
+      params.noiseLevel,
+      params.baselineWander,
+      chII.wander * 0.65,
+      chII.emg,
+      precordialOnlyIdx
+    );
+    const chaotic = emptyDipoleSample(precordialNoise);
+    chaotic.leadI = baseI;
+    chaotic.leadII = baseII;
+    chaotic.qrsTotal = baseII;
+    chaotic.rVal = baseII;
+    chaotic.precordialBias = prec;
+    return chaotic;
+  }
+
+  const { prev, curr, next } = getBeatWindowAtTime(tSec, params);
+
+  const acc: BeatContribution = {
+    pWaveVal: 0,
+    pWaveV1Val: 0,
+    prSegShiftMv: 0,
+    qVal: 0,
+    rVal: 0,
+    sVal: 0,
+    antR: 0,
+    postS: 0,
+    stTVal: 0,
+    uWaveVal: 0,
+    spikeVal: 0,
+    precordialBias: 0,
+    rbbbV1ExtraMv: 0,
+    rbbbLatSExtraMv: 0,
+    stAnteriorMv: 0,
+    stInferiorMv: 0,
+    stLateralMv: 0,
+    stHighLatV2Mv: 0,
+    stPrecordialLatMv: 0,
+    stInferiorRecipV12Mv: 0,
+    stPericarditisMv: 0,
+    stBrugadaV1Mv: 0,
+    stStrainLatMv: 0,
+    stDiscordantV1Mv: 0,
+    stReciprocalMv: 0,
+    stPosteriorMirrorMv: 0,
+    stDeWinterMv: 0,
+    stRvV1Mv: 0,
+    tAnteriorInvMv: 0,
+    tWellensV23Mv: 0,
+    osbornJMv: 0,
+    normalJTakeoffMv: 0,
+    rvhLatSMv: 0,
+    epsilonNotchMv: 0,
+    s1IExtraMv: 0,
+    q3R1ExtraMv: 0,
+    q3ExtraMv: 0,
+    t3InvExtraMv: 0,
+    axisBeatShiftDeg: 0,
+    isVentricularBeat: false,
+    ventricularBeatPolarity: 1,
+  };
+
+  if (prev) accumulateBeatContribution(tSec, prev, params, acc);
+  accumulateBeatContribution(tSec, curr, params, acc);
+  accumulateBeatContribution(tSec, next, params, acc);
+
+  const atrial = synthesizeContinuousAtrialActivity(tSec, params, acc);
+  let pWaveLeadI = atrial.pWaveLeadI;
+  let pWaveLeadII = atrial.pWaveLeadII;
+  const pWavePrecordial = atrial.pWavePrecordial;
+  const pWaveV1 = atrial.pWaveV1;
+
+  if (rId === 'pacemaker_failure_sense') {
+    const pacePeriod = 1.034;
+    const paceOffset = 0.28;
+    const kPace = Math.floor((tSec - paceOffset) / pacePeriod);
+    for (let idx = kPace - 1; idx <= kPace + 1; idx++) {
+      const tSpike = idx * pacePeriod + paceOffset;
+      if (tSpike < 0) continue;
+      const dtSpike = tSec - tSpike;
+      if (dtSpike < -0.05 || dtSpike > 0.65) continue;
+
+      acc.spikeVal += 0.78 * gaussian(dtSpike, 0, 0.0022);
+
+      const nearBeat = getBeatWindowAtTime(tSpike, params).curr;
+      const intrinsicPr = Math.min(nearBeat.prMs / 1000, Math.max(0.085, nearBeat.durationSec * 0.48));
+      const intrinsicQrsTime = nearBeat.startTimeSec + 0.045 + intrinsicPr + 0.024;
+      const sinceIntrinsicQrs = tSpike - intrinsicQrsTime;
+      const beforeNextIntrinsicQrs =
+        tSpike - (nearBeat.startTimeSec + nearBeat.durationSec + 0.045 + intrinsicPr + 0.024);
+
+      const inRefractory =
+        (sinceIntrinsicQrs >= -0.05 && sinceIntrinsicQrs <= 0.30) ||
+        Math.abs(beforeNextIntrinsicQrs) <= 0.05;
+
+      if (!inRefractory) {
+        const paceQrsCenter = 0.072;
+        const w = 0.145;
+        const n1 = 0.76 * gaussian(dtSpike, paceQrsCenter - w * 0.14, w * 0.17) * params.amplitudeMv;
+        const n2 = 0.72 * gaussian(dtSpike, paceQrsCenter + w * 0.16, w * 0.19) * params.amplitudeMv;
+        acc.rVal += n1 + n2;
+        acc.antR += 0.12 * (n1 + n2);
+        acc.postS += -0.95 * gaussian(dtSpike, paceQrsCenter, w * 0.21) * params.amplitudeMv;
+        acc.stTVal += -0.24 * skewWave(dtSpike, paceQrsCenter + 0.24, 0.062, 0.04);
+        acc.stDiscordantV1Mv += 0.48 * skewWave(dtSpike, paceQrsCenter + 0.225, 0.064, 0.042);
+      }
+    }
+  }
+
+  // 3-Vector Frontal Hexaxial Projection
+  const effectiveAxisDeg = params.axisDegrees + acc.axisBeatShiftDeg;
+  const axisRad = (effectiveAxisDeg * Math.PI) / 180;
+  const projI = Math.cos(axisRad);
+  const projII = Math.cos(axisRad - Math.PI / 3);
+
+  const septalDeg = 135 + (effectiveAxisDeg - 60) * 0.35;
+  const septalRad = (septalDeg * Math.PI) / 180;
+  const sepI = Math.cos(septalRad);
+  const sepII = Math.cos(septalRad - Math.PI / 3);
+
+  const termDeg = -150 + (effectiveAxisDeg - 60) * 0.45;
+  const termRad = (termDeg * Math.PI) / 180;
+  const termI = Math.cos(termRad);
+  const termII = Math.cos(termRad - Math.PI / 3);
+
+  const qrsTotal = acc.qVal + acc.rVal + acc.sVal;
+
+  const noise = computeLeadArtifactsAndNoise(tSec, params, precordialOnlyIdx);
+
+  const isPureSingleVector =
+    acc.isVentricularBeat ||
+    rId === 'lbbb' ||
+    rId === 'sgarbossa_lbbb' ||
+    rId === 'pacemaker' ||
+    rId === 'pacemaker_ddd' ||
+    rId === 'pacemaker_failure_capture' ||
+    rId === 'pacemaker_oversensing';
+
+  const qrsI = isPureSingleVector
+    ? qrsTotal * projI * 1.12 + acc.spikeVal * 0.65 + acc.s1IExtraMv
+    : acc.rVal * projI * 1.10 +
+      Math.abs(acc.qVal) * sepI * 0.95 +
+      Math.abs(acc.sVal) * termI * 0.92 +
+      acc.rbbbLatSExtraMv +
+      acc.spikeVal * 0.65 +
+      acc.s1IExtraMv +
+      acc.q3R1ExtraMv;
+
+  const qrsII = isPureSingleVector
+    ? qrsTotal * projII * 1.12 + acc.spikeVal + acc.q3ExtraMv
+    : acc.rVal * projII * 1.10 +
+      Math.abs(acc.qVal) * sepII * 0.88 +
+      Math.abs(acc.sVal) * termII * 0.95 +
+      acc.rbbbLatSExtraMv * 0.35 +
+      acc.spikeVal +
+      acc.q3ExtraMv;
+
+  const infStI = (rId === 'rv_infarction' ? -0.44 : -0.34) * acc.stInferiorMv;
+  const infStII = (rId === 'rv_infarction' ? 0.84 : 0.90) * acc.stInferiorMv;
+  const latStI = 0.85 * acc.stLateralMv + 0.90 * acc.stHighLatV2Mv;
+  const latStII = -0.25 * acc.stLateralMv - 0.34 * acc.stHighLatV2Mv;
+
+  const stTI =
+    acc.stTVal * 0.78 +
+    acc.uWaveVal * 0.55 +
+    acc.osbornJMv * 0.45 +
+    infStI +
+    latStI +
+    acc.stPericarditisMv * 0.85 +
+    acc.stStrainLatMv * 0.75;
+  const stTII =
+    acc.stTVal +
+    acc.uWaveVal +
+    acc.osbornJMv * 0.85 +
+    acc.stReciprocalMv +
+    infStII +
+    latStII +
+    acc.t3InvExtraMv +
+    acc.stPericarditisMv;
+
+  let rawLeadI = pWaveLeadI + qrsI + stTI + noise.wanderI + noise.emgI;
+  let rawLeadII = pWaveLeadII + qrsII + stTII + noise.wanderNoise;
+
+  if (rId === 'lead_reversal_la_ra' || rId === 'dextrocardia') {
+    const origI = rawLeadI;
+    const origII = rawLeadII;
+    rawLeadI = -origI;
+    rawLeadII = origII - origI;
+  }
+
+  return {
+    leadI: rawLeadI,
+    leadII: rawLeadII,
+    pWaveVal: pWavePrecordial,
+    pWaveV1Val: pWaveV1,
+    prSegShiftMv: acc.prSegShiftMv,
+    qrsTotal,
+    rVal: acc.rVal,
+    sVal: acc.sVal,
+    qVal: acc.qVal,
+    antR: acc.antR,
+    postS: acc.postS,
+    stTVal: acc.stTVal,
+    uWaveVal: acc.uWaveVal,
+    spikeVal: acc.spikeVal,
+    precordialBias: acc.precordialBias,
+    rbbbV1ExtraMv: acc.rbbbV1ExtraMv,
+    rbbbLatSExtraMv: acc.rbbbLatSExtraMv,
+    stAnteriorMv: acc.stAnteriorMv,
+    stInferiorMv: acc.stInferiorMv,
+    stLateralMv: acc.stLateralMv,
+    stHighLatV2Mv: acc.stHighLatV2Mv,
+    stPrecordialLatMv: acc.stPrecordialLatMv,
+    stInferiorRecipV12Mv: acc.stInferiorRecipV12Mv,
+    stPericarditisMv: acc.stPericarditisMv,
+    stBrugadaV1Mv: acc.stBrugadaV1Mv,
+    stStrainLatMv: acc.stStrainLatMv,
+    stDiscordantV1Mv: acc.stDiscordantV1Mv,
+    stPosteriorMirrorMv: acc.stPosteriorMirrorMv,
+    stDeWinterMv: acc.stDeWinterMv,
+    stRvV1Mv: acc.stRvV1Mv,
+    tAnteriorInvMv: acc.tAnteriorInvMv,
+    tWellensV23Mv: acc.tWellensV23Mv,
+    osbornJMv: acc.osbornJMv,
+    normalJTakeoffMv: acc.normalJTakeoffMv,
+    rvhLatSMv: acc.rvhLatSMv,
+    epsilonNotchMv: acc.epsilonNotchMv,
+    wanderNoise: noise.wanderNoise,
+    precordialNoise: noise.precordialNoise,
+    isChaoticOrFlat: false,
+    isConcordantVentricular:
+      acc.isVentricularBeat &&
+      (rId === 'vt_mono' ||
+        rId === 'vt_poly' ||
+        rId === 'bidirectional_vt' ||
+        rId === 'torsades' ||
+        rId === 'wide_tachy' ||
+        rId === 'idioventricular' ||
+        rId === 'ventricular_escape' ||
+        rId === 'riva' ||
+        rId === 'agonal_rhythm'),
+    isLbbbPrecordial:
+      rId === 'lbbb' ||
+      rId === 'sgarbossa_lbbb' ||
+      rId === 'pacemaker' ||
+      rId === 'pacemaker_ddd' ||
+      rId === 'pacemaker_failure_capture' ||
+      rId === 'pacemaker_oversensing',
+    isPosteriorMirror: rId === 'stemi_posterior',
+    isRvh: rId === 'rvh',
+    isOldQ: rId === 'old_q_infarct' || rId === 'subacute_stemi_qs',
+    isDextrocardia: rId === 'dextrocardia',
+  };
+}
+
+export function sampleLeadAtTime(tSec: number, lead: LeadName, params: EcgParameters): number {
+  const pIdx = PRECORDIAL_INDEX[lead] ?? -1;
+  const d = sampleDipoleAtTime(tSec, params, pIdx);
+  return projectToLead(lead, d);
+}
+
+export function sampleAllLeadsAtTime(tSec: number, params: EcgParameters): Record<LeadName, number> {
+  const d = sampleDipoleAtTime(tSec, params);
+  const result = {} as Record<LeadName, number>;
+  for (const lead of ALL_LEADS) {
+    result[lead] = projectToLead(lead, d);
+  }
+  return result;
+}
+
+export function generateLeadSeries(
+  lead: LeadName,
+  params: EcgParameters,
+  durationSec: number,
+  samplingRateHz: number,
+  startTimeSec = 0
+): Float32Array {
+  const count = Math.max(1, Math.floor(durationSec * samplingRateHz));
+  const out = new Float32Array(count);
+  const dt = 1 / samplingRateHz;
+  for (let i = 0; i < count; i++) {
+    out[i] = sampleLeadAtTime(startTimeSec + i * dt, lead, params);
+  }
+  return out;
+}
+
+export function generateTwelveLeadChunk(
+  params: EcgParameters,
+  startTimeSec: number,
+  sampleCount: number,
+  samplingRateHz: number
+): Record<LeadName, Float32Array> {
+  const buffers = {} as Record<LeadName, Float32Array>;
+  for (const lead of ALL_LEADS) {
+    buffers[lead] = new Float32Array(sampleCount);
+  }
+  const dt = 1 / samplingRateHz;
+  for (let i = 0; i < sampleCount; i++) {
+    const sample = sampleAllLeadsAtTime(startTimeSec + i * dt, params);
+    for (const lead of ALL_LEADS) {
+      buffers[lead][i] = sample[lead];
+    }
+  }
+  return buffers;
+}

@@ -68,7 +68,72 @@ export const VENTRICULAR_AND_BLOCK_RHYTHMS: RhythmDefinition[] = [
       educationalManagement: 'En corazón sano y asintomático: tranquilizar y reducir excitantes. En cardiopatía estructural o alta carga (> 10–15%): corregir K+/Mg2+, isquemia y valorar betabloqueadores o ablación.',
       commonPitfalls: ['Confundir una EV precoz con una EA aberrante o pensar que toda pausa compensadora implica bloqueo AV.'],
       subtypes: ['EV unifocal (monomórfica)', 'EV multifocal (polimórfica)', 'EV interpolada', 'Fenómeno R sobre T'],
-      relatedRhythmIds: ['ventricular_bigeminy', 'ventricular_trigeminy', 'ventricular_couplet', 'pac'],
+      relatedRhythmIds: ['ventricular_bigeminy', 'ventricular_trigeminy', 'ventricular_couplet', 'pvc_polymorphic', 'pac'],
+    }
+  ),
+
+  buildRhythmWithSheet(
+    {
+      id: 'pvc_polymorphic',
+      name: 'Extrasístoles Ventriculares Polimórficas (Multifocales)',
+      category: 'Ventriculares',
+      level: 'Intermedio',
+      rateRange: 'Ritmo basal con latidos prematuros de múltiples focos ventriculares',
+      regularity: 'Irregular con intervalos de acoplamiento variables entre extrasístoles',
+      pWaves: 'Ausente antes de cada complejo ectópico ventricular',
+      prInterval: 'No aplicable en los complejos ectópicos',
+      qrsComplex: 'Ancho (≥ 120 ms) con ≥ 2 morfologías, ejes y polaridades distintas entre extrasístoles',
+      characteristics: [
+        'Aparición prematura de complejos QRS anchos que cambian de forma, anchura y eje eléctrico de un latido ectópico a otro.',
+        'Los intervalos de acoplamiento respecto al latido sinusal previo varían según el foco de origen.',
+        'Denota mayor inestabilidad eléctrica miocárdica que las extrasístoles unifocales (ESC 2022 / Vélez).',
+      ],
+      differentialDiagnosis: ['Extrasístoles ventriculares monomórficas (unifocales)', 'Extrasístoles auriculares múltiples con aberrancia variable', 'Taquicardia ventricular polimórfica sostenida'],
+      physiologicalExplanation:
+        'Múltiples focos ectópicos en distintos territorios ventriculares (ventrículo derecho, izquierdo o septo) descargan prematuramente generando frentes de despolarización con ejes y morfologías divergentes.',
+      clinicalRelevance:
+        'A diferencia de las EV unifocales aisladas, las EV multifocales sugieren sustrato miocárdico activo (isquemia aguda, hipoxemia, hipopotasemia o miocardiopatía) y mayor riesgo de progresar a TV polimórfica o FV.',
+      guidelineReference: 'ESC 2022 Ventricular Arrhythmias · Vélez · Castellano',
+      defaultParams: makeParams({ rhythmId: 'pvc_polymorphic', heartRate: 76, ectopicType: 'pvc', ectopicRate: 0.28 }),
+      exercise: {
+        question: '¿Qué hallazgo confirma que las extrasístoles ventriculares son polimórficas (multifocales) y no unifocales?',
+        options: [
+          'Presentan ≥ 2 morfologías, ejes y polaridades distintas en una misma derivación con acoplamiento variable',
+          'Todas tienen exactamente la misma morfología e idéntico intervalo de acoplamiento',
+          'Muestran QRS < 90 ms precedido por una onda P sinusal idéntica',
+          'Alternan de manera fija 1:1 con latidos idénticos siempre positivos',
+        ],
+        correctIndex: 0,
+        explanation: 'Las EV multifocales nacen de diferentes sitios ventriculares, originando complejos anchos de morfología y eje diferentes en la misma derivación y con acoplamiento variable.',
+      },
+    },
+    {
+      megaCategory: 'ventriculares',
+      subcategory: 'Ectopia Ventricular Compleja',
+      citations: [
+        { sourceId: 'velez', chapter: 'Arritmias ventriculares y preexcitación' },
+        { sourceId: 'esc_va_2022', chapter: 'Diagnóstico diferencial de taquicardias de QRS ancho' },
+        { sourceId: 'castellano', chapter: 'Arritmias supraventriculares y ventriculares' },
+      ],
+      classification: 'Ectopia ventricular multifocal de riesgo intermedio-alto',
+      definition: 'Extrasístoles ventriculares prematuras originadas en dos o más focos ventriculares distintos, reconocibles por morfologías QRS diferentes en la misma derivación.',
+      electrophysiologicalMechanism: 'Automatismo anormal múltiple, posdespolarizaciones precoces/tardías o micro-reentradas en miocardio heterogéneamente isquémico o metabólicamente alterado.',
+      stSegment: 'Discordante respecto al vector predominante de cada foco ectópico.',
+      tWave: 'Opuesta a la polaridad de cada EV.',
+      qtInterval: 'Medido en los latidos sinusales basales.',
+      characteristicMorphology: 'Latidos prematuros anchos (145–190 ms) sin onda P previa cuya deflexión (positiva vs negativa/mellada) y eje cambian entre episodios.',
+      bestLeads: ['II', 'V1', 'V5'],
+      diagnosticCriteria: [
+        'Complejos prematuros con QRS ≥ 120 ms y ausencia de onda P previa.',
+        'Morfología y eje frontal claramente diferentes entre al menos 2 extrasístoles en una misma derivación.',
+        'Intervalos de acoplamiento variables seguidos habitualmente de pausa compensadora.',
+      ],
+      commonCauses: ['Isquemia coronaria aguda, insuficiencia cardíaca descompensada', 'Hipopotasemia, hipomagnesemia, hipoxemia severa o toxicidad digitálica'],
+      clinicalManifestations: ['Palpitaciones irregulares intensas, mareo, sensación de pausa o disnea en cardiopatía previa'],
+      severitySigns: ['Fenómeno R sobre T, parejas polimórficas o salvas no sostenidas (alto riesgo de TV polimórfica/FV)'],
+      educationalManagement: 'Descartar y tratar causas reversibles inmediatas (isquemia miocárdica, K+ < 4.0 mEq/L, Mg2+ < 2.0 mg/dL, hipoxia y fármacos proarrítmicos) con monitorización continua.',
+      commonPitfalls: ['Considerar benignas unas EV multifocales frecuentes en un paciente con dolor torácico o hipopotasemia grave.'],
+      relatedRhythmIds: ['pvc', 'ventricular_couplet', 'vt_poly', 'torsades'],
     }
   ),
 
@@ -636,7 +701,80 @@ export const VENTRICULAR_AND_BLOCK_RHYTHMS: RhythmDefinition[] = [
       severitySigns: ['Progresión a ritmo agónico/asistolia o ausencia de pulso'],
       educationalManagement: 'Protocolo ACLS de bradicardia grave o AESP según presencia de pulso: marcapasos transcutáneo/transvenoso urgente y corrección de causas reversibles (hiperK+, hipoxia, fármacos). Nunca administrar lidocaína ni amiodarona.',
       commonPitfalls: ['Suprimir con antiarrítmicos un ritmo de escape ventricular vital causando asistolia inmediata.'],
-      relatedRhythmIds: ['riva', 'agonal_rhythm', 'avb_3', 'hyperkalemia'],
+      relatedRhythmIds: ['riva', 'ventricular_escape', 'agonal_rhythm', 'avb_3', 'hyperkalemia'],
+    }
+  ),
+
+  buildRhythmWithSheet(
+    {
+      id: 'ventricular_escape',
+      name: 'Ritmo de Escape Ventricular',
+      category: 'Otros',
+      level: 'Avanzado',
+      rateRange: '20 – 38 lpm',
+      regularity: 'Regular o discretamente irregular por automatismo de rescate',
+      pWaves: 'Ausentes o disociadas si el nodo SA descarga sin conducción AV',
+      prInterval: 'No aplicable (disociación o ausencia de conducción AV)',
+      qrsComplex: 'Ancho (≥ 150 ms), empastado y aberrante con repolarización opuesta',
+      characteristics: [
+        'Activación de respaldo del sistema His-Purkinje distal cuando fallan tanto el nodo sinusal como la unión AV.',
+        'Frecuencia muy lenta (20–38 lpm) con complejos QRS anchos y eje desviado.',
+        'Se diferencia del ritmo idioventricular acelerado (RIVA) por su bradicardia extrema y carácter protector de rescate.',
+      ],
+      differentialDiagnosis: ['Ritmo idioventricular / agónico', 'Bloqueo AV completo con escape nodal estrecho', 'Hiperpotasemia severa'],
+      physiologicalExplanation:
+        'Ante un silencio auricular prolongado o un bloqueo AV infranodal completo, las células de Purkinje emergen tras una pausa larga descargando a su frecuencia intrínseca de 20–40 lpm.',
+      clinicalRelevance:
+        'Signo de colapso eléctrico inminente con gasto cardíaco crítico; requiere soporte inmediato de frecuencia sin suprimir el marcapasos de escape.',
+      guidelineReference: 'AHA ACLS Bradicardia · Dubin · Vélez',
+      defaultParams: makeParams({
+        rhythmId: 'ventricular_escape',
+        heartRate: 30,
+        rrRegularity: 0.06,
+        qrsDurationMs: 168,
+        pWaveMv: 0.08,
+        axisDegrees: -45,
+        tWaveMv: 0.35,
+      }),
+      exercise: {
+        question: '¿Cuál es el error terapéutico más peligroso ante un paciente con ritmo de escape ventricular a 28 lpm?',
+        options: [
+          'Administrar lidocaína o amiodarona pensando que los QRS anchos son ectopia activa, provocando asistolia',
+          'Colocar electrodos de marcapasos transcutáneo de urgencia',
+          'Corregir hiperpotasemia o acidosis metabólica subyacente',
+          'Confirmar presencia de pulso carotídeo para descartar AESP',
+        ],
+        correctIndex: 0,
+        explanation: 'El ritmo de escape ventricular es el último mecanismo protector de vida; bloquearlo con antiarrítmicos detiene la actividad eléctrica y conduce a asistolia.',
+      },
+    },
+    {
+      megaCategory: 'ventriculares',
+      subcategory: 'Ritmos de Escape Ventricular',
+      citations: [
+        { sourceId: 'dubin', chapter: 'Frecuencia y ritmo' },
+        { sourceId: 'aha_acls', chapter: 'Bradicardia con pulso' },
+        { sourceId: 'velez', chapter: 'Bloqueos auriculoventriculares' },
+      ],
+      classification: 'Ritmo de escape pasivo ventricular de emergencia',
+      definition: 'Sucesión lenta (20–38 lpm) de complejos ventriculares anchos que rescatan al corazón ante fallo del nodo SA y ausencia de escape de la unión AV.',
+      electrophysiologicalMechanism: 'Despolarización diastólica lenta espontánea de las fibras de Purkinje distales tras una pausa prolongada o bloqueo trifascicular completo, con conducción miocárdica lenta y disociación auricular posible.',
+      stSegment: 'Discordante frente a la polaridad del complejo QRS ancho.',
+      tWave: 'Amplia y opuesta al vector principal del QRS de escape.',
+      qtInterval: 'Prolongado secundariamente por la bradicardia severa.',
+      characteristicMorphology: 'Complejos QRS muy anchos (150–180 ms), con empastamiento inicial/terminal y frecuencia entre 20 y 38 lpm; pueden observarse ondas P lentas disociadas.',
+      bestLeads: ['II', 'V1', 'V5', 'aVL'],
+      diagnosticCriteria: [
+        'Frecuencia ventricular crítica entre 20 y 38 lpm.',
+        'QRS ancho (≥ 140–150 ms) de origen ventricular.',
+        'Ausencia de relación P-QRS fija (ondas P ausentes o disociadas).',
+      ],
+      commonCauses: ['Bloqueo AV infranodal completo o paro sinusal prolongado', 'Isquemia extensa, hiperpotasemia grave o sobredosis de fármacos cronotrópicos negativos'],
+      clinicalManifestations: ['Síncope, hipotensión severa, diaforesis, bajo gasto cerebral o evolución a AESP'],
+      severitySigns: ['Pérdida de pulso (AESP), ensanchamiento progresivo hacia ritmo agónico o asistolia'],
+      educationalManagement: 'Confirmar pulso inmediatamente. Si hay pulso con inestabilidad: algoritmo AHA ACLS de bradicardia con marcapasos transcutáneo/transvenoso urgente y perfusión de adrenalina/dopamina (atropina suele ser ineficaz en foco infranodal). Si no hay pulso: RCP de alta calidad.',
+      commonPitfalls: ['Confundir un escape ventricular con extrasístoles frecuentes y administrarle antiarrítmicos supresores.'],
+      relatedRhythmIds: ['idioventricular', 'avb_3', 'junctional_escape', 'agonal_rhythm'],
     }
   ),
 

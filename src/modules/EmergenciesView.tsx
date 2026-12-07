@@ -1,11 +1,27 @@
-import React, { useEffect, useState } from 'react';
-import { AlertTriangle, CheckCircle2, Clock, HeartPulse, RotateCcw, ShieldAlert, XCircle } from 'lucide-react';
+import React, { useEffect, useMemo, useState } from 'react';
+import {
+  Activity,
+  AlertTriangle,
+  CheckCircle2,
+  Clock,
+  FileText,
+  HeartPulse,
+  Monitor,
+  RotateCcw,
+  Volume2,
+  VolumeX,
+  XCircle,
+  Zap,
+} from 'lucide-react';
+import { Ecg12LeadView } from '../components/canvas/Ecg12LeadView';
 import { MiniEcgStrip } from '../components/canvas/MiniEcgStrip';
 import { EMERGENCY_SCENARIOS } from '../data/emergencies';
 import { getRhythmById } from '../data/rhythms';
+import { DEFAULT_ECG_PARAMS, applyNoisePreset } from '../engine/ecgMath';
 import { useIsMobile } from '../hooks/useIsMobile';
 import { useAppStore } from '../store/useAppStore';
 import { EcgParameters, EmergencyDecision, EmergencyScenario } from '../types/ecg';
+import { playShockSound, unlockMonitorAudio } from '../utils/monitorAudio';
 
 function shuffleDecisions(sc: EmergencyScenario): EmergencyScenario {
   return {
@@ -21,6 +37,20 @@ function shuffleDecisions(sc: EmergencyScenario): EmergencyScenario {
   };
 }
 
+interface DeviceFeedback {
+  type: 'optimal' | 'warning';
+  message: string;
+}
+
+const PACING_RESPONSIVE_RHYTHMS = new Set([
+  'avb_3',
+  'avb_2_mobitz2',
+  'idioventricular',
+  'junctional_escape',
+  'sinus_brady',
+  'hyperkalemia',
+]);
+
 export const EmergenciesView: React.FC = () => {
   const isMobile = useIsMobile(768);
   const [selectedScenario, setSelectedScenario] = useState<EmergencyScenario>(() =>
@@ -33,11 +63,49 @@ export const EmergenciesView: React.FC = () => {
     ...EMERGENCY_SCENARIOS[0].initialEcg,
   }));
   const [lastDecision, setLastDecision] = useState<EmergencyDecision | null>(null);
-  const [decisionLog, setDecisionLog] = useState<Array<{ question: string; choice: string; optimal: boolean; feedback: string }>>([]);
+  const [decisionLog, setDecisionLog] = useState<
+    Array<{ question: string; choice: string; optimal: boolean; feedback: string }>
+  >([]);
   const [finished, setFinished] = useState(false);
   const [elapsedSec, setElapsedSec] = useState(0);
 
+  // Interactive Bedside Monitor & Device Controls
+  const [show12Lead, setShow12Lead] = useState(false);
+  const [shockEnergy, setShockEnergy] = useState<50 | 100 | 150 | 200>(200);
+  const [syncEnabled, setSyncEnabled] = useState(false);
+  const [pacingActive, setPacingActive] = useState(false);
+  const [pacingRate, setPacingRate] = useState<60 | 70 | 80>(70);
+  const [pacingMa, setPacingMa] = useState(70);
+  const [deviceFeedback, setDeviceFeedback] = useState<DeviceFeedback | null>(null);
+
+  const noisePreset = useAppStore((s) => s.persisted.settings.noisePreset);
+  const audioBeepEnabled = useAppStore((s) => s.persisted.settings.audioBeepEnabled);
+  const displayTheme = useAppStore((s) => s.monitorSettings.displayTheme ?? 'monitor');
+  const updateMonitorSettings = useAppStore((s) => s.updateMonitorSettings);
+  const updateAppSettings = useAppStore((s) => s.updateAppSettings);
   const recordScenarioAttempt = useAppStore((s) => s.recordScenarioAttempt);
+
+  const resolvedEcgParams = useMemo<EcgParameters>(() => {
+    const baseRhythmId = ecgState.rhythmId ?? 'nsr';
+    const base: EcgParameters = {
+      ...DEFAULT_ECG_PARAMS,
+      ...getRhythmById(baseRhythmId).defaultParams,
+      ...ecgState,
+    };
+
+    if (pacingActive && pacingMa >= 60 && PACING_RESPONSIVE_RHYTHMS.has(baseRhythmId)) {
+      const paced = getRhythmById('pacemaker').defaultParams;
+      return applyNoisePreset(
+        {
+          ...paced,
+          heartRate: pacingRate,
+        },
+        noisePreset
+      );
+    }
+
+    return applyNoisePreset(base, noisePreset);
+  }, [ecgState, noisePreset, pacingActive, pacingMa, pacingRate]);
 
   useEffect(() => {
     if (finished) return;
@@ -58,11 +126,130 @@ export const EmergenciesView: React.FC = () => {
     setDecisionLog([]);
     setFinished(false);
     setElapsedSec(0);
+    setShow12Lead(false);
+    setSyncEnabled(false);
+    setPacingActive(false);
+    setDeviceFeedback(null);
+  };
+
+  const handleToggleAudio = () => {
+    const next = !audioBeepEnabled;
+    if (next) {
+      unlockMonitorAudio(true);
+    }
+    void updateAppSettings({ audioBeepEnabled: next });
+  };
+
+  const handleToggleTheme = () => {
+    const next = displayTheme === 'paper' ? 'monitor' : 'paper';
+    updateMonitorSettings({ displayTheme: next });
+    void updateAppSettings({ displayTheme: next });
+  };
+
+  const handleDeliverShock = () => {
+    unlockMonitorAudio();
+    playShockSound(syncEnabled);
+
+    const curRhythm = ecgState.rhythmId ?? 'nsr';
+    const pulseless = vitals.bpSys === 0;
+
+    if (curRhythm === 'asystole' || curRhythm === 'pea') {
+      setDeviceFeedback({
+        type: 'warning',
+        message: `Ritmo no desfibrilable (${
+          curRhythm === 'asystole' ? 'Asistolia' : 'AESP'
+        }): NO está indicada descarga. Prioriza RCP de alta calidad, adrenalina y causas reversibles (5H/5T).`,
+      });
+      return;
+    }
+
+    if (curRhythm === 'vfib' || (curRhythm === 'vt_mono' && pulseless)) {
+      if (syncEnabled) {
+        setDeviceFeedback({
+          type: 'warning',
+          message:
+            'Modo SYNC activado sobre FV/TV sin pulso: desactiva SYNC para administrar desfibrilación no sincronizada de inmediato.',
+        });
+      } else if (shockEnergy < 150) {
+        setDeviceFeedback({
+          type: 'warning',
+          message: `Energía subóptima (${shockEnergy} J): para desfibrilación bifásica de FV/TV sin pulso emplea 150–200 J.`,
+        });
+      } else {
+        setDeviceFeedback({
+          type: 'optimal',
+          message: `Descarga bifásica no sincronizada de ${shockEnergy} J aplicada sobre ritmo desfibrilable. Reanuda RCP 2 min sin demora y confirma la conducta en el algoritmo.`,
+        });
+      }
+      return;
+    }
+
+    if (
+      curRhythm === 'svt' ||
+      curRhythm === 'afib' ||
+      curRhythm === 'aflutter' ||
+      (curRhythm === 'vt_mono' && !pulseless)
+    ) {
+      if (!syncEnabled) {
+        setDeviceFeedback({
+          type: 'warning',
+          message:
+            'Riesgo de fenómeno R sobre T (FV iatrogénica): en taquicardia con pulso debes activar SYNC antes de cardiovertir.',
+        });
+      } else {
+        setDeviceFeedback({
+          type: 'optimal',
+          message: `Cardioversión sincronizada (${shockEnergy} J, SYNC activo) aplicada sobre complejos QRS. Registra la intervención en los pasos clínicos.`,
+        });
+      }
+      return;
+    }
+
+    setDeviceFeedback({
+      type: 'warning',
+      message: `Descarga eléctrica no indicada en ${getRhythmById(curRhythm).name}. Revisa indicaciones farmacológicas o de estimulación.`,
+    });
+  };
+
+  const handleTogglePacing = () => {
+    const next = !pacingActive;
+    setPacingActive(next);
+    if (!next) {
+      setDeviceFeedback(null);
+      return;
+    }
+
+    const curRhythm = ecgState.rhythmId ?? 'nsr';
+    if (curRhythm === 'asystole' || curRhythm === 'pea') {
+      setDeviceFeedback({
+        type: 'warning',
+        message:
+          'El marcapasos transcutáneo no es efectivo ni recomendado en asistolia o AESP según guías ACLS.',
+      });
+    } else if (PACING_RESPONSIVE_RHYTHMS.has(curRhythm)) {
+      setDeviceFeedback(
+        pacingMa >= 60
+          ? {
+              type: 'optimal',
+              message: `MCP activo a ${pacingRate} lpm (${pacingMa} mA): captura eléctrica visible en el monitor.`,
+            }
+          : {
+              type: 'warning',
+              message: `MCP activo a ${pacingMa} mA sin captura aún: aumenta la salida (≥ 60 mA) hasta capturar cada espiga.`,
+            }
+      );
+    } else {
+      setDeviceFeedback({
+        type: 'warning',
+        message: `Marcapasos transcutáneo activado (${pacingRate} lpm), aunque no es primera línea en ${getRhythmById(curRhythm).name}.`,
+      });
+    }
   };
 
   const handleDecision = async (decision: EmergencyDecision) => {
     const currentStep = selectedScenario.steps[stepIndex];
     setLastDecision(decision);
+    setDeviceFeedback(null);
 
     const updatedLog = [
       ...decisionLog,
@@ -87,12 +274,17 @@ export const EmergenciesView: React.FC = () => {
         patientState: vd.patientState ?? prev.patientState,
       }));
       if (vd.rhythmId) {
+        if (vd.rhythmId === 'nsr') {
+          setPacingActive(false);
+        }
         const nextRhythmDef = getRhythmById(vd.rhythmId);
         setEcgState({
           ...nextRhythmDef.defaultParams,
           heartRate: vd.hr ?? nextRhythmDef.defaultParams.heartRate,
           stDeviationMv: vd.stDeviationMv ?? nextRhythmDef.defaultParams.stDeviationMv,
-          qrsDurationMs: vd.qrsDurationMs ?? (vd.rhythmId === 'nsr' ? 88 : nextRhythmDef.defaultParams.qrsDurationMs),
+          qrsDurationMs:
+            vd.qrsDurationMs ??
+            (vd.rhythmId === 'nsr' ? 88 : nextRhythmDef.defaultParams.qrsDurationMs),
           tWaveMv: vd.tWaveMv ?? nextRhythmDef.defaultParams.tWaveMv,
           qtIntervalMs: vd.qtIntervalMs ?? nextRhythmDef.defaultParams.qtIntervalMs,
         });
@@ -114,7 +306,10 @@ export const EmergenciesView: React.FC = () => {
       }
     }
 
-    if (decision.nextStepIndex === 'finish' || decision.nextStepIndex >= selectedScenario.steps.length) {
+    if (
+      decision.nextStepIndex === 'finish' ||
+      decision.nextStepIndex >= selectedScenario.steps.length
+    ) {
       setFinished(true);
       const optimalCount = updatedLog.filter((l) => l.optimal).length;
       const scorePercent = Math.round((optimalCount / updatedLog.length) * 100);
@@ -133,16 +328,13 @@ export const EmergenciesView: React.FC = () => {
   };
 
   const activeStep = selectedScenario.steps[stepIndex];
+  const hasCapture =
+    pacingActive &&
+    pacingMa >= 60 &&
+    PACING_RESPONSIVE_RHYTHMS.has(ecgState.rhythmId ?? 'nsr');
 
   return (
     <div className="space-y-3 sm:space-y-4">
-      <div className="bg-[#F59E0B]/10 border border-[#F59E0B]/40 px-3.5 sm:px-4 py-2 text-[11px] sm:text-xs text-[#F59E0B] flex items-start gap-2">
-        <ShieldAlert className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />
-        <span>
-          Simulación clínica exclusivamente educativa con pacientes ficticios. No sustituye entrenamiento presencial ni supervisión médica.
-        </span>
-      </div>
-
       {/* Horizontal Swipeable Scenario Rail on Mobile, 4-Col Grid on Desktop */}
       <section className="border border-[#192A37] bg-[#0A131A] divide-y divide-[#192A37]">
         <div className="px-3.5 sm:px-4 py-2.5 flex items-center justify-between gap-2">
@@ -215,7 +407,8 @@ export const EmergenciesView: React.FC = () => {
             <div className="p-3">
               <div className="text-[11px] font-mono-tabular text-[#839BA8]">FC</div>
               <div className="text-lg sm:text-xl font-bold font-mono-tabular text-[#00F068]">
-                {vitals.hr} <span className="text-[11px] font-normal text-[#839BA8]">lpm</span>
+                {hasCapture ? pacingRate : vitals.hr}{' '}
+                <span className="text-[11px] font-normal text-[#839BA8]">lpm</span>
               </div>
             </div>
             <div className="p-3">
@@ -239,7 +432,9 @@ export const EmergenciesView: React.FC = () => {
           <div className="p-3.5 sm:p-4 space-y-2 text-xs bg-[#070E14]">
             <div className="flex items-center gap-2">
               <HeartPulse className="w-4 h-4 text-[#F59E0B] shrink-0" aria-hidden="true" />
-              <span className="text-[#E6EFF4] font-medium">Estado clínico: {vitals.patientState}</span>
+              <span className="text-[#E6EFF4] font-medium">
+                Estado clínico: {hasCapture ? `Captura eléctrica MCP (${pacingRate} lpm)` : vitals.patientState}
+              </span>
             </div>
             <div className="text-[11px] font-mono-tabular text-[#839BA8]">
               Referencia guía: {selectedScenario.guidelineSource}
@@ -248,14 +443,274 @@ export const EmergenciesView: React.FC = () => {
         </section>
 
         <section className="xl:col-span-7 divide-y divide-[#192A37]">
+          {/* Bedside Monitor Header + 12-Lead Request + Audio/Paper Toggles */}
+          <div className="px-3 sm:px-4 py-2 bg-[#070E14] flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center border border-[#192A37] bg-[#050A0E] divide-x divide-[#192A37]">
+              <button
+                type="button"
+                onClick={() => setShow12Lead(false)}
+                className={`min-h-[34px] px-2.5 py-1 text-xs font-medium inline-flex items-center gap-1.5 transition-colors ${
+                  !show12Lead ? 'bg-[#0F1B24] text-[#00F068]' : 'text-[#839BA8] hover:text-[#E6EFF4]'
+                }`}
+              >
+                <Activity className="w-3.5 h-3.5" aria-hidden="true" />
+                <span>Monitor Deriv. II</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setShow12Lead(true)}
+                className={`min-h-[34px] px-2.5 py-1 text-xs font-medium inline-flex items-center gap-1.5 transition-colors ${
+                  show12Lead ? 'bg-[#0F1B24] text-[#38BDF8]' : 'text-[#839BA8] hover:text-[#E6EFF4]'
+                }`}
+              >
+                <span>Solicitar ECG 12 Derivaciones</span>
+              </button>
+            </div>
+
+            <div className="flex items-center gap-1.5">
+              <button
+                type="button"
+                onClick={handleToggleTheme}
+                className={`min-h-[34px] px-2.5 py-1 border text-xs font-medium inline-flex items-center gap-1.5 rounded-sm ${
+                  displayTheme === 'paper'
+                    ? 'bg-[#FFF1EE] border-[#EF4444]/60 text-[#B91C1C]'
+                    : 'bg-[#050A0E] border-[#192A37] text-[#E6EFF4]'
+                }`}
+              >
+                {displayTheme === 'paper' ? (
+                  <>
+                    <FileText className="w-3.5 h-3.5" aria-hidden="true" />
+                    <span>Papel</span>
+                  </>
+                ) : (
+                  <>
+                    <Monitor className="w-3.5 h-3.5 text-[#00F068]" aria-hidden="true" />
+                    <span>OLED</span>
+                  </>
+                )}
+              </button>
+              <button
+                type="button"
+                onClick={handleToggleAudio}
+                className={`min-h-[34px] px-2.5 py-1 border text-xs font-medium inline-flex items-center gap-1.5 rounded-sm ${
+                  audioBeepEnabled
+                    ? 'bg-[#00F068]/15 border-[#00F068] text-[#00F068]'
+                    : 'bg-[#050A0E] border-[#192A37] text-[#839BA8]'
+                }`}
+              >
+                {audioBeepEnabled ? (
+                  <Volume2 className="w-3.5 h-3.5" aria-hidden="true" />
+                ) : (
+                  <VolumeX className="w-3.5 h-3.5" aria-hidden="true" />
+                )}
+                <span>{audioBeepEnabled ? 'Audio' : 'Silencio'}</span>
+              </button>
+            </div>
+          </div>
+
           <div className="p-3 sm:p-4 bg-[#050A0E]">
-            <MiniEcgStrip
-              params={ecgState}
-              animate
-              height={isMobile ? 125 : 165}
-              durationSec={4.0}
-              label="MONITOR PACIENTE · DERIVACIÓN II · 25 mm/s"
-            />
+            {!show12Lead ? (
+              <MiniEcgStrip
+                params={resolvedEcgParams}
+                animate
+                audioEnabled={audioBeepEnabled}
+                spo2={vitals.spo2}
+                height={isMobile ? 125 : 165}
+                durationSec={4.0}
+                label={
+                  hasCapture
+                    ? `MONITOR PACIENTE · MCP ${pacingRate} LPM · DERIV. II`
+                    : 'MONITOR PACIENTE · DERIVACIÓN II · 25 mm/s'
+                }
+              />
+            ) : (
+              <Ecg12LeadView
+                params={resolvedEcgParams}
+                settings={{
+                  speedMmPerSec: 25,
+                  gainMmPerMv: 10,
+                  samplingRateHz: 500,
+                  activeLead: 'II',
+                  compareLead: null,
+                  viewMode: 'twelve',
+                  zoom: 1,
+                  showGrid: true,
+                  showCalibration: true,
+                  caliperActive: false,
+                  heightRulerActive: false,
+                  displayTheme,
+                }}
+                running
+                resetToken={0}
+                sweepEffect={false}
+                audioEnabled={audioBeepEnabled}
+                spo2={vitals.spo2}
+                hideSummaryCards
+              />
+            )}
+          </div>
+
+          {/* Interactive Defibrillator / Cardioversion & Transcutaneous Pacer Console */}
+          <div className="p-3 sm:p-3.5 bg-[#070E14] space-y-2.5">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
+              {/* Defibrillator / Cardioversion */}
+              <div className="border border-[#192A37] bg-[#050A0E] p-2.5 space-y-2">
+                <div className="flex items-center justify-between text-[11px] font-mono-tabular">
+                  <span className="font-semibold text-[#F59E0B] uppercase tracking-wider">
+                    Desfibrilador / Cardioversor
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setSyncEnabled((s) => !s)}
+                    className={`px-2 py-0.5 border text-[11px] font-semibold rounded-sm transition-colors ${
+                      syncEnabled
+                        ? 'bg-[#38BDF8]/20 border-[#38BDF8] text-[#38BDF8]'
+                        : 'bg-[#0A131A] border-[#192A37] text-[#839BA8]'
+                    }`}
+                  >
+                    {syncEnabled ? 'SYNC: ON' : 'SYNC: OFF'}
+                  </button>
+                </div>
+
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center border border-[#192A37] bg-[#0A131A] divide-x divide-[#192A37]">
+                    {([50, 100, 150, 200] as const).map((j) => (
+                      <button
+                        key={j}
+                        type="button"
+                        onClick={() => setShockEnergy(j)}
+                        className={`px-2 py-1 text-[11px] font-mono-tabular transition-colors ${
+                          shockEnergy === j
+                            ? 'bg-[#F59E0B]/20 text-[#F59E0B] font-semibold'
+                            : 'text-[#839BA8] hover:text-[#E6EFF4]'
+                        }`}
+                      >
+                        {j}J
+                      </button>
+                    ))}
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={handleDeliverShock}
+                    className="min-h-[32px] px-2.5 py-1 bg-[#EF4444] hover:bg-[#DC2626] text-white text-xs font-semibold inline-flex items-center gap-1 rounded-sm shrink-0"
+                  >
+                    <Zap className="w-3.5 h-3.5" aria-hidden="true" />
+                    <span>Descarga</span>
+                  </button>
+                </div>
+              </div>
+
+              {/* Transcutaneous Pacemaker */}
+              <div className="border border-[#192A37] bg-[#050A0E] p-2.5 space-y-2">
+                <div className="flex items-center justify-between text-[11px] font-mono-tabular">
+                  <span className="font-semibold text-[#00F068] uppercase tracking-wider">
+                    Marcapasos Transcutáneo
+                  </span>
+                  <button
+                    type="button"
+                    onClick={handleTogglePacing}
+                    className={`px-2 py-0.5 border text-[11px] font-semibold rounded-sm transition-colors ${
+                      pacingActive
+                        ? 'bg-[#00F068]/20 border-[#00F068] text-[#00F068]'
+                        : 'bg-[#0A131A] border-[#192A37] text-[#839BA8]'
+                    }`}
+                  >
+                    {pacingActive ? 'MCP: ON' : 'MCP: OFF'}
+                  </button>
+                </div>
+
+                <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono-tabular">
+                  <div className="flex items-center border border-[#192A37] bg-[#0A131A] divide-x divide-[#192A37]">
+                    {([60, 70, 80] as const).map((bpm) => (
+                      <button
+                        key={bpm}
+                        type="button"
+                        onClick={() => setPacingRate(bpm)}
+                        className={`px-2 py-1 transition-colors ${
+                          pacingRate === bpm
+                            ? 'bg-[#00F068]/20 text-[#00F068] font-semibold'
+                            : 'text-[#839BA8]'
+                        }`}
+                      >
+                        {bpm} lpm
+                      </button>
+                    ))}
+                  </div>
+
+                  <div className="flex items-center gap-1">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const nextMa = Math.max(20, pacingMa - 10);
+                        setPacingMa(nextMa);
+                        if (pacingActive && PACING_RESPONSIVE_RHYTHMS.has(ecgState.rhythmId ?? 'nsr')) {
+                          setDeviceFeedback(
+                            nextMa >= 60
+                              ? {
+                                  type: 'optimal',
+                                  message: `MCP activo a ${pacingRate} lpm (${nextMa} mA): captura eléctrica visible en el monitor.`,
+                                }
+                              : {
+                                  type: 'warning',
+                                  message: `MCP activo a ${nextMa} mA sin captura aún: aumenta la salida (≥ 60 mA) hasta capturar cada espiga.`,
+                                }
+                          );
+                        }
+                      }}
+                      className="px-2 py-1 border border-[#192A37] bg-[#0A131A] text-[#E6EFF4] hover:border-[#38BDF8] rounded-sm"
+                      aria-label="Reducir corriente del marcapasos"
+                    >
+                      −
+                    </button>
+                    <span className="px-1.5 text-[#E6EFF4] min-w-[46px] text-center">
+                      {pacingMa} mA
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const nextMa = Math.min(120, pacingMa + 10);
+                        setPacingMa(nextMa);
+                        if (pacingActive && PACING_RESPONSIVE_RHYTHMS.has(ecgState.rhythmId ?? 'nsr')) {
+                          setDeviceFeedback(
+                            nextMa >= 60
+                              ? {
+                                  type: 'optimal',
+                                  message: `MCP activo a ${pacingRate} lpm (${nextMa} mA): captura eléctrica visible en el monitor.`,
+                                }
+                              : {
+                                  type: 'warning',
+                                  message: `MCP activo a ${nextMa} mA sin captura aún: aumenta la salida (≥ 60 mA) hasta capturar cada espiga.`,
+                                }
+                          );
+                        }
+                      }}
+                      className="px-2 py-1 border border-[#192A37] bg-[#0A131A] text-[#E6EFF4] hover:border-[#38BDF8] rounded-sm"
+                      aria-label="Aumentar corriente del marcapasos"
+                    >
+                      +
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            {deviceFeedback && (
+              <div
+                className={`px-3 py-2 border text-xs flex items-start gap-2 ${
+                  deviceFeedback.type === 'optimal'
+                    ? 'border-[#00F068]/40 bg-[#00F068]/10 text-[#E6EFF4]'
+                    : 'border-[#F59E0B]/50 bg-[#F59E0B]/10 text-[#F59E0B]'
+                }`}
+              >
+                {deviceFeedback.type === 'optimal' ? (
+                  <CheckCircle2 className="w-4 h-4 text-[#00F068] shrink-0 mt-0.5" aria-hidden="true" />
+                ) : (
+                  <AlertTriangle className="w-4 h-4 text-[#F59E0B] shrink-0 mt-0.5" aria-hidden="true" />
+                )}
+                <span className="leading-snug">{deviceFeedback.message}</span>
+              </div>
+            )}
           </div>
 
           {lastDecision && (

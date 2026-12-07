@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useLayoutEffect, useRef, useState } from 'react';
 import {
   Activity,
   AlertTriangle,
@@ -6,7 +6,6 @@ import {
   BookMarked,
   BookOpen,
   ClipboardCheck,
-  FlaskConical,
   Home,
   Library,
   Menu,
@@ -28,12 +27,11 @@ export interface NavItem {
 export const NAV_ITEMS: NavItem[] = [
   { id: 'inicio', label: 'Inicio', shortLabel: 'Inicio', icon: Home },
   { id: 'academia', label: 'Academia ECG', shortLabel: 'Academia', icon: BookOpen },
-  { id: 'simulador', label: 'Simulador ECG', shortLabel: 'Simulador', icon: Activity },
+  { id: 'simulador', label: 'Simulador y Lab ECG', shortLabel: 'Simulador', icon: Activity },
   { id: 'biblioteca', label: 'Biblioteca de Arritmias', shortLabel: 'Biblioteca', icon: Library },
   { id: 'bibliografia', label: 'Bibliografía y Documentos', shortLabel: 'Bibliografía', icon: BookMarked },
   { id: 'emergencias', label: 'Emergencias Cardiovasculares', shortLabel: 'Emergencias', icon: AlertTriangle },
   { id: 'evaluaciones', label: 'Evaluaciones', shortLabel: 'Exámenes', icon: ClipboardCheck },
-  { id: 'laboratorio', label: 'Laboratorio ECG', shortLabel: 'Laboratorio', icon: FlaskConical },
   { id: 'progreso', label: 'Progreso y Estadísticas', shortLabel: 'Progreso', icon: BarChart3 },
   { id: 'configuracion', label: 'Configuración', shortLabel: 'Ajustes', icon: Settings },
 ];
@@ -46,9 +44,22 @@ interface AppShellProps {
 
 export const AppShell: React.FC<AppShellProps> = ({ children }) => {
   const activeModule = useAppStore((s) => s.activeModule);
+  const simulatorMode = useAppStore((s) => s.simulatorMode);
   const setActiveModule = useAppStore((s) => s.setActiveModule);
   const profile = useAppStore((s) => s.persisted.profile);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const mainRef = useRef<HTMLElement>(null);
+
+  useLayoutEffect(() => {
+    if (typeof window !== 'undefined') {
+      window.scrollTo(0, 0);
+      document.documentElement.scrollTop = 0;
+      document.body.scrollTop = 0;
+    }
+    if (mainRef.current) {
+      mainRef.current.scrollTop = 0;
+    }
+  }, [activeModule, simulatorMode]);
 
   const activeItem = NAV_ITEMS.find((i) => i.id === activeModule) ?? NAV_ITEMS[0];
 
@@ -213,10 +224,6 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
             <h1 className="text-sm font-semibold text-[#E6EFF4] whitespace-nowrap">
               {activeItem.label}
             </h1>
-            <span className="text-[#839BA8] text-xs" aria-hidden="true">·</span>
-            <span className="text-xs text-[#839BA8]">
-              Simulación matemática educativa · Trazados sintéticos
-            </span>
           </div>
           <div className="flex items-center gap-3 shrink-0">
             <PWAInstallButton />
@@ -232,7 +239,10 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
           </div>
         </div>
 
-        <main className="flex-1 min-w-0 p-2.5 sm:p-4 lg:p-5 max-w-[1440px] w-full mx-auto">
+        <main
+          ref={mainRef}
+          className="flex-1 min-w-0 p-2.5 sm:p-4 lg:p-5 max-w-[1440px] w-full mx-auto"
+        >
           {children}
         </main>
       </div>

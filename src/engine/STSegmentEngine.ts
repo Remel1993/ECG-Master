@@ -1,0 +1,225 @@
+import { EcgParameters } from '../types/ecg';
+import { gaussian, skewWave, smoothstep } from './waveKernels';
+import { BeatContribution } from './waveformTypes';
+
+/**
+ * STSegmentEngine
+ * -----------------------------------------------------------------
+ * Synthesizes J-point & ST-segment morphology across clinical entities:
+ * - Pardee convex STEMI domes (anterior, anterolateral, high-lateral SA Flag, inferior, inferolateral, lateral, RV)
+ * - Posterior STEMI mirror depression & De Winter upsloping J-depression
+ * - Subacute QS residual dome & Prinzmetal vasospastic ST elevation
+ * - Subendocardial ischemia / NSTEMI / LMCA aVR elevation
+ * - Pericarditis & Early Repolarization concave ST elevation
+ * - Brugada Type 1 coved & Type 2 saddleback patterns
+ * - Digitalis scooped ST cup, Osborn J-wave, ARVC Epsilon notch
+ */
+
+export function synthesizeBeatStSegment(
+  localT: number,
+  params: EcgParameters,
+  respAmp: number,
+  beatTJitter: number,
+  qrsCenter: number,
+  halfQrs: number,
+  jPoint: number,
+  tPeakCenter: number,
+  acc: BeatContribution
+): number {
+  const rId = params.rhythmId;
+
+  const isHypokalemia = rId === 'hypokalemia';
+  const isHypoK = isHypokalemia || rId === 'hypomagnesemia';
+  const isStemiAnt = rId === 'stemi_anterior' || rId === 'stemi_anterolateral';
+  const isStemiAntLat = rId === 'stemi_anterolateral';
+  const isStemiHighLat = rId === 'stemi_high_lateral';
+  const isStemiInf =
+    rId === 'stemi_inferior' || rId === 'rv_infarction' || rId === 'stemi_inferolateral';
+  const isStemiInfLat = rId === 'stemi_inferolateral';
+  const isStemiLat = rId === 'stemi_lateral' || rId === 'stemi_anterolateral';
+  const isStemiPost = rId === 'stemi_posterior';
+  const isSubacuteQs = rId === 'subacute_stemi_qs';
+  const isPrinzmetal = rId === 'prinzmetal_vasospasm';
+  const isReperfusionT = rId === 'reperfusion_t_inversion';
+  const isWellens = rId === 'wellens_type_a';
+  const isWellensB = rId === 'wellens_type_b';
+  const isDeWinter = rId === 'de_winter';
+  const isSubendoIschemia =
+    rId === 'subendocardial_ischemia' || rId === 'nstemi' || rId === 'lmca_avr_pattern';
+  const isPericarditis = rId === 'pericarditis';
+  const isEarlyRepol = rId === 'early_repolarization';
+  const isTakotsubo = rId === 'takotsubo';
+  const isS1Q3T3 = rId === 's1q3t3';
+  const isEpsilon = rId === 'epsilon_waves';
+  const isLvh = rId === 'lvh_strain';
+  const isRvh = rId === 'rvh';
+  const isBrugada = rId === 'brugada_type1';
+  const isBrugada2 = rId === 'brugada_type2';
+  const isHypothermia = rId === 'hypothermia';
+  const isDigitalis = rId === 'digitalis_effect';
+
+  if (isHypothermia) {
+    acc.osbornJMv += 0.45 * respAmp * gaussian(localT, jPoint - 0.002, 0.014);
+  }
+  if (isEpsilon) {
+    acc.epsilonNotchMv += 0.16 * respAmp * gaussian(localT, jPoint + 0.018, 0.0085);
+  }
+
+  // Subtle physiological concave ST take-off seen in normal V2-V3 tracings
+  if (
+    !isStemiAnt &&
+    !isStemiHighLat &&
+    !isStemiInfLat &&
+    !isStemiPost &&
+    !isSubacuteQs &&
+    !isPrinzmetal &&
+    !isReperfusionT &&
+    !isBrugada &&
+    !isBrugada2 &&
+    !isDeWinter &&
+    !isSubendoIschemia &&
+    !isLvh &&
+    !isHypoK &&
+    !isWellens &&
+    !isWellensB &&
+    !isTakotsubo &&
+    !isRvh &&
+    !isEpsilon &&
+    !isS1Q3T3 &&
+    !isPericarditis &&
+    !isEarlyRepol &&
+    params.stDeviationMv >= -0.02 &&
+    params.tWaveMv > 0.08
+  ) {
+    const jIn = smoothstep(jPoint - 0.012, jPoint + 0.022, localT);
+    const jOut = 1 - smoothstep(tPeakCenter - 0.025, tPeakCenter + 0.02, localT);
+    acc.normalJTakeoffMv += 0.065 * respAmp * jIn * jOut;
+  }
+
+  let stSeg = 0;
+  if (
+    !isStemiAnt &&
+    !isStemiHighLat &&
+    !isStemiInf &&
+    !isStemiLat &&
+    !isStemiPost &&
+    !isSubacuteQs &&
+    !isPrinzmetal &&
+    !isReperfusionT &&
+    !isPericarditis &&
+    !isBrugada &&
+    !isBrugada2 &&
+    !isDeWinter &&
+    !isDigitalis &&
+    Math.abs(params.stDeviationMv) > 0.002
+  ) {
+    const inBlend = smoothstep(jPoint - 0.016, jPoint + 0.016, localT);
+    let outBlend: number;
+    if (isHypoK) {
+      const fadeStart = Math.min(jPoint + 0.058, tPeakCenter - 0.045);
+      const fadeEnd = Math.max(fadeStart + 0.025, tPeakCenter - 0.010);
+      outBlend = 1 - smoothstep(fadeStart, fadeEnd, localT);
+    } else {
+      outBlend = 1 - smoothstep(tPeakCenter - 0.025, tPeakCenter + 0.055, localT);
+    }
+    stSeg = params.stDeviationMv * inBlend * outBlend;
+  }
+
+  if (isDigitalis) {
+    const inBlend = smoothstep(jPoint - 0.012, jPoint + 0.018, localT);
+    const outBlend = 1 - smoothstep(tPeakCenter - 0.012, tPeakCenter + 0.036, localT);
+    const scoop = skewWave(localT, jPoint + 0.068, 0.036, 0.048);
+    const termHook = 0.09 * gaussian(localT, tPeakCenter + 0.015, 0.024);
+    stSeg = -0.25 * respAmp * (0.45 * inBlend * outBlend + 0.82 * scoop) + termHook * respAmp;
+  }
+
+  if (isStemiAnt) {
+    const stemiScale = Math.max(0.4, (params.stDeviationMv || 0.28) / 0.28) * respAmp;
+    const inBlend = smoothstep(qrsCenter - 0.002, jPoint + 0.008, localT);
+    const dome = skewWave(localT, jPoint + 0.064, 0.058, 0.068);
+    acc.stAnteriorMv += 0.50 * stemiScale * inBlend * dome;
+    if (isStemiAntLat) {
+      acc.stLateralMv += 0.42 * stemiScale * inBlend * dome;
+    }
+    acc.stReciprocalMv +=
+      -(isStemiAntLat ? 0.16 : 0.20) *
+      stemiScale *
+      smoothstep(jPoint - 0.018, jPoint + 0.016, localT) *
+      skewWave(localT, jPoint + 0.068, 0.048, 0.052);
+  }
+  if (isStemiHighLat) {
+    const stemiScale = Math.max(0.4, (params.stDeviationMv || 0.26) / 0.26) * respAmp;
+    const inBlend = smoothstep(qrsCenter - 0.002, jPoint + 0.008, localT);
+    const dome = skewWave(localT, jPoint + 0.062, 0.056, 0.066);
+    acc.stHighLatV2Mv += 0.42 * stemiScale * inBlend * dome;
+  } else if (isStemiInf) {
+    const stemiScale = Math.max(0.4, (params.stDeviationMv || 0.28) / 0.28) * respAmp;
+    const inBlend = smoothstep(qrsCenter - 0.002, jPoint + 0.008, localT);
+    const dome = skewWave(localT, jPoint + 0.064, 0.058, 0.068);
+    acc.stInferiorMv += 0.44 * stemiScale * inBlend * dome;
+    if (rId === 'rv_infarction') {
+      acc.stRvV1Mv += 0.29 * stemiScale * inBlend * dome;
+    } else if (isStemiInfLat) {
+      acc.stPrecordialLatMv += 0.40 * stemiScale * inBlend * dome;
+      acc.stInferiorRecipV12Mv += -0.20 * stemiScale * inBlend * dome;
+    } else {
+      acc.stInferiorRecipV12Mv += -0.10 * stemiScale * inBlend * dome;
+    }
+  } else if (isStemiLat && !isStemiAntLat) {
+    const stemiScale = Math.max(0.4, (params.stDeviationMv || 0.26) / 0.26) * respAmp;
+    const inBlend = smoothstep(qrsCenter - 0.002, jPoint + 0.008, localT);
+    const dome = skewWave(localT, jPoint + 0.064, 0.058, 0.068);
+    acc.stLateralMv += 0.44 * stemiScale * inBlend * dome;
+  } else if (isSubacuteQs) {
+    const inBlend = smoothstep(qrsCenter - 0.002, jPoint + 0.008, localT);
+    const earlyDome = skewWave(localT, jPoint + 0.036, 0.032, 0.034);
+    acc.stAnteriorMv += 0.28 * respAmp * inBlend * earlyDome;
+  } else if (isPrinzmetal) {
+    const stemiScale = Math.max(0.4, (params.stDeviationMv || 0.34) / 0.34) * respAmp;
+    const inBlend = smoothstep(qrsCenter - 0.002, jPoint + 0.008, localT);
+    const dome = skewWave(localT, jPoint + 0.066, 0.058, 0.068);
+    acc.stAnteriorMv += 0.36 * stemiScale * inBlend * dome;
+    acc.stInferiorMv += 0.20 * stemiScale * inBlend * dome;
+  } else if (isStemiPost) {
+    const inBlend = smoothstep(jPoint - 0.012, jPoint + 0.014, localT);
+    const outBlend = 1 - smoothstep(tPeakCenter - 0.02, tPeakCenter + 0.04, localT);
+    acc.stPosteriorMirrorMv +=
+      -0.26 * respAmp * inBlend * outBlend +
+      0.34 * respAmp * skewWave(localT, tPeakCenter, 0.036, 0.030);
+  } else if (isDeWinter) {
+    const jDep = -0.27 * respAmp * skewWave(localT, jPoint + 0.012, 0.020, 0.030);
+    const tallSymT =
+      0.80 * beatTJitter * respAmp * skewWave(localT, tPeakCenter - 0.012, 0.044, 0.044);
+    acc.stDeWinterMv += jDep + tallSymT;
+    acc.stReciprocalMv += -0.06 * respAmp * skewWave(localT, jPoint + 0.03, 0.03, 0.03);
+  } else if (isSubendoIschemia) {
+    const inBlend = smoothstep(jPoint - 0.014, jPoint + 0.016, localT);
+    const outBlend = 1 - smoothstep(tPeakCenter - 0.02, tPeakCenter + 0.045, localT);
+    const depth = rId === 'lmca_avr_pattern' ? -0.32 : rId === 'nstemi' ? -0.22 : -0.23;
+    acc.stStrainLatMv += depth * respAmp * inBlend * outBlend;
+    if (rId === 'lmca_avr_pattern') {
+      acc.stReciprocalMv += -0.14 * respAmp * inBlend * outBlend;
+    }
+  } else if (isPericarditis || isEarlyRepol) {
+    const inBlend = smoothstep(jPoint - 0.012, jPoint + 0.018, localT);
+    const outBlend = 1 - smoothstep(tPeakCenter - 0.015, tPeakCenter + 0.05, localT);
+    acc.stPericarditisMv += (isEarlyRepol ? 0.085 : 0.16) * respAmp * inBlend * outBlend;
+  } else if (isBrugada) {
+    const jElev = smoothstep(qrsCenter + halfQrs * 0.12, jPoint + 0.004, localT);
+    const covedRamp = 1 - smoothstep(jPoint + 0.006, tPeakCenter - 0.012, localT);
+    const negT = -0.30 * beatTJitter * respAmp * skewWave(localT, tPeakCenter + 0.012, 0.038, 0.030);
+    acc.stBrugadaV1Mv += 0.28 * respAmp * jElev * covedRamp + negT;
+  } else if (isBrugada2) {
+    const jElev = smoothstep(qrsCenter + halfQrs * 0.12, jPoint + 0.004, localT);
+    const saddleHump = 0.16 * respAmp * jElev * gaussian(localT, jPoint + 0.005, 0.016);
+    const saddleDip =
+      0.13 *
+      respAmp *
+      smoothstep(jPoint + 0.008, jPoint + 0.032, localT) *
+      (1 - smoothstep(tPeakCenter - 0.015, tPeakCenter + 0.018, localT));
+    const posT = 0.26 * beatTJitter * respAmp * skewWave(localT, tPeakCenter + 0.01, 0.034, 0.028);
+    acc.stBrugadaV1Mv += saddleHump + saddleDip + posT;
+  }
+
+  return stSeg;
+}

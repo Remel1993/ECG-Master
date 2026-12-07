@@ -1,0 +1,198 @@
+import { EcgParameters } from '../types/ecg';
+import { chaoticSpline, hashNoise } from './RhythmVariabilityEngine';
+import { gaussian, peakedTWave, skewWave, smoothstep } from './waveKernels';
+import { BeatContribution, BeatEvent } from './waveformTypes';
+
+/**
+ * PWaveGenerator
+ * -----------------------------------------------------------------
+ * Synthesizes atrial depolarization & repolarization components:
+ * - Physiological skewed P-wave + atrial Ta saucer + V1 biphasic projection
+ * - Right/Left atrial enlargement (P Pulmonale / P Mitrale + deep V1 terminal force)
+ * - Ectopic atrial foci (ATach, MAT, Wandering Pacemaker, PAC, blocked PAC)
+ * - Retrograde junctional / PJC / AVNRT / AVRT P'-waves
+ * - Continuous atrial activity: AFib f-waves, typical sawtooth & atypical AFlutter F-waves
+ * - AV-dissociated sinus P-waves in complete heart block, VT, and ventricular escape
+ * - Pericarditis Spodick PR-segment depression
+ */
+
+export function synthesizeBeatAtrialActivity(
+  localT: number,
+  beat: BeatEvent,
+  params: EcgParameters,
+  pCenter: number,
+  qrsCenter: number,
+  noPrecedingSinusP: boolean,
+  beatPJitter: number,
+  acc: BeatContribution
+): void {
+  const rId = params.rhythmId;
+
+  if (
+    !noPrecedingSinusP &&
+    rId !== 'pacemaker' &&
+    rId !== 'pacemaker_failure_capture' &&
+    rId !== 'pacemaker_oversensing'
+  ) {
+    let pShape = 1.0;
+    let pShift = 0;
+    if (rId === 'atach' || rId === 'atach_variable') {
+      pShape = -0.82;
+    } else if (rId === 'mat' || rId === 'wandering_pacemaker') {
+      const morphIdx = ((beat.index % 3) + 3) % 3;
+      pShape = morphIdx === 0 ? 1.15 : morphIdx === 1 ? 0.48 : -0.68;
+      pShift = morphIdx === 1 ? 0.008 : morphIdx === 2 ? -0.006 : 0;
+    } else if (beat.isPac) {
+      pShape = rId === 'blocked_pac' ? -0.72 : -0.58;
+      pShift = rId === 'blocked_pac' ? -0.012 : 0;
+    }
+    if (rId === 'pacemaker_aai' || rId === 'pacemaker_ddd' || rId === 'pacemaker_crt') {
+      acc.spikeVal += 0.68 * gaussian(localT, pCenter - 0.036, 0.0022);
+    }
+
+    const pAmp =
+      (rId === 'hyperkalemia' ? Math.min(params.pWaveMv, 0.028) : params.pWaveMv) * beatPJitter;
+
+    if (rId === 'lae') {
+      const pFirst = 0.86 * pAmp * gaussian(localT, pCenter - 0.025, 0.013);
+      const pSecond = 0.94 * pAmp * gaussian(localT, pCenter + 0.025, 0.014);
+      acc.pWaveVal += pFirst + pSecond;
+      acc.pWaveV1Val +=
+        pAmp *
+        (0.45 * gaussian(localT, pCenter - 0.022, 0.014) -
+          0.95 * gaussian(localT, pCenter + 0.022, 0.020));
+    } else if (rId === 'rae') {
+      const pPeak = Math.max(0.26, Math.min(0.34, pAmp * 1.15));
+      acc.pWaveVal += pPeak * peakedTWave(localT, pCenter, 0.017);
+      acc.pWaveV1Val += pPeak * 0.64 * peakedTWave(localT, pCenter - 0.005, 0.014);
+    } else {
+      const pWave = pAmp * pShape * skewWave(localT, pCenter + pShift, 0.024, 0.020);
+      const taWave =
+        -0.13 * pAmp * pShape * skewWave(localT, pCenter + pShift + 0.062, 0.026, 0.036);
+      acc.pWaveVal += pWave + taWave;
+
+      acc.pWaveV1Val +=
+        pAmp *
+        pShape *
+        (0.55 * gaussian(localT, pCenter + pShift - 0.015, 0.014) -
+          0.44 * gaussian(localT, pCenter + pShift + 0.015, 0.014));
+    }
+
+    if (rId === 'pericarditis') {
+      const prStart = pCenter + 0.026;
+      const prEnd = qrsCenter - 0.024;
+      if (prEnd > prStart) {
+        const prIn = smoothstep(prStart - 0.01, prStart + 0.012, localT);
+        const prOut = 1 - smoothstep(prEnd - 0.012, prEnd + 0.006, localT);
+        acc.prSegShiftMv += -0.105 * prIn * prOut;
+      }
+    }
+    return;
+  }
+
+  if (
+    (rId === 'pacemaker' || rId === 'pacemaker_failure_capture' || rId === 'pacemaker_oversensing') &&
+    params.pWaveMv > 0.005
+  ) {
+    acc.pWaveVal += params.pWaveMv * beatPJitter * skewWave(localT, pCenter, 0.024, 0.020);
+    acc.pWaveV1Val += acc.pWaveVal * 0.4;
+  } else if (beat.isPjc) {
+    // Premature junctional complex: retrograde P' (just before or just after QRS)
+    const pjcVariant = Math.abs(beat.index) % 2;
+    const retroOffset = pjcVariant === 0 ? -0.052 : 0.048;
+    const retroP = -0.088 * beatPJitter * skewWave(localT, qrsCenter + retroOffset, 0.018, 0.016);
+    acc.pWaveVal += retroP;
+    acc.pWaveV1Val += -retroP * 0.42;
+  } else if (
+    rId === 'junctional_escape' ||
+    rId === 'accelerated_junctional' ||
+    rId === 'junctional_tachy'
+  ) {
+    const retroOffset = rId === 'junctional_tachy' ? 0.048 : -0.048;
+    const retroP = -0.068 * beatPJitter * skewWave(localT, qrsCenter + retroOffset, 0.020, 0.018);
+    acc.pWaveVal += retroP;
+    acc.pWaveV1Val += retroP * 0.35;
+  } else if (rId === 'svt' || rId === 'narrow_regular_tachy' || rId === 'avnrt') {
+    const retroP = -0.062 * beatPJitter * skewWave(localT, qrsCenter + 0.048, 0.015, 0.015);
+    acc.pWaveVal += retroP;
+    acc.pWaveV1Val += -retroP * 0.95;
+  } else if (rId === 'avrt') {
+    const retroP = -0.125 * beatPJitter * skewWave(localT, qrsCenter + 0.076, 0.014, 0.014);
+    acc.pWaveVal += retroP;
+    acc.pWaveV1Val += -retroP * 0.78;
+  }
+}
+
+export interface ContinuousAtrialProjection {
+  pWaveLeadI: number;
+  pWaveLeadII: number;
+  pWavePrecordial: number;
+  pWaveV1: number;
+}
+
+export function synthesizeContinuousAtrialActivity(
+  tSec: number,
+  params: EcgParameters,
+  acc: BeatContribution
+): ContinuousAtrialProjection {
+  const rId = params.rhythmId;
+  let pWaveLeadI = acc.pWaveVal * 0.72 + acc.prSegShiftMv * 0.65;
+  let pWaveLeadII = acc.pWaveVal * 1.0 + acc.prSegShiftMv;
+  let pWavePrecordial = acc.pWaveVal;
+  let pWaveV1 = acc.pWaveV1Val;
+
+  if (rId === 'afib' || rId === 'wpw_afib') {
+    const fBurst = 0.28 + 0.72 * Math.abs(chaoticSpline(tSec, 1.25, 881));
+    const fWaveBase =
+      fBurst *
+      (0.056 * chaoticSpline(tSec, 6.8, 911) +
+        0.030 * chaoticSpline(tSec + 0.03, 9.7, 947) +
+        0.018 * chaoticSpline(tSec + 0.01, 13.4, 977));
+    pWaveLeadI = fWaveBase * 0.36;
+    pWaveLeadII = fWaveBase * 0.92;
+    pWavePrecordial = fWaveBase * 1.18;
+    pWaveV1 = fWaveBase * 1.65;
+  } else if (rId === 'aflutter') {
+    const phaseJitter =
+      0.24 * Math.sin(2 * Math.PI * 0.39 * tSec) + 0.16 * chaoticSpline(tSec, 1.1, 409);
+    const ampMod = 0.84 + 0.16 * chaoticSpline(tSec, 1.3, 401);
+    const theta = 2 * Math.PI * 5.0 * tSec + phaseJitter;
+    const fSawSmooth =
+      ampMod *
+      (-0.118 * Math.sin(theta) -
+        0.052 * Math.sin(2 * theta - 0.35) -
+        0.021 * Math.sin(3 * theta - 0.70) -
+        0.007 * Math.sin(4 * theta - 1.05));
+    pWaveLeadI = fSawSmooth * 0.22;
+    pWaveLeadII = fSawSmooth * 1.05;
+    pWavePrecordial = -fSawSmooth * 0.60;
+    pWaveV1 = -fSawSmooth * 1.02;
+  } else if (rId === 'aflutter_atypical') {
+    const ampMod = 0.82 + 0.18 * chaoticSpline(tSec, 1.2, 419);
+    const theta = 2 * Math.PI * 4.35 * tSec + 0.25 * chaoticSpline(tSec, 0.9, 433);
+    const fAtyp = ampMod * (0.075 * Math.sin(theta) + 0.026 * Math.sin(2 * theta + 0.4));
+    pWaveLeadI = fAtyp * 0.65;
+    pWaveLeadII = fAtyp * 0.72;
+    pWavePrecordial = fAtyp * 0.9;
+    pWaveV1 = fAtyp * 1.25;
+  } else if (rId === 'avb_3' || rId === 'vt_mono' || (rId === 'ventricular_escape' && params.pWaveMv > 0.02)) {
+    const period = rId === 'vt_mono' ? 0.79 : rId === 'ventricular_escape' ? 0.94 : 0.769;
+    const pScale =
+      rId === 'vt_mono'
+        ? Math.max(0.08, params.pWaveMv || 0.10)
+        : params.pWaveMv;
+    const k = Math.floor(tSec / period);
+    const pAt = (idx: number) => {
+      const localP = tSec - idx * period;
+      const pVar = 1 + 0.07 * hashNoise(idx * 19 + 3);
+      return pScale * pVar * skewWave(localP, 0.14, 0.025, 0.021);
+    };
+    const pDissoc = pAt(k - 1) + pAt(k) + pAt(k + 1);
+    pWaveLeadI = pDissoc * 0.72;
+    pWaveLeadII = pDissoc * 1.0;
+    pWavePrecordial = pDissoc;
+    pWaveV1 = pDissoc * 0.45;
+  }
+
+  return { pWaveLeadI, pWaveLeadII, pWavePrecordial, pWaveV1 };
+}

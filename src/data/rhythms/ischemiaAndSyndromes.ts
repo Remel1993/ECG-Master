@@ -891,6 +891,386 @@ export const ISCHEMIA_AND_SYNDROME_RHYTHMS: RhythmDefinition[] = [
     }
   ),
 
+  buildRhythmWithSheet(
+    {
+      id: 'stemi_anterolateral',
+      name: 'IAMCEST Anterolateral Extenso (V1–V6, I, aVL)',
+      category: 'Otros',
+      level: 'Experto',
+      rateRange: '75 – 125 lpm',
+      regularity: 'Regular',
+      pWaves: 'Sinusales normales',
+      prInterval: '120 – 200 ms',
+      qrsComplex: 'Pérdida de progresión de onda R en V1–V3 u ondas Q incipientes',
+      characteristics: [
+        'Elevación convexa del segmento ST ("lomo de Pardee") en toda la cara anterior y lateral: V1–V6, I y aVL.',
+        'Descenso recíproco marcado en derivaciones inferiores (III y aVF, y frecuentemente II).',
+        'Traduce oclusión proximal de la arteria descendente anterior antes de la primera diagonal o enfermedad severa proximal.',
+      ],
+      differentialDiagnosis: ['IAMCEST anterior limitado (V1–V4)', 'Pericarditis aguda (cóncava sin recíprocos en III/aVF)', 'Miocardiopatía de Takotsubo'],
+      physiologicalExplanation:
+        'La oclusión proximal de la descendente anterior izquierda antes de las ramas septales y diagonales compromete simultáneamente el tabique, la pared anterior y la cara lateral del ventrículo izquierdo.',
+      clinicalRelevance:
+        'Infarto de gran masa miocárdica con alto riesgo de shock cardiogénico, bloqueo de rama nuevo, ruptura cardíaca y fibrilación ventricular.',
+      guidelineReference: 'ESC 2023 ACS Guidelines · Castellano · Vélez',
+      defaultParams: makeParams({ rhythmId: 'stemi_anterolateral', heartRate: 98, stDeviationMv: 0.30, tWaveMv: 0.40, axisDegrees: 25 }),
+      exercise: {
+        question: '¿Qué arteria y nivel de oclusión sugiere un IAMCEST con elevación del ST en V1–V6, I y aVL más descenso recíproco en III y aVF?',
+        options: [
+          'Oclusión proximal de la arteria descendente anterior izquierda (antes de la primera rama diagonal)',
+          'Oclusión distal aislada de la arteria coronaria derecha',
+          'Pericarditis viral benigna',
+          'Hipertrofia ventricular derecha crónica',
+        ],
+        correctIndex: 0,
+        explanation: 'La afectación simultánea de V1–V6 más la cara lateral alta (I y aVL) con descenso especular inferior señala oclusión muy proximal de la DA izquierda.',
+      },
+    },
+    {
+      megaCategory: 'coronarios_isquemia',
+      subcategory: 'IAMCEST Territorial',
+      citations: [
+        { sourceId: 'esc_acs_2023', chapter: 'IAMCEST y equivalentes de oclusión coronaria aguda' },
+        { sourceId: 'castellano', chapter: 'Cardiopatía isquémica y síndromes coronarios' },
+      ],
+      classification: 'Infarto agudo de miocardio con elevación del ST anterolateral extenso',
+      definition: 'Lesión transmural masiva de las paredes anterior y lateral del VI con elevación convexa del ST en V1–V6, I y aVL acompañada de descenso recíproco en cara inferior.',
+      electrophysiologicalMechanism: 'Isquemia transmural extensa desde el septo hasta la pared lateral alta cuyo vector apunta hacia adelante y a la izquierda (-15° a +30°), alejándose de III y aVF.',
+      stSegment: 'Elevación convexa prominente en V1–V6, I y aVL con infradesnivel recíproco en III, aVF y II.',
+      tWave: 'Fusionada inicialmente en el domo del ST elevado.',
+      qtInterval: 'Normal o levemente prolongado.',
+      characteristicMorphology: 'Supradesnivel convexo en bloque de V1 a V6 + I/aVL con amputación de onda R anterior y espejo profundo en III/aVF.',
+      bestLeads: ['V2', 'V3', 'V4', 'V5', 'I', 'aVL', 'III'],
+      diagnosticCriteria: [
+        'Elevación del ST ≥ 1–2 mm en precordiales V1–V6 contiguas y en derivaciones laterales altas I y aVL.',
+        'Descenso recíproco evidente en cara inferior (III y aVF).',
+      ],
+      commonCauses: ['Oclusión proximal de la arteria descendente anterior (pre-diagonal) o lesión suboclusiva crítica multivaso'],
+      clinicalManifestations: ['Angina intensa, disnea súbita, diaforesis profusa, hipotensión o estertores pulmonares'],
+      severitySigns: ['Shock cardiogénico (Killip IV), edema agudo de pulmón, bloqueo de rama agudo o TV/FV'],
+      educationalManagement: 'Activación inmediata de código infarto para angioplastia primaria emergente y soporte hemodinámico/ventilatorio precoz si hay signos de bajo gasto.',
+      commonPitfalls: ['Confundir la elevación difusa anterior+lateral con pericarditis ignorando la convexidad y el claro descenso recíproco en III y aVF.'],
+      relatedRhythmIds: ['stemi_anterior', 'stemi_high_lateral', 'subacute_stemi_qs'],
+    }
+  ),
+
+  buildRhythmWithSheet(
+    {
+      id: 'stemi_high_lateral',
+      name: 'IAMCEST Lateral Alto ("Bandera de Sudáfrica": I, aVL, V2)',
+      category: 'Otros',
+      level: 'Experto',
+      rateRange: '65 – 110 lpm',
+      regularity: 'Regular',
+      pWaves: 'Sinusales normales',
+      prInterval: '120 – 200 ms',
+      qrsComplex: 'Estrecho, ondas Q incipientes en aVL/I',
+      characteristics: [
+        'Signo de la "Bandera de Sudáfrica": elevación del ST en I, aVL y V2 junto con descenso recíproco profundo en III (y aVF).',
+        'Suele pasar inadvertido porque V3–V6 e II permanecen prácticamente isoeléctricos.',
+        'Característico de oclusión aguda de la primera rama diagonal (D1) de la DA o de una rama obtusa marginal alta.',
+      ],
+      differentialDiagnosis: ['IAMCEST inferior (diagnóstico erróneo si solo se fija en el descenso de III como isquemia inferior)', 'HVI con sobrecarga', 'IAMCEST lateral extenso'],
+      physiologicalExplanation:
+        'La primera rama diagonal irriga la región anterolateral alta; el vector de lesión apunta hacia -30° (aVL y I) y anteriormente hacia V2, alejándose directamente de III (+120°).',
+      clinicalRelevance:
+        'Es uno de los IAMCEST que más se pasan por alto en urgencias cuando el clínico busca cambios en bloques de derivaciones contiguas clásicas.',
+      guidelineReference: 'ESC 2023 ACS Guidelines · Castellano',
+      defaultParams: makeParams({ rhythmId: 'stemi_high_lateral', heartRate: 86, stDeviationMv: 0.26, axisDegrees: 10 }),
+      exercise: {
+        question: 'En un paciente con dolor torácico y elevación del ST en aVL, I y V2 más descenso marcado del ST en III ("Bandera de Sudáfrica"), ¿qué vaso suele estar ocluido?',
+        options: [
+          'La primera rama diagonal (D1) de la arteria descendente anterior o una marginal alta',
+          'La arteria coronaria derecha proximal',
+          'Únicamente una rama septal menor sin relevancia clínica',
+          'Ninguna arteria: corresponde a variación postural normal',
+        ],
+        correctIndex: 0,
+        explanation: 'El patrón de la Bandera de Sudáfrica (ST↑ en I, aVL y V2 con espejo profundo en III) es patognomónico de oclusión de la primera diagonal o lateral alta.',
+      },
+    },
+    {
+      megaCategory: 'coronarios_isquemia',
+      subcategory: 'Equivalentes de IAMCEST',
+      citations: [
+        { sourceId: 'esc_acs_2023', chapter: 'IAMCEST y equivalentes de oclusión coronaria aguda' },
+        { sourceId: 'castellano', chapter: 'Cardiopatía isquémica y síndromes coronarios' },
+      ],
+      classification: 'Infarto agudo lateral alto (oclusión de 1.ª diagonal / signo de la Bandera de Sudáfrica)',
+      definition: 'Oclusión coronaria lateral alta manifestada por elevación del ST en aVL, I y V2 acompañada de infradesnivel recíproco prominente en III y aVF en la presentación de 12 derivaciones.',
+      electrophysiologicalMechanism: 'Vector de lesión dirigido hacia la pared anterolateral alta (-30° frontal y levemente anterior), generando elevación máxima en aVL/I/V2 y depresión especular en III.',
+      stSegment: 'Elevación ≥ 1 mm en aVL y I más ascenso en V2; depresión recíproca profunda en III y aVF.',
+      tWave: 'Integrada o picuda positiva en aVL y V2; invertida o deprimida en III.',
+      qtInterval: 'Normal.',
+      characteristicMorphology: 'Disposición visual en el formato 4×3 del ECG con I, aVL y V2 elevados y III descendido en diagonal ("Bandera de Sudáfrica").',
+      bestLeads: ['aVL', 'I', 'V2', 'III', 'aVF'],
+      diagnosticCriteria: [
+        'Elevación del ST en aVL (a menudo ≥ 1 mm) y en I.',
+        'Elevación concomitante del ST en V2 sin ascenso en V3–V6.',
+        'Descenso recíproco conspicuo en derivación III (y aVF).',
+      ],
+      commonCauses: ['Oclusión aguda de la primera rama diagonal (D1) de la DA o rama obtusa marginal alta de la circunfleja'],
+      clinicalManifestations: ['Dolor torácico anginoso agudo, diaforesis, opresión precordial'],
+      severitySigns: ['Extensión hacia territorio anterior o arritmias ventriculares agudas'],
+      educationalManagement: 'Reconocerlo como equivalente directo de IAMCEST y activar angioplastia primaria urgente; comparar cuidadosamente aVL frente a III ante cualquier infradesnivel en cara inferior.',
+      commonPitfalls: ['Interpretar el descenso aislado de III/aVF como "SCASEST inferior" pasando por alto la elevación clave en aVL y V2.'],
+      relatedRhythmIds: ['stemi_lateral', 'stemi_anterolateral', 'stemi_inferior'],
+    }
+  ),
+
+  buildRhythmWithSheet(
+    {
+      id: 'stemi_inferolateral',
+      name: 'IAMCEST Inferolateral (II, III, aVF, V5–V6)',
+      category: 'Otros',
+      level: 'Avanzado',
+      rateRange: '55 – 105 lpm',
+      regularity: 'Regular',
+      pWaves: 'Sinusales normales',
+      prInterval: '120 – 200 ms',
+      qrsComplex: 'Normal o con ondas Q en cara inferior',
+      characteristics: [
+        'Elevación convexa del ST simultáneamente en cara inferior (II, III, aVF) y cara lateral baja (V5–V6).',
+        'Descenso recíproco del ST en aVL y en precordiales anteriores V1–V2 (frecuente compromiso posterolateral asociado).',
+        'Típico de oclusión de arteria circunfleja dominante o coronaria derecha extensa con ramas posterolaterales.',
+      ],
+      differentialDiagnosis: ['IAMCEST inferior aislado', 'Pericarditis aguda (elevación difusa sin depresión en aVL ni V1–V2)', 'Infarto de VD (presenta ST↑ en V1)'],
+      physiologicalExplanation:
+        'El territorio inferior y lateral apical comparten irrigación cuando la arteria circunfleja es dominante o cuando una coronaria derecha extensa da ramas posterolaterales amplias.',
+      clinicalRelevance:
+        'Implica mayor área isquémica que el IAM inferior aislado, mayor riesgo de insuficiencia mitral isquémica y obliga a buscar compromiso posterior (V7–V9).',
+      guidelineReference: 'ESC 2023 ACS Guidelines · Castellano',
+      defaultParams: makeParams({ rhythmId: 'stemi_inferolateral', heartRate: 68, stDeviationMv: 0.28, axisDegrees: 55 }),
+      exercise: {
+        question: '¿Qué hallazgo diferencia un IAMCEST inferolateral (II, III, aVF, V5–V6) de una pericarditis aguda estadio I?',
+        options: [
+          'La presencia de descenso recíproco del ST en aVL y V1–V2 con elevación convexa localizada',
+          'La ausencia de ondas P en todo el trazado',
+          'La elevación del PR en todas las derivaciones',
+          'La presencia de complejos QRS menores de 40 ms',
+        ],
+        correctIndex: 0,
+        explanation: 'Aunque ambos afectan cara inferior y V5–V6, el IAMCEST inferolateral muestra morfología convexa y marcado descenso especular en aVL y V1–V2 (ausente en la pericarditis).',
+      },
+    },
+    {
+      megaCategory: 'coronarios_isquemia',
+      subcategory: 'IAMCEST Territorial',
+      citations: [
+        { sourceId: 'esc_acs_2023', chapter: 'Infarto de ventrículo derecho y cara posterior' },
+        { sourceId: 'castellano', chapter: 'Cardiopatía isquémica y síndromes coronarios' },
+      ],
+      classification: 'Infarto agudo de miocardio inferolateral con elevación del ST',
+      definition: 'Lesión transmural combinada de las paredes inferior y lateral baja del VI expresada con elevación del ST en II, III, aVF, V5 y V6.',
+      electrophysiologicalMechanism: 'Oclusión de arteria circunfleja izquierda o coronaria derecha dominante extensa con vector dirigido hacia abajo, atrás e izquierda.',
+      stSegment: 'Elevación convexa en II, III, aVF, V5 y V6; infradesnivel especular en aVL y V1–V2.',
+      tWave: 'Positiva fusionada inicialmente al ST elevado.',
+      qtInterval: 'Normal.',
+      characteristicMorphology: 'Supradesnivel convexo en II, III, aVF, V5 y V6 combinado con espejo en aVL y V1–V2.',
+      bestLeads: ['II', 'III', 'aVF', 'V5', 'V6', 'aVL', 'V1', 'V2'],
+      diagnosticCriteria: [
+        'Elevación del ST ≥ 1 mm en ≥ 2 derivaciones inferiores (II, III, aVF) más V5 y V6.',
+        'Descenso recíproco del ST en aVL (y frecuentemente V1–V2 si existe extensión posterior).',
+      ],
+      commonCauses: ['Oclusión aguda de arteria circunfleja dominante o rama distal extensa de coronaria derecha'],
+      clinicalManifestations: ['Dolor precordial o epigástrico intenso, cortejo vagal, disnea'],
+      severitySigns: ['Disfunción de músculo papilar posteromedial (soplo mitral nuevo, edema pulmonar) o bloqueo AV'],
+      educationalManagement: 'Registrar derivaciones V7–V9 y V4R; evitar nitratos hasta descartar compromiso del VD; activar reperfusión coronaria urgente.',
+      commonPitfalls: ['Confundirlo con pericarditis por afectar cara inferior y lateral a la vez, olvidando mirar el descenso recíproco en aVL y V1–V2.'],
+      relatedRhythmIds: ['stemi_inferior', 'stemi_posterior', 'pericarditis'],
+    }
+  ),
+
+  buildRhythmWithSheet(
+    {
+      id: 'subacute_stemi_qs',
+      name: 'IAM Subagudo Evolucionado (Onda Q + ST + T Invertida)',
+      category: 'Otros',
+      level: 'Intermedio',
+      rateRange: '60 – 100 lpm',
+      regularity: 'Regular',
+      pWaves: 'Sinusales normales',
+      prInterval: '120 – 200 ms',
+      qrsComplex: 'Complejos QS o Qr profundos patológicos (≥ 40 ms) en V1–V4',
+      characteristics: [
+        'Patrón clásico de infarto transmural en fase subaguda / evolutiva (6–48 horas tras la oclusión): coexistencia de necrosis, lesión y reperfusión/isquemia.',
+        'Complejos QS en V1–V2 / ondas Q patológicas en V3–V4 con pérdida de onda R.',
+        'Segmento ST aún elevado en arco convexo ("en cúpula de Pardee") que desciende bruscamente hacia ondas T invertidas profundas y simétricas.',
+      ],
+      differentialDiagnosis: ['IAMCEST hiperagudo inicial (sin Q ni T invertida todavía)', 'Secuela crónica antigua (ST isoeléctrico)', 'Aneurisma ventricular izquierdo (si persiste > 3–4 semanas)'],
+      physiologicalExplanation:
+        'A medida que la necrosis transmural progresa se pierden fuerzas iniciales (onda Q/QS), la corriente de lesión subepicárdica disminuye parcialmente y aparece retardo de repolarización epicárdica (onda T invertida simétrica).',
+      clinicalRelevance:
+        'Permite datar cronológicamente un infarto evolucionado que acude tardíamente a urgencias y valorar viabilidad o riesgo de complicaciones mecánicas/aneurisma.',
+      guidelineReference: 'Vélez · Castellano · ESC 2023 ACS Guidelines',
+      defaultParams: makeParams({ rhythmId: 'subacute_stemi_qs', heartRate: 82, stDeviationMv: 0.18, tWaveMv: -0.36 }),
+      exercise: {
+        question: '¿Qué combinación electrocardiográfica caracteriza la fase subaguda/evolutiva de un IAM transmural (6–48 horas)?',
+        options: [
+          'Ondas Q patológicas/QS con elevación convexa residual del ST y onda T terminal invertida profunda y simétrica',
+          'Ondas R gigantes con PR corto y onda delta',
+          'Elevación cóncava difusa sin ondas Q y PR descendido',
+          'Ausencia de ondas P con ondas F en diente de sierra',
+        ],
+        correctIndex: 0,
+        explanation: 'La tríada evolutiva del IAM subagudo combina necrosis establecida (Q/QS), lesión residual (ST en arco) e isquemia epicárdica (T invertida simétrica).',
+      },
+    },
+    {
+      megaCategory: 'coronarios_isquemia',
+      subcategory: 'Evolución Cronológica del IAM',
+      citations: [
+        { sourceId: 'velez', chapter: 'Isquemia, lesión, necrosis y alteraciones electrolíticas' },
+        { sourceId: 'castellano', chapter: 'Cardiopatía isquémica y síndromes coronarios' },
+      ],
+      classification: 'Infarto de miocardio en fase evolutiva / subaguda',
+      definition: 'Estadio intermedio del infarto transmural en el que coexisten ondas Q patológicas o complejos QS, elevación convexa residual del ST y ondas T invertidas profundas y simétricas.',
+      electrophysiologicalMechanism: 'Combinación temporal de tejido necrótico inexcitable (onda Q), miocardio periinfarto parcialmente despolarizado (ST convexo) y prolongación epicárdica del potencial de acción (T negativa simétrica).',
+      stSegment: 'Elevación residual en arco convexo ("Pardee evolutivo") en V1–V4.',
+      tWave: 'Invertida terminal profunda y simétrica en V1–V4.',
+      qtInterval: 'Moderadamente prolongado en precordiales anteriores.',
+      characteristicMorphology: 'Complejos QS/Qr seguidos de ST elevado arqueado que cae en una onda T negativa simétrica en V1–V4.',
+      bestLeads: ['V1', 'V2', 'V3', 'V4'],
+      diagnosticCriteria: [
+        'Ondas Q ≥ 40 ms o complejos QS en ≥ 2 derivaciones contiguas.',
+        'Supradesnivel convexo residual del ST que se invierte terminalmente en onda T negativa simétrica.',
+      ],
+      commonCauses: ['Infarto transmural de presentación tardía (> 6–12 h) o tras reperfusión parcial'],
+      clinicalManifestations: ['Antecedente de dolor torácico horas o días antes, disnea progresiva o angina residual'],
+      severitySigns: ['Persistencia de ST elevado > 3 semanas (sospechar aneurisma ventricular), derrame pericárdico o TV monomórfica'],
+      educationalManagement: 'Evaluar clínica actual (dolor activo o inestabilidad eléctrica aún indican estrategia invasiva según ESC 2023), ecocardiograma para FEVI y complicaciones mecánicas.',
+      commonPitfalls: ['Asumir automáticamente que un ECG con QS + ST elevado corresponde a "infarto viejo" sin verificar si existe dolor actual o elevación aguda dinámica.'],
+      relatedRhythmIds: ['stemi_anterior', 'old_q_infarct', 'reperfusion_t_inversion'],
+    }
+  ),
+
+  buildRhythmWithSheet(
+    {
+      id: 'prinzmetal_vasospasm',
+      name: 'Angina Vasospástica de Prinzmetal (Espasmo Coronario)',
+      category: 'Otros',
+      level: 'Avanzado',
+      rateRange: '60 – 105 lpm',
+      regularity: 'Regular',
+      pWaves: 'Sinusales normales',
+      prInterval: '120 – 200 ms',
+      qrsComplex: 'QRS estrecho con ondas R preservadas y SIN ondas Q patológicas',
+      characteristics: [
+        'Elevación marcada y transitoria del segmento ST fusionada con ondas T altas y picudas durante crisis anginosas en reposo (típicamente nocturnas/madrugada).',
+        'Ausencia de ondas Q de necrosis; el trazado se normaliza por completo en minutos al ceder el espasmo o tras nitroglicerina.',
+        'Puede desencadenar extrasístoles ventriculares, taquicardia ventricular polimórfica o bloqueo AV transitorio durante el pico del espasmo.',
+      ],
+      differentialDiagnosis: ['IAMCEST trombótico (persistente y evoluciona a Q)', 'Ondas T hiperagudas iniciales', 'Repolarización precoz'],
+      physiologicalExplanation:
+        'Hiperreactividad del músculo liso vascular epicárdico coronario que produce oclusión funcional transitoria completa y corriente de lesión transmural reversible.',
+      clinicalRelevance:
+        'El tratamiento de elección se basa en nitratos y bloqueadores de los canales de calcio (evitar betabloqueantes no selectivos que pueden empeorar el espasmo alfa-adrenérgico).',
+      guidelineReference: 'ESC 2023 ACS Guidelines · Castellano',
+      defaultParams: makeParams({ rhythmId: 'prinzmetal_vasospasm', heartRate: 84, stDeviationMv: 0.34, tWaveMv: 0.62 }),
+      exercise: {
+        question: '¿Qué rasgo clínico-electrocardiográfico distingue la angina vasospástica de Prinzmetal de un IAMCEST trombótico establecido?',
+        options: [
+          'Elevación transitoria del ST con T altas sin desarrollo de ondas Q que revierte completamente con nitratos al ceder el espasmo',
+          'Aparición permanente de complejos QS con T invertidas crónicas',
+          'Onda J de Osborn con bradicardia extrema',
+          'Bloqueo completo de rama derecha fijo de por vida',
+        ],
+        correctIndex: 0,
+        explanation: 'El espasmo coronario transitorio de Prinzmetal provoca lesión transmural reversible que se resuelve rápidamente tras nitroglicerina sin dejar ondas Q de necrosis.',
+      },
+    },
+    {
+      megaCategory: 'coronarios_isquemia',
+      subcategory: 'Síndromes Vasospásticos Coronarios',
+      citations: [
+        { sourceId: 'esc_acs_2023', chapter: 'Diagnóstico inicial e interpretación ECG en dolor torácico agudo' },
+        { sourceId: 'castellano', chapter: 'Cardiopatía isquémica y síndromes coronarios' },
+      ],
+      classification: 'Isquemia transmural transitoria por vasoespasmo coronario epicárdico',
+      definition: 'Elevación aguda reversible del segmento ST acompañada de ondas T altas durante episodios de angina de reposo por espasmo focal de una arteria coronaria epicárdica.',
+      electrophysiologicalMechanism: 'Espasmo intenso reversible mediado por disfunción endotelial y vasoconstricción alfa/serotoninérgica que provoca isquemia transmural aguda sin trombosis fija.',
+      stSegment: 'Elevación prominente monofásica en territorio afectado (p. ej. V2–V5 y cara inferior) durante la crisis.',
+      tWave: 'Alta, picuda y positiva fusionada al ST elevado.',
+      qtInterval: 'Normal o discretamente prolongado durante el espasmo.',
+      characteristicMorphology: 'Onda monofásica gigante ST-T positiva sin ondas Q patológicas ni amputación de la onda R.',
+      bestLeads: ['V2', 'V3', 'V4', 'V5', 'II'],
+      diagnosticCriteria: [
+        'Elevación transitoria del ST ≥ 1 mm coincidente con angina de reposo.',
+        'Resolución rápida del ST y del dolor tras administración de nitratos (sin evolución a ondas Q).',
+      ],
+      commonCauses: ['Tabaquismo intenso, consumo de cocaína/anfetaminas, triptanes, ergotamina o disfunción vasomotora endotelial'],
+      clinicalManifestations: ['Angina intensa de reposo predominante de madrugada/mañana, palpitaciones o síncope arrítmico'],
+      severitySigns: ['TV polimórfica, FV, bloqueo AV completo transitorio o síncope durante el episodio'],
+      educationalManagement: 'Nitroglicerina sublingual/IV y calcioantagonistas (amlodipino/diltiazem); descartar enfermedad aterosclerótica asociada si es el primer episodio y evitar betabloqueantes no selectivos.',
+      commonPitfalls: ['Administrar betabloqueantes no selectivos en vasoespasmo activo (p. ej. por cocaína) exacerbando la vasoconstricción alfa-mediada.'],
+      relatedRhythmIds: ['hyperacute_t', 'stemi_anterior', 'early_repolarization'],
+    }
+  ),
+
+  buildRhythmWithSheet(
+    {
+      id: 'reperfusion_t_inversion',
+      name: 'Isquemia Subepicárdica / Reperfusión (T Invertida Simétrica)',
+      category: 'Otros',
+      level: 'Intermedio',
+      rateRange: '60 – 95 lpm',
+      regularity: 'Regular',
+      pWaves: 'Sinusales normales',
+      prInterval: '120 – 200 ms',
+      qrsComplex: 'QRS estrecho con ondas R preservadas y sin ondas Q',
+      characteristics: [
+        'Ondas T negativas, picudas y estrictamente SIMÉTRICAS en precordiales anteriores/laterales (V2–V6, I, aVL) con segmento ST isoeléctrico.',
+        'Representa isquemia subepicárdica clásica o patrón electrocardiográfico de reperfusión exitosa tras trombólisis / angioplastia.',
+        'En pacientes sin reperfusión previa requiere diferenciar de patrón de Wellens (cuando se localiza en V2–V3 sin dolor) y de miocardiopatía.',
+      ],
+      differentialDiagnosis: ['Patrón de Wellens Tipo B (focal en V2–V3)', 'HVI con sobrecarga (T invertida ASIMÉTRICA + descenso ST)', 'Miocardiopatía de Takotsubo (QT muy largo > 500 ms)'],
+      physiologicalExplanation:
+        'La isquemia subepicárdica y la reperfusión miocárdica alargan selectivamente la duración del potencial de acción del epicardio respecto al endocardio, invirtiendo el sentido de la repolarización ventricular.',
+      clinicalRelevance:
+        'Su aparición temprana tras fibrinólisis o ICP indica recanalización coronaria exitosa; en cambio, si aparece de novo con clínica anginosa traduce isquemia coronaria activa de alto riesgo.',
+      guidelineReference: 'Vélez · Castellano · ESC 2023 ACS Guidelines',
+      defaultParams: makeParams({ rhythmId: 'reperfusion_t_inversion', heartRate: 74, stDeviationMv: 0.0, tWaveMv: -0.34 }),
+      exercise: {
+        question: '¿Qué diferencia morfológica permite distinguir la onda T de isquemia subepicárdica / reperfusión frente a la onda T negativa de la sobrecarga ventricular (HVI)?',
+        options: [
+          'La T isquémica es simétrica ("en punta de flecha") con ST isoeléctrico, mientras la de sobrecarga es asimétrica con descenso descendente del ST',
+          'La T isquémica solo aparece en aVR',
+          'La T isquémica siempre tiene duración menor a 20 ms',
+          'La sobrecarga ventricular nunca invierte la onda T en V5–V6',
+        ],
+        correctIndex: 0,
+        explanation: 'La onda T de isquemia subepicárdica o reperfusión es simétrica con vértice agudo y ST plano; la sobrecarga sistólica (HVI) muestra descenso gradual del ST seguido de T asimétrica.',
+      },
+    },
+    {
+      megaCategory: 'coronarios_isquemia',
+      subcategory: 'Isquemia Subepicárdica y Reperfusión',
+      citations: [
+        { sourceId: 'velez', chapter: 'Isquemia, lesión, necrosis y alteraciones electrolíticas' },
+        { sourceId: 'castellano', chapter: 'Cardiopatía isquémica y síndromes coronarios' },
+        { sourceId: 'esc_acs_2023', chapter: 'SCASEST e isquemia subendocárdica' },
+      ],
+      classification: 'Patrón de isquemia subepicárdica / reperfusión post-isquémica',
+      definition: 'Inversión simétrica y puntiaguda de la onda T en múltiples derivaciones anterolaterales (V2–V6, I, aVL) sobre un segmento ST isoeléctrico y sin ondas Q patológicas.',
+      electrophysiologicalMechanism: 'Prolongación homogénea de la repolarización en la capa subepicárdica que invierte el gradiente transmural normal del vector T.',
+      stSegment: 'Isoeléctrico (punto J en línea base).',
+      tWave: 'Negativa, profunda y simétrica ("en punta de flecha") en V2–V6, I y aVL.',
+      qtInterval: 'Normal o levemente prolongado.',
+      characteristicMorphology: 'Segmento ST plano seguido de ondas T invertidas simétricas de ramas iguales sin descenso J ni ondas Q.',
+      bestLeads: ['V2', 'V3', 'V4', 'V5', 'V6', 'I', 'aVL'],
+      diagnosticCriteria: [
+        'Ondas T invertidas simétricas ≥ 1–2 mm en ≥ 2 derivaciones contiguas.',
+        'Segmento ST en línea base y ausencia de ondas Q de necrosis.',
+      ],
+      commonCauses: ['Reperfusión exitosa post-ICP o fibrinólisis', 'Isquemia subepicárdica / SCASEST en evolución', 'Post-taquicardia o miocarditis'],
+      clinicalManifestations: ['Resolución del dolor tras reperfusión coronaria, o angina subaguda si no se ha intervenido'],
+      severitySigns: ['Pseudonormalización súbita a T positiva alta acompañada de dolor (indica reoclusión aguda del vaso)'],
+      educationalManagement: 'Interpretar en contexto clínico: tras reperfusión confirma permeabilidad vascular; en paciente con angina reciente sin cateterismo, tratar como SCA de alto riesgo.',
+      commonPitfalls: ['Confundir T invertidas simétricas isquémicas con "cambios inespecíficos de la repolarización" o sobrecarga izquierda.'],
+      relatedRhythmIds: ['wellens_type_b', 'nstemi', 'lvh_strain'],
+    }
+  ),
+
   // =========================================================
   // G. SÍNDROMES Y PATRONES ESPECIALES (15)
   // =========================================================

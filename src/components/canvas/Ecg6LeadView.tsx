@@ -2,10 +2,11 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   generateTwelveLeadChunk,
   getDisplayedHeartRate,
-  sampleAllLeadsAtTime,
   validateEcgCoherence,
 } from '../../engine/ecgMath';
 import { EcgParameters, LeadName, MonitorSettings } from '../../types/ecg';
+import { EcgCanvasPalette, getEcgPalette } from '../../utils/ecgCanvasTheme';
+import { processMonitorAudioSweep } from '../../utils/monitorAudio';
 
 interface Ecg6LeadViewProps {
   params: EcgParameters;
@@ -14,6 +15,8 @@ interface Ecg6LeadViewProps {
   resetToken?: number;
   sweepEffect?: boolean;
   onSelectLead?: (lead: LeadName) => void;
+  audioEnabled?: boolean;
+  spo2?: number;
 }
 
 const FRONTAL_LEADS: LeadName[] = ['I', 'II', 'III', 'aVR', 'aVL', 'aVF'];
@@ -62,7 +65,8 @@ function drawCellAlignedGrid(
   clipH: number,
   anchorX: number,
   anchorY: number,
-  pxPerMm: number
+  pxPerMm: number,
+  palette: EcgCanvasPalette
 ) {
   bctx.save();
   bctx.beginPath();
@@ -93,9 +97,9 @@ function drawCellAlignedGrid(
   };
 
   if (pxPerMm >= 2.2) {
-    drawPass(pxPerMm, 'rgba(38, 72, 92, 0.14)', 0.5);
+    drawPass(pxPerMm, palette.gridMinor, 0.5);
   }
-  drawPass(pxPerMm * 5, 'rgba(46, 92, 115, 0.28)', 0.75);
+  drawPass(pxPerMm * 5, palette.gridMajor, 0.75);
   bctx.restore();
 }
 
@@ -104,13 +108,6 @@ interface CycleCache {
   durationSec: number;
   paramsKey: string;
   buffers: Record<LeadName, Float32Array>;
-}
-
-interface StripCache {
-  cycleIndex: number;
-  durationSec: number;
-  paramsKey: string;
-  samples: Float32Array;
 }
 
 function sampleBufferLinear(buf: Float32Array, normRatio: number): number {
@@ -132,7 +129,8 @@ function strokeFixedIndexSlice(
   baselineY: number,
   gainPxPerMv: number,
   lineWidth: number,
-  alpha: number
+  alpha: number,
+  strokeColor = '#00F068'
 ): void {
   if (endPx <= startPx || spanW <= 1 || buf.length < 2) return;
   const maxIdx = buf.length - 1;
@@ -146,7 +144,7 @@ function strokeFixedIndexSlice(
   ctx.save();
   ctx.globalAlpha = alpha;
   ctx.beginPath();
-  ctx.strokeStyle = '#00F068';
+  ctx.strokeStyle = strokeColor;
   ctx.lineWidth = lineWidth;
   ctx.lineJoin = 'round';
   ctx.lineCap = 'round';
@@ -174,6 +172,8 @@ export const Ecg6LeadView: React.FC<Ecg6LeadViewProps> = ({
   resetToken = 0,
   sweepEffect = true,
   onSelectLead,
+  audioEnabled = false,
+  spo2 = 98,
 }) => {
   const containerRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -187,20 +187,21 @@ export const Ecg6LeadView: React.FC<Ecg6LeadViewProps> = ({
   const runningRef = useRef(running);
   const sweepEffectRef = useRef(sweepEffect);
   const onSelectLeadRef = useRef(onSelectLead);
+  const audioEnabledRef = useRef(audioEnabled);
+  const spo2Ref = useRef(spo2);
 
   paramsRef.current = params;
   settingsRef.current = settings;
   runningRef.current = running;
   sweepEffectRef.current = sweepEffect;
   onSelectLeadRef.current = onSelectLead;
+  audioEnabledRef.current = audioEnabled;
+  spo2Ref.current = spo2;
 
   const simTimeRef = useRef(6.2);
+  const lastBeepSimTimeRef = useRef(-10);
   const lastSizeRef = useRef<{ w: number; h: number }>({ w: 0, h: 0 });
   const channelCacheRef = useRef<{ prev: CycleCache | null; curr: CycleCache | null }>({
-    prev: null,
-    curr: null,
-  });
-  const stripCacheRef = useRef<{ prev: StripCache | null; curr: StripCache | null }>({
     prev: null,
     curr: null,
   });
@@ -211,8 +212,8 @@ export const Ecg6LeadView: React.FC<Ecg6LeadViewProps> = ({
   useEffect(() => {
     if (resetToken === 0) return;
     simTimeRef.current = 0;
+    lastBeepSimTimeRef.current = -10;
     channelCacheRef.current = { prev: null, curr: null };
-    stripCacheRef.current = { prev: null, curr: null };
   }, [resetToken]);
 
   useEffect(() => {
@@ -291,64 +292,16 @@ export const Ecg6LeadView: React.FC<Ecg6LeadViewProps> = ({
       return created;
     };
 
-    const getStripBuffer = (
-      cycleIndex: number,
-      durationSec: number,
-      p: EcgParameters,
-      paramsKey: string
-    ): StripCache => {
-      const cache = stripCacheRef.current;
-      if (
-        cache.curr &&
-        cache.curr.cycleIndex === cycleIndex &&
-        cache.curr.durationSec === durationSec &&
-        cache.curr.paramsKey === paramsKey
-      ) {
-        return cache.curr;
-      }
-      if (
-        cache.prev &&
-        cache.prev.cycleIndex === cycleIndex &&
-        cache.prev.durationSec === durationSec &&
-        cache.prev.paramsKey === paramsKey
-      ) {
-        return cache.prev;
-      }
-      const sampleCount = Math.max(81, Math.round(durationSec * SAMPLE_HZ) + 1);
-      const samples = new Float32Array(sampleCount);
-      const startSec = Math.max(0, cycleIndex * durationSec);
-      const dt = 1 / SAMPLE_HZ;
-      for (let i = 0; i < sampleCount; i++) {
-        samples[i] = sampleAllLeadsAtTime(startSec + i * dt, p).II;
-      }
-      const created: StripCache = { cycleIndex, durationSec, paramsKey, samples };
-      if (
-        cache.curr &&
-        cache.curr.paramsKey === paramsKey &&
-        cache.curr.durationSec === durationSec &&
-        cache.curr.cycleIndex === cycleIndex - 1
-      ) {
-        cache.prev = cache.curr;
-      } else if (
-        !cache.curr ||
-        cache.curr.paramsKey !== paramsKey ||
-        cache.curr.durationSec !== durationSec
-      ) {
-        cache.prev = null;
-      }
-      cache.curr = created;
-      return created;
-    };
-
     const ensureBackgroundCanvas = (
       cssWidth: number,
       cssHeight: number,
       dpr: number,
       isPortrait: boolean,
       isCompactLandscape: boolean,
-      curSettings: MonitorSettings
+      curSettings: MonitorSettings,
+      palette: EcgCanvasPalette
     ): HTMLCanvasElement | null => {
-      const key = `${cssWidth}|${cssHeight}|${dpr}|${isPortrait}|${isCompactLandscape}|${curSettings.showGrid}|${curSettings.showCalibration}|${curSettings.zoom}|${curSettings.speedMmPerSec}|${curSettings.gainMmPerMv}|${curSettings.activeLead}`;
+      const key = `${cssWidth}|${cssHeight}|${dpr}|${isPortrait}|${isCompactLandscape}|${curSettings.showGrid}|${curSettings.showCalibration}|${curSettings.zoom}|${curSettings.speedMmPerSec}|${curSettings.gainMmPerMv}|${curSettings.activeLead}|${curSettings.displayTheme ?? 'monitor'}`;
       if (bgCanvasRef.current && bgKeyRef.current === key) {
         return bgCanvasRef.current;
       }
@@ -363,7 +316,7 @@ export const Ecg6LeadView: React.FC<Ecg6LeadViewProps> = ({
       bctx.save();
       bctx.scale(dpr, dpr);
 
-      bctx.fillStyle = '#03080C';
+      bctx.fillStyle = palette.bg;
       bctx.fillRect(0, 0, cssWidth, cssHeight);
 
       const {
@@ -388,11 +341,11 @@ export const Ecg6LeadView: React.FC<Ecg6LeadViewProps> = ({
           const baseline = y0 + rowH * 0.58;
           // Calibration left gutter aligned to row baseline
           if (calMargin > 0) {
-            drawCellAlignedGrid(bctx, 0, y0, calMargin, rowH, calMargin, baseline, pxPerMm);
+            drawCellAlignedGrid(bctx, 0, y0, calMargin, rowH, calMargin, baseline, pxPerMm, palette);
           }
           for (let c = 0; c < cols; c++) {
             const x0 = calMargin + c * colW;
-            drawCellAlignedGrid(bctx, x0, y0, colW, rowH, x0 + 3, baseline, pxPerMm);
+            drawCellAlignedGrid(bctx, x0, y0, colW, rowH, x0 + 3, baseline, pxPerMm, palette);
           }
         }
         drawCellAlignedGrid(
@@ -403,11 +356,12 @@ export const Ecg6LeadView: React.FC<Ecg6LeadViewProps> = ({
           rhythmStripHeight,
           calMargin,
           rBaseline,
-          pxPerMm
+          pxPerMm,
+          palette
         );
       }
 
-      bctx.strokeStyle = 'rgba(25, 42, 55, 0.85)';
+      bctx.strokeStyle = palette.divider;
       bctx.lineWidth = 1;
       for (let c = 1; c < cols; c++) {
         const vx = calMargin + c * colW;
@@ -427,22 +381,24 @@ export const Ecg6LeadView: React.FC<Ecg6LeadViewProps> = ({
       const orderedLeads: LeadName[] = isPortrait
         ? ['I', 'aVR', 'II', 'aVL', 'III', 'aVF']
         : ['I', 'II', 'III', 'aVR', 'aVL', 'aVF'];
-      orderedLeads.forEach((lead, idx) => {
-        if (curSettings.activeLead === lead) {
-          const r = Math.floor(idx / cols);
-          const c = idx % cols;
-          const x0 = calMargin + c * colW;
-          const y0 = r * rowH;
-          bctx.strokeStyle = 'rgba(0, 240, 104, 0.35)';
-          bctx.lineWidth = 1;
-          bctx.strokeRect(x0 + 0.5, y0 + 0.5, colW - 1, rowH - 1);
-        }
-      });
+      if (palette.activeBorder !== 'transparent') {
+        orderedLeads.forEach((lead, idx) => {
+          if (curSettings.activeLead === lead) {
+            const r = Math.floor(idx / cols);
+            const c = idx % cols;
+            const x0 = calMargin + c * colW;
+            const y0 = r * rowH;
+            bctx.strokeStyle = palette.activeBorder;
+            bctx.lineWidth = 1;
+            bctx.strokeRect(x0 + 0.5, y0 + 0.5, colW - 1, rowH - 1);
+          }
+        });
+      }
 
       if (curSettings.showCalibration) {
         const calH = 1.0 * gainPxPerMv;
         const pulseStartX = 6;
-        bctx.strokeStyle = '#00F068';
+        bctx.strokeStyle = palette.tracePrimary;
         bctx.lineWidth = 0.95;
         for (let r = 0; r < rows; r++) {
           const baseline = r * rowH + rowH * 0.58;
@@ -457,7 +413,7 @@ export const Ecg6LeadView: React.FC<Ecg6LeadViewProps> = ({
         }
       }
 
-      bctx.strokeStyle = 'rgba(25, 42, 55, 0.95)';
+      bctx.strokeStyle = palette.divider;
       bctx.lineWidth = 1;
       bctx.beginPath();
       bctx.moveTo(0, ry0);
@@ -468,7 +424,7 @@ export const Ecg6LeadView: React.FC<Ecg6LeadViewProps> = ({
         const calH = 1.0 * gainPxPerMv;
         const pulseStartX = 6;
         bctx.beginPath();
-        bctx.strokeStyle = '#00F068';
+        bctx.strokeStyle = palette.tracePrimary;
         bctx.lineWidth = 0.95;
         bctx.moveTo(3, rBaseline);
         bctx.lineTo(pulseStartX, rBaseline);
@@ -488,7 +444,18 @@ export const Ecg6LeadView: React.FC<Ecg6LeadViewProps> = ({
       const dtReal = Math.min(0.05, Math.max(0, (now - lastPerf) / 1000));
       lastPerf = now;
       if (runningRef.current) {
-        simTimeRef.current += dtReal;
+        const prevT = simTimeRef.current;
+        const nextT = prevT + dtReal;
+        simTimeRef.current = nextT;
+        if (audioEnabledRef.current && dtReal > 0) {
+          lastBeepSimTimeRef.current = processMonitorAudioSweep(
+            prevT,
+            nextT,
+            lastBeepSimTimeRef.current,
+            paramsRef.current,
+            spo2Ref.current
+          );
+        }
       }
 
       const canvas = canvasRef.current;
@@ -500,7 +467,9 @@ export const Ecg6LeadView: React.FC<Ecg6LeadViewProps> = ({
 
       const curParams = paramsRef.current;
       const curSettings = settingsRef.current;
+      const isPaper = curSettings.displayTheme === 'paper';
       const useSweep = sweepEffectRef.current;
+      const palette = getEcgPalette(curSettings.displayTheme);
 
       const cssWidth = Math.max(300, Math.round(container.clientWidth));
       const viewportH = typeof window !== 'undefined' ? window.innerHeight : 800;
@@ -540,12 +509,13 @@ export const Ecg6LeadView: React.FC<Ecg6LeadViewProps> = ({
         dpr,
         isPortrait,
         isCompactLandscape,
-        curSettings
+        curSettings,
+        palette
       );
       if (bgCanvas) {
         ctx.drawImage(bgCanvas, 0, 0, cssWidth, cssHeight);
       } else {
-        ctx.fillStyle = '#03080C';
+        ctx.fillStyle = palette.bg;
         ctx.fillRect(0, 0, cssWidth, cssHeight);
       }
 
@@ -559,20 +529,18 @@ export const Ecg6LeadView: React.FC<Ecg6LeadViewProps> = ({
         rowH,
       } = get6LeadGeometry(cssWidth, cssHeight, isPortrait, isCompactLandscape, curSettings);
 
-      const cellTraceW = Math.max(24, colW - 6);
-      const stripInnerW = Math.max(60, traceAreaW - 4);
-      const channelSec = Number((cellTraceW / pxPerSec).toFixed(4));
-      const stripSec = Number((stripInnerW / pxPerSec).toFixed(4));
+      const stripSpanW = Math.max(80, traceAreaW);
+      const stripSec = Number((stripSpanW / pxPerSec).toFixed(4));
       const paramsKey = JSON.stringify(curParams);
       const simT = simTimeRef.current;
 
-      const chCycleIdx = Math.floor(simT / channelSec);
-      const currCh = getChannelBuffers(chCycleIdx, channelSec, curParams, paramsKey);
+      const stripCycleIdx = Math.floor(simT / stripSec);
+      const currCh = getChannelBuffers(stripCycleIdx, stripSec, curParams, paramsKey);
       const prevCh =
-        chCycleIdx > 0
-          ? getChannelBuffers(chCycleIdx - 1, channelSec, curParams, paramsKey)
-          : null;
-      const sweepRatio = (simT % channelSec) / channelSec;
+        stripCycleIdx > 0 ? getChannelBuffers(stripCycleIdx - 1, stripSec, curParams, paramsKey) : null;
+      const stripSweepRatio = (simT % stripSec) / stripSec;
+      const sweepPx = stripSweepRatio * stripSpanW;
+      const gapPx = 14;
 
       const orderedLeads: LeadName[] = isPortrait
         ? ['I', 'aVR', 'II', 'aVL', 'III', 'aVF']
@@ -585,8 +553,8 @@ export const Ecg6LeadView: React.FC<Ecg6LeadViewProps> = ({
         const c = idx % cols;
         const x0 = calMargin + c * colW;
         const y0 = r * rowH;
-        const cellInnerX = x0 + 3;
-        const cellTraceW = Math.max(24, colW - 6);
+        const colStartPx = c * colW + 2;
+        const colEndPx = Math.max(colStartPx + 4, (c + 1) * colW - 2);
         const baseline = y0 + rowH * 0.58;
 
         hitboxes.push({ lead, x: x0, y: y0, w: colW, h: rowH });
@@ -600,61 +568,68 @@ export const Ecg6LeadView: React.FC<Ecg6LeadViewProps> = ({
         const prevSamples = prevCh?.buffers[lead] ?? null;
 
         if (useSweep) {
-          const sweepPx = sweepRatio * cellTraceW;
-          const gapPx = Math.min(12, cellTraceW * 0.06);
-          strokeFixedIndexSlice(
-            ctx,
-            currSamples,
-            0,
-            sweepPx,
-            cellInnerX,
-            cellTraceW,
-            baseline,
-            gainPxPerMv,
-            0.9,
-            1.0
-          );
-          if (prevSamples && sweepPx + gapPx < cellTraceW) {
+          const currEndPx = Math.min(colEndPx, sweepPx);
+          if (currEndPx > colStartPx) {
             strokeFixedIndexSlice(
               ctx,
-              prevSamples,
-              sweepPx + gapPx,
-              cellTraceW,
-              cellInnerX,
-              cellTraceW,
+              currSamples,
+              colStartPx,
+              currEndPx,
+              calMargin,
+              stripSpanW,
               baseline,
               gainPxPerMv,
               0.9,
-              0.48
+              1.0,
+              palette.tracePrimary
             );
           }
-          if (runningRef.current) {
-            const tipMv = sampleBufferLinear(currSamples, sweepRatio);
-            ctx.fillStyle = '#E6FFF0';
+
+          const prevStartPx = Math.max(colStartPx, sweepPx + gapPx);
+          if (prevSamples && colEndPx > prevStartPx) {
+            strokeFixedIndexSlice(
+              ctx,
+              prevSamples,
+              prevStartPx,
+              colEndPx,
+              calMargin,
+              stripSpanW,
+              baseline,
+              gainPxPerMv,
+              0.9,
+              0.48,
+              palette.tracePrimary
+            );
+          }
+          if (runningRef.current && sweepPx >= colStartPx && sweepPx <= colEndPx) {
+            const tipMv = sampleBufferLinear(currSamples, stripSweepRatio);
+            ctx.fillStyle = palette.traceTip;
             ctx.beginPath();
-            ctx.arc(cellInnerX + sweepPx, baseline - tipMv * gainPxPerMv, 1.3, 0, Math.PI * 2);
+            ctx.arc(calMargin + sweepPx, baseline - tipMv * gainPxPerMv, 1.3, 0, Math.PI * 2);
             ctx.fill();
           }
         } else {
           strokeFixedIndexSlice(
             ctx,
             currSamples,
-            0,
-            cellTraceW,
-            cellInnerX,
-            cellTraceW,
+            colStartPx,
+            colEndPx,
+            calMargin,
+            stripSpanW,
             baseline,
             gainPxPerMv,
             0.9,
-            1.0
+            1.0,
+            palette.tracePrimary
           );
         }
         ctx.restore();
 
-        ctx.fillStyle = 'rgba(3, 8, 12, 0.82)';
+        ctx.fillStyle = palette.stampBg;
         ctx.fillRect(x0 + 3, y0 + 3, lead.length > 2 ? 26 : 18, 13);
         ctx.font = '600 10px "IBM Plex Mono", monospace';
-        ctx.fillStyle = curSettings.activeLead === lead ? '#00F068' : '#E6EFF4';
+        ctx.fillStyle =
+          !isPaper && curSettings.activeLead === lead ? palette.hrColor : palette.textPrimary;
         ctx.fillText(lead, x0 + 5, y0 + 13);
       });
 
@@ -662,51 +637,46 @@ export const Ecg6LeadView: React.FC<Ecg6LeadViewProps> = ({
 
       const ry0 = gridHeight;
       const rBaseline = ry0 + rhythmStripHeight * 0.58;
-      const stripCycleIdx = Math.floor(simT / stripSec);
-      const currStrip = getStripBuffer(stripCycleIdx, stripSec, curParams, paramsKey);
-      const prevStrip =
-        stripCycleIdx > 0
-          ? getStripBuffer(stripCycleIdx - 1, stripSec, curParams, paramsKey)
-          : null;
-      const stripSweepRatio = (simT % stripSec) / stripSec;
+      const currStripSamples = currCh.buffers.II;
+      const prevStripSamples = prevCh?.buffers.II ?? null;
 
       ctx.save();
       ctx.beginPath();
-      ctx.rect(calMargin, ry0 + 1, stripInnerW, rhythmStripHeight - 2);
+      ctx.rect(calMargin, ry0 + 1, stripSpanW, rhythmStripHeight - 2);
       ctx.clip();
 
       if (useSweep) {
-        const sweepPx = stripSweepRatio * stripInnerW;
-        const gapPx = 16;
         strokeFixedIndexSlice(
           ctx,
-          currStrip.samples,
+          currStripSamples,
           0,
           sweepPx,
           calMargin,
-          stripInnerW,
+          stripSpanW,
           rBaseline,
           gainPxPerMv,
           0.95,
-          1.0
+          1.0,
+          palette.tracePrimary
         );
-        if (prevStrip && sweepPx + gapPx < stripInnerW) {
+        if (prevStripSamples && sweepPx + gapPx < stripSpanW) {
           strokeFixedIndexSlice(
             ctx,
-            prevStrip.samples,
+            prevStripSamples,
             sweepPx + gapPx,
-            stripInnerW,
+            stripSpanW,
             calMargin,
-            stripInnerW,
+            stripSpanW,
             rBaseline,
             gainPxPerMv,
             0.95,
-            0.48
+            0.48,
+            palette.tracePrimary
           );
         }
         if (runningRef.current) {
-          const tipMv = sampleBufferLinear(currStrip.samples, stripSweepRatio);
-          ctx.fillStyle = '#E6FFF0';
+          const tipMv = sampleBufferLinear(currStripSamples, stripSweepRatio);
+          ctx.fillStyle = palette.traceTip;
           ctx.beginPath();
           ctx.arc(calMargin + sweepPx, rBaseline - tipMv * gainPxPerMv, 1.4, 0, Math.PI * 2);
           ctx.fill();
@@ -714,15 +684,16 @@ export const Ecg6LeadView: React.FC<Ecg6LeadViewProps> = ({
       } else {
         strokeFixedIndexSlice(
           ctx,
-          currStrip.samples,
+          currStripSamples,
           0,
-          stripInnerW,
+          stripSpanW,
           calMargin,
-          stripInnerW,
+          stripSpanW,
           rBaseline,
           gainPxPerMv,
-          0.95,
-          1.0
+          isPaper ? 1.05 : 0.95,
+          1.0,
+          palette.tracePrimary
         );
       }
       ctx.restore();
@@ -732,21 +703,23 @@ export const Ecg6LeadView: React.FC<Ecg6LeadViewProps> = ({
         : `II · Tira continua frontal (${stripSec.toFixed(1)} s · ${curSettings.speedMmPerSec} mm/s · ${curSettings.gainMmPerMv} mm/mV)`;
       ctx.font = '600 10px "IBM Plex Mono", monospace';
       const labelW = ctx.measureText(stripLabel).width + 8;
-      ctx.fillStyle = 'rgba(3, 8, 12, 0.82)';
+      ctx.fillStyle = palette.stampBg;
       ctx.fillRect(calMargin + 2, ry0 + 3, labelW, 14);
-      ctx.fillStyle = '#38BDF8';
+      ctx.fillStyle = palette.textAccent;
       ctx.fillText(stripLabel, calMargin + 5, ry0 + 13);
 
-      const displayedHr = getDisplayedHeartRate(curParams);
-      const hrText = displayedHr !== null ? `FC ${displayedHr} lpm` : 'FC —';
-      ctx.font = '700 10.5px "IBM Plex Mono", monospace';
-      const hrW = ctx.measureText(hrText).width + 10;
-      ctx.fillStyle = 'rgba(3, 8, 12, 0.84)';
-      ctx.fillRect(cssWidth - hrW - 6, ry0 + 3, hrW, 14);
-      ctx.fillStyle = displayedHr !== null ? '#00F068' : '#EF4444';
-      ctx.textAlign = 'right';
-      ctx.fillText(hrText, cssWidth - 10, ry0 + 13);
-      ctx.textAlign = 'left';
+      if (!curSettings.blindMode) {
+        const displayedHr = getDisplayedHeartRate(curParams);
+        const hrText = displayedHr !== null ? `FC ${displayedHr} lpm` : 'FC —';
+        ctx.font = '700 10.5px "IBM Plex Mono", monospace';
+        const hrW = ctx.measureText(hrText).width + 10;
+        ctx.fillStyle = palette.stampBg;
+        ctx.fillRect(cssWidth - hrW - 6, ry0 + 3, hrW, 14);
+        ctx.fillStyle = displayedHr !== null ? palette.hrColor : palette.alertColor;
+        ctx.textAlign = 'right';
+        ctx.fillText(hrText, cssWidth - 10, ry0 + 13);
+        ctx.textAlign = 'left';
+      }
 
       ctx.restore();
       if (runningRef.current) {
@@ -782,6 +755,7 @@ export const Ecg6LeadView: React.FC<Ecg6LeadViewProps> = ({
         <canvas
           ref={canvasRef}
           onClick={handleCanvasClick}
+          data-ecg-export="true"
           data-sim-running={running ? 'true' : 'false'}
           style={{ height: '368px' }}
           className={`block w-full touch-pan-y ${onSelectLead ? 'cursor-pointer' : 'cursor-default'}`}

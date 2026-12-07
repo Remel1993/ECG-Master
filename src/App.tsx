@@ -5,7 +5,6 @@ import { BibliographyView } from './modules/BibliographyView';
 import { DashboardView } from './modules/DashboardView';
 import { EmergenciesView } from './modules/EmergenciesView';
 import { EvaluationsView } from './modules/EvaluationsView';
-import { LabView } from './modules/LabView';
 import { LibraryView } from './modules/LibraryView';
 import { ProgressView } from './modules/ProgressView';
 import { SettingsView } from './modules/SettingsView';
@@ -27,6 +26,7 @@ export default function App() {
       case 'academia':
         return <AcademyView />;
       case 'simulador':
+      case 'laboratorio':
         return <SimulatorView />;
       case 'biblioteca':
         return <LibraryView />;
@@ -36,8 +36,6 @@ export default function App() {
         return <EmergenciesView />;
       case 'evaluaciones':
         return <EvaluationsView />;
-      case 'laboratorio':
-        return <LabView />;
       case 'progreso':
         return <ProgressView />;
       case 'configuracion':

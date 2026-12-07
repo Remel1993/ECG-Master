@@ -5,7 +5,12 @@ import {
   DEFAULT_ECG_PARAMS,
   applyNoisePreset,
   generateLeadSeries,
+  generateTwelveLeadChunk,
+  getCalibrationMetrics,
+  getQrsPeakTimesInRange,
   sampleAllLeadsAtTime,
+  sanitizeClinicalEcgParams,
+  validateClinicalEcg,
   validateEcgCoherence,
 } from './ecgMath';
 
@@ -193,7 +198,7 @@ test('Pacemaker rhythms (AAI, DDD, failure to capture, undersensing) synthesize 
 });
 
 test('Expanded A-J patterns exhibit distinct textbook electrophysiological signatures', () => {
-  assert.equal(RHYTHM_CATALOG.length, 103, 'Catalog must contain all 103 rhythms across sections A-J');
+  assert.equal(RHYTHM_CATALOG.length, 112, 'Catalog must contain all 112 rhythms across sections A-J');
 
   // LA/RA lead reversal flips Lead I negative while keeping V5 upright
   const reversal = RHYTHM_CATALOG.find((r) => r.id === 'lead_reversal_la_ra')!.defaultParams;
@@ -291,26 +296,200 @@ test('Electrophysiology audit invariants: LBBB V3 QS, RVH R>S in V1, S1Q3T3 isol
   assert.ok(hkTPeak > 0.75 && hkTPeak < 1.35, `Expected realistic tented T amplitude (0.75-1.35 mV) in V3, got ${hkTPeak}`);
 });
 
-test('Hospital noise presets apply realistic noise and precordial leads carry independent micro-artifact', () => {
-  const clean = applyNoisePreset(DEFAULT_ECG_PARAMS, 'clean');
-  assert.equal(clean.noiseLevel, 0);
-  assert.equal(clean.baselineWander, 0);
+test('Clinical noise mode always enforces realistic monitor artifact and independent precordial noise', () => {
+  const baselineClean = { ...DEFAULT_ECG_PARAMS, noiseLevel: 0, baselineWander: 0 };
+  const realistic = applyNoisePreset(baselineClean, 'intense');
+  assert.ok(realistic.noiseLevel >= 0.085 && realistic.baselineWander >= 0.13);
 
-  const hospital = applyNoisePreset({ ...DEFAULT_ECG_PARAMS, noiseLevel: 0, baselineWander: 0 }, 'hospital');
-  assert.ok(hospital.noiseLevel >= 0.038 && hospital.baselineWander >= 0.055);
-
-  const intense = applyNoisePreset(DEFAULT_ECG_PARAMS, 'intense');
-  assert.ok(intense.noiseLevel >= 0.085 && intense.baselineWander >= 0.13);
-
-  // Artifact rhythms keep their signature artifact levels even in clean preset
+  // Artifact rhythms preserve their higher signature noise amplitudes
   const ac60 = RHYTHM_CATALOG.find((r) => r.id === 'artifact_ac_60hz')!.defaultParams;
-  const ac60Clean = applyNoisePreset(ac60, 'clean');
-  assert.equal(ac60Clean.noiseLevel, ac60.noiseLevel);
+  const ac60Applied = applyNoisePreset(ac60, 'intense');
+  assert.ok(ac60Applied.noiseLevel >= ac60.noiseLevel);
 
-  // Precordial leads V1 and V2 receive independent noise components compared to clean signal
-  const v1Clean = sampleAllLeadsAtTime(0.55, clean).V1;
-  const v2Clean = sampleAllLeadsAtTime(0.55, clean).V2;
-  const v1Hosp = sampleAllLeadsAtTime(0.55, hospital).V1;
-  const v2Hosp = sampleAllLeadsAtTime(0.55, hospital).V2;
-  assert.notEqual(v1Hosp - v1Clean, v2Hosp - v2Clean);
+  // Precordial leads V1 and V2 receive independent noise components compared to noise-free baseline
+  const v1Clean = sampleAllLeadsAtTime(0.55, baselineClean).V1;
+  const v2Clean = sampleAllLeadsAtTime(0.55, baselineClean).V2;
+  const v1Real = sampleAllLeadsAtTime(0.55, realistic).V1;
+  const v2Real = sampleAllLeadsAtTime(0.55, realistic).V2;
+  assert.notEqual(v1Real - v1Clean, v2Real - v2Clean);
+});
+
+test('Daily clinical ACS patterns render distinct 12-lead territorial and evolutionary morphologies', () => {
+  // 1. Extensive Anterolateral STEMI: V2, V5, aVL elevated + III reciprocal depression
+  const antLat = RHYTHM_CATALOG.find((r) => r.id === 'stemi_anterolateral')!.defaultParams;
+  const antLatV2 = Array.from(generateLeadSeries('V2', { ...antLat, noiseLevel: 0, baselineWander: 0 }, 0.9, 500, 0));
+  const antLatAvl = Array.from(generateLeadSeries('aVL', { ...antLat, noiseLevel: 0, baselineWander: 0 }, 0.9, 500, 0));
+  const antLatIii = Array.from(generateLeadSeries('III', { ...antLat, noiseLevel: 0, baselineWander: 0 }, 0.9, 500, 0));
+  assert.ok(Math.max(...antLatV2.slice(120, 200)) > 0.40, 'Expected strong V2 ST elevation in anterolateral STEMI');
+  assert.ok(Math.max(...antLatAvl.slice(120, 200)) > 0.25, 'Expected lateral aVL ST elevation in anterolateral STEMI');
+  assert.ok(Math.min(...antLatIii.slice(120, 200)) < -0.15, 'Expected reciprocal ST depression in III for anterolateral STEMI');
+
+  // 2. High Lateral ("South African Flag") STEMI: aVL & V2 elevated + deep III reciprocal depression
+  const hiLat = RHYTHM_CATALOG.find((r) => r.id === 'stemi_high_lateral')!.defaultParams;
+  const hiAvl = Array.from(generateLeadSeries('aVL', { ...hiLat, noiseLevel: 0, baselineWander: 0 }, 0.9, 500, 0));
+  const hiV2 = Array.from(generateLeadSeries('V2', { ...hiLat, noiseLevel: 0, baselineWander: 0 }, 0.9, 500, 0));
+  const hiIii = Array.from(generateLeadSeries('III', { ...hiLat, noiseLevel: 0, baselineWander: 0 }, 0.9, 500, 0));
+  assert.ok(Math.max(...hiAvl.slice(130, 210)) > 0.30, 'Expected strong ST elevation in aVL for high lateral STEMI');
+  assert.ok(Math.max(...hiV2.slice(130, 210)) > 0.20, 'Expected discrete ST elevation in V2 for South African Flag sign');
+  assert.ok(Math.min(...hiIii.slice(130, 210)) < -0.25, 'Expected deep reciprocal ST depression in III for high lateral STEMI');
+
+  // 3. Inferolateral STEMI: II, III, V5 elevated + aVL, V1 depressed
+  const infLat = RHYTHM_CATALOG.find((r) => r.id === 'stemi_inferolateral')!.defaultParams;
+  const ilIii = Array.from(generateLeadSeries('III', { ...infLat, noiseLevel: 0, baselineWander: 0 }, 0.9, 500, 0));
+  const ilV6 = Array.from(generateLeadSeries('V6', { ...infLat, noiseLevel: 0, baselineWander: 0 }, 0.9, 500, 0));
+  const ilAvl = Array.from(generateLeadSeries('aVL', { ...infLat, noiseLevel: 0, baselineWander: 0 }, 0.9, 500, 0));
+  assert.ok(Math.max(...ilIii.slice(130, 210)) > 0.35, 'Expected III ST elevation in inferolateral STEMI');
+  assert.ok(Math.max(...ilV6.slice(130, 210)) > 0.25, 'Expected V6 ST elevation in inferolateral STEMI');
+  assert.ok(Math.min(...ilAvl.slice(130, 210)) < -0.20, 'Expected reciprocal ST depression in aVL for inferolateral STEMI');
+
+  // 4. Subacute STEMI (QS + residual ST dome + deep terminal T inversion in V2)
+  const subacute = RHYTHM_CATALOG.find((r) => r.id === 'subacute_stemi_qs')!.defaultParams;
+  const subV2 = Array.from(generateLeadSeries('V2', { ...subacute, noiseLevel: 0, baselineWander: 0 }, 0.9, 500, 0));
+  assert.ok(Math.min(...subV2.slice(90, 145)) < -0.45, 'Expected deep QS wave in V2 for subacute STEMI');
+  assert.ok(Math.max(...subV2.slice(135, 175)) > 0.15, 'Expected residual coved ST elevation in V2 for subacute STEMI');
+  assert.ok(Math.min(...subV2.slice(205, 265)) < -0.25, 'Expected terminal symmetrical T inversion in V2 for subacute STEMI');
+
+  // 5. Prinzmetal Vasospasm: giant positive ST-T without Q wave
+  const prinz = RHYTHM_CATALOG.find((r) => r.id === 'prinzmetal_vasospasm')!.defaultParams;
+  const prV3 = Array.from(generateLeadSeries('V3', { ...prinz, noiseLevel: 0, baselineWander: 0 }, 0.9, 500, 0));
+  assert.ok(Math.max(...prV3.slice(150, 260)) > 0.65, 'Expected tall vasospastic ST-T elevation in V3 for Prinzmetal');
+
+  // 6. Reperfusion / Subepicardial Ischemia: symmetrical T-wave inversion with preserved R and flat ST
+  const rep = RHYTHM_CATALOG.find((r) => r.id === 'reperfusion_t_inversion')!.defaultParams;
+  const repV4 = Array.from(generateLeadSeries('V4', { ...rep, noiseLevel: 0, baselineWander: 0 }, 0.9, 500, 0));
+  assert.ok(Math.min(...repV4.slice(200, 270)) < -0.35, 'Expected deep symmetrical T-wave inversion in V4 for reperfusion');
+});
+
+test('Analytical QRS peak sweep stays 1:1 synchronized across normal, rapid (220-240 bpm), blocked, and arrest rhythms', () => {
+  // 1. Frame-stepping simulation at 60 Hz across 10 seconds must match full-range peak count with zero missed or duplicate beats
+  const stepCollect = (params: typeof DEFAULT_ECG_PARAMS, totalSec = 10, dt = 1 / 60) => {
+    const peaks: number[] = [];
+    let t = 0;
+    while (t < totalSec) {
+      const nextT = Math.min(totalSec, t + dt);
+      peaks.push(...getQrsPeakTimesInRange(t, nextT, params));
+      t = nextT;
+    }
+    return peaks;
+  };
+
+  // Normal 72 bpm (~12 beats in 10s)
+  const nsrFull = getQrsPeakTimesInRange(0, 10, DEFAULT_ECG_PARAMS);
+  const nsrStepped = stepCollect(DEFAULT_ECG_PARAMS, 10);
+  assert.deepEqual(nsrStepped, nsrFull);
+  assert.ok(nsrFull.length >= 11 && nsrFull.length <= 13, `Expected ~12 beats in 10s at 72 bpm, got ${nsrFull.length}`);
+
+  // Rapid SVT at 220 bpm (~36-37 beats in 10s, exact regular intervals, zero refractory drops or T-wave double hits)
+  const svtBase = RHYTHM_CATALOG.find((r) => r.id === 'svt')!.defaultParams;
+  const svtParams = { ...svtBase, heartRate: 220, rrRegularity: 0, variability: 0 };
+  const svtPeaks = stepCollect(svtParams, 10);
+  assert.deepEqual(svtPeaks, getQrsPeakTimesInRange(0, 10, svtParams));
+  assert.ok(svtPeaks.length >= 36 && svtPeaks.length <= 37, `Expected 36-37 SVT beats at 220 bpm in 10s, got ${svtPeaks.length}`);
+  const expectedSvtRr = 60 / 220;
+  for (let i = 1; i < svtPeaks.length; i++) {
+    assert.ok(
+      Math.abs((svtPeaks[i] - svtPeaks[i - 1]) - expectedSvtRr) < 1e-6,
+      `SVT R-R interval drift at beat ${i}`
+    );
+  }
+
+  // Rapid Monomorphic VT at 240 bpm (40 beats in 10s, exact sync with waveform R-peak)
+  const vtBase = RHYTHM_CATALOG.find((r) => r.id === 'vt_mono')!.defaultParams;
+  const vtParams = { ...vtBase, heartRate: 240, rrRegularity: 0, variability: 0, noiseLevel: 0, baselineWander: 0 };
+  const vtPeaks = stepCollect(vtParams, 10);
+  assert.ok(vtPeaks.length >= 39 && vtPeaks.length <= 41, `Expected ~40 VT beats at 240 bpm in 10s, got ${vtPeaks.length}`);
+  // Verify every peak timestamp sits right on an actual ventricular deflection peak in Lead II
+  for (const peakT of vtPeaks.slice(0, 8)) {
+    const valAtPeak = Math.abs(sampleAllLeadsAtTime(peakT, vtParams).II);
+    assert.ok(valAtPeak > 0.35, `Expected strong QRS amplitude at analytical VT peak ${peakT.toFixed(3)}s, got ${valAtPeak}`);
+  }
+
+  // Dropped beats: Mobitz I (3 QRS per 4 atrial cycles) & Failure to Capture (2 QRS per 3 spikes)
+  const mobitz1 = RHYTHM_CATALOG.find((r) => r.id === 'avb_2_mobitz1')!.defaultParams;
+  const mobitzPeaks = getQrsPeakTimesInRange(0, 12, { ...mobitz1, heartRate: 80, rrRegularity: 0, variability: 0 });
+  assert.equal(mobitzPeaks.length, 12, `Expected 12 conducted QRS out of 16 P-waves in 4:3 Wenckebach over 12s, got ${mobitzPeaks.length}`);
+
+  const failCap = RHYTHM_CATALOG.find((r) => r.id === 'pacemaker_failure_capture')!.defaultParams;
+  const failCapPeaks = getQrsPeakTimesInRange(0, 9, { ...failCap, heartRate: 60, rrRegularity: 0, variability: 0 });
+  assert.equal(failCapPeaks.length, 6, `Expected 6 captured QRS out of 9 pacing spikes in 9s, got ${failCapPeaks.length}`);
+
+  // Asystole & VFib produce 0 QRS beeps
+  const asystole = RHYTHM_CATALOG.find((r) => r.id === 'asystole')!.defaultParams;
+  const vfib = RHYTHM_CATALOG.find((r) => r.id === 'vfib')!.defaultParams;
+  assert.equal(getQrsPeakTimesInRange(0, 10, asystole).length, 0);
+  assert.equal(getQrsPeakTimesInRange(0, 10, vfib).length, 0);
+});
+
+test('Universal rhythm additions (PJC, polymorphic PVCs, ventricular escape) exhibit distinct physiology and non-mechanical spacing', () => {
+  // 1. PJC: premature narrow QRS with non-compensatory pause and non-fixed inter-ectopic spacing
+  const pjc = RHYTHM_CATALOG.find((r) => r.id === 'pjc')!.defaultParams;
+  const pjcPeaks = getQrsPeakTimesInRange(0, 20, { ...pjc, noiseLevel: 0, baselineWander: 0 });
+  const pjcRrs: number[] = [];
+  for (let i = 1; i < pjcPeaks.length; i++) pjcRrs.push(pjcPeaks[i] - pjcPeaks[i - 1]);
+  const shortRrs = pjcRrs.filter((rr) => rr < (60 / pjc.heartRate) * 0.78);
+  assert.ok(shortRrs.length >= 2, `Expected premature PJC couplings in 20s, got ${shortRrs.length}`);
+
+  // 2. Isolated PVC spacing varies across epochs instead of repeating a fixed modulo beat count
+  const pvc = RHYTHM_CATALOG.find((r) => r.id === 'pvc')!.defaultParams;
+  const pvcSeries = generateLeadSeries('II', { ...pvc, noiseLevel: 0, baselineWander: 0 }, 24, 500, 0);
+  assert.ok(Math.max(...Array.from(pvcSeries)) > 0.45 && Math.min(...Array.from(pvcSeries)) < -0.25);
+
+  // 3. Polymorphic PVCs alter morphology/polarity across distinct ectopic foci
+  const polyPvc = RHYTHM_CATALOG.find((r) => r.id === 'pvc_polymorphic')!.defaultParams;
+  const polyPeaks = getQrsPeakTimesInRange(0, 22, { ...polyPvc, noiseLevel: 0, baselineWander: 0 });
+  const polyChunk = generateTwelveLeadChunk({ ...polyPvc, noiseLevel: 0, baselineWander: 0 }, 0, 22 * 500, 500);
+  const sampleAtPeak = (t: number) => {
+    const idx = Math.min(polyChunk.II.length - 1, Math.max(0, Math.round(t * 500)));
+    let maxAbs = 0;
+    let signedPeak = 0;
+    for (let k = Math.max(0, idx - 25); k <= Math.min(polyChunk.II.length - 1, idx + 25); k++) {
+      if (Math.abs(polyChunk.II[k]) > maxAbs) {
+        maxAbs = Math.abs(polyChunk.II[k]);
+        signedPeak = polyChunk.II[k];
+      }
+    }
+    return signedPeak;
+  };
+  const polyAmps = polyPeaks.map(sampleAtPeak);
+  const ampSpread = Math.max(...polyAmps) - Math.min(...polyAmps);
+  assert.ok(ampSpread > 0.35, `Expected polymorphic PVC amplitude/polarity diversity, got spread=${ampSpread.toFixed(3)} mV`);
+
+  // 4. Ventricular escape rhythm renders slow rate (20-40 bpm) with wide QRS and dissociated P waves
+  const vEsc = RHYTHM_CATALOG.find((r) => r.id === 'ventricular_escape')!.defaultParams;
+  assert.ok(vEsc.heartRate >= 20 && vEsc.heartRate <= 42);
+  assert.ok(vEsc.qrsDurationMs >= 140);
+  const vEscPeaks = getQrsPeakTimesInRange(0, 12, { ...vEsc, rrRegularity: 0, variability: 0 });
+  assert.ok(vEscPeaks.length >= 4 && vEscPeaks.length <= 8, `Expected slow ventricular escape rate (4-8 beats in 12s), got ${vEscPeaks.length}`);
+});
+
+test('ClinicalValidationEngine and ECGCalibrationEngine enforce 8-point physiological validation and exact paper scaling', () => {
+  // Calibration engine verifies 25 mm/s (40ms / 200ms) and 50 mm/s (20ms / 100ms) standards
+  const stdCal = getCalibrationMetrics(25, 10);
+  assert.equal(stdCal.smallSquareMs, 40);
+  assert.equal(stdCal.largeSquareMs, 200);
+  assert.equal(stdCal.smallSquareMv, 0.1);
+  assert.equal(stdCal.largeSquareMv, 0.5);
+  assert.equal(stdCal.pulseWidthMm, 5);
+  assert.equal(stdCal.pulseHeightMm, 10);
+
+  const fastCal = getCalibrationMetrics(50, 20);
+  assert.equal(fastCal.smallSquareMs, 20);
+  assert.equal(fastCal.largeSquareMs, 100);
+  assert.equal(fastCal.smallSquareMv, 0.05);
+  assert.equal(fastCal.largeSquareMv, 0.25);
+
+  // Parameter sanitization auto-corrects incoherent diagnostic configurations
+  const badAvb1 = sanitizeClinicalEcgParams({ ...DEFAULT_ECG_PARAMS, rhythmId: 'avb_1', prIntervalMs: 120 });
+  assert.ok(badAvb1.correctedParams.prIntervalMs > 200);
+  assert.ok(badAvb1.correctionsApplied.length >= 1);
+
+  const badLbbb = sanitizeClinicalEcgParams({ ...DEFAULT_ECG_PARAMS, rhythmId: 'lbbb', qrsDurationMs: 80 });
+  assert.ok(badLbbb.correctedParams.qrsDurationMs >= 120);
+
+  // All 112 catalog rhythms pass the 8-point clinical validation report cleanly
+  for (const r of RHYTHM_CATALOG) {
+    const report = validateClinicalEcg(r.defaultParams);
+    assert.equal(report.valid, true, `Clinical validation failed for ${r.id}: ${report.checks.filter((c) => !c.passed).map((c) => c.id).join(', ')}`);
+    assert.equal(report.checks.length, 8);
+  }
 });

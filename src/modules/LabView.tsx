@@ -7,10 +7,14 @@ import { getRhythmById } from '../data/rhythms';
 import { applyNoisePreset, validateEcgCoherence } from '../engine/ecgMath';
 import { useIsMobile } from '../hooks/useIsMobile';
 import { useAppStore } from '../store/useAppStore';
-import { NoisePreset, RhythmId } from '../types/ecg';
+import { RhythmId } from '../types/ecg';
 import { SliderControl } from './SimulatorView';
 
-export const LabView: React.FC = () => {
+interface LabViewProps {
+  embedded?: boolean;
+}
+
+export const LabView: React.FC<LabViewProps> = ({ embedded = false }) => {
   const isMobile = useIsMobile(768);
   const labParamsA = useAppStore((s) => s.labParamsA);
   const labParamsB = useAppStore((s) => s.labParamsB);
@@ -18,12 +22,13 @@ export const LabView: React.FC = () => {
   const labLead = useAppStore((s) => s.labLead);
   const presets = useAppStore((s) => s.persisted.labPresets);
   const noisePreset = useAppStore((s) => s.persisted.settings.noisePreset);
+  const audioBeepEnabled = useAppStore((s) => s.persisted.settings.audioBeepEnabled);
+  const displayTheme = useAppStore((s) => s.monitorSettings.displayTheme ?? 'monitor');
 
   const updateLabParamsA = useAppStore((s) => s.updateLabParamsA);
   const updateLabParamsB = useAppStore((s) => s.updateLabParamsB);
   const setLabCompareEnabled = useAppStore((s) => s.setLabCompareEnabled);
   const setLabLead = useAppStore((s) => s.setLabLead);
-  const updateAppSettings = useAppStore((s) => s.updateAppSettings);
   const saveLabPreset = useAppStore((s) => s.saveLabPreset);
   const loadLabPreset = useAppStore((s) => s.loadLabPreset);
   const deleteLabPreset = useAppStore((s) => s.deleteLabPreset);
@@ -55,18 +60,24 @@ export const LabView: React.FC = () => {
   return (
     <div className="space-y-3 sm:space-y-4">
       <section className="border border-[#192A37] bg-[#0A131A] divide-y divide-[#192A37]">
-        <div className="px-3.5 sm:px-4 py-3 flex flex-wrap items-center justify-between gap-2.5">
-          <div className="flex items-center gap-2">
-            <FlaskConical className="w-4 h-4 text-[#38BDF8] shrink-0" aria-hidden="true" />
-            <div>
-              <h2 className="text-sm sm:text-base font-semibold text-[#E6EFF4]">
-                Laboratorio de Experimentación ECG
-              </h2>
-              <p className="text-[11px] sm:text-xs text-[#839BA8]">
-                Modifica intervalos, inyecta ectopias y compara dos señales superpuestas.
-              </p>
+        <div className="px-3.5 sm:px-4 py-2.5 flex flex-wrap items-center justify-between gap-2.5">
+          {!embedded ? (
+            <div className="flex items-center gap-2">
+              <FlaskConical className="w-4 h-4 text-[#38BDF8] shrink-0" aria-hidden="true" />
+              <div>
+                <h2 className="text-sm sm:text-base font-semibold text-[#E6EFF4]">
+                  Laboratorio de Experimentación ECG
+                </h2>
+                <p className="text-[11px] sm:text-xs text-[#839BA8]">
+                  Modifica intervalos, inyecta ectopias y compara dos señales superpuestas.
+                </p>
+              </div>
             </div>
-          </div>
+          ) : (
+            <p className="text-xs text-[#839BA8]">
+              Modifica intervalos, inyecta ectopias y superpone Señal A + Señal B en tiempo real.
+            </p>
+          )}
 
           <div className="flex flex-wrap items-center gap-1.5 w-full sm:w-auto">
             <button
@@ -129,10 +140,12 @@ export const LabView: React.FC = () => {
             showCalibration: true,
             caliperActive: false,
             heightRulerActive,
+            displayTheme,
           }}
           running={running}
           resetToken={0}
           sweepEffect={false}
+          audioEnabled={audioBeepEnabled}
           height={isMobile ? 210 : 290}
         />
 
@@ -298,30 +311,6 @@ export const LabView: React.FC = () => {
                   {item.label}
                 </button>
               ))}
-            </div>
-
-            <div className="flex items-center gap-1.5">
-              <span className="text-[#839BA8]">Ruido:</span>
-              <div className="flex items-center border border-[#192A37] bg-[#050A0E] divide-x divide-[#192A37]">
-                {([
-                  { id: 'clean', label: 'Limpio' },
-                  { id: 'hospital', label: 'Hospital' },
-                  { id: 'intense', label: 'Intenso' },
-                ] as { id: NoisePreset; label: string }[]).map((opt) => (
-                  <button
-                    key={opt.id}
-                    type="button"
-                    onClick={() => updateAppSettings({ noisePreset: opt.id })}
-                    className={`min-h-[34px] px-2.5 py-1 text-[11px] font-medium transition-colors ${
-                      noisePreset === opt.id
-                        ? 'bg-[#00F068]/15 text-[#00F068]'
-                        : 'text-[#839BA8] hover:text-[#E6EFF4]'
-                    }`}
-                  >
-                    {opt.label}
-                  </button>
-                ))}
-              </div>
             </div>
           </div>
         </section>

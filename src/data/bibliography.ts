@@ -55,7 +55,7 @@ export const MEGA_CATEGORY_META: MegaCategoryMeta[] = [
     code: 'F',
     label: 'Síndromes Coronarios e Isquemia Miocárdica',
     shortLabel: 'Isquemia / SCA',
-    description: 'Isquemia subendocárdica, IAMCEST anterior, inferior, lateral, posterior y del VD, SCASEST, ondas Q previas, Wellens, De Winter y T hiperagudas.',
+    description: 'Isquemia subendocárdica, IAMCEST anterior/anterolateral/lateral alto/inferior/inferolateral/posterior y del VD, IAM subagudo, SCASEST, Prinzmetal, reperfusión, Wellens, De Winter y T hiperagudas.',
     accentColor: '#FB7185',
   },
   {

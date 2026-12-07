@@ -1,5 +1,9 @@
 import { create } from 'zustand';
-import { DEFAULT_ECG_PARAMS, applyNoisePreset } from '../engine/ecgMath';
+import {
+  DEFAULT_ECG_PARAMS,
+  applyNoisePreset,
+  sanitizeClinicalEcgParams,
+} from '../engine/ecgMath';
 import { getRhythmById } from '../data/rhythms';
 import {
   INITIAL_PERSISTED_DATA,
@@ -29,6 +33,7 @@ interface AppState {
   persisted: PersistedUserData;
 
   // Simulator state (preserved across module navigation)
+  simulatorMode: 'monitor' | 'lab';
   simRunning: boolean;
   simResetToken: number;
   ecgParams: EcgParameters;
@@ -46,6 +51,7 @@ interface AppState {
   // Navigation & actions
   initPersistence: () => Promise<void>;
   setActiveModule: (module: ModuleId) => void;
+  setSimulatorMode: (mode: 'monitor' | 'lab') => void;
   openRhythmInLibrary: (rhythmId: RhythmId) => void;
   setSimRunning: (running: boolean) => void;
   triggerSimReset: () => void;
@@ -84,6 +90,7 @@ export const useAppStore = create<AppState>((set, get) => ({
   storageMode: 'indexeddb',
   persisted: INITIAL_PERSISTED_DATA,
 
+  simulatorMode: 'monitor',
   simRunning: true,
   simResetToken: 0,
   ecgParams: { ...DEFAULT_ECG_PARAMS },
@@ -99,6 +106,8 @@ export const useAppStore = create<AppState>((set, get) => ({
     showCalibration: true,
     caliperActive: false,
     heightRulerActive: false,
+    displayTheme: 'monitor',
+    blindMode: false,
   },
 
   librarySelectedRhythmId: 'nsr',
@@ -140,6 +149,7 @@ export const useAppStore = create<AppState>((set, get) => ({
           gainMmPerMv: data.settings.defaultGain,
           samplingRateHz: data.settings.defaultSamplingHz,
           showGrid: data.settings.showGridByDefault,
+          displayTheme: data.settings.displayTheme,
         },
       };
     });
@@ -147,14 +157,21 @@ export const useAppStore = create<AppState>((set, get) => ({
 
   setActiveModule: (module) => {
     set((state) => {
+      const resolvedModule = module === 'laboratorio' ? 'simulador' : module;
       const nextPersisted: PersistedUserData = {
         ...state.persisted,
-        lastModule: module,
+        lastModule: resolvedModule,
       };
       persistHelper(nextPersisted);
-      return { activeModule: module, persisted: nextPersisted };
+      return {
+        activeModule: resolvedModule,
+        simulatorMode: module === 'laboratorio' ? 'lab' : state.simulatorMode,
+        persisted: nextPersisted,
+      };
     });
   },
+
+  setSimulatorMode: (mode) => set({ simulatorMode: mode }),
 
   openRhythmInLibrary: (rhythmId) => {
     const def = getRhythmById(rhythmId);
@@ -194,8 +211,11 @@ export const useAppStore = create<AppState>((set, get) => ({
         lastActivityLabel: `Simulación de ${def.name}`,
       };
       persistHelper(nextPersisted);
+      const { correctedParams } = sanitizeClinicalEcgParams(
+        applyNoisePreset(def.defaultParams, state.persisted.settings.noisePreset)
+      );
       return {
-        ecgParams: applyNoisePreset(def.defaultParams, state.persisted.settings.noisePreset),
+        ecgParams: correctedParams,
         simRunning: true,
         activeModule: navigateToSim ? 'simulador' : state.activeModule,
         persisted: nextPersisted,
@@ -366,6 +386,15 @@ export const useAppStore = create<AppState>((set, get) => ({
       settings: nextSettings,
     };
 
+    const nextMonitorSettings: MonitorSettings = {
+      ...state.monitorSettings,
+      ...(partial.defaultSpeed !== undefined ? { speedMmPerSec: nextSettings.defaultSpeed } : {}),
+      ...(partial.defaultGain !== undefined ? { gainMmPerMv: nextSettings.defaultGain } : {}),
+      ...(partial.defaultSamplingHz !== undefined ? { samplingRateHz: nextSettings.defaultSamplingHz } : {}),
+      ...(partial.showGridByDefault !== undefined ? { showGrid: nextSettings.showGridByDefault } : {}),
+      ...(partial.displayTheme !== undefined ? { displayTheme: nextSettings.displayTheme } : {}),
+    };
+
     if (partial.noisePreset !== undefined) {
       const simNoise = applyNoisePreset(
         getRhythmById(state.ecgParams.rhythmId).defaultParams,
@@ -396,24 +425,12 @@ export const useAppStore = create<AppState>((set, get) => ({
           noiseLevel: labBNoise.noiseLevel,
           baselineWander: labBNoise.baselineWander,
         },
-        monitorSettings: {
-          ...state.monitorSettings,
-          speedMmPerSec: nextSettings.defaultSpeed,
-          gainMmPerMv: nextSettings.defaultGain,
-          samplingRateHz: nextSettings.defaultSamplingHz,
-          showGrid: nextSettings.showGridByDefault,
-        },
+        monitorSettings: nextMonitorSettings,
       });
     } else {
       set({
         persisted: nextPersisted,
-        monitorSettings: {
-          ...state.monitorSettings,
-          speedMmPerSec: nextSettings.defaultSpeed,
-          gainMmPerMv: nextSettings.defaultGain,
-          samplingRateHz: nextSettings.defaultSamplingHz,
-          showGrid: nextSettings.showGridByDefault,
-        },
+        monitorSettings: nextMonitorSettings,
       });
     }
     await savePersistedData(nextPersisted);

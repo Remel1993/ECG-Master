@@ -5,19 +5,20 @@ export const EXPECTED_RHYTHM_IDS: RhythmId[] = [
   // A. Sinusales (8)
   'nsr', 'sinus_brady', 'sinus_tachy', 'sinus_arrhythmia', 'sinus_pause', 'sinoatrial_block', 'sick_sinus',
   'wandering_pacemaker',
-  // B. Supraventriculares (16)
+  // B. Supraventriculares (17)
   'pac', 'blocked_pac', 'atach', 'atach_variable', 'mat', 'aflutter', 'aflutter_atypical', 'afib',
-  'avnrt', 'avrt', 'wpw_afib', 'svt', 'narrow_regular_tachy', 'junctional_escape', 'accelerated_junctional', 'junctional_tachy',
-  // C. Ventriculares (13)
-  'pvc', 'ventricular_bigeminy', 'ventricular_trigeminy', 'ventricular_couplet', 'vt_mono', 'nsvt',
-  'vt_poly', 'bidirectional_vt', 'torsades', 'vfib', 'idioventricular', 'riva', 'wide_tachy',
+  'avnrt', 'avrt', 'wpw_afib', 'svt', 'narrow_regular_tachy', 'junctional_escape', 'accelerated_junctional', 'junctional_tachy', 'pjc',
+  // C. Ventriculares (15)
+  'pvc', 'pvc_polymorphic', 'ventricular_bigeminy', 'ventricular_trigeminy', 'ventricular_couplet', 'vt_mono', 'nsvt',
+  'vt_poly', 'bidirectional_vt', 'torsades', 'vfib', 'idioventricular', 'ventricular_escape', 'riva', 'wide_tachy',
   // D. Bloqueos AV (6)
   'avb_1', 'avb_2_mobitz1', 'avb_2_mobitz2', 'avb_2_2to1', 'avb_2_advanced', 'avb_3',
   // E. Bloqueos de Rama y Conducción (9)
   'rbbb', 'incomplete_rbbb', 'lbbb', 'lafb', 'lpfb', 'bifascicular_block', 'trifascicular_block', 'ivcd', 'wpw',
-  // F. Síndromes Coronarios e Isquemia (14)
-  'subendocardial_ischemia', 'lmca_avr_pattern', 'stemi_anterior', 'stemi_inferior', 'stemi_lateral', 'stemi_posterior',
-  'rv_infarction', 'nstemi', 'old_q_infarct', 'sgarbossa_lbbb', 'wellens_type_a', 'wellens_type_b', 'de_winter', 'hyperacute_t',
+  // F. Síndromes Coronarios e Isquemia (20)
+  'subendocardial_ischemia', 'lmca_avr_pattern', 'stemi_anterior', 'stemi_anterolateral', 'stemi_high_lateral', 'stemi_inferior',
+  'stemi_inferolateral', 'stemi_lateral', 'stemi_posterior', 'rv_infarction', 'nstemi', 'subacute_stemi_qs', 'old_q_infarct',
+  'sgarbossa_lbbb', 'wellens_type_a', 'wellens_type_b', 'de_winter', 'hyperacute_t', 'prinzmetal_vasospasm', 'reperfusion_t_inversion',
   // G. Síndromes y Patrones Especiales (15)
   'pericarditis', 'brugada_type1', 'brugada_type2', 'long_qt', 'short_qt', 'early_repolarization', 'takotsubo',
   's1q3t3', 'electrical_alternans', 'epsilon_waves', 'lvh_strain', 'rvh', 'lae', 'rae', 'dextrocardia',
@@ -147,6 +148,7 @@ export function auditRhythmCatalog(catalog: RhythmDefinition[]): RhythmAuditRepo
         r.id === 'sgarbossa_lbbb' ||
         r.id === 'tca_toxicity' ||
         r.id === 'idioventricular' ||
+        r.id === 'ventricular_escape' ||
         r.id === 'riva') &&
       r.defaultParams.qrsDurationMs < 120
     ) {

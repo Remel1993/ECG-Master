@@ -10,6 +10,8 @@ export type ModuleId =
   | 'progreso'
   | 'configuracion';
 
+export type DisplayTheme = 'monitor' | 'paper';
+
 export type LeadName =
   | 'I'
   | 'II'
@@ -80,8 +82,10 @@ export type RhythmId =
   | 'junctional_escape'
   | 'accelerated_junctional'
   | 'junctional_tachy'
+  | 'pjc'
   // C. Ventriculares
   | 'pvc'
+  | 'pvc_polymorphic'
   | 'ventricular_bigeminy'
   | 'ventricular_trigeminy'
   | 'ventricular_couplet'
@@ -92,6 +96,7 @@ export type RhythmId =
   | 'torsades'
   | 'vfib'
   | 'idioventricular'
+  | 'ventricular_escape'
   | 'riva'
   | 'wide_tachy'
   // D. Bloqueos AV
@@ -115,17 +120,23 @@ export type RhythmId =
   | 'subendocardial_ischemia'
   | 'lmca_avr_pattern'
   | 'stemi_anterior'
+  | 'stemi_anterolateral'
+  | 'stemi_high_lateral'
   | 'stemi_inferior'
+  | 'stemi_inferolateral'
   | 'stemi_lateral'
   | 'stemi_posterior'
   | 'rv_infarction'
   | 'sgarbossa_lbbb'
   | 'nstemi'
+  | 'subacute_stemi_qs'
   | 'old_q_infarct'
   | 'wellens_type_a'
   | 'wellens_type_b'
   | 'de_winter'
   | 'hyperacute_t'
+  | 'prinzmetal_vasospasm'
+  | 'reperfusion_t_inversion'
   // G. Síndromes y Patrones Especiales
   | 'pericarditis'
   | 'brugada_type1'
@@ -187,7 +198,7 @@ export interface EcgParameters {
   axisDegrees: number; // -90 to +180 mean frontal QRS axis
 }
 
-export type NoisePreset = 'clean' | 'hospital' | 'intense';
+export type NoisePreset = 'intense';
 
 export interface MonitorSettings {
   speedMmPerSec: 25 | 50;
@@ -201,6 +212,8 @@ export interface MonitorSettings {
   showCalibration: boolean;
   caliperActive: boolean;
   heightRulerActive?: boolean;
+  displayTheme?: DisplayTheme;
+  blindMode?: boolean;
 }
 
 export interface RhythmExercise {
@@ -504,6 +517,7 @@ export interface AppSettings {
   sweepEffect: boolean;
   audioBeepEnabled: boolean;
   noisePreset: NoisePreset;
+  displayTheme: DisplayTheme;
 }
 
 export interface PersistedUserData {

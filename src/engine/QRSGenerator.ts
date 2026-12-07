@@ -1,0 +1,402 @@
+import { EcgParameters } from '../types/ecg';
+import { hashNoise } from './RhythmVariabilityEngine';
+import { crispQrsDeflection, gaussian, skewWave } from './waveKernels';
+import { BeatContribution, BeatEvent } from './waveformTypes';
+
+/**
+ * QRSGenerator
+ * -----------------------------------------------------------------
+ * Synthesizes ventricular depolarization (Q, R, S, Delta, rSR', QS, Spikes):
+ * - Ventricular polymorphic / Torsades twisting spindles
+ * - Monomorphic, bidirectional, polymorphic PVC (multifocal), ventricular escape, RIVA, idioventricular
+ * - Bundle branch blocks (RBBB, IRBBB, Bifascicular, Trifascicular, LBBB, Sgarbossa)
+ * - CRT biventricular vs RV pacing capture complexes
+ * - IVCD, WPW delta pre-excitation, Old Q / Subacute QS, RVH, LVH, Brugada r', S1Q3T3, PEA
+ */
+
+export interface QrsSynthesisResult {
+  handledFullBeat: boolean;
+}
+
+export function synthesizeBeatQrs(
+  localT: number,
+  beat: BeatEvent,
+  params: EcgParameters,
+  qrsCenter: number,
+  qrsWidthSec: number,
+  halfQrs: number,
+  ampScale: number,
+  beatTJitter: number,
+  beatTShift: number,
+  acc: BeatContribution
+): QrsSynthesisResult {
+  const rId = params.rhythmId;
+
+  if (
+    beat.pacemakerSpike &&
+    !beat.isPvc &&
+    (rId === 'pacemaker' ||
+      rId === 'pacemaker_ddd' ||
+      rId === 'pacemaker_crt' ||
+      rId === 'pacemaker_failure_capture' ||
+      rId === 'pacemaker_oversensing')
+  ) {
+    acc.spikeVal += 0.78 * gaussian(localT, qrsCenter - halfQrs * 0.96, 0.0022);
+  }
+
+  if (beat.isDroppedQrs) {
+    return { handledFullBeat: true };
+  }
+
+  // Polymorphic VT / Torsades de Pointes: waxing-waning spindles + irregular chaotic twisting
+  if (rId === 'vt_poly' || rId === 'torsades') {
+    acc.isVentricularBeat = true;
+    const hMorph = hashNoise(beat.index * 59 + 17);
+    const hShift = hashNoise(beat.index * 91 + 29);
+    const midBeat = beat.durationSec * (0.34 + 0.06 * hShift);
+    const w = Math.max(0.021, Math.min(0.036, qrsWidthSec * 0.21)) * (1 + 0.16 * hMorph);
+
+    let polarity = 1;
+    let envelope = 1;
+    let axisTwist = 0;
+
+    if (rId === 'torsades') {
+      const twistPhase =
+        2 * Math.PI * 0.21 * beat.startTimeSec +
+        0.45 * Math.sin(2 * Math.PI * 0.09 * beat.startTimeSec);
+      const cosTwist = Math.cos(twistPhase);
+      const sinTwist = Math.sin(twistPhase);
+      polarity = cosTwist;
+      envelope =
+        (0.28 + 0.72 * Math.sqrt(0.05 + 0.95 * sinTwist * sinTwist)) *
+        ampScale *
+        (0.88 + 0.20 * hMorph);
+      axisTwist = sinTwist;
+    } else {
+      const h1 = hashNoise(beat.index * 41 + 7);
+      const h2 = hashNoise(beat.index * 73 + 13);
+      polarity = h1 >= 0 ? 0.45 + 0.55 * Math.abs(h1) : -(0.45 + 0.55 * Math.abs(h1));
+      envelope = (0.62 + 0.38 * h2) * ampScale;
+      axisTwist = h2;
+    }
+
+    const rMain =
+      1.18 *
+      envelope *
+      polarity *
+      crispQrsDeflection(localT, midBeat, w * 0.85, w * 1.15);
+    const shoulder =
+      0.46 *
+      envelope *
+      polarity *
+      gaussian(localT, midBeat + w * (1.15 + 0.28 * hShift), w * 0.88);
+    const qPre = -0.28 * envelope * polarity * gaussian(localT, midBeat - w * 1.05, w * 0.58);
+    const discT =
+      -0.36 *
+      envelope *
+      polarity *
+      skewWave(localT, midBeat + beat.durationSec * 0.44 + beatTShift, 0.040, 0.032);
+
+    acc.qVal += qPre;
+    acc.rVal += rMain + shoulder;
+    acc.antR += 0.55 * (rMain + shoulder);
+    acc.postS += -0.65 * (rMain + shoulder);
+    acc.stTVal += discT;
+    acc.precordialBias += 0.38 * axisTwist * (rMain + shoulder);
+    return { handledFullBeat: true };
+  }
+
+  // Monomorphic VT, Bidirectional VT, PVC (Unifocal & Polymorphic), Idioventricular, Ventricular Escape, RIVA, Agonal, AVB3 wide escape
+  if (
+    beat.isPvc ||
+    rId === 'vt_mono' ||
+    rId === 'bidirectional_vt' ||
+    rId === 'wide_tachy' ||
+    rId === 'idioventricular' ||
+    rId === 'ventricular_escape' ||
+    rId === 'riva' ||
+    rId === 'agonal_rhythm' ||
+    (rId === 'avb_3' && params.qrsDurationMs >= 120)
+  ) {
+    acc.isVentricularBeat = true;
+    const focusIdx = beat.ectopicFocusIndex ?? 0;
+    const focusWidthBoost = beat.isPvc && rId === 'pvc_polymorphic' ? [1.0, 1.16, 0.92][focusIdx] : 1.0;
+    const w = Math.max(0.036, qrsWidthSec * 0.34 * focusWidthBoost);
+    const slurShift =
+      beat.isPvc && rId === 'pvc_polymorphic'
+        ? [-0.14, 0.16, 0.04][focusIdx]
+        : 0.09 * hashNoise(beat.index * 71 + 3);
+
+    const biDir =
+      rId === 'bidirectional_vt'
+        ? beat.index % 2 === 0
+          ? 1
+          : -1
+        : beat.isPvc && rId === 'pvc_polymorphic'
+        ? [1, -1.08, 0.82][focusIdx]
+        : 1;
+
+    acc.ventricularBeatPolarity = biDir;
+
+    const rPrimary =
+      1.02 * biDir * ampScale * crispQrsDeflection(localT, qrsCenter - w * 0.16, w * 0.52, w * 0.72);
+    const rSlur =
+      (beat.isPvc && rId === 'pvc_polymorphic' && focusIdx === 2 ? 0.85 : 0.66) *
+      biDir *
+      ampScale *
+      skewWave(localT, qrsCenter + w * (0.64 + slurShift), w * 0.58, w * 0.76);
+    const qLead =
+      (rId === 'ventricular_escape' ? -0.32 : -0.22) *
+      biDir *
+      ampScale *
+      gaussian(localT, qrsCenter - w * 0.86, w * 0.45);
+    const rTotal = rPrimary + rSlur;
+
+    acc.qVal += qLead;
+    acc.rVal += rTotal;
+    acc.antR += 0.42 * rTotal;
+    acc.postS += -0.58 * rTotal;
+
+    const qtSec = Math.min(params.qtIntervalMs / 1000, Math.max(0.24, beat.durationSec * 0.78));
+    const tCenter = qrsCenter + qtSec * 0.58 + beatTShift;
+    const tLeft = Math.max(0.048, qtSec * 0.22);
+    const tRight = Math.max(0.036, qtSec * 0.15);
+    const discPolarity = rId === 'avb_3' ? 0.30 : -0.46 * biDir;
+    acc.stTVal += discPolarity * ampScale * beatTJitter * skewWave(localT, tCenter, tLeft, tRight);
+    return { handledFullBeat: true };
+  }
+
+  // Right Bundle Branch Block, Incomplete RBBB (<120ms), Bifascicular (RBBB+LAFB), Trifascicular
+  if (
+    rId === 'rbbb' ||
+    rId === 'incomplete_rbbb' ||
+    rId === 'bifascicular_block' ||
+    rId === 'trifascicular_block'
+  ) {
+    const w =
+      rId === 'incomplete_rbbb'
+        ? Math.min(0.114, Math.max(0.095, qrsWidthSec))
+        : Math.max(0.120, qrsWidthSec);
+    const qScale = rId === 'rbbb' || rId === 'incomplete_rbbb' ? -0.07 : -0.14;
+    acc.qVal += qScale * crispQrsDeflection(localT, qrsCenter - w * 0.24, 0.0085, 0.0095) * ampScale;
+    acc.rVal += 0.96 * crispQrsDeflection(localT, qrsCenter - w * 0.08, 0.011, 0.013) * ampScale;
+    const slurredS =
+      (rId === 'incomplete_rbbb' ? -0.28 : -0.46) *
+      skewWave(localT, qrsCenter + w * 0.26, 0.014, 0.022) *
+      ampScale;
+    acc.sVal += slurredS * 0.45;
+    acc.rbbbLatSExtraMv += slurredS;
+
+    const rPrimeScale = rId === 'incomplete_rbbb' ? 0.56 : 0.88;
+    const initR = 0.28 * crispQrsDeflection(localT, qrsCenter - w * 0.24, 0.009, 0.010) * ampScale;
+    const midDip = -0.32 * crispQrsDeflection(localT, qrsCenter - w * 0.03, 0.010, 0.011) * ampScale;
+    const tallRPrime =
+      rPrimeScale * skewWave(localT, qrsCenter + w * 0.24, 0.012, 0.019) * ampScale;
+    acc.antR += 0.30 * crispQrsDeflection(localT, qrsCenter - w * 0.18, 0.010, 0.012) * ampScale;
+    acc.postS += -0.45 * crispQrsDeflection(localT, qrsCenter + w * 0.02, 0.012, 0.014) * ampScale;
+    acc.rbbbV1ExtraMv += initR + midDip + tallRPrime;
+
+    const qtSec = params.qtIntervalMs / 1000;
+    const tCenter = qrsCenter - halfQrs * 0.45 + qtSec * 0.66 + beatTShift;
+    acc.stTVal += params.tWaveMv * beatTJitter * skewWave(localT, tCenter, 0.056, 0.036);
+    acc.stDiscordantV1Mv +=
+      (rId === 'incomplete_rbbb' ? -0.24 : -0.44) *
+      beatTJitter *
+      skewWave(localT, tCenter - 0.01, 0.052, 0.034);
+    return { handledFullBeat: true };
+  }
+
+  // Left Bundle Branch Block, Sgarbossa AMI in LBBB, & Right-Ventricular Pacemaker capture
+  if (
+    rId === 'lbbb' ||
+    rId === 'sgarbossa_lbbb' ||
+    rId === 'pacemaker' ||
+    rId === 'pacemaker_ddd' ||
+    rId === 'pacemaker_failure_capture' ||
+    rId === 'pacemaker_oversensing'
+  ) {
+    const w = Math.max(0.138, qrsWidthSec);
+    const notch1 = 0.80 * skewWave(localT, qrsCenter - w * 0.15, w * 0.14, w * 0.18);
+    const notch2 = 0.82 * skewWave(localT, qrsCenter + w * 0.16, w * 0.16, w * 0.20);
+    acc.rVal += (notch1 + notch2) * ampScale;
+    acc.antR += 0.10 * (notch1 + notch2) * ampScale;
+    acc.postS += -1.12 * skewWave(localT, qrsCenter - w * 0.08, w * 0.15, w * 0.22) * ampScale;
+    acc.precordialBias += -0.24 * gaussian(localT, qrsCenter, w * 0.21) * ampScale;
+
+    const qtSec = params.qtIntervalMs / 1000;
+    const tCenter = qrsCenter + qtSec * 0.58 + beatTShift;
+    if (rId === 'sgarbossa_lbbb') {
+      const jLbbb = qrsCenter + w * 0.44;
+      const inSgarb = (localT >= qrsCenter + w * 0.14 ? Math.min(1, (localT - (qrsCenter + w * 0.14)) / Math.max(0.01, jLbbb + 0.016 - (qrsCenter + w * 0.14))) : 0);
+      const sCurve = inSgarb * inSgarb * (3 - 2 * inSgarb);
+      const dome = skewWave(localT, jLbbb + 0.062, 0.056, 0.068);
+      acc.stLateralMv += 0.28 * sCurve * dome;
+      acc.stAnteriorMv += 0.38 * sCurve * dome;
+      acc.stTVal += 0.24 * beatTJitter * skewWave(localT, tCenter, 0.058, 0.038);
+      acc.stDiscordantV1Mv += 0.62 * beatTJitter * skewWave(localT, tCenter - 0.015, 0.062, 0.040);
+    } else {
+      acc.stTVal +=
+        -0.28 * beatTJitter * skewWave(localT, tCenter, 0.064, 0.040) +
+        params.stDeviationMv * gaussian(localT, qrsCenter + 0.095, 0.048);
+      acc.stDiscordantV1Mv += 0.58 * beatTJitter * skewWave(localT, tCenter - 0.015, 0.066, 0.042);
+    }
+    return { handledFullBeat: true };
+  }
+
+  // Biventricular Resynchronization Pacemaker (CRT)
+  if (rId === 'pacemaker_crt') {
+    const w = Math.max(0.105, Math.min(0.125, qrsWidthSec));
+    acc.qVal += -0.45 * crispQrsDeflection(localT, qrsCenter - w * 0.14, 0.012, 0.014) * ampScale;
+    acc.rVal += 0.42 * crispQrsDeflection(localT, qrsCenter + w * 0.14, 0.013, 0.016) * ampScale;
+    acc.sVal += -0.25 * gaussian(localT, qrsCenter + w * 0.30, 0.012) * ampScale;
+    acc.antR += 2.35 * crispQrsDeflection(localT, qrsCenter - w * 0.06, 0.013, 0.016) * ampScale;
+    acc.postS += -0.28 * crispQrsDeflection(localT, qrsCenter + w * 0.20, 0.012, 0.014) * ampScale;
+    const qtSec = params.qtIntervalMs / 1000;
+    const tCenter = qrsCenter + qtSec * 0.60 + beatTShift;
+    acc.stTVal += 0.18 * beatTJitter * skewWave(localT, tCenter, 0.050, 0.034);
+    acc.stDiscordantV1Mv += -0.22 * beatTJitter * skewWave(localT, tCenter, 0.048, 0.032);
+    return { handledFullBeat: true };
+  }
+
+  // Nonspecific Intraventricular Conduction Delay (IVCD) & Electromechanical Dissociation (PEA)
+  if (rId === 'ivcd' || rId === 'pea') {
+    const isPea = rId === 'pea';
+    const w = Math.max(isPea ? 0.118 : 0.125, qrsWidthSec);
+    const peaScale = isPea ? 0.68 : 1.0;
+    acc.qVal += -0.14 * peaScale * gaussian(localT, qrsCenter - w * 0.26, w * 0.14) * ampScale;
+    acc.rVal +=
+      (0.78 * crispQrsDeflection(localT, qrsCenter - w * 0.06, w * 0.13, w * 0.17) +
+        0.48 * skewWave(localT, qrsCenter + w * 0.17, w * 0.15, w * 0.19)) *
+      ampScale *
+      peaScale;
+    acc.sVal += -0.34 * peaScale * skewWave(localT, qrsCenter + w * 0.30, w * 0.12, w * 0.18) * ampScale;
+    acc.antR += 0.65 * peaScale * gaussian(localT, qrsCenter - w * 0.18, w * 0.15) * ampScale;
+    acc.postS += -0.82 * peaScale * skewWave(localT, qrsCenter + w * 0.10, w * 0.14, w * 0.19) * ampScale;
+
+    const qtSec = params.qtIntervalMs / 1000;
+    const tCenter = qrsCenter + qtSec * 0.64 + beatTShift;
+    acc.stTVal += params.tWaveMv * beatTJitter * (isPea ? 0.55 : 1.0) * skewWave(localT, tCenter, 0.052, 0.036);
+    return { handledFullBeat: true };
+  }
+
+  // Standard / Supraventricular / WPW / Ischemia / Syndromes / Electrolytes QRS
+  const qCenter = qrsCenter - halfQrs * 0.50;
+  const sCenter = qrsCenter + halfQrs * 0.46;
+  const rRise = Math.max(0.0095, halfQrs * 0.22);
+  const rFall = Math.max(0.0110, halfQrs * 0.27);
+  const sRise = Math.max(0.0095, halfQrs * 0.22);
+  const sFall = Math.max(0.0115, halfQrs * 0.29);
+
+  const isHyperK = rId === 'hyperkalemia';
+  const isTca = rId === 'tca_toxicity';
+  const isWpw = rId === 'wpw' || rId === 'wpw_afib';
+  const isOldQ = rId === 'old_q_infarct' || rId === 'subacute_stemi_qs';
+  const isStemiAnt = rId === 'stemi_anterior' || rId === 'stemi_anterolateral';
+  const isStemiInf = rId === 'stemi_inferior' || rId === 'rv_infarction' || rId === 'stemi_inferolateral';
+  const isStemiLat = rId === 'stemi_lateral' || rId === 'stemi_anterolateral';
+  const isStemiPost = rId === 'stemi_posterior';
+  const isEarlyRepol = rId === 'early_repolarization';
+  const isS1Q3T3 = rId === 's1q3t3';
+  const isEpsilon = rId === 'epsilon_waves';
+  const isLvh = rId === 'lvh_strain';
+  const isRvh = rId === 'rvh';
+  const isLafB = rId === 'lafb';
+  const isBrugada = rId === 'brugada_type1' || rId === 'brugada_type2';
+
+  if (isHyperK) {
+    acc.qVal += -0.06 * gaussian(localT, qCenter, halfQrs * 0.28) * ampScale;
+    acc.rVal +=
+      0.96 * crispQrsDeflection(localT, qrsCenter - halfQrs * 0.06, halfQrs * 0.28, halfQrs * 0.34) * ampScale;
+    acc.sVal +=
+      -0.36 * skewWave(localT, sCenter + halfQrs * 0.08, halfQrs * 0.26, halfQrs * 0.44) * ampScale;
+    acc.antR += 0.72 * gaussian(localT, qrsCenter - halfQrs * 0.30, halfQrs * 0.27) * ampScale;
+    acc.postS +=
+      -0.98 * skewWave(localT, qrsCenter + halfQrs * 0.14, halfQrs * 0.26, halfQrs * 0.42) * ampScale;
+  } else if (isTca) {
+    acc.qVal += -0.10 * gaussian(localT, qCenter, halfQrs * 0.26) * ampScale;
+    acc.rVal +=
+      0.88 * crispQrsDeflection(localT, qrsCenter - halfQrs * 0.12, halfQrs * 0.26, halfQrs * 0.32) * ampScale;
+    const tcaTerminalS =
+      -0.56 * skewWave(localT, sCenter + halfQrs * 0.16, halfQrs * 0.26, halfQrs * 0.42) * ampScale;
+    acc.sVal += tcaTerminalS * 0.7;
+    acc.rbbbLatSExtraMv += tcaTerminalS;
+    acc.antR += 0.56 * crispQrsDeflection(localT, qrsCenter - halfQrs * 0.2, rRise, rFall) * ampScale;
+    acc.postS += -0.82 * skewWave(localT, qrsCenter + halfQrs * 0.14, halfQrs * 0.25, halfQrs * 0.38) * ampScale;
+  } else if (isWpw) {
+    const fbiMod =
+      rId === 'wpw_afib' ? 0.65 + 0.65 * (0.5 + 0.5 * hashNoise(beat.index * 37 + 19)) : 1.0;
+    const deltaCenter = qrsCenter - halfQrs * 0.44;
+    const deltaWave = 0.48 * fbiMod * skewWave(localT, deltaCenter, halfQrs * 0.42, halfQrs * 0.24) * ampScale;
+    acc.rVal +=
+      deltaWave +
+      1.08 * crispQrsDeflection(localT, qrsCenter + halfQrs * 0.08, rRise, rFall) * ampScale;
+    acc.q3R1ExtraMv += 0.18 * deltaWave;
+    acc.q3ExtraMv += -0.12 * deltaWave;
+    acc.sVal += -0.20 * crispQrsDeflection(localT, sCenter + halfQrs * 0.08, sRise, sFall) * ampScale;
+    acc.antR +=
+      0.42 * deltaWave +
+      0.92 * crispQrsDeflection(localT, qrsCenter - halfQrs * 0.22, rRise, rFall) * ampScale;
+    acc.postS +=
+      -0.84 * crispQrsDeflection(localT, qrsCenter + halfQrs * 0.14, sRise, sFall) * ampScale;
+  } else if (isOldQ) {
+    acc.qVal += -0.32 * skewWave(localT, qCenter - 0.005, 0.016, 0.015) * ampScale;
+    acc.rVal += 0.88 * crispQrsDeflection(localT, qrsCenter + 0.006, rRise, rFall) * ampScale;
+    acc.sVal += -0.18 * crispQrsDeflection(localT, sCenter, sRise, sFall) * ampScale;
+    acc.antR += 0.04 * crispQrsDeflection(localT, qrsCenter, rRise, rFall) * ampScale;
+    acc.postS += -0.82 * skewWave(localT, qrsCenter - 0.004, 0.018, 0.018) * ampScale;
+  } else {
+    const qScale = isLafB ? -0.15 : isStemiInf ? -0.22 : isStemiLat ? -0.18 : -0.10;
+    const lvhBoost = isLvh ? 1.28 : 1.0;
+    acc.qVal +=
+      qScale *
+      crispQrsDeflection(localT, qCenter, Math.max(0.0085, halfQrs * 0.20), Math.max(0.009, halfQrs * 0.22)) *
+      ampScale;
+    acc.rVal += 1.15 * lvhBoost * crispQrsDeflection(localT, qrsCenter, rRise, rFall) * ampScale;
+    const sScale = isStemiAnt ? -0.02 : -0.26;
+    acc.sVal += sScale * crispQrsDeflection(localT, sCenter, sRise, sFall) * ampScale;
+
+    if (isStemiPost) {
+      acc.antR += 2.15 * skewWave(localT, qrsCenter - halfQrs * 0.12, 0.016, 0.018) * ampScale;
+      acc.postS += -0.18 * crispQrsDeflection(localT, qrsCenter + halfQrs * 0.16, sRise, sFall) * ampScale;
+    } else if (isRvh) {
+      acc.antR += 3.60 * crispQrsDeflection(localT, qrsCenter - halfQrs * 0.16, rRise, rFall) * ampScale;
+      acc.postS += -0.16 * crispQrsDeflection(localT, qrsCenter + halfQrs * 0.18, sRise, sFall) * ampScale;
+      acc.rvhLatSMv += -0.78 * crispQrsDeflection(localT, sCenter, sRise, sFall) * ampScale;
+    } else if (isBrugada) {
+      acc.antR += 0.65 * crispQrsDeflection(localT, qrsCenter - halfQrs * 0.34, rRise, rFall) * ampScale;
+      acc.postS += -0.34 * crispQrsDeflection(localT, qrsCenter + halfQrs * 0.02, sRise, sFall) * ampScale;
+      acc.precordialBias += 0.38 * gaussian(localT, qrsCenter + halfQrs * 0.45, 0.015) * ampScale;
+    } else {
+      acc.antR +=
+        (isStemiAnt ? 0.18 : 0.88) *
+        crispQrsDeflection(
+          localT,
+          qrsCenter - halfQrs * 0.34,
+          Math.max(0.0085, halfQrs * 0.19),
+          Math.max(0.0095, halfQrs * 0.22)
+        ) *
+        ampScale;
+      acc.postS +=
+        -(isStemiAnt ? 0.18 : isEpsilon ? 0.82 : isLvh ? 1.28 : 1.06) *
+        crispQrsDeflection(
+          localT,
+          qrsCenter + halfQrs * 0.06,
+          Math.max(0.0095, halfQrs * 0.22),
+          Math.max(0.0115, halfQrs * (isEpsilon ? 0.42 : 0.28))
+        ) *
+        ampScale;
+    }
+
+    if (isEarlyRepol) {
+      acc.rVal += 0.24 * gaussian(localT, sCenter + halfQrs * 0.16, 0.011) * ampScale;
+      acc.precordialBias += -0.14 * gaussian(localT, sCenter + halfQrs * 0.16, 0.011) * ampScale;
+    }
+    if (isS1Q3T3) {
+      acc.s1IExtraMv += -0.52 * crispQrsDeflection(localT, sCenter, sRise, sFall) * ampScale;
+      acc.q3R1ExtraMv += 0.26 * gaussian(localT, qCenter, 0.011) * ampScale;
+      acc.q3ExtraMv += -0.05 * gaussian(localT, qCenter, 0.011) * ampScale;
+    }
+  }
+
+  return { handledFullBeat: false };
+}

@@ -1,17 +1,26 @@
 import React, { useMemo, useState } from 'react';
 import {
+  Activity,
   ArrowUpDown,
+  Camera,
   ChevronLeft,
   ChevronRight,
+  Eye,
+  EyeOff,
+  FileText,
+  FlaskConical,
   Grid,
   Maximize2,
   Minimize2,
+  Monitor,
   Pause,
   Play,
   RotateCcw,
   Ruler,
   Sliders,
   SlidersHorizontal,
+  Volume2,
+  VolumeX,
 } from 'lucide-react';
 import { Ecg12LeadView } from '../components/canvas/Ecg12LeadView';
 import { Ecg6LeadView } from '../components/canvas/Ecg6LeadView';
@@ -22,12 +31,15 @@ import { RHYTHM_CATALOG, getRhythmById } from '../data/rhythms';
 import { validateEcgCoherence } from '../engine/ecgMath';
 import { useIsMobile } from '../hooks/useIsMobile';
 import { useAppStore } from '../store/useAppStore';
-import { ALL_LEADS, NoisePreset, RhythmId } from '../types/ecg';
+import { ALL_LEADS, RhythmId } from '../types/ecg';
+import { exportEcgPaperPng } from '../utils/ecgPaperExport';
+import { unlockMonitorAudio } from '../utils/monitorAudio';
 import {
   pointerXToSteppedValue,
   stepValueByDelta,
   valueToPercent,
 } from '../utils/sliderMath';
+import { LabView } from './LabView';
 
 type MobileParamTab = 'rhythm' | 'waves' | 'noise' | 'all';
 
@@ -35,13 +47,18 @@ export const SimulatorView: React.FC = () => {
   const isMobile = useIsMobile(768);
   const [mobileToolsOpen, setMobileToolsOpen] = useState(false);
   const [mobileParamTab, setMobileParamTab] = useState<MobileParamTab>('rhythm');
-
+  const simulatorMode = useAppStore((s) => s.simulatorMode);
+  const setSimulatorMode = useAppStore((s) => s.setSimulatorMode);
   const simRunning = useAppStore((s) => s.simRunning);
   const simResetToken = useAppStore((s) => s.simResetToken);
   const ecgParams = useAppStore((s) => s.ecgParams);
+  const labParamsA = useAppStore((s) => s.labParamsA);
+  const labParamsB = useAppStore((s) => s.labParamsB);
+  const labCompareEnabled = useAppStore((s) => s.labCompareEnabled);
+  const labLead = useAppStore((s) => s.labLead);
   const monitorSettings = useAppStore((s) => s.monitorSettings);
   const sweepEffect = useAppStore((s) => s.persisted.settings.sweepEffect);
-  const noisePreset = useAppStore((s) => s.persisted.settings.noisePreset);
+  const audioBeepEnabled = useAppStore((s) => s.persisted.settings.audioBeepEnabled);
 
   const setSimRunning = useAppStore((s) => s.setSimRunning);
   const triggerSimReset = useAppStore((s) => s.triggerSimReset);
@@ -49,6 +66,9 @@ export const SimulatorView: React.FC = () => {
   const loadRhythmInSimulator = useAppStore((s) => s.loadRhythmInSimulator);
   const updateMonitorSettings = useAppStore((s) => s.updateMonitorSettings);
   const updateAppSettings = useAppStore((s) => s.updateAppSettings);
+
+  const displayTheme = monitorSettings.displayTheme ?? 'monitor';
+  const blindMode = Boolean(monitorSettings.blindMode);
 
   const activeRhythm = useMemo(() => getRhythmById(ecgParams.rhythmId), [ecgParams.rhythmId]);
   const activeRhythmIdx = useMemo(
@@ -62,43 +82,195 @@ export const SimulatorView: React.FC = () => {
   const coherence = useMemo(() => validateEcgCoherence(ecgParams), [ecgParams]);
 
   const displayedHr =
-    ecgParams.rhythmId === 'asystole' || ecgParams.rhythmId === 'vfib'
+    blindMode || ecgParams.rhythmId === 'asystole' || ecgParams.rhythmId === 'vfib'
       ? '—'
       : String(ecgParams.heartRate);
 
+  const toggleDisplayTheme = () => {
+    const next = displayTheme === 'paper' ? 'monitor' : 'paper';
+    updateMonitorSettings({ displayTheme: next });
+    void updateAppSettings({ displayTheme: next });
+  };
+
+  const toggleAudio = () => {
+    const next = !audioBeepEnabled;
+    if (next) {
+      unlockMonitorAudio(true);
+    }
+    void updateAppSettings({ audioBeepEnabled: next });
+  };
+
+  const handleExportPng = () => {
+    const isLab = simulatorMode === 'lab';
+    const tag = isLab ? 'laboratorio' : blindMode ? 'patron-oculto' : ecgParams.rhythmId;
+    const viewSuffix = isLab ? 'single' : monitorSettings.viewMode;
+    exportEcgPaperPng({
+      params: isLab ? labParamsA : ecgParams,
+      secondaryParams: isLab && labCompareEnabled ? labParamsB : null,
+      secondaryLabel: isLab && labCompareEnabled ? `Señal B (${getRhythmById(labParamsB.rhythmId).name})` : undefined,
+      settings: isLab
+        ? {
+            ...monitorSettings,
+            viewMode: 'single',
+            activeLead: labLead,
+            compareLead: null,
+            speedMmPerSec: 25,
+            gainMmPerMv: 10,
+            displayTheme: 'paper',
+          }
+        : {
+            ...monitorSettings,
+            displayTheme: 'paper',
+          },
+      blindMode: !isLab && blindMode,
+      filename: `ecg-master-${tag}-${viewSuffix}.png`,
+    });
+  };
+
   return (
     <div className="space-y-3 sm:space-y-4">
-      <div className="grid grid-cols-1 xl:grid-cols-12 gap-3 sm:gap-4 items-start">
-        {/* Bedside / Handheld Monitor Console */}
-        <div className="xl:col-span-8 border border-[#192A37] bg-[#070E14]">
-          {/* Mobile Compact Vital Telemetry Strip (above trace for instant scan) */}
-          <div className="md:hidden px-3 py-2 border-b border-[#192A37] bg-[#060C11] space-y-1.5">
-            <div className="flex items-center justify-between gap-3">
-              <div className="flex items-baseline gap-2">
-                <span className="text-3xl font-bold font-mono-tabular text-[#00F068] leading-none">
-                  {displayedHr}
-                </span>
-                <span className="text-[10px] font-mono-tabular text-[#839BA8] leading-none">
-                  FC (lpm)
-                </span>
-              </div>
+      {/* Unified Simulator / Lab Header & Global Display Controls */}
+      <div className="border border-[#192A37] bg-[#0A131A] px-2.5 sm:px-3.5 py-2 flex flex-wrap items-center justify-between gap-2">
+        <div className="flex items-center border border-[#192A37] bg-[#050A0E] divide-x divide-[#192A37]">
+          <button
+            type="button"
+            onClick={() => setSimulatorMode('monitor')}
+            className={`min-h-[36px] px-3 py-1.5 text-xs font-semibold inline-flex items-center gap-1.5 transition-colors ${
+              simulatorMode === 'monitor'
+                ? 'bg-[#0F1B24] text-[#00F068]'
+                : 'text-[#839BA8] hover:text-[#E6EFF4]'
+            }`}
+          >
+            <Activity className="w-3.5 h-3.5" aria-hidden="true" />
+            <span>Monitor Clínico</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setSimulatorMode('lab')}
+            className={`min-h-[36px] px-3 py-1.5 text-xs font-semibold inline-flex items-center gap-1.5 transition-colors ${
+              simulatorMode === 'lab'
+                ? 'bg-[#0F1B24] text-[#38BDF8]'
+                : 'text-[#839BA8] hover:text-[#E6EFF4]'
+            }`}
+          >
+            <FlaskConical className="w-3.5 h-3.5" aria-hidden="true" />
+            <span>Laboratorio A + B</span>
+          </button>
+        </div>
 
-              <div className="text-right font-mono-tabular text-[11px] shrink-0 space-y-0.5">
-                <div className="text-[#E6EFF4]">
-                  PR {ecgParams.pWaveMv <= 0.01 ? '—' : ecgParams.prIntervalMs} · QRS {ecgParams.qrsDurationMs}
+        <div className="flex flex-wrap items-center gap-1.5">
+          <button
+            type="button"
+            onClick={toggleDisplayTheme}
+            className={`min-h-[36px] px-2.5 py-1.5 border text-xs font-medium inline-flex items-center gap-1.5 transition-colors rounded-sm ${
+              displayTheme === 'paper'
+                ? 'bg-[#FFF1EE] border-[#EF4444]/60 text-[#B91C1C]'
+                : 'bg-[#050A0E] border-[#192A37] text-[#E6EFF4] hover:border-[#38BDF8]'
+            }`}
+          >
+            {displayTheme === 'paper' ? (
+              <>
+                <FileText className="w-3.5 h-3.5" aria-hidden="true" />
+                <span>Papel ECG</span>
+              </>
+            ) : (
+              <>
+                <Monitor className="w-3.5 h-3.5 text-[#00F068]" aria-hidden="true" />
+                <span>Monitor OLED</span>
+              </>
+            )}
+          </button>
+
+          <button
+            type="button"
+            onClick={toggleAudio}
+            aria-pressed={audioBeepEnabled}
+            className={`min-h-[36px] px-2.5 py-1.5 border text-xs font-medium inline-flex items-center gap-1.5 transition-colors rounded-sm ${
+              audioBeepEnabled
+                ? 'bg-[#00F068]/15 border-[#00F068] text-[#00F068]'
+                : 'bg-[#050A0E] border-[#192A37] text-[#839BA8] hover:text-[#E6EFF4]'
+            }`}
+          >
+            {audioBeepEnabled ? (
+              <Volume2 className="w-3.5 h-3.5" aria-hidden="true" />
+            ) : (
+              <VolumeX className="w-3.5 h-3.5" aria-hidden="true" />
+            )}
+            <span className="hidden sm:inline">{audioBeepEnabled ? 'Audio QRS' : 'Silencio'}</span>
+          </button>
+
+          {simulatorMode === 'monitor' && (
+            <button
+              type="button"
+              onClick={() => updateMonitorSettings({ blindMode: !blindMode })}
+              aria-pressed={blindMode}
+              className={`min-h-[36px] px-2.5 py-1.5 border text-xs font-medium inline-flex items-center gap-1.5 transition-colors rounded-sm ${
+                blindMode
+                  ? 'bg-[#F59E0B]/15 border-[#F59E0B] text-[#F59E0B]'
+                  : 'bg-[#050A0E] border-[#192A37] text-[#839BA8] hover:text-[#E6EFF4]'
+              }`}
+            >
+              {blindMode ? (
+                <EyeOff className="w-3.5 h-3.5" aria-hidden="true" />
+              ) : (
+                <Eye className="w-3.5 h-3.5" aria-hidden="true" />
+              )}
+              <span>Modo ciego</span>
+            </button>
+          )}
+
+          <button
+            type="button"
+            onClick={handleExportPng}
+            aria-label="Exportar trazo ECG en PNG"
+            className="min-h-[36px] px-2.5 py-1.5 border border-[#192A37] bg-[#050A0E] hover:border-[#38BDF8] text-xs font-medium text-[#E6EFF4] inline-flex items-center gap-1.5 transition-colors rounded-sm"
+          >
+            <Camera className="w-3.5 h-3.5 text-[#38BDF8]" aria-hidden="true" />
+            <span className="hidden sm:inline">Exportar PNG</span>
+          </button>
+        </div>
+      </div>
+
+      {simulatorMode === 'lab' ? (
+        <LabView embedded />
+      ) : (
+        <div className="grid grid-cols-1 xl:grid-cols-12 gap-3 sm:gap-4 items-start">
+          {/* Bedside / Handheld Monitor Console */}
+          <div className="xl:col-span-8 border border-[#192A37] bg-[#070E14]">
+            {/* Mobile Compact Vital Telemetry Strip (above trace for instant scan) */}
+            <div className="md:hidden px-3 py-2 border-b border-[#192A37] bg-[#060C11] space-y-1.5">
+              <div className="flex items-center justify-between gap-3">
+                <div className="flex items-baseline gap-2">
+                  <span className="text-3xl font-bold font-mono-tabular text-[#00F068] leading-none">
+                    {displayedHr}
+                  </span>
+                  <span className="text-[10px] font-mono-tabular text-[#839BA8] leading-none">
+                    {blindMode ? 'MODO CIEGO' : 'FC (lpm)'}
+                  </span>
                 </div>
-                <div className="text-[#38BDF8]">
-                  QTc {coherence.qtcBazettMs || '—'} · ST{' '}
-                  {ecgParams.stDeviationMv >= 0
-                    ? `+${ecgParams.stDeviationMv.toFixed(2)}`
-                    : ecgParams.stDeviationMv.toFixed(2)}
-                </div>
+
+                {!blindMode ? (
+                  <div className="text-right font-mono-tabular text-[11px] shrink-0 space-y-0.5">
+                    <div className="text-[#E6EFF4]">
+                      PR {ecgParams.pWaveMv <= 0.01 ? '—' : ecgParams.prIntervalMs} · QRS {ecgParams.qrsDurationMs}
+                    </div>
+                    <div className="text-[#38BDF8]">
+                      QTc {coherence.qtcBazettMs || '—'} · ST{' '}
+                      {ecgParams.stDeviationMv >= 0
+                        ? `+${ecgParams.stDeviationMv.toFixed(2)}`
+                        : ecgParams.stDeviationMv.toFixed(2)}
+                    </div>
+                  </div>
+                ) : (
+                  <div className="text-right font-mono-tabular text-[11px] text-[#F59E0B]">
+                    Usa calibrador para medir
+                  </div>
+                )}
               </div>
             </div>
-          </div>
 
-          {/* Primary Instrument Control Bar (single clean row on mobile, full bar on desktop) */}
-          <div className="px-2.5 sm:px-3 py-2 border-b border-[#192A37] bg-[#0A131A] space-y-2">
+            {/* Primary Instrument Control Bar (single clean row on mobile, full bar on desktop) */}
+            <div className="px-2.5 sm:px-3 py-2 border-b border-[#192A37] bg-[#0A131A] space-y-2">
             <div className="flex flex-wrap items-center justify-between gap-1.5">
               <div className="flex items-center gap-1.5">
                 <button
@@ -261,23 +433,6 @@ export const SimulatorView: React.FC = () => {
                   ))}
                 </div>
 
-                <div className="flex items-center border border-[#192A37] bg-[#050A0E] divide-x divide-[#192A37] text-xs">
-                  {([500, 750, 1000] as const).map((hz) => (
-                    <button
-                      key={hz}
-                      type="button"
-                      onClick={() => updateMonitorSettings({ samplingRateHz: hz })}
-                      className={`px-2 py-1.5 font-mono-tabular transition-colors whitespace-nowrap ${
-                        monitorSettings.samplingRateHz === hz
-                          ? 'bg-[#38BDF8]/15 text-[#38BDF8] font-semibold'
-                          : 'text-[#839BA8] hover:text-[#E6EFF4]'
-                      }`}
-                    >
-                      {hz} Hz
-                    </button>
-                  ))}
-                </div>
-
                 <button
                   type="button"
                   onClick={() =>
@@ -389,23 +544,6 @@ export const SimulatorView: React.FC = () => {
                   ))}
                 </div>
 
-                <div className="flex items-center border border-[#192A37] bg-[#050A0E] divide-x divide-[#192A37]">
-                  {([500, 750, 1000] as const).map((hz) => (
-                    <button
-                      key={hz}
-                      type="button"
-                      onClick={() => updateMonitorSettings({ samplingRateHz: hz })}
-                      className={`px-2 py-1.5 font-mono-tabular ${
-                        monitorSettings.samplingRateHz === hz
-                          ? 'bg-[#38BDF8]/15 text-[#38BDF8] font-semibold'
-                          : 'text-[#839BA8]'
-                      }`}
-                    >
-                      {hz} Hz
-                    </button>
-                  ))}
-                </div>
-
                 <button
                   type="button"
                   onClick={() => updateMonitorSettings({ showGrid: !monitorSettings.showGrid })}
@@ -426,9 +564,15 @@ export const SimulatorView: React.FC = () => {
                 <span className="text-[11px] font-mono-tabular text-[#38BDF8] shrink-0">
                   Patrón {activeRhythmIdx + 1}/{RHYTHM_CATALOG.length}
                 </span>
-                <span className="font-semibold text-[#00F068] leading-snug break-words">
-                  {activeRhythm.name}
-                </span>
+                {blindMode ? (
+                  <span className="font-semibold text-[#F59E0B] leading-snug">
+                    Diagnóstico oculto · Modo ciego
+                  </span>
+                ) : (
+                  <span className="font-semibold text-[#00F068] leading-snug break-words">
+                    {activeRhythm.name}
+                  </span>
+                )}
               </div>
               <div className="flex items-center border border-[#192A37] bg-[#050A0E] divide-x divide-[#192A37] shrink-0">
                 <button
@@ -463,6 +607,7 @@ export const SimulatorView: React.FC = () => {
                     running={simRunning}
                     resetToken={simResetToken}
                     sweepEffect={sweepEffect}
+                    audioEnabled={audioBeepEnabled}
                     height={isMobile ? 225 : 390}
                   />
                 </div>
@@ -478,7 +623,7 @@ export const SimulatorView: React.FC = () => {
                       {displayedHr}
                     </div>
                     <div className="text-[11px] font-mono-tabular text-[#839BA8]">
-                      R-R {coherence.rrIntervalMs} ms
+                      {blindMode ? 'Lectura oculta' : `R-R ${coherence.rrIntervalMs} ms`}
                     </div>
                   </div>
 
@@ -486,14 +631,18 @@ export const SimulatorView: React.FC = () => {
                     <div>
                       <div className="text-[11px] font-mono-tabular text-[#839BA8]">PR / QRS</div>
                       <div className="text-base font-semibold font-mono-tabular text-[#E6EFF4]">
-                        {ecgParams.pWaveMv <= 0.01 ? '—' : `${ecgParams.prIntervalMs}`} / {ecgParams.qrsDurationMs}{' '}
+                        {blindMode
+                          ? '— / —'
+                          : `${ecgParams.pWaveMv <= 0.01 ? '—' : ecgParams.prIntervalMs} / ${ecgParams.qrsDurationMs}`}{' '}
                         <span className="text-[11px] text-[#839BA8] font-normal">ms</span>
                       </div>
                     </div>
                     <div>
                       <div className="text-[11px] font-mono-tabular text-[#839BA8]">QT / QTc (Bazett)</div>
                       <div className="text-base font-semibold font-mono-tabular text-[#38BDF8]">
-                        {ecgParams.qtIntervalMs} / {coherence.qtcBazettMs || '—'}{' '}
+                        {blindMode
+                          ? '— / —'
+                          : `${ecgParams.qtIntervalMs} / ${coherence.qtcBazettMs || '—'}`}{' '}
                         <span className="text-[11px] text-[#839BA8] font-normal">ms</span>
                       </div>
                     </div>
@@ -503,16 +652,19 @@ export const SimulatorView: React.FC = () => {
                     <div>
                       <span className="text-[11px] font-mono-tabular text-[#839BA8] block">Segmento ST</span>
                       <span className="font-mono-tabular font-semibold text-[#E6EFF4]">
-                        {ecgParams.stDeviationMv >= 0
-                          ? `+${ecgParams.stDeviationMv.toFixed(2)}`
-                          : ecgParams.stDeviationMv.toFixed(2)}{' '}
-                        mV
+                        {blindMode
+                          ? '— mV'
+                          : `${
+                              ecgParams.stDeviationMv >= 0
+                                ? `+${ecgParams.stDeviationMv.toFixed(2)}`
+                                : ecgParams.stDeviationMv.toFixed(2)
+                            } mV`}
                       </span>
                     </div>
                     <div>
                       <span className="text-[11px] font-mono-tabular text-[#839BA8] block">Eje frontal</span>
                       <span className="font-mono-tabular font-semibold text-[#E6EFF4]">
-                        {ecgParams.axisDegrees}°
+                        {blindMode ? '—' : `${ecgParams.axisDegrees}°`}
                       </span>
                     </div>
                   </div>
@@ -554,18 +706,21 @@ export const SimulatorView: React.FC = () => {
             </>
           ) : monitorSettings.viewMode === 'six' ? (
             <div className="p-2.5 sm:p-3 space-y-2.5 bg-[#050A0E]">
-              <div className="hidden md:flex flex-wrap items-center justify-end gap-3 px-1 text-xs font-mono-tabular text-[#839BA8]">
-                <span>PR: <strong className="text-[#E6EFF4]">{ecgParams.pWaveMv <= 0.01 ? '—' : `${ecgParams.prIntervalMs} ms`}</strong></span>
-                <span>QRS: <strong className="text-[#E6EFF4]">{ecgParams.qrsDurationMs} ms</strong></span>
-                <span>QTc: <strong className="text-[#38BDF8]">{coherence.qtcBazettMs || '—'} ms</strong></span>
-                <span>Eje: <strong className="text-[#E6EFF4]">{ecgParams.axisDegrees}°</strong></span>
-              </div>
+              {!blindMode && (
+                <div className="hidden md:flex flex-wrap items-center justify-end gap-3 px-1 text-xs font-mono-tabular text-[#839BA8]">
+                  <span>PR: <strong className="text-[#E6EFF4]">{ecgParams.pWaveMv <= 0.01 ? '—' : `${ecgParams.prIntervalMs} ms`}</strong></span>
+                  <span>QRS: <strong className="text-[#E6EFF4]">{ecgParams.qrsDurationMs} ms</strong></span>
+                  <span>QTc: <strong className="text-[#38BDF8]">{coherence.qtcBazettMs || '—'} ms</strong></span>
+                  <span>Eje: <strong className="text-[#E6EFF4]">{ecgParams.axisDegrees}°</strong></span>
+                </div>
+              )}
               <Ecg6LeadView
                 params={ecgParams}
                 settings={monitorSettings}
                 running={simRunning}
                 resetToken={simResetToken}
                 sweepEffect={sweepEffect}
+                audioEnabled={audioBeepEnabled}
                 onSelectLead={(lead) =>
                   updateMonitorSettings({ activeLead: lead, viewMode: 'single' })
                 }
@@ -573,18 +728,21 @@ export const SimulatorView: React.FC = () => {
             </div>
           ) : (
             <div className="p-2.5 sm:p-3 space-y-2.5 bg-[#050A0E]">
-              <div className="hidden md:flex flex-wrap items-center justify-end gap-3 px-1 text-xs font-mono-tabular text-[#839BA8]">
-                <span>PR: <strong className="text-[#E6EFF4]">{ecgParams.pWaveMv <= 0.01 ? '—' : `${ecgParams.prIntervalMs} ms`}</strong></span>
-                <span>QRS: <strong className="text-[#E6EFF4]">{ecgParams.qrsDurationMs} ms</strong></span>
-                <span>QTc: <strong className="text-[#38BDF8]">{coherence.qtcBazettMs || '—'} ms</strong></span>
-                <span>Eje: <strong className="text-[#E6EFF4]">{ecgParams.axisDegrees}°</strong></span>
-              </div>
+              {!blindMode && (
+                <div className="hidden md:flex flex-wrap items-center justify-end gap-3 px-1 text-xs font-mono-tabular text-[#839BA8]">
+                  <span>PR: <strong className="text-[#E6EFF4]">{ecgParams.pWaveMv <= 0.01 ? '—' : `${ecgParams.prIntervalMs} ms`}</strong></span>
+                  <span>QRS: <strong className="text-[#E6EFF4]">{ecgParams.qrsDurationMs} ms</strong></span>
+                  <span>QTc: <strong className="text-[#38BDF8]">{coherence.qtcBazettMs || '—'} ms</strong></span>
+                  <span>Eje: <strong className="text-[#E6EFF4]">{ecgParams.axisDegrees}°</strong></span>
+                </div>
+              )}
               <Ecg12LeadView
                 params={ecgParams}
                 settings={monitorSettings}
                 running={simRunning}
                 resetToken={simResetToken}
                 sweepEffect={sweepEffect}
+                audioEnabled={audioBeepEnabled}
                 hideSummaryCards
                 onSelectLead={(lead) =>
                   updateMonitorSettings({ activeLead: lead, viewMode: 'single' })
@@ -613,21 +771,41 @@ export const SimulatorView: React.FC = () => {
           </div>
 
           <div className="p-3.5 sm:p-4 space-y-3">
-            <ClinicalRhythmSelector
-              id="sim-rhythm-select"
-              label="Modelo de Ritmo / Trazo ECG"
-              value={ecgParams.rhythmId}
-              onChange={(rId: RhythmId) => loadRhythmInSimulator(rId, false)}
-            />
-
-            <div className="border border-[#192A37] bg-[#070E14] px-2.5 py-2 space-y-1">
-              <div className="text-[11px] font-mono-tabular text-[#38BDF8]">
-                {activeRhythm.guidelineReference}
+            {blindMode ? (
+              <div className="border border-[#F59E0B]/40 bg-[#F59E0B]/10 p-3 space-y-2">
+                <div className="text-xs font-semibold text-[#F59E0B]">
+                  Modo de evaluación ciega activo
+                </div>
+                <p className="text-[11px] text-[#E6EFF4]/85 leading-snug">
+                  El nombre del ritmo, las guías y las mediciones automáticas están ocultos. Interpreta el trazo con el calibrador o la regla de altura.
+                </p>
+                <button
+                  type="button"
+                  onClick={() => updateMonitorSettings({ blindMode: false })}
+                  className="px-2.5 py-1 bg-[#F59E0B] text-[#050A0E] text-[11px] font-semibold rounded-sm"
+                >
+                  Revelar diagnóstico
+                </button>
               </div>
-              <p className="text-[11px] text-[#839BA8] leading-snug">
-                {activeRhythm.characteristics[0]}
-              </p>
-            </div>
+            ) : (
+              <>
+                <ClinicalRhythmSelector
+                  id="sim-rhythm-select"
+                  label="Modelo de Ritmo / Trazo ECG"
+                  value={ecgParams.rhythmId}
+                  onChange={(rId: RhythmId) => loadRhythmInSimulator(rId, false)}
+                />
+
+                <div className="border border-[#192A37] bg-[#070E14] px-2.5 py-2 space-y-1">
+                  <div className="text-[11px] font-mono-tabular text-[#38BDF8]">
+                    {activeRhythm.guidelineReference}
+                  </div>
+                  <p className="text-[11px] text-[#839BA8] leading-snug">
+                    {activeRhythm.characteristics[0]}
+                  </p>
+                </div>
+              </>
+            )}
 
             {/* Mobile Categorized Parameter Switcher */}
             <div className="xl:hidden grid grid-cols-4 border border-[#192A37] bg-[#050A0E] divide-x divide-[#192A37]">
@@ -808,33 +986,9 @@ export const SimulatorView: React.FC = () => {
             </div>
 
             <div className={`space-y-3.5 ${mobileParamTab === 'noise' || mobileParamTab === 'all' ? 'block' : 'hidden xl:block'}`}>
-              <div className="space-y-1.5">
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-[#839BA8]">Ruido clínico de monitor</span>
-                  <span className="font-mono-tabular text-[#38BDF8]">
-                    {noisePreset === 'clean' ? 'Limpio' : noisePreset === 'hospital' ? 'Hospitalario' : 'Intenso'}
-                  </span>
-                </div>
-                <div className="grid grid-cols-3 border border-[#192A37] bg-[#050A0E] divide-x divide-[#192A37]">
-                  {([
-                    { id: 'clean', label: 'Limpio' },
-                    { id: 'hospital', label: 'Hospital' },
-                    { id: 'intense', label: 'Intenso' },
-                  ] as { id: NoisePreset; label: string }[]).map((opt) => (
-                    <button
-                      key={opt.id}
-                      type="button"
-                      onClick={() => updateAppSettings({ noisePreset: opt.id })}
-                      className={`py-1.5 text-[11px] font-medium transition-colors ${
-                        noisePreset === opt.id
-                          ? 'bg-[#00F068]/15 text-[#00F068]'
-                          : 'text-[#839BA8] hover:text-[#E6EFF4]'
-                      }`}
-                    >
-                      {opt.label}
-                    </button>
-                  ))}
-                </div>
+              <div className="flex items-center justify-between gap-2 text-xs">
+                <span className="text-[#839BA8]">Perfil de artefacto clínico</span>
+                <span className="font-mono-tabular text-[#00F068]">Trazado clínico realista</span>
               </div>
               <SliderControl
                 label="Ruido muscular / 60 Hz"
@@ -857,7 +1011,8 @@ export const SimulatorView: React.FC = () => {
             </div>
           </div>
         </aside>
-      </div>
+        </div>
+      )}
     </div>
   );
 };

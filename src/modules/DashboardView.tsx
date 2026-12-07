@@ -5,7 +5,6 @@ import {
   BookOpen,
   CheckCircle2,
   ClipboardCheck,
-  ShieldAlert,
 } from 'lucide-react';
 import { MiniEcgStrip } from '../components/canvas/MiniEcgStrip';
 import { ACADEMY_LESSONS } from '../data/academy';
@@ -320,14 +319,6 @@ export const DashboardView: React.FC = () => {
           </section>
         </div>
       </div>
-
-      {/* Clinical Notice */}
-      <footer className="border border-[#192A37] bg-[#070E14] px-3.5 sm:px-4 py-3 flex items-start gap-2.5 text-xs text-[#839BA8]">
-        <ShieldAlert className="w-4 h-4 text-[#F59E0B] shrink-0 mt-0.5" aria-hidden="true" />
-        <p className="leading-relaxed">
-          <strong className="text-[#E6EFF4]">Uso exclusivamente educativo:</strong> Los trazados de ECG MASTER son modelos matemáticos sintéticos. No constituye un dispositivo médico certificado ni sustituye la formación clínica supervisada.
-        </p>
-      </footer>
     </div>
   );
 };

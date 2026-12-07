@@ -1,0 +1,628 @@
+import { EcgParameters, RhythmId } from '../types/ecg';
+import { hashNoise } from './RhythmVariabilityEngine';
+import { BeatEvent } from './waveformTypes';
+
+export type { BeatEvent } from './waveformTypes';
+
+/**
+ * RhythmEngine
+ * -----------------------------------------------------------------
+ * Pacemaker, conduction, and arrhythmia event scheduling engine:
+ * - Sinus rhythm, arrhythmias, pauses, SA exit blocks, and sick sinus syndrome
+ * - Non-mechanical aperiodic ectopic spacing (PAC, PJC, unifocal/polymorphic PVC, NSVT)
+ * - Dynamic Wenckebach (3:2 / 4:3 / 5:4) & Mobitz II / 2:1 / High-grade / Complete AVB
+ * - Pacemaker AAI / VVI / DDD / CRT / failure to capture / undersensing / oversensing
+ * - Analytical QRS R-peak timestamp solver synchronized 1:1 with canvas sweep & audio
+ */
+
+function epochInt(epoch: number, salt: number, mod: number): number {
+  const raw = Math.abs(Math.floor((hashNoise(epoch * 37 + salt) * 0.5 + 0.5) * 997));
+  return raw % mod;
+}
+
+function getWenckebachCycle(beatIdx: number, organic: boolean): { cyclePos: number; cycleLen: number } {
+  if (!organic) {
+    return { cyclePos: ((beatIdx % 4) + 4) % 4, cycleLen: 4 };
+  }
+  // 12-beat super-cycle mixing 4:3 (4 beats) -> 5:4 (5 beats) -> 3:2 (3 beats) for real group beating
+  const superPos = ((beatIdx % 12) + 12) % 12;
+  if (superPos < 4) return { cyclePos: superPos, cycleLen: 4 };
+  if (superPos < 9) return { cyclePos: superPos - 4, cycleLen: 5 };
+  return { cyclePos: superPos - 9, cycleLen: 3 };
+}
+
+export function buildBeatDescriptor(
+  beatIdx: number,
+  currStart: number,
+  params: EcgParameters
+): BeatEvent {
+  const rId = params.rhythmId;
+  const hr = Math.max(15, params.heartRate);
+  const baseRr = 60 / hr;
+
+  const rNoise1 = hashNoise(beatIdx * 17 + 3);
+  const rNoise2 = hashNoise(beatIdx * 31 + 11);
+
+  const respMod =
+    rId === 'sinus_arrhythmia'
+      ? 0.16 * Math.sin(2 * Math.PI * 0.22 * currStart)
+      : params.variability * 0.08 * Math.sin(2 * Math.PI * 0.25 * currStart);
+
+  const irregFactor =
+    rId === 'afib' || rId === 'wpw_afib'
+      ? Math.max(0.34, Math.min(0.65, params.rrRegularity || 0.44))
+      : rId === 'vt_poly' || rId === 'torsades'
+      ? Math.max(0.14, params.rrRegularity || 0.20)
+      : params.rrRegularity;
+
+  const jitter = rNoise1 * irregFactor * 0.45 + respMod;
+  let rr = baseRr * (1 + jitter);
+
+  const hasCustomEctopic = params.ectopicType !== 'none' && params.ectopicRate > 0;
+  const organicMode = params.variability > 0 || params.rrRegularity > 0;
+
+  // 5-beat epoch for non-mechanical isolated PAC / PJC / PVC / polymorphic PVC / blocked PAC
+  const epoch5 = Math.floor(beatIdx / 5);
+  const pos5 = ((beatIdx % 5) + 5) % 5;
+  const slot5 = 1 + epochInt(epoch5, 9, 3); // 1, 2, or 3
+  const coupling5 = 0.59 + 0.13 * (0.5 + 0.5 * hashNoise(epoch5 * 53 + 7));
+
+  // 6-beat epoch for pauses & SA blocks
+  const epoch6 = Math.floor(beatIdx / 6);
+  const pos6 = ((beatIdx % 6) + 6) % 6;
+  const pauseSlot6 = 1 + epochInt(epoch6, 21, 4); // 1..4
+
+  // 10-beat epoch for NSVT bursts (variable 3-5 beat runs)
+  const epoch10 = Math.floor(beatIdx / 10);
+  const pos10 = ((beatIdx % 10) + 10) % 10;
+  const nsvtStart = 2 + epochInt(epoch10, 41, 2); // 2 or 3
+  const nsvtLen = 3 + epochInt(epoch10, 67, 3); // 3, 4, or 5 beats
+
+  const isBigeminyPvc = rId === 'ventricular_bigeminy' && ((beatIdx % 2) + 2) % 2 === 1;
+  const isBigeminySinus = rId === 'ventricular_bigeminy' && ((beatIdx % 2) + 2) % 2 === 0;
+  const isTrigeminyPvc = rId === 'ventricular_trigeminy' && ((beatIdx % 3) + 3) % 3 === 2;
+  const isTrigeminyPre = rId === 'ventricular_trigeminy' && ((beatIdx % 3) + 3) % 3 === 1;
+  const isCoupletPre = rId === 'ventricular_couplet' && ((beatIdx % 6) + 6) % 6 === 1;
+  const isCoupletFirst = rId === 'ventricular_couplet' && ((beatIdx % 6) + 6) % 6 === 2;
+  const isCoupletSecond = rId === 'ventricular_couplet' && ((beatIdx % 6) + 6) % 6 === 3;
+  const isNsvtBurst = rId === 'nsvt' && pos10 >= nsvtStart && pos10 < nsvtStart + nsvtLen;
+
+  const isIsoPvcRhythm = rId === 'pvc' || rId === 'pvc_polymorphic';
+  const isIsoPacRhythm = rId === 'pac' || rId === 'blocked_pac';
+  const isIsoPjcRhythm = rId === 'pjc';
+
+  const isScheduledIsoPvc = isIsoPvcRhythm && pos5 === slot5;
+  const isPreIsoPvc = isIsoPvcRhythm && pos5 === slot5 - 1;
+  const isScheduledIsoPac = isIsoPacRhythm && pos5 === slot5;
+  const isPreIsoPac = isIsoPacRhythm && pos5 === slot5 - 1;
+  const isScheduledIsoPjc = isIsoPjcRhythm && pos5 === slot5;
+  const isPreIsoPjc = isIsoPjcRhythm && pos5 === slot5 - 1;
+
+  // User-injected ectopics on any sinus/base rhythm via slider
+  const injectedEctopicSlot = 1 + epochInt(epoch5, 97, 3);
+  const triggerInjected =
+    hasCustomEctopic &&
+    !isIsoPvcRhythm &&
+    !isIsoPacRhythm &&
+    !isIsoPjcRhythm &&
+    Math.abs(hashNoise(epoch5 * 83 + 13)) < Math.min(0.95, params.ectopicRate * 1.9);
+  const isInjectedBeat = triggerInjected && pos5 === injectedEctopicSlot;
+  const isPreInjected = triggerInjected && pos5 === injectedEctopicSlot - 1;
+
+  const isPreEctopicShort =
+    isBigeminySinus ||
+    isTrigeminyPre ||
+    isCoupletPre ||
+    isPreIsoPvc ||
+    isPreIsoPac ||
+    isPreIsoPjc ||
+    isPreInjected;
+
+  const isEctopicPvc =
+    isBigeminyPvc ||
+    isTrigeminyPvc ||
+    isCoupletFirst ||
+    isCoupletSecond ||
+    isNsvtBurst ||
+    isScheduledIsoPvc ||
+    (isInjectedBeat && params.ectopicType === 'pvc');
+
+  const isEctopicPac =
+    isScheduledIsoPac || (isInjectedBeat && params.ectopicType === 'pac');
+
+  const isEctopicPjc = isScheduledIsoPjc;
+
+  if (isPreEctopicShort) {
+    // Preceding sinus beat shortened -> coupled ectopic beat genuinely fires early
+    rr =
+      rId === 'blocked_pac'
+        ? baseRr * (0.52 + 0.06 * Math.abs(hashNoise(epoch5 * 19)))
+        : isBigeminySinus || isTrigeminyPre
+        ? baseRr * (0.70 + (organicMode ? 0.04 * rNoise2 : 0))
+        : isCoupletPre
+        ? baseRr * 0.65
+        : baseRr * coupling5;
+  } else if (isBigeminyPvc || isTrigeminyPvc || isCoupletSecond) {
+    // Full compensatory pause after ventricular ectopy
+    rr = baseRr * (1.28 + (organicMode ? 0.05 * rNoise2 : 0));
+  } else if (isCoupletFirst) {
+    rr = baseRr * 0.56;
+  } else if (isNsvtBurst) {
+    rr = Math.max(0.30, baseRr * (0.42 + 0.05 * rNoise1));
+  } else if (rId === 'nsvt' && pos10 === nsvtStart + nsvtLen) {
+    rr = baseRr * 1.38;
+  } else if (isScheduledIsoPvc || (isInjectedBeat && params.ectopicType === 'pvc')) {
+    // Compensatory pause: R_pre-PVC + R_post-PVC = 2.0 * baseRr
+    rr = baseRr * (2.0 - coupling5);
+  } else if (isScheduledIsoPac || (isInjectedBeat && params.ectopicType === 'pac')) {
+    // Non-compensatory pause after PAC (resets SA node)
+    rr = rId === 'blocked_pac' ? baseRr * 1.54 : baseRr * (1.16 + 0.08 * Math.abs(rNoise2));
+  } else if (isScheduledIsoPjc) {
+    // Non-compensatory/reset pause after premature junctional complex
+    rr = baseRr * (1.18 + 0.09 * Math.abs(rNoise2));
+  } else if (rId === 'sinus_pause' && pos6 === pauseSlot6) {
+    rr = baseRr * (2.18 + 0.42 * Math.abs(hashNoise(epoch6 * 17)));
+  } else if (rId === 'sinoatrial_block' && pos6 === pauseSlot6) {
+    // Exact 2x exit block pause
+    rr = baseRr * 2.0;
+  } else if (rId === 'pacemaker_oversensing' && pos5 === slot5) {
+    rr = baseRr * (1.92 + 0.25 * Math.abs(rNoise2));
+  } else if (rId === 'sick_sinus') {
+    const sCycle = ((beatIdx % 7) + 7) % 7;
+    if (sCycle <= 2) rr = Math.max(0.36, baseRr * (0.50 + 0.06 * rNoise1));
+    else if (sCycle === 3) rr = baseRr * (2.08 + 0.22 * Math.abs(rNoise2));
+    else rr = baseRr * (1.16 + 0.08 * rNoise1);
+  } else if (rId === 'agonal_rhythm') {
+    rr = baseRr * (1 + rNoise1 * 0.28);
+  } else if (rId === 'pea') {
+    rr = baseRr * (1 + rNoise1 * 0.14);
+  } else if (rId === 'aflutter') {
+    rr = baseRr;
+  } else if (rId === 'aflutter_atypical') {
+    rr = baseRr * (beatIdx % 3 === 1 ? 0.84 : 1.12);
+  }
+
+  rr = Math.max(0.22, Math.min(3.8, rr));
+
+  let isDroppedQrs = false;
+  let prMs = params.prIntervalMs;
+
+  if (rId === 'avb_2_mobitz1') {
+    const { cyclePos, cycleLen } = getWenckebachCycle(beatIdx, organicMode);
+    const deltasByLen: Record<number, number[]> = {
+      3: [0, 72, 72],
+      4: [0, 65, 100, 100],
+      5: [0, 56, 92, 114, 114],
+    };
+    const deltas = deltasByLen[cycleLen] ?? [0, 65, 100, 100];
+    prMs = params.prIntervalMs + (deltas[cyclePos] ?? 0);
+    if (cyclePos === cycleLen - 1) {
+      isDroppedQrs = true;
+    }
+  } else if (rId === 'avb_2_2to1') {
+    if (((beatIdx % 2) + 2) % 2 === 1) {
+      isDroppedQrs = true;
+    }
+  } else if (rId === 'avb_2_mobitz2') {
+    const m2Slot = organicMode ? 1 + epochInt(epoch5, 33, 3) : 2;
+    const m2Pos = organicMode ? pos5 : ((beatIdx % 3) + 3) % 3;
+    if (m2Pos === m2Slot) {
+      isDroppedQrs = true;
+    }
+  } else if (rId === 'atach_variable') {
+    if (((beatIdx % 3) + 3) % 3 === 2) {
+      isDroppedQrs = true;
+    }
+  } else if (rId === 'avb_2_advanced') {
+    if (((beatIdx % 3) + 3) % 3 !== 0) {
+      isDroppedQrs = true;
+    }
+  } else if (rId === 'mat' || rId === 'wandering_pacemaker') {
+    prMs = Math.max(105, Math.min(220, params.prIntervalMs + Math.round(rNoise2 * 42)));
+  } else if (rId === 'blocked_pac' && isScheduledIsoPac) {
+    isDroppedQrs = true;
+  }
+
+  if (rId === 'pacemaker_failure_capture' && ((beatIdx % 3) + 3) % 3 === 2) {
+    isDroppedQrs = true;
+  }
+  if (rId === 'pacemaker_oversensing' && pos5 === slot5) {
+    isDroppedQrs = true;
+  }
+
+  const isPacedMode =
+    rId === 'pacemaker' ||
+    rId === 'pacemaker_aai' ||
+    rId === 'pacemaker_ddd' ||
+    rId === 'pacemaker_crt' ||
+    rId === 'pacemaker_failure_capture' ||
+    (rId === 'pacemaker_oversensing' && pos5 !== slot5);
+
+  const isPostEctopic =
+    (!isEctopicPvc &&
+      !isEctopicPac &&
+      !isEctopicPjc &&
+      ((isIsoPvcRhythm && pos5 === slot5 + 1) ||
+        (rId === 'ventricular_bigeminy' && ((beatIdx % 2) + 2) % 2 === 0) ||
+        (rId === 'ventricular_trigeminy' && ((beatIdx % 3) + 3) % 3 === 0) ||
+        (rId === 'ventricular_couplet' && ((beatIdx % 6) + 6) % 6 === 4))) ||
+    false;
+
+  const ectopicFocusIndex = isEctopicPvc
+    ? rId === 'pvc_polymorphic'
+      ? Math.abs(epoch5) % 3
+      : 0
+    : undefined;
+
+  return {
+    index: beatIdx,
+    startTimeSec: currStart,
+    durationSec: rr,
+    isDroppedQrs,
+    isPvc: isEctopicPvc,
+    isPac: isEctopicPac,
+    isPjc: isEctopicPjc,
+    isPostEctopic,
+    ectopicFocusIndex,
+    prMs,
+    pacemakerSpike: isPacedMode,
+  };
+}
+
+let lastWindowCache: {
+  params: EcgParameters;
+  prev: BeatEvent | null;
+  curr: BeatEvent;
+  next: BeatEvent;
+} | null = null;
+
+export function getBeatWindowAtTime(
+  tSec: number,
+  params: EcgParameters
+): {
+  prev: BeatEvent | null;
+  curr: BeatEvent;
+  next: BeatEvent;
+} {
+  if (lastWindowCache && lastWindowCache.params === params) {
+    if (tSec >= lastWindowCache.curr.startTimeSec && tSec < lastWindowCache.next.startTimeSec) {
+      return { prev: lastWindowCache.prev, curr: lastWindowCache.curr, next: lastWindowCache.next };
+    }
+    if (
+      tSec >= lastWindowCache.next.startTimeSec &&
+      tSec < lastWindowCache.next.startTimeSec + lastWindowCache.next.durationSec
+    ) {
+      const nextAfter = buildBeatDescriptor(
+        lastWindowCache.next.index + 1,
+        lastWindowCache.next.startTimeSec + lastWindowCache.next.durationSec,
+        params
+      );
+      lastWindowCache = {
+        params,
+        prev: lastWindowCache.curr,
+        curr: lastWindowCache.next,
+        next: nextAfter,
+      };
+      return { prev: lastWindowCache.prev, curr: lastWindowCache.curr, next: lastWindowCache.next };
+    }
+  }
+
+  const hr = Math.max(15, params.heartRate);
+  const baseRr = 60 / hr;
+
+  const chunkSec = 60;
+  const chunkIdx = Math.floor(Math.max(0, tSec) / chunkSec);
+  const anchorTime = chunkIdx * chunkSec;
+
+  let currStart = anchorTime;
+  let beatIdx = Math.floor(anchorTime / baseRr);
+  let prevBeat: BeatEvent | null = null;
+  let safety = 0;
+
+  while (safety < 500) {
+    const beat = buildBeatDescriptor(beatIdx, currStart, params);
+    const nextStart = currStart + beat.durationSec;
+    if (nextStart > tSec || safety === 499) {
+      const nextBeat = buildBeatDescriptor(beatIdx + 1, nextStart, params);
+      lastWindowCache = { params, prev: prevBeat, curr: beat, next: nextBeat };
+      return { prev: prevBeat, curr: beat, next: nextBeat };
+    }
+    prevBeat = beat;
+    currStart = nextStart;
+    beatIdx++;
+    safety++;
+  }
+
+  const fallback = buildBeatDescriptor(beatIdx, tSec, params);
+  const nextBeat = buildBeatDescriptor(beatIdx + 1, tSec + fallback.durationSec, params);
+  lastWindowCache = { params, prev: prevBeat, curr: fallback, next: nextBeat };
+  return {
+    prev: prevBeat,
+    curr: fallback,
+    next: nextBeat,
+  };
+}
+
+export function getBeatAtTime(
+  tSec: number,
+  params: EcgParameters
+): {
+  beat: BeatEvent;
+  prevBeatStart: number;
+  atrialPhaseTime: number;
+} {
+  const { curr } = getBeatWindowAtTime(tSec, params);
+  return {
+    beat: curr,
+    prevBeatStart: curr.startTimeSec,
+    atrialPhaseTime: tSec,
+  };
+}
+
+export function hasNoPrecedingSinusP(
+  rId: RhythmId,
+  isPvc: boolean,
+  isPjc = false
+): boolean {
+  return (
+    rId === 'afib' ||
+    rId === 'wpw_afib' ||
+    rId === 'aflutter' ||
+    rId === 'aflutter_atypical' ||
+    rId === 'avb_3' ||
+    rId === 'svt' ||
+    rId === 'avnrt' ||
+    rId === 'avrt' ||
+    rId === 'narrow_regular_tachy' ||
+    rId === 'vt_mono' ||
+    rId === 'bidirectional_vt' ||
+    rId === 'wide_tachy' ||
+    rId === 'idioventricular' ||
+    rId === 'ventricular_escape' ||
+    rId === 'riva' ||
+    rId === 'agonal_rhythm' ||
+    rId === 'junctional_escape' ||
+    rId === 'accelerated_junctional' ||
+    rId === 'junctional_tachy' ||
+    rId === 'vt_poly' ||
+    rId === 'torsades' ||
+    isPvc ||
+    isPjc
+  );
+}
+
+export function computeBeatQrsCenterOffsetSec(beat: BeatEvent, params: EcgParameters): number {
+  const rId = params.rhythmId;
+  if (rId === 'vt_poly' || rId === 'torsades') {
+    const hShift = hashNoise(beat.index * 91 + 29);
+    return beat.durationSec * (0.34 + 0.06 * hShift);
+  }
+  const noPrecedingSinusP = hasNoPrecedingSinusP(rId, beat.isPvc, Boolean(beat.isPjc));
+  const pOnset = 0.045;
+  const prSec = Math.min(beat.prMs / 1000, Math.max(0.085, beat.durationSec * 0.48));
+  return noPrecedingSinusP ? Math.min(0.11, beat.durationSec * 0.28) : pOnset + prSec + 0.024;
+}
+
+export function getBeatQrsPeakTimeSec(beat: BeatEvent, params: EcgParameters): number | null {
+  const rId = params.rhythmId;
+  if (
+    rId === 'asystole' ||
+    rId === 'vfib' ||
+    params.heartRate <= 0 ||
+    beat.isDroppedQrs ||
+    beat.index < 0
+  ) {
+    return null;
+  }
+  return beat.startTimeSec + computeBeatQrsCenterOffsetSec(beat, params);
+}
+
+export function getQrsPeakTimesInRange(
+  startSec: number,
+  endSec: number,
+  params: EcgParameters
+): number[] {
+  const rId = params.rhythmId;
+  if (endSec <= startSec || rId === 'asystole' || rId === 'vfib' || params.heartRate <= 0) {
+    return [];
+  }
+
+  const anchorT = Math.max(0, startSec - 0.6);
+  const win = getBeatWindowAtTime(anchorT, params);
+  const peaks: number[] = [];
+
+  let beat: BeatEvent = win.prev ?? win.curr;
+  let safety = 0;
+  while (beat.startTimeSec <= endSec + 0.25 && safety < 256) {
+    const peakT = getBeatQrsPeakTimeSec(beat, params);
+    if (peakT !== null && peakT > startSec && peakT <= endSec) {
+      peaks.push(peakT);
+    }
+    beat = buildBeatDescriptor(beat.index + 1, beat.startTimeSec + beat.durationSec, params);
+    safety++;
+  }
+
+  if (rId === 'pacemaker_failure_sense') {
+    const pacePeriod = 1.034;
+    const paceOffset = 0.28;
+    const kMin = Math.max(0, Math.floor((startSec - 0.2 - paceOffset) / pacePeriod));
+    const kMax = Math.ceil((endSec + 0.1 - paceOffset) / pacePeriod);
+    for (let idx = kMin; idx <= kMax; idx++) {
+      const tSpike = idx * pacePeriod + paceOffset;
+      if (tSpike < 0) continue;
+
+      const nearBeat = getBeatWindowAtTime(tSpike, params).curr;
+      const intrinsicPr = Math.min(nearBeat.prMs / 1000, Math.max(0.085, nearBeat.durationSec * 0.48));
+      const intrinsicQrsTime = nearBeat.startTimeSec + 0.045 + intrinsicPr + 0.024;
+      const sinceIntrinsicQrs = tSpike - intrinsicQrsTime;
+      const beforeNextIntrinsicQrs =
+        tSpike - (nearBeat.startTimeSec + nearBeat.durationSec + 0.045 + intrinsicPr + 0.024);
+
+      const inRefractory =
+        (sinceIntrinsicQrs >= -0.05 && sinceIntrinsicQrs <= 0.30) ||
+        Math.abs(beforeNextIntrinsicQrs) <= 0.05;
+
+      if (!inRefractory) {
+        const pacePeak = tSpike + 0.072;
+        if (pacePeak > startSec && pacePeak <= endSec) {
+          peaks.push(pacePeak);
+        }
+      }
+    }
+    peaks.sort((a, b) => a - b);
+  }
+
+  return peaks;
+}
+
+export function getRhythmDisplayLabel(id: RhythmId): string {
+  const labels: Record<RhythmId, string> = {
+    // A. Sinusales
+    nsr: 'Ritmo Sinusal Normal',
+    sinus_brady: 'Bradicardia Sinusal',
+    sinus_tachy: 'Taquicardia Sinusal',
+    sinus_arrhythmia: 'Arritmia Sinusal Respiratoria',
+    sinus_pause: 'Pausa / Paro Sinusal',
+    sinoatrial_block: 'Bloqueo Sinoauricular (Salida)',
+    sick_sinus: 'Síndrome del Nodo Sinusal Enfermo',
+    wandering_pacemaker: 'Marcapasos Auricular Migratorio',
+    // B. Supraventriculares
+    pac: 'Extrasístoles Auriculares (EA)',
+    blocked_pac: 'Extrasístole Auricular Bloqueada',
+    atach: 'Taquicardia Auricular Focal',
+    atach_variable: 'Taquicardia Auricular con Conducción Variable',
+    mat: 'Taquicardia Auricular Multifocal',
+    aflutter: 'Flutter Auricular Típico',
+    aflutter_atypical: 'Flutter Auricular Atípico',
+    afib: 'Fibrilación Auricular',
+    wpw_afib: 'Fibrilación Auricular Preexcitada (WPW)',
+    avnrt: 'Taquicardia por Reentrada Nodal AV (TRNAV)',
+    avrt: 'Taquicardia por Reentrada AV (TRAV)',
+    svt: 'Taquicardia Supraventricular Paroxística',
+    narrow_regular_tachy: 'Taquicardia Regular de QRS Estrecho',
+    junctional_escape: 'Ritmo de Escape de la Unión',
+    accelerated_junctional: 'Ritmo de la Unión Acelerado',
+    junctional_tachy: 'Taquicardia de la Unión',
+    pjc: 'Extrasístoles de la Unión AV (Complejo Nodal Prematuro)',
+    // C. Ventriculares
+    pvc: 'Extrasístoles Ventriculares (EV)',
+    pvc_polymorphic: 'Extrasístoles Ventriculares Polimórficas (Multifocales)',
+    ventricular_bigeminy: 'Bigeminismo Ventricular',
+    ventricular_trigeminy: 'Trigeminismo Ventricular',
+    ventricular_couplet: 'Parejas Ventriculares (Dupleta)',
+    vt_mono: 'Taquicardia Ventricular Monomórfica',
+    nsvt: 'Taquicardia Ventricular No Sostenida (TVNS)',
+    vt_poly: 'Taquicardia Ventricular Polimórfica',
+    bidirectional_vt: 'Taquicardia Ventricular Bidireccional',
+    torsades: 'Torsades de Pointes',
+    vfib: 'Fibrilación Ventricular',
+    idioventricular: 'Ritmo Idioventricular',
+    ventricular_escape: 'Ritmo de Escape Ventricular',
+    riva: 'Ritmo Idioventricular Acelerado (RIVA)',
+    wide_tachy: 'Taquicardia de QRS Ancho',
+    // D. Bloqueos AV
+    avb_1: 'Bloqueo AV de Primer Grado',
+    avb_2_mobitz1: 'Bloqueo AV 2.º Grado Mobitz I (Wenckebach)',
+    avb_2_mobitz2: 'Bloqueo AV 2.º Grado Mobitz II',
+    avb_2_2to1: 'Bloqueo AV 2.º Grado Tipo 2:1',
+    avb_2_advanced: 'Bloqueo AV de Segundo Grado Avanzado',
+    avb_3: 'Bloqueo AV Completo (3.º Grado)',
+    // E. Bloqueos de Rama y Conducción
+    rbbb: 'Bloqueo de Rama Derecha (BRDHH)',
+    incomplete_rbbb: 'Bloqueo Incompleto de Rama Derecha (BIRD)',
+    lbbb: 'Bloqueo de Rama Izquierda (BRIHH)',
+    lafb: 'Hemibloqueo Anterior Izquierdo (HBAI)',
+    lpfb: 'Hemibloqueo Posterior Izquierdo (HBPI)',
+    bifascicular_block: 'Bloqueo Bifascicular (BRD + HBAI)',
+    trifascicular_block: 'Bloqueo Trifascicular',
+    ivcd: 'Retraso Inespecífico de Conducción Intraventricular',
+    wpw: 'Patrón / Síndrome de Wolff-Parkinson-White',
+    // F. Síndromes Coronarios e Isquemia
+    subendocardial_ischemia: 'Isquemia Subendocárdica Difusa',
+    lmca_avr_pattern: 'Patrón de Tronco Común Izquierdo (ST↑ aVR)',
+    stemi_anterior: 'IAMCEST Anterior (Elevación ST V1–V4)',
+    stemi_anterolateral: 'IAMCEST Anterolateral Extenso (V1–V6, I, aVL)',
+    stemi_high_lateral: 'IAMCEST Lateral Alto (I, aVL, V2)',
+    stemi_inferior: 'IAMCEST Inferior (Elevación ST II, III, aVF)',
+    stemi_inferolateral: 'IAMCEST Inferolateral (II, III, aVF, V5–V6)',
+    stemi_lateral: 'IAMCEST Lateral (Elevación ST I, aVL, V5–V6)',
+    stemi_posterior: 'Infarto Posterior (Espejo en V1–V3)',
+    rv_infarction: 'Infarto del Ventrículo Derecho',
+    sgarbossa_lbbb: 'IAM sobre BRIHH (Criterios de Sgarbossa)',
+    nstemi: 'SCASEST / Infarto sin Elevación del ST',
+    subacute_stemi_qs: 'IAM Subagudo Evolucionado (QS + ST + T Invertida)',
+    old_q_infarct: 'Infarto Previo con Ondas Q Patológicas',
+    wellens_type_a: 'Patrón de Wellens Tipo A',
+    wellens_type_b: 'Patrón de Wellens Tipo B',
+    de_winter: 'Patrón de De Winter (Oclusión DA Proximal)',
+    hyperacute_t: 'Ondas T Hiperagudas (Fase Hiperaguda)',
+    prinzmetal_vasospasm: 'Angina Vasospástica de Prinzmetal',
+    reperfusion_t_inversion: 'Isquemia Subepicárdica / Reperfusión (T Invertida)',
+    // G. Síndromes y Patrones Especiales
+    pericarditis: 'Pericarditis Aguda (Elevación Cóncava Difusa)',
+    brugada_type1: 'Patrón de Brugada Tipo 1',
+    brugada_type2: 'Patrón de Brugada Tipo 2 (Silla de Montar)',
+    long_qt: 'Síndrome de QT Largo',
+    short_qt: 'Síndrome de QT Corto',
+    early_repolarization: 'Repolarización Precoz Benigna',
+    takotsubo: 'Miocardiopatía de Takotsubo',
+    s1q3t3: 'Patrón S1Q3T3 (Sobrecarga Aguda del VD)',
+    electrical_alternans: 'Alternancia Eléctrica (Derrame / Taponamiento)',
+    epsilon_waves: 'Ondas Épsilon (Displasia Arritmogénica del VD)',
+    dextrocardia: 'Dextrocardia Verdadera (Situs Inversus)',
+    lvh_strain: 'Hipertrofia Ventricular Izquierda con Sobrecarga',
+    rvh: 'Hipertrofia Ventricular Derecha',
+    lae: 'Crecimiento Auricular Izquierdo (P Mitral)',
+    rae: 'Crecimiento Auricular Derecho (P Pulmonar)',
+    // H. Electrolitos, Metabólicas y Fármacos
+    hyperkalemia: 'Hiperpotasemia Severa',
+    hypokalemia: 'Hipopotasemia (Onda U Prominente)',
+    hypercalcemia: 'Hipercalcemia (Acortamiento QT)',
+    hypocalcemia: 'Hipocalcemia (Prolongación ST/QT)',
+    hypomagnesemia: 'Hipomagnesemia',
+    hypothermia: 'Hipotermia (Onda J de Osborn)',
+    digitalis_effect: 'Efecto Digitálico (Cubeta Digitálica)',
+    tca_toxicity: 'Toxicidad por Antidepresivos Tricíclicos (ATC)',
+    // I. Paro y Marcapasos
+    pacemaker: 'Marcapasos Ventricular (Modo VVI)',
+    pacemaker_aai: 'Marcapasos Auricular (Modo AAI)',
+    pacemaker_ddd: 'Marcapasos Bicameral Secuencial (Modo DDD)',
+    pacemaker_crt: 'Marcapasos Biventricular / Resincronizador (TRC)',
+    pacemaker_failure_capture: 'Fallo de Captura de Marcapasos',
+    pacemaker_failure_sense: 'Fallo de Sensado de Marcapasos (Infrasensado)',
+    pacemaker_oversensing: 'Disfunción de Marcapasos (Sobresensado)',
+    asystole: 'Asistolia',
+    pea: 'Actividad Eléctrica Sin Pulso (AESP)',
+    agonal_rhythm: 'Ritmo Agónico (Escape Terminal)',
+    // J. Artefactos y Simulaciones
+    artifact_motion: 'Artefacto por Movimiento / Temblor Muscular',
+    artifact_ac_60hz: 'Interferencia Eléctrica de Red (60 Hz)',
+    lead_reversal_la_ra: 'Inversión de Electrodos (Brazo Izq. / Brazo Der.)',
+    artifact_loose_lead: 'Artefacto por Electrodo Suelto / Mal Contacto',
+  };
+  return labels[id] ?? id;
+}
+
+export function getDisplayedHeartRate(
+  params: Pick<EcgParameters, 'rhythmId' | 'heartRate'>
+): number | null {
+  if (params.rhythmId === 'asystole' || params.rhythmId === 'vfib' || params.heartRate <= 0) {
+    return null;
+  }
+  switch (params.rhythmId) {
+    case 'avb_2_2to1':
+      return Math.max(1, Math.round(params.heartRate * 0.5));
+    case 'avb_2_advanced':
+      return Math.max(1, Math.round(params.heartRate / 3));
+    case 'avb_2_mobitz2':
+    case 'atach_variable':
+    case 'pacemaker_failure_capture':
+      return Math.max(1, Math.round(params.heartRate * (2 / 3)));
+    case 'avb_2_mobitz1':
+    case 'blocked_pac':
+    case 'pacemaker_oversensing':
+      return Math.max(1, Math.round(params.heartRate * 0.75));
+    default:
+      return Math.round(params.heartRate);
+  }
+}

@@ -1525,7 +1525,7 @@ export const SINUS_AND_SVT_RHYTHMS: RhythmDefinition[] = [
       clinicalRelevance:
         'Emergencia vital inmediata por riesgo de degeneración en fibrilación ventricular cuando el R-R preexcitado más corto es < 250 ms.',
       guidelineReference: 'ESC 2019 SVT · ESC 2024 AFib · AHA ACLS',
-      defaultParams: makeParams({ rhythmId: 'wpw_afib', heartRate: 185, rrRegularity: 0.42, qrsDurationMs: 146, pWaveMv: 0 }),
+      defaultParams: makeParams({ rhythmId: 'wpw_afib', heartRate: 185, rrRegularity: 0.42, qrsDurationMs: 146, qtIntervalMs: 280, pWaveMv: 0 }),
       exercise: {
         question: 'Ante un paciente joven con taquicardia irregularmente irregular de QRS ancho variable a 210 lpm (patrón "FBI": FA preexcitada en WPW), ¿qué fármacos están estrictamente CONTRAINDICADOS?',
         options: [
@@ -1565,6 +1565,70 @@ export const SINUS_AND_SVT_RHYTHMS: RhythmDefinition[] = [
       educationalManagement: 'Si inestable: cardioversión eléctrica sincronizada inmediata. Si estable: procainamida IV (o ibutilida; evitar adenosina, verapamilo, diltiazem, digoxina y amiodarona IV por riesgo de aceleración paradójica según ESC 2019). Derivar a ablación urgente de vía accesoria.',
       commonPitfalls: ['Tratar una taquicardia ancha irregular como "FA rápida con bloqueo de rama" administrando diltiazem, verapamilo o amiodarona y desencadenar FV.'],
       relatedRhythmIds: ['wpw', 'afib', 'vt_poly', 'avrt'],
+    }
+  ),
+
+  buildRhythmWithSheet(
+    {
+      id: 'pjc',
+      name: 'Extrasístoles de la Unión AV (Complejo Nodal Prematuro)',
+      category: 'Supraventriculares',
+      level: 'Intermedio',
+      rateRange: 'Ritmo basal normal con latido prematuro nodal interpuesto',
+      regularity: 'Irregular puntual por adelantamiento nodal y pausa de reinicio',
+      pWaves: 'Ausente u onda P\' retrógrada invertida en II, III y aVF justo antes o inmediatamente después del QRS',
+      prInterval: 'Corto (< 110 ms) si la P\' retrógrada precede al QRS; oculto si coincide con el QRS',
+      qrsComplex: 'Estrecho (< 120 ms), idéntico al QRS basal supraventricular',
+      characteristics: [
+        'Latido prematuro con QRS estrecho originado en la unión AV / haz de His.',
+        'Onda P\' retrógrada invertida en cara inferior (II, III, aVF) y positiva en aVR pegada o posterior al QRS, o ausente.',
+        'Pausa posterior habitualmente no compensadora si despolariza retrógradamente el nodo SA.',
+      ],
+      differentialDiagnosis: ['Extrasístole auricular (EA)', 'Extrasístole ventricular (EV)', 'Ritmo de escape de la unión (tardío, no prematuro)'],
+      physiologicalExplanation:
+        'Un foco ectópico en la unión AV descarga antes del siguiente impulso sinusal, propagándose simultáneamente hacia los ventrículos por el sistema His-Purkinje (QRS estrecho) y retrógradamente hacia las aurículas (P\' negativa inferior).',
+      clinicalRelevance:
+        'Frecuentemente benignas en sujetos sanos o por catecolaminas; en pacientes tratados con digoxina obligan a descartar toxicidad digitálica temprana.',
+      guidelineReference: 'Dubin · Vélez · ESC 2019 SVT',
+      defaultParams: makeParams({ rhythmId: 'pjc', heartRate: 74, qrsDurationMs: 86, ectopicType: 'none', ectopicRate: 0 }),
+      exercise: {
+        question: '¿Qué distingue a una extrasístole de la unión AV (PJC) de una extrasístole auricular (EA) y de una ventricular (EV)?',
+        options: [
+          'Es prematura con QRS estrecho sin onda P sinusal positiva previa (P\' retrógrada invertida en II/III/aVF o ausente)',
+          'Presenta siempre QRS > 160 ms con pausa compensadora completa',
+          'Aparece de forma tardía tras una pausa prolongada por fallo sinusal',
+          'Presenta onda P positiva picuda con PR prolongado > 240 ms antes del complejo',
+        ],
+        correctIndex: 0,
+        explanation: 'Al nacer en la unión AV, la despolarización ventricular sigue la vía His-Purkinje (QRS estrecho) mientras que la auricular es retrógrada (P\' invertida inferior o escondida en el QRS).',
+      },
+    },
+    {
+      megaCategory: 'supraventriculares',
+      subcategory: 'Ritmos de la Unión AV',
+      citations: [
+        { sourceId: 'dubin', chapter: 'Frecuencia y ritmo' },
+        { sourceId: 'velez', chapter: 'Ritmo sinusal y arritmias supraventriculares' },
+      ],
+      classification: 'Complejo prematuro supraventricular de la unión AV',
+      definition: 'Despolarización ectópica prematura originada en el nodo AV o haz de His proximal que produce un QRS estrecho precoz sin onda P sinusal precedente.',
+      electrophysiologicalMechanism: 'Automatismo incrementado o actividad desencadenada en la unión AV que anticipa al nodo SA y conduce de forma bidireccional anterógrada y retrógrada.',
+      stSegment: 'Isoeléctrico.',
+      tWave: 'Normal (puede deformarse levemente si la P\' retrógrada cae justo tras el punto J).',
+      qtInterval: 'Normal.',
+      characteristicMorphology: 'QRS estrecho prematuro igual al basal precedido por P\' negativa en II/III/aVF con PR corto (< 100 ms), sin P visible o con P\' retrógrada al final del QRS.',
+      bestLeads: ['II', 'III', 'aVF', 'aVR', 'V1'],
+      diagnosticCriteria: [
+        'Aparición prematura respecto al intervalo R-R sinusal esperado.',
+        'Complejo QRS estrecho (< 120 ms) con morfología supraventricular basal.',
+        'Ausencia de P sinusal normal: P\' invertida en II/III/aVF (PR < 110 ms o RP corto) o embebida en el QRS.',
+      ],
+      commonCauses: ['Estrés, cafeína, nicotina o hipoxemia leve', 'Isquemia inferior o toxicidad digitálica incipiente', 'Cardiopatía valvular o postoperatorio cardíaco'],
+      clinicalManifestations: ['Asintomática o sensación puntual de palpitación o "salto" precordial'],
+      severitySigns: ['Frecuentes o en salvas junto a cubeta digitálica sugieren intoxicación digitálica'],
+      educationalManagement: 'En individuos sin cardiopatía suele requerir solo observación y retiro de estimulantes; si aparece en pacientes bajo digoxina, revisar niveles séricos y potasio.',
+      commonPitfalls: ['Confundir una PJC con un latido de escape nodal (que ocurre TARDE tras una pausa, nunca prematuro) o con una EV cuando hay aberrancia de rama.'],
+      relatedRhythmIds: ['pac', 'junctional_escape', 'accelerated_junctional', 'pvc'],
     }
   ),
 ];

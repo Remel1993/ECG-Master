@@ -1,0 +1,135 @@
+import { EcgParameters } from '../types/ecg';
+import { gaussian, peakedTWave, skewWave, smoothstep } from './waveKernels';
+import { BeatContribution } from './waveformTypes';
+
+/**
+ * TWaveGenerator
+ * -----------------------------------------------------------------
+ * Synthesizes ventricular repolarization (T-wave & U-wave):
+ * - Asymmetric physiological T-wave (gentle upstroke, steeper downslope)
+ * - Hyperkalemic peaked narrow-base tented T-wave
+ * - Hyperacute broad T-wave & Prinzmetal vasospasm T-wave
+ * - Symmetrical reperfusion / subepicardial ischemic T inversion
+ * - Wellens Type A (biphasic +/-) & Type B (deep symmetrical V2-V3) T-waves
+ * - LVH strain asymmetric T-inversion, Takotsubo diffuse deep negative T
+ * - Hypokalemia / hypomagnesemia blunted T + prominent U-wave
+ */
+
+export function synthesizeBeatTWaveAndU(
+  localT: number,
+  params: EcgParameters,
+  respAmp: number,
+  beatTJitter: number,
+  qtSec: number,
+  jPoint: number,
+  tPeakCenter: number,
+  acc: BeatContribution
+): number {
+  const rId = params.rhythmId;
+
+  const isHyperK = rId === 'hyperkalemia';
+  const isHypokalemia = rId === 'hypokalemia';
+  const isHypomagnesemia = rId === 'hypomagnesemia';
+  const isHypoK = isHypokalemia || isHypomagnesemia;
+  const isHyperacuteT = rId === 'hyperacute_t';
+  const isPrinzmetal = rId === 'prinzmetal_vasospasm';
+  const isReperfusionT = rId === 'reperfusion_t_inversion';
+  const isSubacuteQs = rId === 'subacute_stemi_qs';
+  const isLvh = rId === 'lvh_strain';
+  const isWellens = rId === 'wellens_type_a';
+  const isWellensB = rId === 'wellens_type_b';
+  const isTakotsubo = rId === 'takotsubo';
+  const isHypocalcemia = rId === 'hypocalcemia';
+  const isEarlyRepol = rId === 'early_repolarization';
+  const isRvh = rId === 'rvh';
+  const isEpsilon = rId === 'epsilon_waves';
+  const isS1Q3T3 = rId === 's1q3t3';
+
+  let tWave = 0;
+
+  if (isHyperK) {
+    const tPeak = Math.min(1.25, Math.max(0.75, params.tWaveMv * 1.15)) * beatTJitter * respAmp;
+    tWave = tPeak * peakedTWave(localT, tPeakCenter, 0.027);
+  } else if (isHyperacuteT) {
+    const tPeak = Math.max(0.75, params.tWaveMv) * beatTJitter * respAmp;
+    tWave = tPeak * skewWave(localT, tPeakCenter - 0.018, 0.060, 0.052);
+  } else if (isPrinzmetal) {
+    const tPeak = Math.max(0.58, params.tWaveMv) * beatTJitter * respAmp;
+    tWave = tPeak * skewWave(localT, tPeakCenter - 0.016, 0.048, 0.044);
+  } else if (isReperfusionT) {
+    tWave = -0.34 * beatTJitter * respAmp * skewWave(localT, tPeakCenter, 0.038, 0.038);
+    acc.tAnteriorInvMv += -0.38 * beatTJitter * respAmp * skewWave(localT, tPeakCenter, 0.036, 0.036);
+  } else if (isSubacuteQs) {
+    tWave = -0.20 * beatTJitter * respAmp * skewWave(localT, tPeakCenter + 0.016, 0.042, 0.036);
+    acc.tAnteriorInvMv += -0.46 * beatTJitter * respAmp * skewWave(localT, tPeakCenter + 0.016, 0.042, 0.036);
+  } else if (isLvh) {
+    const tLeft = Math.max(0.038, qtSec * 0.17);
+    const tRight = Math.max(0.026, qtSec * 0.11);
+    tWave = -0.18 * beatTJitter * respAmp * skewWave(localT, tPeakCenter, tLeft, tRight);
+    acc.stStrainLatMv +=
+      -0.17 *
+        smoothstep(jPoint - 0.015, jPoint + 0.02, localT) *
+        (1 - smoothstep(tPeakCenter, tPeakCenter + 0.06, localT)) -
+      0.36 * beatTJitter * respAmp * skewWave(localT, tPeakCenter, 0.058, 0.032);
+  } else if (isWellens) {
+    const tLeft = Math.max(0.036, qtSec * 0.18);
+    const tRight = Math.max(0.025, qtSec * 0.115);
+    tWave = 0.18 * beatTJitter * respAmp * skewWave(localT, tPeakCenter, tLeft, tRight);
+    acc.tWellensV23Mv +=
+      beatTJitter *
+      respAmp *
+      (0.24 * gaussian(localT, tPeakCenter - 0.036, 0.022) -
+        0.48 * skewWave(localT, tPeakCenter + 0.028, 0.026, 0.030));
+  } else if (isWellensB) {
+    tWave = 0.14 * beatTJitter * respAmp * skewWave(localT, tPeakCenter, 0.040, 0.028);
+    acc.tWellensV23Mv +=
+      -0.62 * beatTJitter * respAmp * skewWave(localT, tPeakCenter, 0.044, 0.044);
+    acc.tAnteriorInvMv +=
+      -0.25 * beatTJitter * respAmp * skewWave(localT, tPeakCenter, 0.044, 0.044);
+  } else if (isTakotsubo) {
+    tWave = -0.22 * beatTJitter * respAmp * skewWave(localT, tPeakCenter, 0.048, 0.042);
+    acc.tAnteriorInvMv +=
+      -0.64 * beatTJitter * respAmp * skewWave(localT, tPeakCenter, 0.052, 0.044);
+  } else {
+    const tLeft = isHypocalcemia
+      ? 0.034
+      : isHypokalemia
+      ? Math.max(0.030, qtSec * 0.085)
+      : isHypomagnesemia
+      ? Math.max(0.038, qtSec * 0.12)
+      : isEarlyRepol
+      ? Math.max(0.036, qtSec * 0.16)
+      : Math.max(0.040, qtSec * 0.21);
+    const tRight = isHypocalcemia
+      ? 0.024
+      : isHypokalemia
+      ? Math.max(0.020, qtSec * 0.052)
+      : isHypomagnesemia
+      ? Math.max(0.024, qtSec * 0.07)
+      : Math.max(0.024, qtSec * 0.11);
+    const tAmp = params.tWaveMv * beatTJitter * respAmp;
+    tWave = tAmp * skewWave(localT, tPeakCenter, tLeft, tRight);
+  }
+
+  if (isRvh || isEpsilon || isS1Q3T3) {
+    const tInvLeft = Math.max(0.040, qtSec * 0.20);
+    const tInvRight = Math.max(0.026, qtSec * 0.12);
+    acc.tAnteriorInvMv +=
+      -0.34 * beatTJitter * respAmp * skewWave(localT, tPeakCenter, tInvLeft, tInvRight);
+    if (isS1Q3T3) {
+      acc.t3InvExtraMv +=
+        -0.28 * beatTJitter * respAmp * skewWave(localT, tPeakCenter, tInvLeft, tInvRight);
+    }
+  }
+
+  if (isHypoK) {
+    const uCenter = tPeakCenter + (isHypomagnesemia ? 0.124 : 0.142);
+    acc.uWaveVal +=
+      (isHypomagnesemia ? 0.13 : 0.21) *
+      beatTJitter *
+      respAmp *
+      skewWave(localT, uCenter, 0.042, 0.050);
+  }
+
+  return tWave;
+}
