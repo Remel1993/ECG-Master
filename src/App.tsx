@@ -10,6 +10,7 @@ import { ProfileView } from './modules/ProfileView';
 import { ProgressView } from './modules/ProgressView';
 import { SettingsView } from './modules/SettingsView';
 import { SimulatorView } from './modules/SimulatorView';
+import { VisualFundamentalsView } from './modules/VisualFundamentalsView';
 import { WhiteboardView } from './modules/WhiteboardView';
 import { useAppStore } from './store/useAppStore';
 
@@ -25,6 +26,8 @@ export default function App() {
     switch (activeModule) {
       case 'inicio':
         return <DashboardView />;
+      case 'fundamentos':
+        return <VisualFundamentalsView />;
       case 'academia':
         return <AcademyView />;
       case 'simulador':

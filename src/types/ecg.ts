@@ -1,5 +1,6 @@
 export type ModuleId =
   | 'inicio'
+  | 'fundamentos'
   | 'academia'
   | 'simulador'
   | 'biblioteca'

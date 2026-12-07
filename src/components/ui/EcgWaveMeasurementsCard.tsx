@@ -484,14 +484,14 @@ export const EcgWaveMeasurementsCard: React.FC<EcgWaveMeasurementsCardProps> = (
       </div>
 
       {/* Reference Table */}
-      <div className="border border-[#263B35] overflow-x-auto bg-[#101A18]">
-        <table className="w-full text-left border-collapse min-w-[540px]">
+      <div className={`border border-[#263B35] bg-[#101A18] ${compact ? 'overflow-hidden' : 'overflow-x-auto'}`}>
+        <table className={`w-full text-left border-collapse ${compact ? '' : 'min-w-[540px]'}`}>
           <thead>
             <tr className="border-b border-[#263B35] bg-[#13201D] text-[10px] font-mono-tabular uppercase tracking-wider text-[#8FA89F]">
-              <th className="px-3 py-2">Onda / Intervalo</th>
-              <th className="px-3 py-2">Duración normal</th>
-              <th className="px-3 py-2">Cuadritos (1 mm)</th>
-              <th className="px-3 py-2">Amplitud / Nivel</th>
+              <th className={compact ? 'px-2 py-1.5' : 'px-3 py-2'}>Onda / Intervalo</th>
+              <th className={compact ? 'px-2 py-1.5' : 'px-3 py-2'}>Duración normal</th>
+              <th className={compact ? 'px-2 py-1.5' : 'px-3 py-2'}>Cuadritos (1 mm)</th>
+              <th className={compact ? 'px-2 py-1.5' : 'px-3 py-2'}>Amplitud / Nivel</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-[#263B35] text-xs">
@@ -507,18 +507,18 @@ export const EcgWaveMeasurementsCard: React.FC<EcgWaveMeasurementsCardProps> = (
                       : 'text-[#CFE0D9] hover:bg-[#192824]'
                   }`}
                 >
-                  <td className="px-3 py-2 font-semibold whitespace-nowrap">
+                  <td className={`${compact ? 'px-2 py-1.5 text-[11px]' : 'px-3 py-2 whitespace-nowrap'} font-semibold`}>
                     <span className={active ? 'text-[#20D69A]' : 'text-[#EAF3EF]'}>
                       {row.name}
                     </span>
                   </td>
-                  <td className="px-3 py-2 font-mono-tabular text-[11px] text-[#20D69A]">
+                  <td className={`${compact ? 'px-2 py-1.5 text-[10px]' : 'px-3 py-2 text-[11px]'} font-mono-tabular text-[#20D69A]`}>
                     {row.duration}
                   </td>
-                  <td className="px-3 py-2 font-mono-tabular text-[11px] text-[#B8F3D9]">
+                  <td className={`${compact ? 'px-2 py-1.5 text-[10px]' : 'px-3 py-2 text-[11px]'} font-mono-tabular text-[#B8F3D9]`}>
                     {row.squaresH}
                   </td>
-                  <td className="px-3 py-2 font-mono-tabular text-[11px] text-[#E5B85C]">
+                  <td className={`${compact ? 'px-2 py-1.5 text-[10px]' : 'px-3 py-2 text-[11px]'} font-mono-tabular text-[#E5B85C]`}>
                     {row.amplitude}
                   </td>
                 </tr>

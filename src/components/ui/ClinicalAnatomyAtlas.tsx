@@ -386,6 +386,7 @@ export const ClinicalAnatomyAtlas: React.FC<ClinicalAnatomyAtlasProps> = ({
   const [fullscreen, setFullscreen] = useState<boolean>(false);
 
   const loadRhythmInSimulator = useAppStore((s) => s.loadRhythmInSimulator);
+  const setActiveModule = useAppStore((s) => s.setActiveModule);
 
   const selectedElectrode =
     ELECTRODE_POINTS.find((e) => e.id === selectedElectrodeId) ?? ELECTRODE_POINTS[0];
@@ -677,56 +678,67 @@ export const ClinicalAnatomyAtlas: React.FC<ClinicalAnatomyAtlasProps> = ({
           </p>
         </div>
 
-        {(tab === 'electrodes' || tab === 'conduction') && (
-          <div className="flex flex-wrap items-center gap-2 shrink-0">
-            {/* IEC / AHA standard toggle (only for electrodes) */}
-            {tab === 'electrodes' && (
-              <div className="flex items-center border border-[#263B35] bg-[#101A18] divide-x divide-[#263B35]">
-                <button
-                  type="button"
-                  onClick={() => setStandard('iec')}
-                  className={`min-h-[34px] px-2.5 py-1 text-[11px] font-mono-tabular font-semibold transition-colors ${
-                    standard === 'iec'
-                      ? 'bg-[#1F322D] text-[#B8F3D9]'
-                      : 'text-[#8FA89F] hover:text-[#EAF3EF]'
-                  }`}
-                >
-                  IEC
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setStandard('aha')}
-                  className={`min-h-[34px] px-2.5 py-1 text-[11px] font-mono-tabular font-semibold transition-colors ${
-                    standard === 'aha'
-                      ? 'bg-[#1F322D] text-[#B8F3D9]'
-                      : 'text-[#8FA89F] hover:text-[#EAF3EF]'
-                  }`}
-                >
-                  AHA
-                </button>
-              </div>
-            )}
+        <div className="flex flex-wrap items-center gap-2 shrink-0">
+          <button
+            type="button"
+            onClick={() => setActiveModule('fundamentos')}
+            className="min-h-[34px] px-2.5 py-1.5 border border-[#20D69A]/45 bg-[#20D69A]/10 hover:bg-[#20D69A]/20 text-[11px] font-semibold text-[#20D69A] inline-flex items-center gap-1.5 whitespace-nowrap transition-colors"
+          >
+            <Compass className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+            Ver los 20 Atlas
+          </button>
 
-            {/* Clean artwork toggle */}
-            <button
-              type="button"
-              onClick={() => setShowMarkers((v) => !v)}
-              className="min-h-[34px] px-2.5 py-1.5 border border-[#263B35] bg-[#101A18] hover:bg-[#1F322D] text-[11px] font-medium text-[#CFE0D9] inline-flex items-center gap-1.5 whitespace-nowrap transition-colors"
-            >
-              {showMarkers ? (
-                <>
-                  <EyeOff className="w-3.5 h-3.5 text-[#8FA89F] shrink-0" aria-hidden="true" />
-                  Ocultar marcas
-                </>
-              ) : (
-                <>
-                  <Eye className="w-3.5 h-3.5 text-[#20D69A] shrink-0" aria-hidden="true" />
-                  Mostrar marcas
-                </>
+          {(tab === 'electrodes' || tab === 'conduction') && (
+            <>
+              {/* IEC / AHA standard toggle (only for electrodes) */}
+              {tab === 'electrodes' && (
+                <div className="flex items-center border border-[#263B35] bg-[#101A18] divide-x divide-[#263B35]">
+                  <button
+                    type="button"
+                    onClick={() => setStandard('iec')}
+                    className={`min-h-[34px] px-2.5 py-1 text-[11px] font-mono-tabular font-semibold transition-colors ${
+                      standard === 'iec'
+                        ? 'bg-[#1F322D] text-[#B8F3D9]'
+                        : 'text-[#8FA89F] hover:text-[#EAF3EF]'
+                    }`}
+                  >
+                    IEC
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setStandard('aha')}
+                    className={`min-h-[34px] px-2.5 py-1 text-[11px] font-mono-tabular font-semibold transition-colors ${
+                      standard === 'aha'
+                        ? 'bg-[#1F322D] text-[#B8F3D9]'
+                        : 'text-[#8FA89F] hover:text-[#EAF3EF]'
+                    }`}
+                  >
+                    AHA
+                  </button>
+                </div>
               )}
-            </button>
-          </div>
-        )}
+
+              {/* Clean artwork toggle */}
+              <button
+                type="button"
+                onClick={() => setShowMarkers((v) => !v)}
+                className="min-h-[34px] px-2.5 py-1.5 border border-[#263B35] bg-[#101A18] hover:bg-[#1F322D] text-[11px] font-medium text-[#CFE0D9] inline-flex items-center gap-1.5 whitespace-nowrap transition-colors"
+              >
+                {showMarkers ? (
+                  <>
+                    <EyeOff className="w-3.5 h-3.5 text-[#8FA89F] shrink-0" aria-hidden="true" />
+                    Ocultar marcas
+                  </>
+                ) : (
+                  <>
+                    <Eye className="w-3.5 h-3.5 text-[#20D69A] shrink-0" aria-hidden="true" />
+                    Mostrar marcas
+                  </>
+                )}
+              </button>
+            </>
+          )}
+        </div>
       </div>
 
       {/* Responsive 2x2 (mobile) / 4-column (desktop) Atlas Tab Bar */}

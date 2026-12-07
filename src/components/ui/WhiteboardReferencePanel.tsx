@@ -18,6 +18,11 @@ import {
 import { ClinicalAnatomyAtlas } from './ClinicalAnatomyAtlas';
 import { EcgWaveMeasurementsCard } from './EcgWaveMeasurementsCard';
 import { HexaxialAxisCard } from './HexaxialAxisCard';
+import {
+  ATLAS_SECTIONS,
+  AtlasSectionId,
+  VISUAL_ATLAS_CATALOG,
+} from '../../data/visualAtlases';
 
 export type ReferencePanelTab = 'criteria' | 'hexaxial' | 'atlas' | 'measures';
 
@@ -26,12 +31,14 @@ export type BoardWidgetKind =
   | 'electrodes'
   | 'conduction'
   | 'measures'
-  | 'criteria_card';
+  | 'criteria_card'
+  | 'fundamental_atlas';
 
 export interface BoardWidgetRequest {
   kind: BoardWidgetKind;
   title: string;
   criteriaId?: string;
+  atlasId?: string;
 }
 
 export type CriteriaCategory =
@@ -698,12 +705,31 @@ export const WhiteboardReferencePanel: React.FC<WhiteboardReferencePanelProps> =
     hbai: true,
   });
   const [checkedItems, setCheckedItems] = useState<Record<string, boolean>>({});
+  const [atlasQuery, setAtlasQuery] = useState('');
+  const [atlasSection, setAtlasSection] = useState<'all' | AtlasSectionId>('all');
 
   React.useEffect(() => {
     if (initialCategory) {
       setCategory(initialCategory);
     }
   }, [initialCategory]);
+
+  const filteredAtlases = useMemo(() => {
+    const q = atlasQuery.trim().toLowerCase();
+    return VISUAL_ATLAS_CATALOG.filter((atlas) => {
+      if (atlasSection !== 'all' && atlas.sectionId !== atlasSection) return false;
+      if (!q) return true;
+      return (
+        atlas.title.toLowerCase().includes(q) ||
+        atlas.subtitle.toLowerCase().includes(q) ||
+        atlas.summary.toLowerCase().includes(q) ||
+        atlas.sectionTitle.toLowerCase().includes(q) ||
+        atlas.difficulty.toLowerCase().includes(q) ||
+        atlas.hotspots.some((h) => h.label.toLowerCase().includes(q)) ||
+        String(atlas.number) === q
+      );
+    });
+  }, [atlasSection, atlasQuery]);
 
   const filteredCards = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -1030,7 +1056,7 @@ export const WhiteboardReferencePanel: React.FC<WhiteboardReferencePanelProps> =
         )}
 
         {activeTab === 'atlas' && (
-          <div className="space-y-2">
+          <div className="space-y-2.5">
             {onPinToBoard && (
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
                 <button
@@ -1061,6 +1087,129 @@ export const WhiteboardReferencePanel: React.FC<WhiteboardReferencePanelProps> =
                 </button>
               </div>
             )}
+
+            {/* Catalog of all 20 Fundamentos Visuales Atlases */}
+            <div className="border border-[#263B35] bg-[#192824] p-2.5 space-y-2">
+              <div className="flex items-center justify-between gap-2">
+                <div>
+                  <div className="text-[11px] font-semibold text-[#EAF3EF]">
+                    20 Atlas Visuales de Electrocardiografía
+                  </div>
+                  <div className="text-[10px] text-[#8FA89F]">
+                    Anatomía, trazado, eje, vectores, ondas y errores técnicos
+                  </div>
+                </div>
+                <span className="px-1.5 py-0.5 bg-[#101A18] border border-[#263B35] text-[10px] font-mono-tabular text-[#20D69A] shrink-0">
+                  {filteredAtlases.length}/20
+                </span>
+              </div>
+
+              <div className="relative">
+                <Search
+                  className="w-3.5 h-3.5 text-[#8FA89F] absolute left-2 top-1/2 -translate-y-1/2 pointer-events-none"
+                  aria-hidden="true"
+                />
+                <input
+                  type="text"
+                  value={atlasQuery}
+                  onChange={(e) => setAtlasQuery(e.target.value)}
+                  placeholder="Buscar atlas: Wiggers, coronarias, hexaxial, P, QRS..."
+                  className="w-full min-h-[30px] pl-7 pr-7 bg-[#101A18] border border-[#263B35] text-[11px] text-[#EAF3EF] placeholder:text-[#6D857C] focus:outline-none focus:border-[#20D69A]"
+                />
+                {atlasQuery && (
+                  <button
+                    type="button"
+                    onClick={() => setAtlasQuery('')}
+                    aria-label="Limpiar búsqueda de atlas"
+                    className="absolute right-2 top-1/2 -translate-y-1/2 text-[#8FA89F] hover:text-[#EAF3EF]"
+                  >
+                    <X className="w-3 h-3" aria-hidden="true" />
+                  </button>
+                )}
+              </div>
+
+              <div className="flex flex-wrap gap-1">
+                <button
+                  type="button"
+                  onClick={() => setAtlasSection('all')}
+                  className={`min-h-[24px] px-2 border text-[10px] font-medium transition-colors ${
+                    atlasSection === 'all'
+                      ? 'bg-[#20D69A]/15 border-[#20D69A] text-[#20D69A]'
+                      : 'bg-[#101A18] border-[#263B35] text-[#8FA89F] hover:text-[#EAF3EF]'
+                  }`}
+                >
+                  Todos
+                </button>
+                {ATLAS_SECTIONS.map((sec) => (
+                  <button
+                    key={sec.id}
+                    type="button"
+                    onClick={() => setAtlasSection(sec.id)}
+                    className={`min-h-[24px] px-2 border text-[10px] font-medium transition-colors ${
+                      atlasSection === sec.id
+                        ? 'bg-[#20D69A]/15 border-[#20D69A] text-[#20D69A]'
+                        : 'bg-[#101A18] border-[#263B35] text-[#8FA89F] hover:text-[#EAF3EF]'
+                    }`}
+                  >
+                    {sec.id}. {sec.shortTitle}
+                  </button>
+                ))}
+              </div>
+
+              <div className="max-h-[280px] overflow-y-auto space-y-1.5 pr-0.5">
+                {filteredAtlases.map((atlas) => (
+                  <div
+                    key={atlas.id}
+                    className="border border-[#263B35] bg-[#101A18] p-2 flex items-start justify-between gap-2"
+                  >
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-1.5 flex-wrap">
+                        <span className="text-[10px] font-mono-tabular font-bold text-[#20D69A]">
+                          #{atlas.number.toString().padStart(2, '0')}
+                        </span>
+                        <span className="text-[11px] font-semibold text-[#EAF3EF] leading-tight">
+                          {atlas.title}
+                        </span>
+                      </div>
+                      <p className="text-[10px] text-[#8FA89F] mt-0.5 line-clamp-2">
+                        {atlas.subtitle}
+                      </p>
+                      <div className="flex items-center gap-1.5 mt-1 flex-wrap">
+                        <span className="px-1.5 py-0.5 border border-[#263B35] bg-[#13201D] text-[9px] font-mono-tabular text-[#CFE0D9]">
+                          {atlas.difficulty}
+                        </span>
+                        <span className="text-[9px] font-mono-tabular text-[#E5B85C] truncate">
+                          {atlas.hotspots.length} puntos · {atlas.ecgExamples.length} trazados
+                        </span>
+                      </div>
+                    </div>
+                    {onPinToBoard && (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          onPinToBoard({
+                            kind: 'fundamental_atlas',
+                            title: `Atlas ${atlas.number} · ${atlas.title}`,
+                            atlasId: atlas.id,
+                          })
+                        }
+                        title={`Sacar "${atlas.title}" a la pizarra`}
+                        className="shrink-0 min-h-[28px] px-2 bg-[#20D69A] hover:bg-[#19BD87] text-[#08110F] text-[10px] font-semibold inline-flex items-center gap-1 transition-colors"
+                      >
+                        <Pin className="w-3 h-3" aria-hidden="true" />
+                        Sacar
+                      </button>
+                    )}
+                  </div>
+                ))}
+                {filteredAtlases.length === 0 && (
+                  <div className="py-4 text-center text-[11px] text-[#8FA89F]">
+                    No se encontraron atlas con "{atlasQuery}".
+                  </div>
+                )}
+              </div>
+            </div>
+
             <ClinicalAnatomyAtlas initialTab="electrodes" />
           </div>
         )}

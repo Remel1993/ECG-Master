@@ -34,6 +34,9 @@ export interface ModuleViewMemory {
   libraryBase124Detail?: boolean;
   ecg500SelectedId?: string;
   ecg500MobileDetail?: boolean;
+  fundamentalsSection?: 'all' | 1 | 2 | 3 | 4 | 5;
+  fundamentalsAtlasId?: string;
+  fundamentalsMobileDetail?: boolean;
   academyView?: 'lessons' | 'atlas';
   academyLevel?: 1 | 2 | 3 | 4 | 5;
   academyLessonId?: string;
@@ -83,6 +86,7 @@ interface AppState {
 
   // Deep-link to a specific 500 ECG training mode (e.g. Casos Clínicos)
   pendingTraining500Mode: 'examen' | 'aleatorio' | 'casos' | 'emergencias' | 'experto' | 'rapido' | null;
+  pendingWhiteboardAtlasId: string | null;
 
   // Navigation & actions
   initPersistence: () => Promise<void>;
@@ -93,6 +97,8 @@ interface AppState {
   openTwelveLeadViewer: () => void;
   openClinicalCases: () => void;
   clearPendingTraining500Mode: () => void;
+  openAtlasInWhiteboard: (atlasId: string) => void;
+  clearPendingWhiteboardAtlasId: () => void;
   openRhythmInLibrary: (rhythmId: RhythmId) => void;
   openMegaCategoryInLibrary: (megaCategory: 'all' | MegaCategoryId) => void;
   setSimRunning: (running: boolean) => void;
@@ -208,6 +214,7 @@ export const useAppStore = create<AppState>((set, get) => ({
   labCompareEnabled: true,
   labLead: 'II',
   pendingTraining500Mode: null,
+  pendingWhiteboardAtlasId: null,
 
   initPersistence: async () => {
     const { data, storageMode } = await loadPersistedData();
@@ -388,6 +395,27 @@ export const useAppStore = create<AppState>((set, get) => ({
   },
 
   clearPendingTraining500Mode: () => set({ pendingTraining500Mode: null }),
+
+  openAtlasInWhiteboard: (atlasId) => {
+    set((state) => {
+      const nextHistory = pushNavHistory(state, { module: 'pizarra' });
+      const nextPersisted: PersistedUserData = {
+        ...state.persisted,
+        lastModule: 'pizarra',
+        lastActivityLabel: 'Atlas visual en Pizarra Clínica',
+      };
+      persistHelper(nextPersisted);
+      return {
+        activeModule: 'pizarra',
+        navigationHistory: nextHistory,
+        navTransitionToken: state.navTransitionToken + 1,
+        pendingWhiteboardAtlasId: atlasId,
+        persisted: nextPersisted,
+      };
+    });
+  },
+
+  clearPendingWhiteboardAtlasId: () => set({ pendingWhiteboardAtlasId: null }),
 
   openRhythmInLibrary: (rhythmId) => {
     const def = getRhythmById(rhythmId);

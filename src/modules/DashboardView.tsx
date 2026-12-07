@@ -8,6 +8,7 @@ import {
   BookOpen,
   CheckCircle2,
   ClipboardCheck,
+  Compass,
   GitCompare,
   Layers,
   Library,
@@ -85,9 +86,19 @@ export const DashboardView: React.FC = () => {
   const moduleDirectory: ModuleIndexCard[] = useMemo(
     () => [
       {
+        key: 'fundamentos',
+        id: 'fundamentos',
+        code: '01',
+        title: 'Fundamentos Visuales ECG',
+        metric: '20 atlas · 5 niveles',
+        description: 'Anatomía, potencial de acción, vectores, trazado, coronarias, hipertrofias y artefactos.',
+        icon: Compass,
+        accentClass: 'text-[#20D69A]',
+      },
+      {
         key: 'biblioteca',
         id: 'biblioteca',
-        code: '01',
+        code: '02',
         title: 'Biblioteca 500 ECG',
         metric: `${ECG_500_CATALOG.length} ECG + ${RHYTHM_CATALOG.length} base`,
         description: 'Archivo con buscador y filtros avanzados, evolución temporal y citas.',

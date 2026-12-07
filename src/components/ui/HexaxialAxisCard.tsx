@@ -184,171 +184,194 @@ export const HexaxialAxisCard: React.FC = () => {
           <svg
             ref={svgRef}
             viewBox="0 0 400 360"
-            className="w-full h-auto block touch-none cursor-crosshair"
+            className="w-full h-auto block select-none"
             role="img"
             aria-label={`Sistema hexaxial de Bailey interactivo. Eje actual: ${formatDeg(axisDeg)}`}
-            onPointerDown={(e) => {
-              e.currentTarget.setPointerCapture(e.pointerId);
-              draggingRef.current = true;
-              updateAngleFromPointer(e.clientX, e.clientY);
-            }}
-            onPointerMove={(e) => {
-              if (!draggingRef.current) return;
-              updateAngleFromPointer(e.clientX, e.clientY);
-            }}
-            onPointerUp={() => {
-              draggingRef.current = false;
-            }}
-            onPointerCancel={() => {
-              draggingRef.current = false;
-            }}
           >
-            {/* Clinical Quadrant Sectors */}
-            <path d={describeSectorPath(cx, cy, R, -30, 90)} fill="#20D69A" fillOpacity="0.16" />
-            <path d={describeSectorPath(cx, cy, R, -90, -30)} fill="#E5B85C" fillOpacity="0.16" />
-            <path d={describeSectorPath(cx, cy, R, 90, 180)} fill="#38BDF8" fillOpacity="0.16" />
-            <path d={describeSectorPath(cx, cy, R, 180, 270)} fill="#E34F55" fillOpacity="0.16" />
+            <g pointerEvents="none">
+              {/* Clinical Quadrant Sectors */}
+              <path d={describeSectorPath(cx, cy, R, -30, 90)} fill="#20D69A" fillOpacity="0.16" />
+              <path d={describeSectorPath(cx, cy, R, -90, -30)} fill="#E5B85C" fillOpacity="0.16" />
+              <path d={describeSectorPath(cx, cy, R, 90, 180)} fill="#38BDF8" fillOpacity="0.16" />
+              <path d={describeSectorPath(cx, cy, R, 180, 270)} fill="#E34F55" fillOpacity="0.16" />
 
-            {/* Concentric reference rings */}
-            <circle cx={cx} cy={cy} r={R * 0.35} fill="none" stroke="#345149" strokeWidth="0.7" strokeOpacity="0.55" />
-            <circle cx={cx} cy={cy} r={R * 0.68} fill="none" stroke="#345149" strokeWidth="0.7" strokeOpacity="0.55" />
-            <circle cx={cx} cy={cy} r={R} fill="none" stroke="#B8F3D9" strokeWidth="1.2" strokeOpacity="0.55" />
+              {/* Concentric reference rings */}
+              <circle cx={cx} cy={cy} r={R * 0.35} fill="none" stroke="#345149" strokeWidth="0.7" strokeOpacity="0.55" />
+              <circle cx={cx} cy={cy} r={R * 0.68} fill="none" stroke="#345149" strokeWidth="0.7" strokeOpacity="0.55" />
+              <circle cx={cx} cy={cy} r={R} fill="none" stroke="#B8F3D9" strokeWidth="1.2" strokeOpacity="0.55" />
 
-            {/* 6 Hexaxial Lead Axes */}
-            {FRONTAL_LEADS.map((ld) => {
-              const pos = polarToCartesian(cx, cy, R, ld.angleDeg);
-              const neg = polarToCartesian(cx, cy, R, ld.angleDeg + 180);
-              const labelPos = polarToCartesian(cx, cy, R + 24, ld.angleDeg);
-              const negPos = polarToCartesian(cx, cy, R + 18, ld.angleDeg + 180);
-              const isIso = ld.id === isodiphasicLead.id;
-              return (
-                <g key={ld.id}>
-                  {/* Negative dashed pole */}
-                  <line
-                    x1={cx}
-                    y1={cy}
-                    x2={neg.x}
-                    y2={neg.y}
-                    stroke="#8FA89F"
-                    strokeOpacity={isIso ? '0.6' : '0.35'}
-                    strokeWidth="1"
-                    strokeDasharray="4 3"
-                  />
-                  {/* Positive solid pole */}
-                  <line
-                    x1={cx}
-                    y1={cy}
-                    x2={pos.x}
-                    y2={pos.y}
-                    stroke={isIso ? '#E5B85C' : '#B8F3D9'}
-                    strokeOpacity={isIso ? '0.9' : '0.68'}
-                    strokeWidth={isIso ? '1.6' : '1.15'}
-                  />
-                  <circle cx={pos.x} cy={pos.y} r="2.8" fill="#20D69A" />
+              {/* 6 Hexaxial Lead Axes */}
+              {FRONTAL_LEADS.map((ld) => {
+                const pos = polarToCartesian(cx, cy, R, ld.angleDeg);
+                const neg = polarToCartesian(cx, cy, R, ld.angleDeg + 180);
+                const labelPos = polarToCartesian(cx, cy, R + 24, ld.angleDeg);
+                const negPos = polarToCartesian(cx, cy, R + 18, ld.angleDeg + 180);
+                const isIso = ld.id === isodiphasicLead.id;
+                return (
+                  <g key={ld.id}>
+                    {/* Negative dashed pole */}
+                    <line
+                      x1={cx}
+                      y1={cy}
+                      x2={neg.x}
+                      y2={neg.y}
+                      stroke="#8FA89F"
+                      strokeOpacity={isIso ? '0.6' : '0.35'}
+                      strokeWidth="1"
+                      strokeDasharray="4 3"
+                    />
+                    {/* Positive solid pole */}
+                    <line
+                      x1={cx}
+                      y1={cy}
+                      x2={pos.x}
+                      y2={pos.y}
+                      stroke={isIso ? '#E5B85C' : '#B8F3D9'}
+                      strokeOpacity={isIso ? '0.9' : '0.68'}
+                      strokeWidth={isIso ? '1.6' : '1.15'}
+                    />
+                    <circle cx={pos.x} cy={pos.y} r="2.8" fill="#20D69A" />
 
-                  {/* Positive lead name + degrees */}
-                  <text
-                    x={labelPos.x}
-                    y={labelPos.y - 4}
-                    fill="#20D69A"
-                    fontSize="10.5"
-                    fontWeight="700"
-                    fontFamily="monospace"
-                    textAnchor="middle"
-                    dominantBaseline="central"
-                  >
-                    +{ld.id}
-                  </text>
-                  <text
-                    x={labelPos.x}
-                    y={labelPos.y + 7}
-                    fill="#CFE0D9"
-                    fontSize="7.4"
-                    fontFamily="monospace"
-                    textAnchor="middle"
-                    dominantBaseline="central"
-                  >
-                    {formatDeg(ld.angleDeg)}
-                  </text>
+                    {/* Positive lead name + degrees */}
+                    <text
+                      x={labelPos.x}
+                      y={labelPos.y - 4}
+                      fill="#20D69A"
+                      fontSize="10.5"
+                      fontWeight="700"
+                      fontFamily="monospace"
+                      textAnchor="middle"
+                      dominantBaseline="central"
+                    >
+                      +{ld.id}
+                    </text>
+                    <text
+                      x={labelPos.x}
+                      y={labelPos.y + 7}
+                      fill="#CFE0D9"
+                      fontSize="7.4"
+                      fontFamily="monospace"
+                      textAnchor="middle"
+                      dominantBaseline="central"
+                    >
+                      {formatDeg(ld.angleDeg)}
+                    </text>
 
-                  {/* Negative pole angle */}
-                  <text
-                    x={negPos.x}
-                    y={negPos.y}
-                    fill="#8FA89F"
-                    fontSize="6.8"
-                    fontFamily="monospace"
-                    textAnchor="middle"
-                    dominantBaseline="central"
-                  >
-                    {ld.negLabel}
-                  </text>
-                </g>
-              );
-            })}
+                    {/* Negative pole angle */}
+                    <text
+                      x={negPos.x}
+                      y={negPos.y}
+                      fill="#8FA89F"
+                      fontSize="6.8"
+                      fontFamily="monospace"
+                      textAnchor="middle"
+                      dominantBaseline="central"
+                    >
+                      {ld.negLabel}
+                    </text>
+                  </g>
+                );
+              })}
 
-            {/* Subtle quadrant corner labels */}
-            <g fontFamily="monospace" fontSize="6.7" fontWeight="700">
-              <text x="12" y="18" fill="#E34F55">EXTREMO (−90° a ±180°)</text>
-              <text x="388" y="18" fill="#E5B85C" textAnchor="end">DESV. IZQ. (−30° a −90°)</text>
-              <text x="12" y="348" fill="#38BDF8">DESV. DER. (+90° a +180°)</text>
-              <text x="388" y="348" fill="#20D69A" textAnchor="end">NORMAL (−30° a +90°)</text>
+              {/* Subtle quadrant corner labels */}
+              <g fontFamily="monospace" fontSize="6.7" fontWeight="700">
+                <text x="12" y="18" fill="#E34F55">EXTREMO (−90° a ±180°)</text>
+                <text x="388" y="18" fill="#E5B85C" textAnchor="end">DESV. IZQ. (−30° a −90°)</text>
+                <text x="12" y="348" fill="#38BDF8">DESV. DER. (+90° a +180°)</text>
+                <text x="388" y="348" fill="#20D69A" textAnchor="end">NORMAL (−30° a +90°)</text>
+              </g>
+
+              {/* Draggable QRS Axis Vector */}
+              <g>
+                <line
+                  x1={cx}
+                  y1={cy}
+                  x2={tip.x}
+                  y2={tip.y}
+                  stroke={quadrant.color}
+                  strokeWidth="5.5"
+                  strokeOpacity="0.25"
+                  strokeLinecap="round"
+                />
+                <line
+                  x1={cx}
+                  y1={cy}
+                  x2={tip.x}
+                  y2={tip.y}
+                  stroke={quadrant.color}
+                  strokeWidth="3"
+                  strokeLinecap="round"
+                />
+                <polygon
+                  points={`${tip.x},${tip.y} ${h1.x},${h1.y} ${h2.x},${h2.y}`}
+                  fill={quadrant.color}
+                />
+                {/* Tactile drag handle near tip */}
+                <circle
+                  cx={tip.x}
+                  cy={tip.y}
+                  r="8"
+                  fill={quadrant.color}
+                  fillOpacity="0.24"
+                  stroke="#FFFFFF"
+                  strokeWidth="1.2"
+                />
+              </g>
+
+              {/* Origin dot */}
+              <circle cx={cx} cy={cy} r="4.5" fill="#EAF3EF" stroke="#0B1412" strokeWidth="1.2" />
+
+              {/* Top center degree readout */}
+              <rect x="150" y="6" width="100" height="22" fill="rgba(11,20,18,0.9)" stroke={quadrant.color} strokeWidth="1" />
+              <text
+                x="200"
+                y="17.5"
+                fill={quadrant.color}
+                fontSize="10.5"
+                fontWeight="700"
+                fontFamily="monospace"
+                textAnchor="middle"
+                dominantBaseline="central"
+              >
+                EJE {formatDeg(axisDeg)}
+              </text>
             </g>
 
-            {/* Draggable QRS Axis Vector */}
-            <g>
-              <line
-                x1={cx}
-                y1={cy}
-                x2={tip.x}
-                y2={tip.y}
-                stroke={quadrant.color}
-                strokeWidth="5.5"
-                strokeOpacity="0.25"
-                strokeLinecap="round"
-              />
-              <line
-                x1={cx}
-                y1={cy}
-                x2={tip.x}
-                y2={tip.y}
-                stroke={quadrant.color}
-                strokeWidth="3"
-                strokeLinecap="round"
-              />
-              <polygon
-                points={`${tip.x},${tip.y} ${h1.x},${h1.y} ${h2.x},${h2.y}`}
-                fill={quadrant.color}
-              />
-              {/* Tactile drag handle near tip */}
-              <circle
-                cx={tip.x}
-                cy={tip.y}
-                r="8"
-                fill={quadrant.color}
-                fillOpacity="0.24"
-                stroke="#FFFFFF"
-                strokeWidth="1.2"
-              />
-            </g>
-
-            {/* Origin dot */}
-            <circle cx={cx} cy={cy} r="4.5" fill="#EAF3EF" stroke="#0B1412" strokeWidth="1.2" />
-
-            {/* Top center degree readout */}
-            <rect x="150" y="6" width="100" height="22" fill="rgba(11,20,18,0.9)" stroke={quadrant.color} strokeWidth="1" />
-            <text
-              x="200"
-              y="17.5"
-              fill={quadrant.color}
-              fontSize="10.5"
-              fontWeight="700"
-              fontFamily="monospace"
-              textAnchor="middle"
-              dominantBaseline="central"
-            >
-              EJE {formatDeg(axisDeg)}
-            </text>
+            {/* Only touches inside the hexaxial circle rotate the axis; touches outside allow panning the whiteboard */}
+            <circle
+              cx={cx}
+              cy={cy}
+              r={R + 6}
+              fill="transparent"
+              data-no-board-pan="true"
+              className="touch-none cursor-crosshair"
+              onPointerDown={(e) => {
+                if (e.pointerType === 'mouse' && e.button !== 0) return;
+                try {
+                  e.currentTarget.setPointerCapture(e.pointerId);
+                } catch {
+                  // Ignore synthetic pointer capture issues
+                }
+                draggingRef.current = true;
+                updateAngleFromPointer(e.clientX, e.clientY);
+              }}
+              onPointerMove={(e) => {
+                if (!draggingRef.current) return;
+                updateAngleFromPointer(e.clientX, e.clientY);
+              }}
+              onPointerUp={(e) => {
+                draggingRef.current = false;
+                if (e.currentTarget.hasPointerCapture(e.pointerId)) {
+                  e.currentTarget.releasePointerCapture(e.pointerId);
+                }
+              }}
+              onPointerCancel={(e) => {
+                draggingRef.current = false;
+                if (e.currentTarget.hasPointerCapture(e.pointerId)) {
+                  e.currentTarget.releasePointerCapture(e.pointerId);
+                }
+              }}
+            />
           </svg>
         </div>
 
@@ -360,13 +383,14 @@ export const HexaxialAxisCard: React.FC = () => {
           </div>
           <input
             type="range"
+            data-no-board-pan="true"
             aria-label="Ángulo del eje eléctrico QRS"
             min={-180}
             max={180}
             step={5}
             value={axisDeg}
             onChange={(e) => setAxisDeg(Number(e.target.value))}
-            className="w-full accent-[#20D69A]"
+            className="w-full accent-[#20D69A] touch-pan-x"
           />
           <div className="flex flex-wrap gap-1.5">
             {AXIS_PRESETS.map((p) => {

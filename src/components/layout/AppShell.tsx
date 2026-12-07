@@ -7,6 +7,7 @@ import {
   BookMarked,
   BookOpen,
   ClipboardCheck,
+  Compass,
   Home,
   Layers,
   Library,
@@ -39,6 +40,13 @@ export interface NavItem {
 
 export const NAV_ITEMS: NavItem[] = [
   { id: 'inicio', label: 'Inicio', shortLabel: 'Inicio', group: 'principal', icon: Home },
+  {
+    id: 'fundamentos',
+    label: 'Fundamentos visuales de electrocardiografía',
+    shortLabel: 'Fundamentos',
+    group: 'principal',
+    icon: Compass,
+  },
   { id: 'biblioteca', label: 'Biblioteca 500 ECG', shortLabel: 'Biblioteca', group: 'principal', icon: Library },
   { id: 'simulador', label: 'Simulador ECG', shortLabel: 'Simulador', group: 'principal', icon: Activity },
   { id: 'academia', label: 'Modo Aprendizaje', shortLabel: 'Academia', group: 'entrenamiento', icon: BookOpen },

@@ -2,8 +2,11 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   ArrowUpRight,
   Camera,
+  ChevronDown,
   ChevronLeft,
   ChevronRight,
+  ChevronUp,
+  ChevronsUpDown,
   Circle,
   Crosshair,
   Eraser,
@@ -45,6 +48,7 @@ import { ClinicalAnatomyAtlas } from '../components/ui/ClinicalAnatomyAtlas';
 import { ClinicalSelect } from '../components/ui/ClinicalSelect';
 import { EcgWaveMeasurementsCard } from '../components/ui/EcgWaveMeasurementsCard';
 import { HexaxialAxisCard } from '../components/ui/HexaxialAxisCard';
+import { VisualAtlasStage } from '../components/ui/VisualAtlasStage';
 import { WhiteboardClassesModal } from '../components/ui/WhiteboardClassesModal';
 import {
   BoardWidgetKind,
@@ -54,6 +58,7 @@ import {
   ReferencePanelTab,
   WhiteboardReferencePanel,
 } from '../components/ui/WhiteboardReferencePanel';
+import { getVisualAtlasById } from '../data/visualAtlases';
 import {
   WhiteboardClassDeck,
   WhiteboardClassSlide,
@@ -477,6 +482,8 @@ export const WhiteboardView: React.FC = () => {
   const storeTheme = useAppStore((s) => s.monitorSettings.displayTheme ?? 'monitor');
   const noisePreset = useAppStore((s) => s.persisted.settings.noisePreset);
   const uiSoundEnabled = useAppStore((s) => s.persisted.settings.uiSoundEnabled ?? true);
+  const pendingWhiteboardAtlasId = useAppStore((s) => s.pendingWhiteboardAtlasId);
+  const clearPendingWhiteboardAtlasId = useAppStore((s) => s.clearPendingWhiteboardAtlasId);
 
   // Build initial ECG source from currently active simulator rhythm
   const initialSource = useMemo<ActiveEcgSource>(() => {
@@ -528,6 +535,8 @@ export const WhiteboardView: React.FC = () => {
   );
   const [strokeWidth, setStrokeWidth] = useState<number>(4.5);
   const [annotations, setAnnotations] = useState<Annotation[]>([]);
+  const annotationsRef = useRef<Annotation[]>([]);
+  annotationsRef.current = annotations;
   const [redoStack, setRedoStack] = useState<Annotation[]>([]);
   const [draftAnn, setDraftAnn] = useState<Annotation | null>(null);
 
@@ -555,11 +564,14 @@ export const WhiteboardView: React.FC = () => {
   const pinchStartRef = useRef<{
     dist: number;
     zoom: number;
-    midX: number;
-    midY: number;
-    panX: number;
-    panY: number;
+    anchorWorldX: number;
+    anchorWorldY: number;
   } | null>(null);
+  const lastFocusWorldRef = useRef<Point | null>(null);
+  const lastTapRef = useRef<{ t: number; x: number; y: number } | null>(null);
+  const panStartClientRef = useRef<{ x: number; y: number; moved: boolean } | null>(null);
+  const [zoomFocusUi, setZoomFocusUi] = useState<{ x: number; y: number; key: number } | null>(null);
+  const zoomFocusTimerRef = useRef<number | null>(null);
   const isDrawingRef = useRef(false);
   const panDragStartRef = useRef<{ clientX: number; clientY: number; panX: number; panY: number } | null>(null);
   const pinnedCaliperRef = useRef<Annotation | null>(null);
@@ -614,19 +626,41 @@ export const WhiteboardView: React.FC = () => {
     kind: BoardWidgetKind;
     title: string;
     criteriaId?: string;
+    atlasId?: string;
     x: number; // world X
     y: number; // world Y
     w: number; // world width
     innerW: number; // logical CSS width for crisp internal layout
     maxInnerH: number; // max scrollable body height in logical CSS px
+    z?: number;
   }
   const [pinnedWidgets, setPinnedWidgets] = useState<PinnedBoardWidget[]>([]);
+  const pinnedWidgetsRef = useRef<PinnedBoardWidget[]>([]);
+  pinnedWidgetsRef.current = pinnedWidgets;
+  const maxWidgetZRef = useRef<number>(1);
+  const [widgetsLocked, setWidgetsLocked] = useState<boolean>(false);
   const [stageSize, setStageSize] = useState<{ w: number; h: number }>({ w: 800, h: 480 });
   const draggingWidgetRef = useRef<
     | { mode: 'move'; id: string; startClientX: number; startClientY: number; origX: number; origY: number }
     | { mode: 'resize'; id: string; startClientX: number; origW: number }
     | null
   >(null);
+  const widgetPanDragRef = useRef<{
+    pointerId: number;
+    startClientX: number;
+    startClientY: number;
+    origPanX: number;
+    origPanY: number;
+    didDrag: boolean;
+  } | null>(null);
+  const suppressWidgetClickUntilRef = useRef<number>(0);
+  const pageScrollGripRef = useRef<{
+    pointerId: number;
+    startClientY: number;
+    origScrollY: number;
+    didDrag: boolean;
+  } | null>(null);
+  const [isDraggingScrollGrip, setIsDraggingScrollGrip] = useState<boolean>(false);
 
   const handlePinWidgetToBoard = useCallback((req: BoardWidgetRequest) => {
     const isNarrow = typeof window !== 'undefined' && window.innerWidth < 900;
@@ -635,14 +669,20 @@ export const WhiteboardView: React.FC = () => {
     const containerW = splitContainerRef.current?.clientWidth ?? stage?.clientWidth ?? 400;
     const cw = isNarrow ? containerW : (stage?.clientWidth ?? 800);
     const ch = stage?.clientHeight ?? 520;
-    const baseScale = Math.min(cw / WORLD_W, ch / WORLD_H);
-    const curScale = Math.max(0.08, baseScale * zoomRef.current);
-    const ox = (cw - WORLD_W * curScale) / 2 + panRef.current.x;
-    const oy = (ch - WORLD_H * curScale) / 2 + panRef.current.y;
     const isPortrait = ch > cw * 1.05;
 
-    const innerW = req.kind === 'criteria_card' ? 360 : 440;
-    const maxInnerH = req.kind === 'criteria_card' ? 320 : 360;
+    const innerW =
+      req.kind === 'fundamental_atlas'
+        ? 460
+        : req.kind === 'criteria_card'
+        ? 360
+        : 440;
+    const maxInnerH =
+      req.kind === 'fundamental_atlas'
+        ? 420
+        : req.kind === 'criteria_card'
+        ? 320
+        : 360;
 
     setPinnedWidgets((prev) => {
       const idx = prev.length;
@@ -651,19 +691,18 @@ export const WhiteboardView: React.FC = () => {
       let y: number;
 
       if (isPortrait) {
-        worldW = Math.round(WORLD_W * 0.88);
-        x = Math.round((WORLD_W - worldW) / 2) + (idx % 2 === 1 ? 24 : 0);
-        // Alternate above ECG (idx 0, 2...) and below ECG (idx 1, 3...) right inside visible white space!
-        const estWorldH = Math.round((maxInnerH * 0.72) * (worldW / innerW));
-        if (idx % 2 === 0) {
-          const visTop = -oy / curScale + 40;
-          y = Math.round(Math.max(visTop, -estWorldH - 40));
-        } else {
-          y = WORLD_H + 45;
-        }
+        worldW = Math.round(WORLD_W * 0.86);
+        x = Math.round((WORLD_W - worldW) / 2) + (idx % 2 === 1 ? 32 : 0);
+        // Place cleanly below the ECG plate in visible white space so full unclipped cards never cover the trace
+        y = WORLD_H + 36 + idx * 96;
       } else {
         // Landscape: place beside the ECG plate (right side first, then left, then below)
-        worldW = req.kind === 'criteria_card' ? 680 : 820;
+        worldW =
+          req.kind === 'criteria_card'
+            ? 680
+            : req.kind === 'fundamental_atlas'
+            ? 880
+            : 820;
         if (idx % 3 === 0) {
           x = WORLD_W + 45;
           y = 30;
@@ -681,11 +720,13 @@ export const WhiteboardView: React.FC = () => {
         kind: req.kind,
         title: req.title,
         criteriaId: req.criteriaId,
+        atlasId: req.atlasId,
         x,
         y,
         w: worldW,
         innerW,
         maxInnerH,
+        z: ++maxWidgetZRef.current,
       };
       return [...prev, next];
     });
@@ -694,23 +735,38 @@ export const WhiteboardView: React.FC = () => {
       setRefPanelOpen(false);
     }
     setTool('pan');
-    setStatusMsg(`"${req.title}" colocado en la pizarra. Arrastra su cabecera para moverlo.`);
-    setTimeout(() => setStatusMsg(null), 3200);
+    setStatusMsg(`"${req.title}" colocado. Arrastra el cuadro para mover la pantalla o usa Candado para bloquearlo.`);
+    setTimeout(() => setStatusMsg(null), 3500);
   }, []);
 
+  // Automatically pin any atlas opened directly from Fundamentos Visuales
+  useEffect(() => {
+    if (!pendingWhiteboardAtlasId) return;
+    const atlas = getVisualAtlasById(pendingWhiteboardAtlasId);
+    handlePinWidgetToBoard({
+      kind: 'fundamental_atlas',
+      title: `Atlas ${atlas.number} · ${atlas.title}`,
+      atlasId: atlas.id,
+    });
+    clearPendingWhiteboardAtlasId();
+  }, [pendingWhiteboardAtlasId, handlePinWidgetToBoard, clearPendingWhiteboardAtlasId]);
+
+  // Update CSS zIndex without reordering DOM nodes so active pointer captures never drop mid-gesture
   const bringWidgetToFront = useCallback((id: string) => {
     setPinnedWidgets((prev) => {
-      const idx = prev.findIndex((w) => w.id === id);
-      if (idx === -1 || idx === prev.length - 1) return prev;
-      const copy = [...prev];
-      const [item] = copy.splice(idx, 1);
-      copy.push(item);
-      return copy;
+      const target = prev.find((w) => w.id === id);
+      if (!target || (target.z ?? 0) >= maxWidgetZRef.current) return prev;
+      const nextZ = ++maxWidgetZRef.current;
+      return prev.map((w) => (w.id === id ? { ...w, z: nextZ } : w));
     });
   }, []);
 
   const removePinnedWidget = useCallback((id: string) => {
-    setPinnedWidgets((prev) => prev.filter((w) => w.id !== id));
+    setPinnedWidgets((prev) => {
+      const next = prev.filter((w) => w.id !== id);
+      if (next.length === 0) setWidgetsLocked(false);
+      return next;
+    });
   }, []);
 
   const nudgeWidgetSize = useCallback((id: string, factor: number) => {
@@ -1695,63 +1751,267 @@ export const WhiteboardView: React.FC = () => {
     return () => obs.disconnect();
   }, [redrawDisplay]);
 
-  // Smooth mouse wheel zoom around pointer
-  const handleWheel = (e: React.WheelEvent<HTMLCanvasElement>) => {
-    e.preventDefault();
-    const rect = e.currentTarget.getBoundingClientRect();
-    const sx = e.clientX - rect.left;
-    const sy = e.clientY - rect.top;
-    const prevZoom = zoomRef.current;
-    const factor = e.deltaY < 0 ? 1.14 : 0.88;
-    const nextZoom = Math.max(0.4, Math.min(5, prevZoom * factor));
-    if (nextZoom === prevZoom) return;
+  const flashZoomFocusAtScreen = useCallback((sx: number, sy: number) => {
+    setZoomFocusUi({ x: sx, y: sy, key: performance.now() });
+    if (zoomFocusTimerRef.current !== null) {
+      window.clearTimeout(zoomFocusTimerRef.current);
+    }
+    zoomFocusTimerRef.current = window.setTimeout(() => {
+      setZoomFocusUi(null);
+      zoomFocusTimerRef.current = null;
+    }, 450);
+  }, []);
+
+  useEffect(() => {
+    const cleanupPointer = (pointerId: number) => {
+      if (activePointersRef.current.has(pointerId)) {
+        activePointersRef.current.delete(pointerId);
+        if (activePointersRef.current.size < 2) {
+          pinchStartRef.current = null;
+        }
+      }
+      if (widgetPanDragRef.current?.pointerId === pointerId) {
+        widgetPanDragRef.current = null;
+      }
+    };
+    const onWinPointerUp = (e: PointerEvent) => cleanupPointer(e.pointerId);
+    const onWinBlur = () => {
+      activePointersRef.current.clear();
+      pinchStartRef.current = null;
+      panDragStartRef.current = null;
+      widgetPanDragRef.current = null;
+      draggingWidgetRef.current = null;
+      isDrawingRef.current = false;
+    };
+    window.addEventListener('pointerup', onWinPointerUp);
+    window.addEventListener('pointercancel', onWinPointerUp);
+    window.addEventListener('blur', onWinBlur);
+    return () => {
+      window.removeEventListener('pointerup', onWinPointerUp);
+      window.removeEventListener('pointercancel', onWinPointerUp);
+      window.removeEventListener('blur', onWinBlur);
+      if (zoomFocusTimerRef.current !== null) {
+        window.clearTimeout(zoomFocusTimerRef.current);
+      }
+    };
+  }, []);
+
+  const clampPanForView = useCallback((targetZoom: number, rawPan: Point): Point => {
+    const stage = stageRef.current;
+    const cw = Math.max(200, stage?.clientWidth ?? 800);
+    const ch = Math.max(200, stage?.clientHeight ?? 480);
+    const baseScale = Math.min(cw / WORLD_W, ch / WORLD_H);
+    const scale = Math.max(0.05, baseScale * targetZoom);
+    const ox0 = (cw - WORLD_W * scale) / 2;
+    const oy0 = (ch - WORLD_H * scale) / 2;
+
+    let minWx = 0;
+    let maxWx = WORLD_W;
+    let minWy = 0;
+    let maxWy = WORLD_H;
+    for (const w of pinnedWidgetsRef.current) {
+      minWx = Math.min(minWx, w.x);
+      maxWx = Math.max(maxWx, w.x + w.w);
+      minWy = Math.min(minWy, w.y);
+      maxWy = Math.max(maxWy, w.y + w.w * 1.25);
+    }
+    for (const a of annotationsRef.current) {
+      if (a.start) {
+        minWx = Math.min(minWx, a.start.x);
+        maxWx = Math.max(maxWx, a.start.x);
+        minWy = Math.min(minWy, a.start.y);
+        maxWy = Math.max(maxWy, a.start.y);
+      }
+      if (a.end) {
+        minWx = Math.min(minWx, a.end.x);
+        maxWx = Math.max(maxWx, a.end.x);
+        minWy = Math.min(minWy, a.end.y);
+        maxWy = Math.max(maxWy, a.end.y);
+      }
+      if (a.points) {
+        for (const p of a.points) {
+          minWx = Math.min(minWx, p.x);
+          maxWx = Math.max(maxWx, p.x);
+          minWy = Math.min(minWy, p.y);
+          maxWy = Math.max(maxWy, p.y);
+        }
+      }
+    }
+
+    // Generous open whiteboard margins so any corner, side, or pulled-out widget can be centered & zoomed freely
+    const padWx = WORLD_W * 0.85;
+    const padWy = WORLD_H * 0.85;
+    minWx -= padWx;
+    maxWx += padWx;
+    minWy -= padWy;
+    maxWy += padWy;
+
+    const marginX = 24;
+    const marginY = 24;
+    const minPanX = marginX - ox0 - maxWx * scale;
+    const maxPanX = cw - marginX - ox0 - minWx * scale;
+    const minPanY = marginY - oy0 - maxWy * scale;
+    const maxPanY = ch - marginY - oy0 - minWy * scale;
+
+    return {
+      x: Math.max(Math.min(minPanX, maxPanX), Math.min(Math.max(minPanX, maxPanX), rawPan.x)),
+      y: Math.max(Math.min(minPanY, maxPanY), Math.min(Math.max(minPanY, maxPanY), rawPan.y)),
+    };
+  }, []);
+
+  const applyZoomAndPan = useCallback(
+    (rawNextZoom: number, rawNextPan: Point) => {
+      const clampedZoom = Math.max(0.25, Math.min(10, Number(rawNextZoom.toFixed(3))));
+      const clampedPan = clampPanForView(clampedZoom, rawNextPan);
+      zoomRef.current = clampedZoom;
+      panRef.current = clampedPan;
+      setZoom(clampedZoom);
+      setPan(clampedPan);
+    },
+    [clampPanForView]
+  );
+
+  const applyPanOnly = useCallback(
+    (rawNextPan: Point) => {
+      const clampedPan = clampPanForView(zoomRef.current, rawNextPan);
+      panRef.current = clampedPan;
+      setPan(clampedPan);
+    },
+    [clampPanForView]
+  );
+
+  const zoomToLevelAtScreenPoint = useCallback(
+    (sx: number, sy: number, rawNextZoom: number, showPulse = false) => {
+      const prevZoom = zoomRef.current;
+      const nextZoom = Math.max(0.25, Math.min(10, Number(rawNextZoom.toFixed(3))));
+      if (Math.abs(nextZoom - prevZoom) < 0.001) return;
+
+      const { cw, ch } = getViewTransform();
+      const baseScale = Math.min(cw / WORLD_W, ch / WORLD_H);
+      const prevScale = baseScale * prevZoom;
+      const nextScale = baseScale * nextZoom;
+      const prevOx = (cw - WORLD_W * prevScale) / 2 + panRef.current.x;
+      const prevOy = (ch - WORLD_H * prevScale) / 2 + panRef.current.y;
+      const wx = (sx - prevOx) / prevScale;
+      const wy = (sy - prevOy) / prevScale;
+      const nextPanX = sx - wx * nextScale - (cw - WORLD_W * nextScale) / 2;
+      const nextPanY = sy - wy * nextScale - (ch - WORLD_H * nextScale) / 2;
+
+      lastFocusWorldRef.current = { x: wx, y: wy };
+      applyZoomAndPan(nextZoom, { x: nextPanX, y: nextPanY });
+      if (showPulse) {
+        flashZoomFocusAtScreen(sx, sy);
+      }
+    },
+    [applyZoomAndPan, flashZoomFocusAtScreen, getViewTransform]
+  );
+
+  // Smooth mouse wheel / trackpad zoom anchored around exact pointer spot
+  const zoomAtClientPoint = useCallback(
+    (clientX: number, clientY: number, deltaY: number) => {
+      const stageEl = displayCanvasRef.current ?? stageRef.current;
+      if (!stageEl) return;
+      const rect = stageEl.getBoundingClientRect();
+      const sx = clientX - rect.left;
+      const sy = clientY - rect.top;
+      const clampedDelta = Math.max(-180, Math.min(180, deltaY));
+      const factor = Math.pow(0.9985, clampedDelta);
+      zoomToLevelAtScreenPoint(sx, sy, zoomRef.current * factor, false);
+    },
+    [zoomToLevelAtScreenPoint]
+  );
+
+  const startPinchFromActivePointers = useCallback(() => {
+    const pts = Array.from(activePointersRef.current.values());
+    if (pts.length < 2) return;
+    const midX = (pts[0].x + pts[1].x) / 2;
+    const midY = (pts[0].y + pts[1].y) / 2;
+    const stageEl = displayCanvasRef.current ?? stageRef.current;
+    const rect = stageEl?.getBoundingClientRect();
+    const sx = rect ? midX - rect.left : midX;
+    const sy = rect ? midY - rect.top : midY;
+    const { scale, ox, oy } = getViewTransform();
+    const anchorWorldX = (sx - ox) / scale;
+    const anchorWorldY = (sy - oy) / scale;
+    lastFocusWorldRef.current = { x: anchorWorldX, y: anchorWorldY };
+    pinchStartRef.current = {
+      dist: Math.max(40, Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y)),
+      zoom: zoomRef.current,
+      anchorWorldX,
+      anchorWorldY,
+    };
+  }, [getViewTransform]);
+
+  const updatePinchFromActivePointers = useCallback(() => {
+    const pinch = pinchStartRef.current;
+    if (!pinch || activePointersRef.current.size < 2) return;
+    const pts = Array.from(activePointersRef.current.values());
+    const dist = Math.max(40, Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y));
+    const midX = (pts[0].x + pts[1].x) / 2;
+    const midY = (pts[0].y + pts[1].y) / 2;
+    const ratio = dist / pinch.dist;
+    const nextZoom = Math.max(0.25, Math.min(10, pinch.zoom * ratio));
+
+    const stageEl = displayCanvasRef.current ?? stageRef.current;
+    const rect = stageEl?.getBoundingClientRect();
+    const curSx = rect ? midX - rect.left : midX;
+    const curSy = rect ? midY - rect.top : midY;
 
     const { cw, ch } = getViewTransform();
     const baseScale = Math.min(cw / WORLD_W, ch / WORLD_H);
-    const prevScale = baseScale * prevZoom;
     const nextScale = baseScale * nextZoom;
-    const prevOx = (cw - WORLD_W * prevScale) / 2 + panRef.current.x;
-    const prevOy = (ch - WORLD_H * prevScale) / 2 + panRef.current.y;
-    const wx = (sx - prevOx) / prevScale;
-    const wy = (sy - prevOy) / prevScale;
-    const nextPanX = sx - wx * nextScale - (cw - WORLD_W * nextScale) / 2;
-    const nextPanY = sy - wy * nextScale - (ch - WORLD_H * nextScale) / 2;
+    const nextPanX = curSx - pinch.anchorWorldX * nextScale - (cw - WORLD_W * nextScale) / 2;
+    const nextPanY = curSy - pinch.anchorWorldY * nextScale - (ch - WORLD_H * nextScale) / 2;
 
-    setZoom(nextZoom);
-    setPan({ x: nextPanX, y: nextPanY });
+    applyZoomAndPan(nextZoom, { x: nextPanX, y: nextPanY });
+  }, [applyZoomAndPan, getViewTransform]);
+
+  const handleWheel = (e: React.WheelEvent<HTMLCanvasElement>) => {
+    e.preventDefault();
+    zoomAtClientPoint(e.clientX, e.clientY, e.deltaY);
   };
 
   const resetView = () => {
+    lastFocusWorldRef.current = null;
+    zoomRef.current = 1;
+    panRef.current = { x: 0, y: 0 };
     setZoom(1);
     setPan({ x: 0, y: 0 });
   };
 
   const adjustZoom = (deltaFactor: number) => {
-    setZoom((z) => {
-      const next = Math.max(0.4, Math.min(5, Number((z * deltaFactor).toFixed(2))));
-      return next;
-    });
+    const { cw, ch, scale, ox, oy } = getViewTransform();
+    let sx = cw / 2;
+    let sy = ch / 2;
+    const focus = lastFocusWorldRef.current;
+    if (focus) {
+      const fx = ox + focus.x * scale;
+      const fy = oy + focus.y * scale;
+      if (fx >= 0 && fx <= cw && fy >= 0 && fy <= ch) {
+        sx = fx;
+        sy = fy;
+      }
+    }
+    zoomToLevelAtScreenPoint(sx, sy, zoomRef.current * deltaFactor, true);
   };
 
-  // Pointer events (supports single-finger draw + 2-finger pinch-to-zoom/pan!)
+  // Pointer events (supports single-finger draw, double-tap focal zoom, and 2-finger pinch-to-zoom/pan!)
   const handlePointerDown = (e: React.PointerEvent<HTMLCanvasElement>) => {
     e.currentTarget.setPointerCapture(e.pointerId);
+    if (e.pointerType === 'mouse') {
+      activePointersRef.current.clear();
+      pinchStartRef.current = null;
+    }
     activePointersRef.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
 
-    // If 2 pointers down -> switch smoothly into pinch-to-zoom / two-finger pan
+    // If 2 pointers down -> switch smoothly into focal pinch-to-zoom / two-finger pan
     if (activePointersRef.current.size === 2) {
       isDrawingRef.current = false;
       setDraftAnn(null);
       panDragStartRef.current = null;
-      const pts = Array.from(activePointersRef.current.values());
-      pinchStartRef.current = {
-        dist: Math.max(10, Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y)),
-        zoom: zoomRef.current,
-        midX: (pts[0].x + pts[1].x) / 2,
-        midY: (pts[0].y + pts[1].y) / 2,
-        panX: panRef.current.x,
-        panY: panRef.current.y,
-      };
+      panStartClientRef.current = null;
+      widgetPanDragRef.current = null;
+      startPinchFromActivePointers();
       return;
     }
 
@@ -1764,10 +2024,12 @@ export const WhiteboardView: React.FC = () => {
         panX: panRef.current.x,
         panY: panRef.current.y,
       };
+      panStartClientRef.current = { x: e.clientX, y: e.clientY, moved: false };
       return;
     }
 
     const wp = clientToWorld(e.clientX, e.clientY);
+    lastFocusWorldRef.current = wp;
 
     // Floating Magnifier Loupe interaction
     if (tool === 'loupe') {
@@ -1988,28 +2250,20 @@ export const WhiteboardView: React.FC = () => {
     if (!activePointersRef.current.has(e.pointerId)) return;
     activePointersRef.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
 
-    // 2-finger pinch zoom & pan
+    // 2-finger focal pinch zoom & pan
     if (activePointersRef.current.size === 2 && pinchStartRef.current) {
-      const pts = Array.from(activePointersRef.current.values());
-      const dist = Math.max(10, Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y));
-      const midX = (pts[0].x + pts[1].x) / 2;
-      const midY = (pts[0].y + pts[1].y) / 2;
-      const ratio = dist / pinchStartRef.current.dist;
-      const nextZoom = Math.max(0.4, Math.min(5, pinchStartRef.current.zoom * ratio));
-      const dx = midX - pinchStartRef.current.midX;
-      const dy = midY - pinchStartRef.current.midY;
-      setZoom(nextZoom);
-      setPan({
-        x: pinchStartRef.current.panX + dx,
-        y: pinchStartRef.current.panY + dy,
-      });
+      updatePinchFromActivePointers();
       return;
     }
 
     if (tool === 'pan' && panDragStartRef.current) {
       const dx = e.clientX - panDragStartRef.current.clientX;
       const dy = e.clientY - panDragStartRef.current.clientY;
-      setPan({
+      if (panStartClientRef.current && Math.hypot(dx, dy) >= 6) {
+        panStartClientRef.current.moved = true;
+        lastFocusWorldRef.current = null;
+      }
+      applyPanOnly({
         x: panDragStartRef.current.panX + dx,
         y: panDragStartRef.current.panY + dy,
       });
@@ -2097,12 +2351,56 @@ export const WhiteboardView: React.FC = () => {
   };
 
   const handlePointerUpOrCancel = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    const wasPinching = Boolean(pinchStartRef.current);
     activePointersRef.current.delete(e.pointerId);
     if (activePointersRef.current.size < 2) {
       pinchStartRef.current = null;
     }
+    if (tool === 'pan' && wasPinching && activePointersRef.current.size === 1) {
+      const remainingEntry = Array.from(activePointersRef.current.entries())[0];
+      panDragStartRef.current = {
+        clientX: remainingEntry[1].x,
+        clientY: remainingEntry[1].y,
+        panX: panRef.current.x,
+        panY: panRef.current.y,
+      };
+      widgetPanDragRef.current = {
+        pointerId: remainingEntry[0],
+        startClientX: remainingEntry[1].x,
+        startClientY: remainingEntry[1].y,
+        origPanX: panRef.current.x,
+        origPanY: panRef.current.y,
+        didDrag: true,
+      };
+      return;
+    }
     if (panDragStartRef.current && activePointersRef.current.size === 0) {
       panDragStartRef.current = null;
+    }
+    // Double-tap / double-click focal zoom in Pan mode right at tapped spot
+    if (tool === 'pan' && e.type === 'pointerup' && activePointersRef.current.size === 0 && panStartClientRef.current) {
+      const tapInfo = panStartClientRef.current;
+      panStartClientRef.current = null;
+      if (!tapInfo.moved && !wasPinching) {
+        const now = performance.now();
+        const prev = lastTapRef.current;
+        if (prev && now - prev.t < 320 && Math.hypot(e.clientX - prev.x, e.clientY - prev.y) < 32) {
+          lastTapRef.current = null;
+          const rect = e.currentTarget.getBoundingClientRect();
+          const sx = e.clientX - rect.left;
+          const sy = e.clientY - rect.top;
+          if (zoomRef.current >= 1.8) {
+            zoomToLevelAtScreenPoint(sx, sy, 1, true);
+          } else {
+            zoomToLevelAtScreenPoint(sx, sy, Math.max(2.2, zoomRef.current * 1.9), true);
+          }
+          return;
+        }
+        lastTapRef.current = { t: now, x: e.clientX, y: e.clientY };
+        lastFocusWorldRef.current = clientToWorld(e.clientX, e.clientY);
+      }
+    } else if (activePointersRef.current.size === 0) {
+      panStartClientRef.current = null;
     }
     if (draggingMarchRef.current) {
       draggingMarchRef.current = null;
@@ -2578,15 +2876,15 @@ export const WhiteboardView: React.FC = () => {
     <div className={shellClasses}>
       {/* Top Clinical Bar */}
       <div
-        className={`border border-[#263B35] bg-[#192824] px-3 py-2 flex flex-wrap items-center justify-between gap-2 ${
+        className={`border border-[#263B35] bg-[#192824] px-3 py-2 flex flex-wrap items-center justify-between gap-2 max-w-full overflow-hidden ${
           fullscreen ? 'border-x-0 border-t-0 shrink-0' : ''
         }`}
       >
-        <div className="flex items-center gap-1.5 min-w-0">
+        <div className="flex flex-wrap items-center gap-1.5 min-w-0 max-w-full">
           <button
             type="button"
             onClick={() => setPickerOpen(true)}
-            className="min-h-[36px] px-3 py-1.5 bg-[#20D69A]/15 hover:bg-[#20D69A]/25 border border-[#20D69A] text-[#20D69A] text-xs font-semibold inline-flex items-center gap-1.5 shrink-0 transition-colors"
+            className="min-h-[36px] px-2.5 sm:px-3 py-1.5 bg-[#20D69A]/15 hover:bg-[#20D69A]/25 border border-[#20D69A] text-[#20D69A] text-xs font-semibold inline-flex items-center gap-1.5 shrink-0 transition-colors"
           >
             <Layers className="w-3.5 h-3.5" aria-hidden="true" />
             Elegir ECG / Fondo
@@ -2639,7 +2937,7 @@ export const WhiteboardView: React.FC = () => {
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-1.5">
+        <div className="flex flex-wrap items-center gap-1.5 min-w-0 max-w-full">
           {/* ECG Layout & Theme Controls */}
           {isEcgBg && (
             <>
@@ -3115,7 +3413,7 @@ export const WhiteboardView: React.FC = () => {
                 </button>
 
                 {/* Quick slide step buttons */}
-                <div className="flex items-center gap-0.5 px-0.5">
+                <div className="flex flex-wrap items-center gap-0.5 px-0.5 max-w-full">
                   {activeClassDeck.slides.map((s, idx) => (
                     <button
                       key={`${s.id}_${idx}`}
@@ -3430,7 +3728,7 @@ export const WhiteboardView: React.FC = () => {
                 className="absolute inset-0 overflow-hidden pointer-events-none"
                 style={{ zIndex: 5 }}
               >
-                {pinnedWidgets.map((w) => {
+                {pinnedWidgets.map((w, idx) => {
                   const leftPx = ox + w.x * curScale;
                   const topPx = oy + w.y * curScale;
                   const cssScale = (w.w * curScale) / w.innerW;
@@ -3438,25 +3736,173 @@ export const WhiteboardView: React.FC = () => {
                   return (
                     <div
                       key={w.id}
-                      onPointerDown={() => {
-                        if (interactive) bringWidgetToFront(w.id);
+                      onWheel={(e) => {
+                        if (!interactive) return;
+                        e.stopPropagation();
+                        zoomAtClientPoint(e.clientX, e.clientY, e.deltaY);
+                      }}
+                      onPointerDown={(e) => {
+                        if (!interactive) return;
+                        bringWidgetToFront(w.id);
+                        lastFocusWorldRef.current = clientToWorld(e.clientX, e.clientY);
+                        if (e.pointerType === 'mouse' && e.button !== 0) return;
+                        if (e.pointerType === 'mouse') {
+                          activePointersRef.current.clear();
+                          pinchStartRef.current = null;
+                        }
+                        const targetEl = e.target as HTMLElement | null;
+                        const isProtectedControl =
+                          !widgetsLocked &&
+                          Boolean(targetEl?.closest('[data-no-board-pan="true"], input, textarea, select'));
+                        // Block 1-finger panning over sliders / inside hexaxial circle when unlocked,
+                        // but still allow a 2nd finger to initiate pinch-zoom/pan!
+                        if (isProtectedControl && activePointersRef.current.size === 0) {
+                          return;
+                        }
+                        activePointersRef.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
+                        if (activePointersRef.current.size === 2) {
+                          widgetPanDragRef.current = null;
+                          panDragStartRef.current = null;
+                          startPinchFromActivePointers();
+                          try {
+                            e.currentTarget.setPointerCapture(e.pointerId);
+                          } catch {
+                            // Ignore capture errors on synthetic pointers
+                          }
+                          return;
+                        }
+                        if (activePointersRef.current.size > 2) return;
+
+                        widgetPanDragRef.current = {
+                          pointerId: e.pointerId,
+                          startClientX: e.clientX,
+                          startClientY: e.clientY,
+                          origPanX: panRef.current.x,
+                          origPanY: panRef.current.y,
+                          didDrag: false,
+                        };
+                      }}
+                      onPointerMove={(e) => {
+                        if (!interactive || !activePointersRef.current.has(e.pointerId)) return;
+                        activePointersRef.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
+
+                        if (activePointersRef.current.size === 2 && pinchStartRef.current) {
+                          updatePinchFromActivePointers();
+                          return;
+                        }
+
+                        const drag = widgetPanDragRef.current;
+                        if (!drag || drag.pointerId !== e.pointerId) return;
+                        const dx = e.clientX - drag.startClientX;
+                        const dy = e.clientY - drag.startClientY;
+                        if (!drag.didDrag && Math.hypot(dx, dy) >= 6) {
+                          drag.didDrag = true;
+                          lastFocusWorldRef.current = null;
+                          if (!e.currentTarget.hasPointerCapture(e.pointerId)) {
+                            try {
+                              e.currentTarget.setPointerCapture(e.pointerId);
+                            } catch {
+                              // Ignore capture errors
+                            }
+                          }
+                        }
+                        if (drag.didDrag) {
+                          applyPanOnly({
+                            x: drag.origPanX + dx,
+                            y: drag.origPanY + dy,
+                          });
+                        }
+                      }}
+                      onPointerUp={(e) => {
+                        const wasPinching = Boolean(pinchStartRef.current);
+                        activePointersRef.current.delete(e.pointerId);
+                        if (activePointersRef.current.size < 2) {
+                          pinchStartRef.current = null;
+                        }
+                        if (wasPinching && activePointersRef.current.size === 1) {
+                          const remainingEntry = Array.from(activePointersRef.current.entries())[0];
+                          widgetPanDragRef.current = {
+                            pointerId: remainingEntry[0],
+                            startClientX: remainingEntry[1].x,
+                            startClientY: remainingEntry[1].y,
+                            origPanX: panRef.current.x,
+                            origPanY: panRef.current.y,
+                            didDrag: true,
+                          };
+                          panDragStartRef.current = {
+                            clientX: remainingEntry[1].x,
+                            clientY: remainingEntry[1].y,
+                            panX: panRef.current.x,
+                            panY: panRef.current.y,
+                          };
+                          return;
+                        }
+                        const drag = widgetPanDragRef.current;
+                        if (drag && drag.pointerId === e.pointerId) {
+                          const wasTap = !drag.didDrag && !wasPinching;
+                          if (drag.didDrag) {
+                            suppressWidgetClickUntilRef.current = performance.now() + 280;
+                          }
+                          if (e.currentTarget.hasPointerCapture(e.pointerId)) {
+                            e.currentTarget.releasePointerCapture(e.pointerId);
+                          }
+                          widgetPanDragRef.current = null;
+                          if (wasTap && widgetsLocked && activePointersRef.current.size === 0) {
+                            const now = performance.now();
+                            const prev = lastTapRef.current;
+                            if (prev && now - prev.t < 320 && Math.hypot(e.clientX - prev.x, e.clientY - prev.y) < 32) {
+                              lastTapRef.current = null;
+                              const stageEl = displayCanvasRef.current ?? stageRef.current;
+                              if (stageEl) {
+                                const rect = stageEl.getBoundingClientRect();
+                                const sx = e.clientX - rect.left;
+                                const sy = e.clientY - rect.top;
+                                if (zoomRef.current >= 1.8) {
+                                  zoomToLevelAtScreenPoint(sx, sy, 1, true);
+                                } else {
+                                  zoomToLevelAtScreenPoint(sx, sy, Math.max(2.2, zoomRef.current * 1.9), true);
+                                }
+                              }
+                            } else {
+                              lastTapRef.current = { t: now, x: e.clientX, y: e.clientY };
+                            }
+                          }
+                        }
+                      }}
+                      onPointerCancel={(e) => {
+                        activePointersRef.current.delete(e.pointerId);
+                        if (activePointersRef.current.size < 2) {
+                          pinchStartRef.current = null;
+                        }
+                        if (widgetPanDragRef.current?.pointerId === e.pointerId) {
+                          widgetPanDragRef.current = null;
+                        }
+                      }}
+                      onClickCapture={(e) => {
+                        if (performance.now() < suppressWidgetClickUntilRef.current) {
+                          e.preventDefault();
+                          e.stopPropagation();
+                        }
                       }}
                       style={{
                         position: 'absolute',
                         left: 0,
                         top: 0,
                         width: `${w.innerW}px`,
+                        zIndex: w.z ?? idx + 1,
                         transform: `translate3d(${leftPx}px, ${topPx}px, 0) scale(${cssScale})`,
                         transformOrigin: 'top left',
                       }}
-                      className={`border-2 border-[#20D69A]/85 bg-[#13201D] shadow-2xl overflow-hidden ${
-                        interactive ? 'pointer-events-auto' : 'pointer-events-none opacity-95'
+                      className={`border-2 ${
+                        widgetsLocked ? 'border-[#E5B85C]/90' : 'border-[#20D69A]/85'
+                      } bg-[#13201D] shadow-2xl overflow-hidden ${
+                        interactive ? 'pointer-events-auto touch-none' : 'pointer-events-none opacity-95'
                       }`}
                     >
                       {/* Draggable Widget Header Bar */}
                       <div
                         onPointerDown={(e) => {
-                          if (!interactive) return;
+                          if (!interactive || widgetsLocked) return;
                           e.stopPropagation();
                           e.currentTarget.setPointerCapture(e.pointerId);
                           bringWidgetToFront(w.id);
@@ -3496,11 +3942,15 @@ export const WhiteboardView: React.FC = () => {
                             draggingWidgetRef.current = null;
                           }
                         }}
-                        className="px-2.5 py-1.5 bg-[#192824] border-b border-[#263B35] flex items-center justify-between gap-2 cursor-move touch-none select-none"
+                        className={`px-2.5 py-1.5 bg-[#192824] border-b border-[#263B35] flex items-center justify-between gap-2 touch-none select-none ${
+                          widgetsLocked ? 'cursor-grab active:cursor-grabbing' : 'cursor-move'
+                        }`}
                       >
                         <div className="flex items-center gap-1.5 min-w-0">
                           <GripVertical
-                            className="w-3.5 h-3.5 text-[#20D69A] shrink-0"
+                            className={`w-3.5 h-3.5 shrink-0 ${
+                              widgetsLocked ? 'text-[#E5B85C]' : 'text-[#20D69A]'
+                            }`}
                             aria-hidden="true"
                           />
                           <span className="text-xs font-semibold text-[#EAF3EF] truncate">
@@ -3511,6 +3961,32 @@ export const WhiteboardView: React.FC = () => {
                           className="flex items-center gap-1 shrink-0"
                           onPointerDown={(e) => e.stopPropagation()}
                         >
+                          <button
+                            type="button"
+                            onClick={() => setWidgetsLocked((v) => !v)}
+                            aria-pressed={widgetsLocked}
+                            aria-label={
+                              widgetsLocked
+                                ? 'Desbloquear controles interactivos'
+                                : 'Candado: bloquear controles para mover la pizarra sin tocarlos'
+                            }
+                            title={
+                              widgetsLocked
+                                ? 'Desbloquear controles interactivos'
+                                : 'Candado: bloquear controles para arrastrar la pizarra libremente'
+                            }
+                            className={`w-6 h-6 border flex items-center justify-center transition-colors ${
+                              widgetsLocked
+                                ? 'bg-[#E5B85C] border-[#E5B85C] text-[#08110F]'
+                                : 'bg-[#101A18] border-[#263B35] text-[#CFE0D9] hover:border-[#20D69A]'
+                            }`}
+                          >
+                            {widgetsLocked ? (
+                              <Lock className="w-3.5 h-3.5" aria-hidden="true" />
+                            ) : (
+                              <Unlock className="w-3.5 h-3.5" aria-hidden="true" />
+                            )}
+                          </button>
                           <button
                             type="button"
                             onClick={() => nudgeWidgetSize(w.id, 0.85)}
@@ -3543,24 +4019,30 @@ export const WhiteboardView: React.FC = () => {
 
                       {/* Interactive Widget Body */}
                       <div
-                        className="overflow-y-auto p-1.5 bg-[#101A18]"
-                        style={{ maxHeight: `${w.maxInnerH}px` }}
+                        className={`p-1.5 bg-[#101A18] ${
+                          interactive ? 'touch-none cursor-grab active:cursor-grabbing' : ''
+                        }`}
                       >
-                        {w.kind === 'hexaxial' && <HexaxialAxisCard />}
-                        {w.kind === 'electrodes' && (
-                          <ClinicalAnatomyAtlas initialTab="electrodes" />
-                        )}
-                        {w.kind === 'conduction' && (
-                          <ClinicalAnatomyAtlas initialTab="conduction" />
-                        )}
-                        {w.kind === 'measures' && <EcgWaveMeasurementsCard compact />}
-                        {w.kind === 'criteria_card' && w.criteriaId && (
-                          <PinnedCriteriaWidget criteriaId={w.criteriaId} />
-                        )}
+                        <div className={widgetsLocked ? 'pointer-events-none select-none opacity-95' : ''}>
+                          {w.kind === 'hexaxial' && <HexaxialAxisCard />}
+                          {w.kind === 'electrodes' && (
+                            <ClinicalAnatomyAtlas initialTab="electrodes" />
+                          )}
+                          {w.kind === 'conduction' && (
+                            <ClinicalAnatomyAtlas initialTab="conduction" />
+                          )}
+                          {w.kind === 'measures' && <EcgWaveMeasurementsCard compact />}
+                          {w.kind === 'criteria_card' && w.criteriaId && (
+                            <PinnedCriteriaWidget criteriaId={w.criteriaId} />
+                          )}
+                          {w.kind === 'fundamental_atlas' && w.atlasId && (
+                            <VisualAtlasStage atlas={getVisualAtlasById(w.atlasId)} compact />
+                          )}
+                        </div>
                       </div>
 
                       {/* Bottom-right corner drag-to-resize handle */}
-                      {interactive && (
+                      {interactive && !widgetsLocked && (
                         <div
                           role="separator"
                           aria-label="Redimensionar tarjeta"
@@ -3607,27 +4089,182 @@ export const WhiteboardView: React.FC = () => {
             );
           })()}
 
-          {/* Subtle active tool hint (hidden on narrow screens while Centrar is visible to prevent overlap) */}
-          <div
-            className={`absolute bottom-2 left-2 z-10 max-w-[calc(100%-140px)] truncate px-2 py-0.5 bg-[#080E0C]/80 border border-[#263B35] text-[10px] font-mono-tabular text-[#CFE0D9] pointer-events-none ${
-              isViewMoved ? 'hidden sm:block' : 'block'
-            }`}
-          >
-            {tool === 'loupe'
-              ? 'Mantén y desliza para ampliar en alta definición · Usa Fijar para dejar el lente quieto'
-              : tool === 'march'
-                ? 'Arrastra A o B para medir · Arrastra la barra para deslizar · Sigue visible al usar Lápiz o Láser'
-                : tool === 'caliper'
-                  ? pinnedCaliperRef.current
-                    ? 'Punto A fijado · Arrastra o toca el Punto B para medir'
-                    : 'Coloca el punto A y arrastra hasta B (o mueve los extremos para ajustar)'
-                  : tool === 'pan'
-                    ? pinnedWidgets.length > 0
-                      ? 'Arrastra tarjetas desde su cabecera · Cambia a Lápiz/Láser para rayar encima'
-                      : 'Arrastra para desplazar · 2 dedos para zoom'
-                    : tool === 'text'
-                      ? 'Toca cualquier punto para escribir una etiqueta'
-                      : `${toolsMeta.find((t) => t.id === tool)?.label ?? tool} · 2 dedos: zoom/mover`}
+          {/* Ephemeral Zoom Anchor Crosshair Feedback */}
+          {zoomFocusUi && (
+            <div
+              key={zoomFocusUi.key}
+              className="pointer-events-none absolute z-20 -translate-x-1/2 -translate-y-1/2"
+              style={{ left: `${zoomFocusUi.x}px`, top: `${zoomFocusUi.y}px` }}
+            >
+              <div className="w-7 h-7 rounded-full border-2 border-[#20D69A] bg-[#20D69A]/15 shadow-sm animate-ping" />
+            </div>
+          )}
+
+          {/* Dedicated Lateral Page Scroll Control on the Whiteboard (▲ / drag Scroll / ▼) */}
+          {!fullscreen && (
+            <div
+              data-no-board-pan="true"
+              onPointerDown={(e) => e.stopPropagation()}
+              className="absolute left-1.5 top-1/2 -translate-y-1/2 z-30 flex flex-col items-center bg-[#13201D] border border-[#20D69A] rounded-md shadow-lg overflow-hidden select-none"
+            >
+              <button
+                type="button"
+                aria-label="Subir scroll de la página"
+                title="Subir página"
+                onClick={() => {
+                  const docEl = document.scrollingElement || document.documentElement;
+                  const cur = Math.max(window.scrollY || 0, docEl?.scrollTop || 0);
+                  window.scrollTo({ top: Math.max(0, cur - 220), behavior: 'smooth' });
+                }}
+                className="w-10 h-7 flex items-center justify-center text-[#20D69A] hover:bg-[#1F322D] active:bg-[#253B35] border-b border-[#263B35] transition-colors"
+              >
+                <ChevronUp className="w-4 h-4" aria-hidden="true" />
+              </button>
+
+              <button
+                type="button"
+                aria-label="Botón lateral de arrastre del scroll"
+                title="Desliza arriba o abajo para mover el scroll de la página (toca para ir arriba o centrar)"
+                onPointerDown={(e) => {
+                  e.preventDefault();
+                  e.stopPropagation();
+                  try {
+                    e.currentTarget.setPointerCapture(e.pointerId);
+                  } catch {
+                    // Ignore capture errors
+                  }
+                  const docEl = document.scrollingElement || document.documentElement;
+                  const origScrollY = Math.max(window.scrollY || 0, docEl?.scrollTop || 0);
+                  pageScrollGripRef.current = {
+                    pointerId: e.pointerId,
+                    startClientY: e.clientY,
+                    origScrollY,
+                    didDrag: false,
+                  };
+                  setIsDraggingScrollGrip(true);
+                }}
+                onPointerMove={(e) => {
+                  const drag = pageScrollGripRef.current;
+                  if (!drag || drag.pointerId !== e.pointerId) return;
+                  e.preventDefault();
+                  e.stopPropagation();
+                  const dy = e.clientY - drag.startClientY;
+                  if (!drag.didDrag && Math.abs(dy) >= 4) {
+                    drag.didDrag = true;
+                  }
+                  const targetY = Math.max(0, drag.origScrollY + dy * 1.6);
+                  window.scrollTo({ top: targetY, behavior: 'auto' });
+                  const docEl = document.scrollingElement || document.documentElement;
+                  if (docEl) docEl.scrollTop = targetY;
+                }}
+                onPointerUp={(e) => {
+                  const drag = pageScrollGripRef.current;
+                  if (!drag || drag.pointerId !== e.pointerId) return;
+                  e.stopPropagation();
+                  if (e.currentTarget.hasPointerCapture(e.pointerId)) {
+                    e.currentTarget.releasePointerCapture(e.pointerId);
+                  }
+                  const wasTap = !drag.didDrag;
+                  pageScrollGripRef.current = null;
+                  setIsDraggingScrollGrip(false);
+                  if (wasTap) {
+                    const docEl = document.scrollingElement || document.documentElement;
+                    const currentY = Math.max(window.scrollY || 0, docEl?.scrollTop || 0);
+                    if (currentY > 24) {
+                      window.scrollTo({ top: 0, behavior: 'smooth' });
+                    } else {
+                      stageRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                    }
+                  }
+                }}
+                onPointerCancel={(e) => {
+                  if (pageScrollGripRef.current?.pointerId === e.pointerId) {
+                    pageScrollGripRef.current = null;
+                    setIsDraggingScrollGrip(false);
+                  }
+                }}
+                className={`w-10 py-2 px-1 text-[9px] font-semibold flex flex-col items-center gap-0.5 touch-none select-none transition-colors ${
+                  isDraggingScrollGrip
+                    ? 'bg-[#20D69A] text-[#08110F] cursor-ns-resize'
+                    : 'bg-[#13201D] hover:bg-[#192824] text-[#EAF3EF] cursor-ns-resize'
+                }`}
+              >
+                <ChevronsUpDown
+                  className={`w-4 h-4 shrink-0 ${
+                    isDraggingScrollGrip ? 'text-current' : 'text-[#20D69A]'
+                  }`}
+                  aria-hidden="true"
+                />
+                <span className="leading-none">Scroll</span>
+              </button>
+
+              <button
+                type="button"
+                aria-label="Bajar scroll de la página"
+                title="Bajar página"
+                onClick={() => {
+                  const docEl = document.scrollingElement || document.documentElement;
+                  const cur = Math.max(window.scrollY || 0, docEl?.scrollTop || 0);
+                  window.scrollTo({ top: cur + 220, behavior: 'smooth' });
+                }}
+                className="w-10 h-7 flex items-center justify-center text-[#20D69A] hover:bg-[#1F322D] active:bg-[#253B35] border-t border-[#263B35] transition-colors"
+              >
+                <ChevronDown className="w-4 h-4" aria-hidden="true" />
+              </button>
+            </div>
+          )}
+
+          {/* Interactive Lock + Subtle Active Tool Hint */}
+          <div className="absolute bottom-2 left-2 z-20 flex items-center flex-wrap gap-1.5 max-w-[calc(100%-145px)] pointer-events-none">
+
+            {pinnedWidgets.length > 0 && (
+              <button
+                type="button"
+                onClick={() => setWidgetsLocked((v) => !v)}
+                aria-pressed={widgetsLocked}
+                title={
+                  widgetsLocked
+                    ? 'Desbloquear tarjetas interactivas'
+                    : 'Candado: bloquear tarjetas interactivas para arrastrar la pizarra sin tocarlas por error'
+                }
+                className={`pointer-events-auto shrink-0 min-h-[36px] px-2.5 py-1 border text-[11px] font-semibold inline-flex items-center gap-1.5 shadow-md select-none transition-colors ${
+                  widgetsLocked
+                    ? 'bg-[#E5B85C] border-[#E5B85C] text-[#08110F]'
+                    : 'bg-[#101A18]/92 hover:bg-[#192824] border-[#263B35] text-[#CFE0D9] hover:border-[#20D69A]'
+                }`}
+              >
+                {widgetsLocked ? (
+                  <Lock className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                ) : (
+                  <Unlock className="w-3.5 h-3.5 shrink-0 text-[#20D69A]" aria-hidden="true" />
+                )}
+                <span>{widgetsLocked ? 'Bloqueado' : 'Candado'}</span>
+              </button>
+            )}
+
+            <div
+              className={`${
+                fullscreen ? (isViewMoved ? 'hidden sm:block' : 'block') : 'hidden md:block'
+              } truncate px-2 py-0.5 bg-[#080E0C]/80 border border-[#263B35] text-[10px] font-mono-tabular text-[#CFE0D9] pointer-events-none`}
+            >
+              {tool === 'loupe'
+                ? 'Mantén y desliza para ampliar en alta definición · Usa Fijar para dejar el lente quieto'
+                : tool === 'march'
+                  ? 'Arrastra A o B para medir · Arrastra la barra para deslizar · Sigue visible al usar Lápiz o Láser'
+                  : tool === 'caliper'
+                    ? pinnedCaliperRef.current
+                      ? 'Punto A fijado · Arrastra o toca el Punto B para medir'
+                      : 'Coloca el punto A y arrastra hasta B (o mueve los extremos para ajustar)'
+                    : tool === 'pan'
+                      ? pinnedWidgets.length > 0
+                        ? widgetsLocked
+                          ? 'Candado activo · Arrastra cualquier parte para mover la pizarra · Toca Candado para desbloquear'
+                          : 'Toca los cuadros para mover la pantalla · Candado bloquea controles · 2 dedos para zoom'
+                        : 'Arrastra para desplazar · 2 dedos para zoom'
+                      : tool === 'text'
+                        ? 'Toca cualquier punto para escribir una etiqueta'
+                        : `${toolsMeta.find((t) => t.id === tool)?.label ?? tool} · 2 dedos: zoom/mover`}
+            </div>
           </div>
 
           {/* Floating quick Centrar button whenever user zooms or pans away */}
