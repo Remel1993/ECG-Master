@@ -96,7 +96,8 @@ interface WhiteboardClassesModalProps {
   onLaunchClass: (
     deck: WhiteboardClassDeck,
     startSlideIndex?: number,
-    forceBlindMode?: boolean
+    forceBlindMode?: boolean,
+    resetDeckSession?: boolean
   ) => void;
   activeClassId?: string | null;
 }
@@ -480,7 +481,7 @@ export const WhiteboardClassesModal: React.FC<WhiteboardClassesModalProps> = ({
                                   <button
                                     type="button"
                                     onClick={() => {
-                                      onLaunchClass(deck, 0, forceBlind);
+                                      onLaunchClass(deck, 0, forceBlind, isActive);
                                       onClose();
                                     }}
                                     className="min-h-[32px] px-3 bg-[#20D69A] hover:bg-[#19BD87] text-[#08110F] text-xs font-semibold inline-flex items-center gap-1.5 transition-colors"

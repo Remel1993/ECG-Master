@@ -211,11 +211,15 @@ export const Ecg12LeadView: React.FC<Ecg12LeadViewProps> = ({
   audioEnabledRef.current = audioEnabled;
   spo2Ref.current = spo2;
 
-  // Start beyond one sweep cycle so both current and previous cycles are immediately populated
-  const simTimeRef = useRef(6.2);
+  // Start beyond one full rhythm strip sweep cycle so both current and previous cycles are immediately populated
+  const simTimeRef = useRef(16.4);
   const lastBeepSimTimeRef = useRef(-10);
   const lastSizeRef = useRef<{ w: number; h: number }>({ w: 0, h: 0 });
-  const channelCacheRef = useRef<{ prev: CycleCache | null; curr: CycleCache | null }>({
+  const colCacheRef = useRef<{ prev: CycleCache | null; curr: CycleCache | null }>({
+    prev: null,
+    curr: null,
+  });
+  const stripCacheRef = useRef<{ prev: CycleCache | null; curr: CycleCache | null }>({
     prev: null,
     curr: null,
   });
@@ -231,7 +235,8 @@ export const Ecg12LeadView: React.FC<Ecg12LeadViewProps> = ({
     if (resetToken === 0) return;
     simTimeRef.current = 0;
     lastBeepSimTimeRef.current = -10;
-    channelCacheRef.current = { prev: null, curr: null };
+    colCacheRef.current = { prev: null, curr: null };
+    stripCacheRef.current = { prev: null, curr: null };
   }, [resetToken]);
 
   useEffect(() => {
@@ -263,12 +268,13 @@ export const Ecg12LeadView: React.FC<Ecg12LeadViewProps> = ({
     let lastPerf = performance.now();
 
     const getChannelBuffers = (
+      cacheRef: React.MutableRefObject<{ prev: CycleCache | null; curr: CycleCache | null }>,
       cycleIndex: number,
       durationSec: number,
       p: EcgParameters,
       paramsKey: string
     ): CycleCache => {
-      const cache = channelCacheRef.current;
+      const cache = cacheRef.current;
       if (
         cache.curr &&
         cache.curr.cycleIndex === cycleIndex &&
@@ -554,19 +560,22 @@ export const Ecg12LeadView: React.FC<Ecg12LeadViewProps> = ({
         rowH,
       } = get12LeadGeometry(cssWidth, cssHeight, isPortrait, isCompactLandscape, curSettings);
 
-      const stripSpanW = Math.max(80, traceAreaW);
-      const stripSec = Number((stripSpanW / pxPerSec).toFixed(4));
       const paramsKey = JSON.stringify(curParams);
       const simT = simTimeRef.current;
-
-      const stripCycleIdx = Math.floor(simT / stripSec);
-      const currCh = getChannelBuffers(stripCycleIdx, stripSec, curParams, paramsKey);
-      const prevCh =
-        stripCycleIdx > 0 ? getChannelBuffers(stripCycleIdx - 1, stripSec, curParams, paramsKey) : null;
-
-      const stripSweepRatio = (simT % stripSec) / stripSec;
-      const sweepPx = stripSweepRatio * stripSpanW;
       const gapPx = 14;
+
+      // 1. All 12 leads share the exact same simultaneous compás (synchronized time window & sweep)
+      const colInset = 3;
+      const colSpanW = Math.max(24, colW - colInset * 2);
+      const colSec = Math.max(0.2, Math.round((colSpanW / pxPerSec) * SAMPLE_HZ) / SAMPLE_HZ);
+      const colCycleIdx = Math.floor(simT / colSec);
+      const colCurrCh = getChannelBuffers(colCacheRef, colCycleIdx, colSec, curParams, paramsKey);
+      const colPrevCh =
+        colCycleIdx > 0
+          ? getChannelBuffers(colCacheRef, colCycleIdx - 1, colSec, curParams, paramsKey)
+          : null;
+      const colSweepRatio = (simT % colSec) / colSec;
+      const colSweepPx = colSweepRatio * colSpanW;
 
       const orderedGrid: LeadName[] = isPortrait
         ? ['I', 'V1', 'II', 'V2', 'III', 'V3', 'aVR', 'V4', 'aVL', 'V5', 'aVF', 'V6']
@@ -579,30 +588,28 @@ export const Ecg12LeadView: React.FC<Ecg12LeadViewProps> = ({
         const c = idx % cols;
         const x0 = calMargin + c * colW;
         const y0 = r * rowH;
-        const colStartPx = c * colW + 2;
-        const colEndPx = Math.max(colStartPx + 4, (c + 1) * colW - 2);
+        const cellOriginX = x0 + colInset;
         const baseline = y0 + rowH * 0.58;
 
         hitboxes.push({ lead, x: x0, y: y0, w: colW, h: rowH });
 
         ctx.save();
         ctx.beginPath();
-        ctx.rect(x0 + 1, 0, colW - 2, gridHeight);
+        ctx.rect(x0 + 1, y0 + 1, colW - 2, rowH - 2);
         ctx.clip();
 
-        const currSamples = currCh.buffers[lead];
-        const prevSamples = prevCh?.buffers[lead] ?? null;
+        const currSamples = colCurrCh.buffers[lead];
+        const prevSamples = colPrevCh?.buffers[lead] ?? null;
 
         if (useSweep) {
-          const currEndPx = Math.min(colEndPx, sweepPx);
-          if (currEndPx > colStartPx) {
+          if (colSweepPx > 0.5) {
             strokeFixedIndexSlice(
               ctx,
               currSamples,
-              colStartPx,
-              currEndPx,
-              calMargin,
-              stripSpanW,
+              0,
+              colSweepPx,
+              cellOriginX,
+              colSpanW,
               baseline,
               gainPxPerMv,
               0.85,
@@ -611,15 +618,15 @@ export const Ecg12LeadView: React.FC<Ecg12LeadViewProps> = ({
             );
           }
 
-          const prevStartPx = Math.max(colStartPx, sweepPx + gapPx);
-          if (prevSamples && colEndPx > prevStartPx) {
+          const prevStartPx = colSweepPx + gapPx;
+          if (prevSamples && colSpanW > prevStartPx) {
             strokeFixedIndexSlice(
               ctx,
               prevSamples,
               prevStartPx,
-              colEndPx,
-              calMargin,
-              stripSpanW,
+              colSpanW,
+              cellOriginX,
+              colSpanW,
               baseline,
               gainPxPerMv,
               0.85,
@@ -628,21 +635,21 @@ export const Ecg12LeadView: React.FC<Ecg12LeadViewProps> = ({
             );
           }
 
-          if (runningRef.current && sweepPx >= colStartPx && sweepPx <= colEndPx) {
-            const tipMv = sampleBufferLinear(currSamples, stripSweepRatio);
+          if (runningRef.current) {
+            const tipMv = sampleBufferLinear(currSamples, colSweepRatio);
             ctx.fillStyle = palette.traceTip;
             ctx.beginPath();
-            ctx.arc(calMargin + sweepPx, baseline - tipMv * gainPxPerMv, 1.25, 0, Math.PI * 2);
+            ctx.arc(cellOriginX + colSweepPx, baseline - tipMv * gainPxPerMv, 1.25, 0, Math.PI * 2);
             ctx.fill();
           }
         } else {
           strokeFixedIndexSlice(
             ctx,
             currSamples,
-            colStartPx,
-            colEndPx,
-            calMargin,
-            stripSpanW,
+            0,
+            colSpanW,
+            cellOriginX,
+            colSpanW,
             baseline,
             gainPxPerMv,
             0.85,
@@ -664,7 +671,19 @@ export const Ecg12LeadView: React.FC<Ecg12LeadViewProps> = ({
 
       cellHitboxesRef.current = hitboxes;
 
-      // Bottom continuous Lead II Rhythm Strip (exact temporal & morphological lockstep with 12-lead buffer)
+      // 2. Bottom continuous Lead II Rhythm Strip (independent general continuous time window)
+      const stripSpanW = Math.max(80, traceAreaW);
+      const stripSec = Math.max(0.5, Math.round((stripSpanW / pxPerSec) * SAMPLE_HZ) / SAMPLE_HZ);
+      const stripCycleIdx = Math.floor(simT / stripSec);
+      const currCh = getChannelBuffers(stripCacheRef, stripCycleIdx, stripSec, curParams, paramsKey);
+      const prevCh =
+        stripCycleIdx > 0
+          ? getChannelBuffers(stripCacheRef, stripCycleIdx - 1, stripSec, curParams, paramsKey)
+          : null;
+
+      const stripSweepRatio = (simT % stripSec) / stripSec;
+      const sweepPx = stripSweepRatio * stripSpanW;
+
       const ry0 = gridHeight;
       const rBaseline = ry0 + rhythmStripHeight * 0.58;
       const currStripSamples = currCh.buffers.II;
@@ -729,8 +748,8 @@ export const Ecg12LeadView: React.FC<Ecg12LeadViewProps> = ({
       ctx.restore();
 
       const stripLabel = isPortrait
-        ? `II · Tira (${stripSec.toFixed(1)}s · ${curSettings.speedMmPerSec} mm/s)`
-        : `II · Tira continua panorámica (${stripSec.toFixed(1)} s · ${curSettings.speedMmPerSec} mm/s · ${curSettings.gainMmPerMv} mm/mV)`;
+        ? `II · Tira general (${stripSec.toFixed(1)}s · ${curSettings.speedMmPerSec} mm/s)`
+        : `II · Tira continua general (${stripSec.toFixed(1)} s · ${curSettings.speedMmPerSec} mm/s · ${curSettings.gainMmPerMv} mm/mV)`;
       ctx.font = '600 10px "IBM Plex Mono", monospace';
       const labelW = ctx.measureText(stripLabel).width + 8;
       ctx.fillStyle = palette.stampBg;

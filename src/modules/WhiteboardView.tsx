@@ -69,10 +69,11 @@ import {
   DEFAULT_ECG_PARAMS,
   applyNoisePreset,
   generateLeadSeries,
+  generateTwelveLeadChunk,
   getDisplayedHeartRate,
 } from '../engine/ecgMath';
 import { useAppStore } from '../store/useAppStore';
-import { ALL_LEADS, DisplayTheme, EcgParameters, LeadName } from '../types/ecg';
+import { ALL_LEADS, DisplayTheme, EcgParameters, LeadName, NoisePreset } from '../types/ecg';
 import { notifySubViewPushed, useBackInterceptor } from '../utils/backNavigation';
 import { getEcgPalette, savePngDataUrl } from '../utils/ecgCanvasTheme';
 import { playCaptureShutterSound } from '../utils/monitorAudio';
@@ -484,6 +485,612 @@ function hitTestAnnotation(ann: Annotation, p: Point, threshold = 22): boolean {
   return false;
 }
 
+interface BgRenderSpec {
+  bgKind: BoardBgKind;
+  boardTheme: DisplayTheme;
+  selectedLead: LeadName;
+  noisePreset: NoisePreset;
+  ecgSource: ActiveEcgSource;
+  hideDiagnosis: boolean;
+  customImageUrl: string | null;
+  customImageName: string;
+}
+
+interface SlideSessionState {
+  annotations: Annotation[];
+  redoStack: Annotation[];
+  zoom: number;
+  pan: Point;
+  lastFocusWorld: Point | null;
+  revealed: boolean;
+}
+
+interface WhiteboardSessionSnapshot {
+  activeClassDeck: WhiteboardClassDeck | null;
+  activeSlideIdx: number;
+  classForceBlind: boolean;
+  showTeacherNotes: boolean;
+  ecgSource: ActiveEcgSource;
+  bgKind: BoardBgKind;
+  boardTheme: DisplayTheme;
+  selectedLead: LeadName;
+  customImageUrl: string | null;
+  customImageName: string;
+  blindMode: boolean;
+  revealed: boolean;
+  showQuestion: boolean;
+  questionText: string;
+  annotations: Annotation[];
+  redoStack: Annotation[];
+  zoom: number;
+  pan: Point;
+  lastFocusWorld: Point | null;
+  tool: DrawTool;
+  inkColor: string;
+  strokeWidth: number;
+  highlighterWidth: number;
+  marching: MarchingCaliperState;
+  refPanelOpen: boolean;
+  refPanelTab: ReferencePanelTab;
+  refPanelCategory: CriteriaCategory;
+  refPanelPercent: number;
+  widgetsLocked: boolean;
+  pinnedWidgets: Array<{
+    id: string;
+    kind: BoardWidgetKind;
+    title: string;
+    criteriaId?: string;
+    atlasId?: string;
+    x: number;
+    y: number;
+    w: number;
+    innerW: number;
+    maxInnerH: number;
+    z?: number;
+  }>;
+  lastStoreParamsKey: string;
+}
+
+const slideSessionMemory = new Map<string, SlideSessionState>();
+let savedWhiteboardSession: WhiteboardSessionSnapshot | null = null;
+const loadedRasterCache = new Map<string, HTMLImageElement>();
+const bgCanvasLruCache = new Map<string, HTMLCanvasElement>();
+const MAX_BG_CACHE_ENTRIES = 18;
+let dotPatternTileCanvas: HTMLCanvasElement | null = null;
+
+function getDotPatternTile(): HTMLCanvasElement {
+  if (!dotPatternTileCanvas) {
+    const tile = document.createElement('canvas');
+    tile.width = 40;
+    tile.height = 40;
+    const tctx = tile.getContext('2d');
+    if (tctx) {
+      tctx.fillStyle = '#CBD5E1';
+      tctx.fillRect(0, 0, 2, 2);
+    }
+    dotPatternTileCanvas = tile;
+  }
+  return dotPatternTileCanvas;
+}
+
+function getRasterSrcForBgKind(
+  bgKind: BoardBgKind,
+  customImageUrl: string | null
+): string | null {
+  if (bgKind === 'atlas_electrodes') return torsoCleanImg;
+  if (bgKind === 'atlas_conduction') return conductionSystemImg;
+  if (bgKind === 'custom_image' && customImageUrl) return customImageUrl;
+  return null;
+}
+
+function buildBgCacheKey(spec: BgRenderSpec): string {
+  const { bgKind, boardTheme, selectedLead, noisePreset, ecgSource, hideDiagnosis, customImageUrl, customImageName } = spec;
+  if (bgKind === 'blank_grid') {
+    return `blank_grid|${boardTheme}`;
+  }
+  if (bgKind === 'atlas_hexaxial') {
+    return 'atlas_hexaxial';
+  }
+  if (bgKind === 'atlas_electrodes' || bgKind === 'atlas_conduction') {
+    return bgKind;
+  }
+  if (bgKind === 'custom_image') {
+    return `custom_image|${customImageName}|${customImageUrl ?? ''}`;
+  }
+  return JSON.stringify([
+    bgKind,
+    boardTheme,
+    bgKind === 'ecg_strip' ? selectedLead : '12L',
+    noisePreset,
+    hideDiagnosis,
+    ecgSource.title,
+    ecgSource.prLabel,
+    ecgSource.qrsLabel,
+    ecgSource.qtcLabel,
+    ecgSource.params,
+  ]);
+}
+
+function drawBackgroundSpecToCanvas(
+  bgCanvas: HTMLCanvasElement,
+  spec: BgRenderSpec,
+  rasterImg: HTMLImageElement | null
+) {
+  const targetW = WORLD_W * BG_SCALE;
+  const targetH = WORLD_H * BG_SCALE;
+  if (bgCanvas.width !== targetW || bgCanvas.height !== targetH) {
+    bgCanvas.width = targetW;
+    bgCanvas.height = targetH;
+  }
+  const ctx = bgCanvas.getContext('2d');
+  if (!ctx) return;
+
+  ctx.setTransform(BG_SCALE, 0, 0, BG_SCALE, 0, 0);
+  ctx.imageSmoothingEnabled = true;
+  ctx.imageSmoothingQuality = 'high';
+
+  const {
+    bgKind,
+    boardTheme,
+    selectedLead,
+    noisePreset,
+    ecgSource,
+    hideDiagnosis,
+    customImageName,
+  } = spec;
+
+  const palette = getEcgPalette(boardTheme);
+  const mergedParams = applyNoisePreset(
+    { ...DEFAULT_ECG_PARAMS, ...ecgSource.params },
+    noisePreset
+  );
+
+  ctx.clearRect(0, 0, WORLD_W, WORLD_H);
+
+  if (bgKind === 'blank_grid') {
+    const pxPerMm = 10;
+    ctx.fillStyle = palette.bg;
+    ctx.fillRect(0, 0, WORLD_W, WORLD_H);
+    drawAlignedGrid(ctx, WORLD_W, WORLD_H, 50, WORLD_H / 2, pxPerMm, palette.gridMinor, 0.85);
+    drawAlignedGrid(ctx, WORLD_W, WORLD_H, 50, WORLD_H / 2, pxPerMm * 5, palette.gridMajor, 1.5);
+    ctx.font = '600 17px "IBM Plex Mono", monospace';
+    ctx.fillStyle = palette.textMuted;
+    ctx.fillText('PIZARRA MILIMETRADA · 25 mm/s · 10 mm/mV (1 cuadro = 40 ms × 0,1 mV)', 28, 36);
+    return;
+  }
+
+  if (bgKind === 'atlas_hexaxial') {
+    const cx = WORLD_W / 2;
+    const cy = WORLD_H / 2 + 12;
+    const R = 345;
+    ctx.fillStyle = '#0B1412';
+    ctx.fillRect(0, 0, WORLD_W, WORLD_H);
+
+    drawAlignedGrid(ctx, WORLD_W, WORLD_H, cx, cy, 40, 'rgba(38,68,60,0.22)', 1);
+
+    const drawSector = (startDeg: number, endDeg: number, fill: string) => {
+      ctx.beginPath();
+      ctx.moveTo(cx, cy);
+      ctx.arc(cx, cy, R, (startDeg * Math.PI) / 180, (endDeg * Math.PI) / 180, false);
+      ctx.closePath();
+      ctx.fillStyle = fill;
+      ctx.fill();
+    };
+    drawSector(-30, 90, 'rgba(32, 214, 154, 0.14)');
+    drawSector(-90, -30, 'rgba(229, 184, 92, 0.14)');
+    drawSector(90, 180, 'rgba(56, 189, 248, 0.14)');
+    drawSector(180, 270, 'rgba(227, 79, 85, 0.14)');
+
+    [0.33, 0.66, 1].forEach((f, idx) => {
+      ctx.beginPath();
+      ctx.arc(cx, cy, R * f, 0, Math.PI * 2);
+      ctx.strokeStyle = idx === 2 ? 'rgba(184,243,217,0.55)' : 'rgba(143,168,159,0.22)';
+      ctx.lineWidth = idx === 2 ? 2.4 : 1.2;
+      ctx.stroke();
+    });
+
+    const leads = [
+      { name: 'I', deg: 0, neg: '±180°' },
+      { name: 'II', deg: 60, neg: '−120°' },
+      { name: 'aVF', deg: 90, neg: '−90°' },
+      { name: 'III', deg: 120, neg: '−60°' },
+      { name: 'aVR', deg: -150, neg: '+30°' },
+      { name: 'aVL', deg: -30, neg: '+150°' },
+    ];
+    leads.forEach((ld) => {
+      const rad = (ld.deg * Math.PI) / 180;
+      const px = cx + Math.cos(rad) * R;
+      const py = cy + Math.sin(rad) * R;
+      const nx = cx - Math.cos(rad) * R;
+      const ny = cy - Math.sin(rad) * R;
+
+      ctx.save();
+      ctx.setLineDash([8, 6]);
+      ctx.beginPath();
+      ctx.moveTo(cx, cy);
+      ctx.lineTo(nx, ny);
+      ctx.strokeStyle = 'rgba(143, 168, 159, 0.45)';
+      ctx.lineWidth = 1.8;
+      ctx.stroke();
+      ctx.restore();
+
+      ctx.beginPath();
+      ctx.moveTo(cx, cy);
+      ctx.lineTo(px, py);
+      ctx.strokeStyle = '#B8F3D9';
+      ctx.lineWidth = 2.6;
+      ctx.stroke();
+
+      ctx.beginPath();
+      ctx.arc(px, py, 6, 0, Math.PI * 2);
+      ctx.fillStyle = '#20D69A';
+      ctx.fill();
+
+      const lx = cx + Math.cos(rad) * (R + 48);
+      const ly = cy + Math.sin(rad) * (R + 48);
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.font = '700 22px "IBM Plex Mono", monospace';
+      ctx.fillStyle = '#20D69A';
+      ctx.fillText(`+${ld.name}`, lx, ly - 10);
+      ctx.font = '600 15px "IBM Plex Mono", monospace';
+      ctx.fillStyle = '#CFE0D9';
+      const degText = ld.deg === 0 ? '0°' : ld.deg > 0 ? `+${ld.deg}°` : `−${Math.abs(ld.deg)}°`;
+      ctx.fillText(degText, lx, ly + 12);
+
+      const nlx = cx - Math.cos(rad) * (R + 36);
+      const nly = cy - Math.sin(rad) * (R + 36);
+      ctx.font = '600 14px "IBM Plex Mono", monospace';
+      ctx.fillStyle = '#8FA89F';
+      ctx.fillText(ld.neg, nlx, nly);
+    });
+
+    ctx.beginPath();
+    ctx.arc(cx, cy, 7, 0, Math.PI * 2);
+    ctx.fillStyle = '#EAF3EF';
+    ctx.fill();
+
+    const quadCards = [
+      { x: 36, y: 120, color: '#E34F55', title: 'EJE EXTREMO', range: '−90° a ±180° (DI − · aVF −)' },
+      { x: WORLD_W - 320, y: 120, color: '#E5B85C', title: 'DESV. IZQUIERDA', range: '−30° a −90° (DI + · aVF −)' },
+      { x: 36, y: WORLD_H - 120, color: '#38BDF8', title: 'DESV. DERECHA', range: '+90° a +180° (DI − · aVF +)' },
+      { x: WORLD_W - 320, y: WORLD_H - 120, color: '#20D69A', title: 'EJE NORMAL', range: '−30° a +90° (DI + · aVF +)' },
+    ];
+    quadCards.forEach((qc) => {
+      ctx.fillStyle = 'rgba(19, 32, 29, 0.88)';
+      ctx.strokeStyle = qc.color;
+      ctx.lineWidth = 1.8;
+      ctx.fillRect(qc.x, qc.y, 284, 62);
+      ctx.strokeRect(qc.x, qc.y, 284, 62);
+      ctx.textAlign = 'left';
+      ctx.font = '700 15px "IBM Plex Mono", monospace';
+      ctx.fillStyle = qc.color;
+      ctx.fillText(qc.title, qc.x + 14, qc.y + 24);
+      ctx.font = '500 13px "IBM Plex Mono", monospace';
+      ctx.fillStyle = '#CFE0D9';
+      ctx.fillText(qc.range, qc.x + 14, qc.y + 45);
+    });
+
+    ctx.textAlign = 'left';
+    ctx.font = '700 20px "IBM Plex Mono", monospace';
+    ctx.fillStyle = '#EAF3EF';
+    ctx.fillText('SISTEMA HEXAXIAL DE BAILEY · EJE ELÉCTRICO CARDÍACO (PLANO FRONTAL)', 32, 42);
+    return;
+  }
+
+  if (
+    bgKind === 'atlas_electrodes' ||
+    bgKind === 'atlas_conduction' ||
+    bgKind === 'custom_image'
+  ) {
+    ctx.fillStyle = '#0B1412';
+    ctx.fillRect(0, 0, WORLD_W, WORLD_H);
+    if (rasterImg && rasterImg.naturalWidth > 0) {
+      const scale = Math.min(WORLD_W / rasterImg.naturalWidth, WORLD_H / rasterImg.naturalHeight);
+      const dw = rasterImg.naturalWidth * scale;
+      const dh = rasterImg.naturalHeight * scale;
+      const dx = (WORLD_W - dw) / 2;
+      const dy = (WORLD_H - dh) / 2;
+      ctx.drawImage(rasterImg, dx, dy, dw, dh);
+    }
+    ctx.font = '600 16px "IBM Plex Mono", monospace';
+    ctx.fillStyle = 'rgba(207, 224, 217, 0.78)';
+    const caption =
+      bgKind === 'atlas_electrodes'
+        ? 'LÁMINA ANATÓMICA · COLOCACIÓN DE ELECTRODOS (12 DERIV.)'
+        : bgKind === 'atlas_conduction'
+          ? 'LÁMINA ANATÓMICA · SISTEMA DE CONDUCCIÓN CARDÍACO'
+          : `IMAGEN CLÍNICA · ${customImageName.toUpperCase()}`;
+    ctx.fillText(caption, 24, 34);
+    return;
+  }
+
+  if (bgKind === 'ecg_strip') {
+    const pxPerMm = 9.4;
+    const pxPerMv = 10 * pxPerMm;
+    const baseline = WORLD_H * 0.56;
+    const pulseStartX = 48;
+    const pulseW = 5 * pxPerMm;
+    const pulseH = pxPerMv;
+    const traceStartX = pulseStartX + pulseW + 18;
+    const traceW = 150 * pxPerMm;
+
+    ctx.fillStyle = palette.bg;
+    ctx.fillRect(0, 0, WORLD_W, WORLD_H);
+    drawAlignedGrid(ctx, WORLD_W, WORLD_H, traceStartX, baseline, pxPerMm, palette.gridMinor, 0.85);
+    drawAlignedGrid(ctx, WORLD_W, WORLD_H, traceStartX, baseline, pxPerMm * 5, palette.gridMajor, 1.55);
+
+    ctx.beginPath();
+    ctx.strokeStyle = palette.tracePrimary;
+    ctx.lineWidth = 2.6;
+    ctx.moveTo(28, baseline);
+    ctx.lineTo(pulseStartX, baseline);
+    ctx.lineTo(pulseStartX, baseline - pulseH);
+    ctx.lineTo(pulseStartX + pulseW, baseline - pulseH);
+    ctx.lineTo(pulseStartX + pulseW, baseline);
+    ctx.lineTo(traceStartX, baseline);
+    ctx.stroke();
+
+    const samples = generateLeadSeries(selectedLead, mergedParams, 6.0, 1000, 0);
+    const denom = Math.max(1, samples.length - 1);
+    ctx.beginPath();
+    ctx.lineJoin = 'round';
+    ctx.lineCap = 'round';
+    for (let i = 0; i < samples.length; i++) {
+      const x = traceStartX + (i / denom) * traceW;
+      const y = baseline - samples[i] * pxPerMv;
+      if (i === 0) ctx.moveTo(x, y);
+      else ctx.lineTo(x, y);
+    }
+    if (palette.traceGlow !== 'transparent') {
+      ctx.strokeStyle = palette.traceGlow;
+      ctx.lineWidth = 6;
+      ctx.stroke();
+    }
+    ctx.strokeStyle = palette.tracePrimary;
+    ctx.lineWidth = boardTheme === 'paper' ? 2.7 : 2.6;
+    ctx.stroke();
+
+    const yRuler = WORLD_H - 42;
+    ctx.strokeStyle = palette.textAccent;
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(traceStartX, yRuler - 12);
+    ctx.lineTo(traceStartX, yRuler);
+    ctx.lineTo(traceStartX + traceW, yRuler);
+    ctx.lineTo(traceStartX + traceW, yRuler - 12);
+    ctx.moveTo(traceStartX + traceW / 2, yRuler - 10);
+    ctx.lineTo(traceStartX + traceW / 2, yRuler);
+    ctx.stroke();
+    ctx.font = '700 18px "IBM Plex Mono", monospace';
+    ctx.fillStyle = palette.textAccent;
+    ctx.fillText('0 s', traceStartX + 6, yRuler - 16);
+    ctx.fillText('3 s (15 cg)', traceStartX + traceW / 2 + 6, yRuler - 16);
+    ctx.textAlign = 'right';
+    ctx.fillText('6 s (30 cuadros grandes)', traceStartX + traceW - 6, yRuler - 16);
+    ctx.textAlign = 'left';
+
+    ctx.font = '700 26px "IBM Plex Mono", monospace';
+    ctx.fillStyle = palette.textPrimary;
+    ctx.fillText(`DERIV. ${selectedLead}`, 34, 48);
+
+    ctx.font = '600 18px "IBM Plex Mono", monospace';
+    ctx.fillStyle = palette.textMuted;
+    ctx.fillText(
+      hideDiagnosis ? 'CASO CLÍNICO OCULTO · 25 mm/s · 10 mm/mV' : `${ecgSource.title} · 25 mm/s · 10 mm/mV`,
+      215,
+      46
+    );
+
+    if (!hideDiagnosis) {
+      const hr = getDisplayedHeartRate(mergedParams);
+      ctx.font = '700 28px "IBM Plex Mono", monospace';
+      ctx.fillStyle = hr !== null ? palette.hrColor : palette.alertColor;
+      ctx.textAlign = 'right';
+      ctx.fillText(hr !== null ? `FC ${hr} lpm` : 'FC —', WORLD_W - 34, 48);
+      ctx.textAlign = 'left';
+    }
+    return;
+  }
+
+  // 12-Lead complete sheet
+  const pxPerMm = 5.4;
+  const pxPerMv = 10 * pxPerMm;
+  const leftPad = 110;
+  const colW = 62.5 * pxPerMm;
+  const sheetW = colW * 4;
+  const rowBaselines = [215, 420, 625];
+  const rhythmBaseline = 828;
+
+  ctx.fillStyle = palette.bg;
+  ctx.fillRect(0, 0, WORLD_W, WORLD_H);
+  drawAlignedGrid(ctx, WORLD_W, WORLD_H, leftPad, rowBaselines[0], pxPerMm, palette.gridMinor, 0.7);
+  drawAlignedGrid(ctx, WORLD_W, WORLD_H, leftPad, rowBaselines[0], pxPerMm * 5, palette.gridMajor, 1.3);
+
+  ctx.font = '700 22px "IBM Plex Mono", monospace';
+  ctx.fillStyle = palette.textPrimary;
+  ctx.fillText(
+    hideDiagnosis ? 'ECG 12 DERIVACIONES · CASO INCÓGNITO' : `ECG 12 DERIVACIONES · ${ecgSource.title}`,
+    36,
+    46
+  );
+  ctx.font = '600 16px "IBM Plex Mono", monospace';
+  ctx.fillStyle = palette.textMuted;
+  ctx.fillText('25 mm/s · 10 mm/mV · 12 deriv. mismo compás (2,5 s) · Tira II general (10 s) · ECG PROFESSIONAL', 36, 72);
+
+  if (!hideDiagnosis) {
+    const hr = getDisplayedHeartRate(mergedParams);
+    ctx.textAlign = 'right';
+    ctx.font = '700 22px "IBM Plex Mono", monospace';
+    ctx.fillStyle = hr !== null ? palette.hrColor : palette.alertColor;
+    ctx.fillText(
+      hr !== null ? `FC ${hr} lpm · PR ${ecgSource.prLabel} · QRS ${ecgSource.qrsLabel} · QTc ${ecgSource.qtcLabel}` : 'FC —',
+      WORLD_W - 36,
+      50
+    );
+    ctx.textAlign = 'left';
+  }
+
+  const drawCalPulse = (by: number) => {
+    const pw = 5 * pxPerMm;
+    const ph = pxPerMv;
+    const sx = leftPad - pw - 22;
+    ctx.beginPath();
+    ctx.strokeStyle = palette.tracePrimary;
+    ctx.lineWidth = 2;
+    ctx.moveTo(sx - 12, by);
+    ctx.lineTo(sx, by);
+    ctx.lineTo(sx, by - ph);
+    ctx.lineTo(sx + pw, by - ph);
+    ctx.lineTo(sx + pw, by);
+    ctx.lineTo(sx + pw + 12, by);
+    ctx.stroke();
+  };
+
+  // Generate 10.0s chunk once: 12 leads all use [0..2.5s] (exact same compás) and bottom Lead II uses [0..10.0s] (general rhythm compás)
+  const sheetChunk = generateTwelveLeadChunk(mergedParams, 0, 10001, 1000);
+  const colSampleLen = 2501;
+
+  rowBaselines.forEach((by, rIdx) => {
+    drawCalPulse(by);
+    TWELVE_LEAD_GRID[rIdx].forEach((leadName, cIdx) => {
+      const startX = leftPad + cIdx * colW;
+      const samples = sheetChunk[leadName].subarray(0, colSampleLen);
+      const denom = Math.max(1, samples.length - 1);
+
+      if (cIdx > 0) {
+        ctx.beginPath();
+        ctx.strokeStyle = palette.divider;
+        ctx.lineWidth = 1.6;
+        ctx.moveTo(startX, by - 96);
+        ctx.lineTo(startX, by + 96);
+        ctx.stroke();
+      }
+
+      ctx.font = '700 18px "IBM Plex Mono", monospace';
+      ctx.fillStyle = palette.textPrimary;
+      ctx.fillText(leadName, startX + 8, by - 70);
+
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(startX + 1, by - 102, colW - 2, 200);
+      ctx.clip();
+      ctx.beginPath();
+      ctx.lineJoin = 'round';
+      ctx.lineCap = 'round';
+      for (let i = 0; i < samples.length; i++) {
+        const x = startX + (i / denom) * colW;
+        const y = by - samples[i] * pxPerMv;
+        if (i === 0) ctx.moveTo(x, y);
+        else ctx.lineTo(x, y);
+      }
+      ctx.strokeStyle = palette.tracePrimary;
+      ctx.lineWidth = 2.0;
+      ctx.stroke();
+      ctx.restore();
+    });
+  });
+
+  drawCalPulse(rhythmBaseline);
+  ctx.font = '700 18px "IBM Plex Mono", monospace';
+  ctx.fillStyle = palette.textPrimary;
+  ctx.fillText('II (Tira general de ritmo · 10 s)', leftPad + 8, rhythmBaseline - 68);
+  const rhythmSamples = sheetChunk.II;
+  const rDenom = Math.max(1, rhythmSamples.length - 1);
+  ctx.beginPath();
+  ctx.lineJoin = 'round';
+  ctx.lineCap = 'round';
+  for (let i = 0; i < rhythmSamples.length; i++) {
+    const x = leftPad + (i / rDenom) * sheetW;
+    const y = rhythmBaseline - rhythmSamples[i] * pxPerMv;
+    if (i === 0) ctx.moveTo(x, y);
+    else ctx.lineTo(x, y);
+  }
+  ctx.strokeStyle = palette.tracePrimary;
+  ctx.lineWidth = 2.0;
+  ctx.stroke();
+}
+
+function getOrRenderCachedBackgroundCanvas(
+  spec: BgRenderSpec,
+  rasterImg: HTMLImageElement | null
+): { canvas: HTMLCanvasElement; cached: boolean } {
+  const key = buildBgCacheKey(spec);
+  const existing = bgCanvasLruCache.get(key);
+  if (existing) {
+    bgCanvasLruCache.delete(key);
+    bgCanvasLruCache.set(key, existing);
+    return { canvas: existing, cached: true };
+  }
+
+  const canvas = document.createElement('canvas');
+  drawBackgroundSpecToCanvas(canvas, spec, rasterImg);
+
+  const needsRaster =
+    spec.bgKind === 'atlas_electrodes' ||
+    spec.bgKind === 'atlas_conduction' ||
+    spec.bgKind === 'custom_image';
+  const rasterReady = !needsRaster || Boolean(rasterImg && rasterImg.naturalWidth > 0);
+  if (rasterReady) {
+    bgCanvasLruCache.set(key, canvas);
+    if (bgCanvasLruCache.size > MAX_BG_CACHE_ENTRIES) {
+      const oldestKey = bgCanvasLruCache.keys().next().value;
+      if (oldestKey !== undefined) {
+        bgCanvasLruCache.delete(oldestKey);
+      }
+    }
+  }
+  return { canvas, cached: rasterReady };
+}
+
+function buildSlideBgSpec(
+  slide: WhiteboardClassSlide,
+  fallbackSource: ActiveEcgSource,
+  fallbackLead: LeadName,
+  fallbackTheme: DisplayTheme,
+  noisePreset: NoisePreset,
+  forceBlind: boolean
+): BgRenderSpec {
+  let ecgSource = fallbackSource;
+  if (slide.rhythmId && (slide.bgKind === 'ecg_strip' || slide.bgKind === 'ecg_12lead')) {
+    const rhythm = getRhythmById(slide.rhythmId);
+    if (rhythm) {
+      const params: EcgParameters = {
+        ...DEFAULT_ECG_PARAMS,
+        ...rhythm.defaultParams,
+        rhythmId: rhythm.id,
+      };
+      const hr = Math.max(20, getDisplayedHeartRate(params) ?? params.heartRate);
+      const rrSec = 60 / hr;
+      const qtc = Math.round(params.qtIntervalMs / Math.sqrt(rrSec));
+      ecgSource = {
+        title: rhythm.name,
+        subtitle: rhythm.category,
+        params,
+        findings: rhythm.characteristics.slice(0, 3),
+        prLabel:
+          params.pWaveMv <= 0.01 ? 'No medible' : `${Math.round(params.prIntervalMs)} ms`,
+        qrsLabel: `${Math.round(params.qrsDurationMs)} ms`,
+        qtcLabel: `${qtc} ms`,
+        sourceKind: 'base',
+      };
+    }
+  }
+  const shouldBlind =
+    (slide.bgKind === 'ecg_strip' || slide.bgKind === 'ecg_12lead') &&
+    (forceBlind || !!slide.blindMode);
+  return {
+    bgKind: slide.bgKind,
+    boardTheme: slide.theme ?? fallbackTheme,
+    selectedLead: slide.lead ?? fallbackLead,
+    noisePreset,
+    ecgSource,
+    hideDiagnosis: shouldBlind,
+    customImageUrl: null,
+    customImageName: 'Imagen clínica',
+  };
+}
+
 export const WhiteboardView: React.FC = () => {
   const storeParams = useAppStore((s) => s.ecgParams);
   const storeLead = useAppStore((s) => s.monitorSettings.activeLead);
@@ -492,6 +1099,18 @@ export const WhiteboardView: React.FC = () => {
   const uiSoundEnabled = useAppStore((s) => s.persisted.settings.uiSoundEnabled ?? true);
   const pendingWhiteboardAtlasId = useAppStore((s) => s.pendingWhiteboardAtlasId);
   const clearPendingWhiteboardAtlasId = useAppStore((s) => s.clearPendingWhiteboardAtlasId);
+
+  const storeParamsKey = useMemo(() => JSON.stringify(storeParams), [storeParams]);
+  const initialSessionRef = useRef<WhiteboardSessionSnapshot | null | undefined>(undefined);
+  if (initialSessionRef.current === undefined) {
+    const snap = savedWhiteboardSession;
+    if (snap && (snap.activeClassDeck || snap.lastStoreParamsKey === storeParamsKey)) {
+      initialSessionRef.current = snap;
+    } else {
+      initialSessionRef.current = null;
+    }
+  }
+  const restored = initialSessionRef.current;
 
   // Build initial ECG source from currently active simulator rhythm
   const initialSource = useMemo<ActiveEcgSource>(() => {
@@ -511,19 +1130,29 @@ export const WhiteboardView: React.FC = () => {
     };
   }, [storeParams]);
 
-  const [ecgSource, setEcgSource] = useState<ActiveEcgSource>(initialSource);
-  const [bgKind, setBgKind] = useState<BoardBgKind>('ecg_strip');
-  const [boardTheme, setBoardTheme] = useState<DisplayTheme>(storeTheme);
-  const [selectedLead, setSelectedLead] = useState<LeadName>(storeLead || 'II');
-  const [customImageUrl, setCustomImageUrl] = useState<string | null>(null);
-  const [customImageName, setCustomImageName] = useState<string>('Imagen clínica');
+  const [ecgSource, setEcgSource] = useState<ActiveEcgSource>(
+    () => restored?.ecgSource ?? initialSource
+  );
+  const [bgKind, setBgKind] = useState<BoardBgKind>(() => restored?.bgKind ?? 'ecg_strip');
+  const [boardTheme, setBoardTheme] = useState<DisplayTheme>(() => restored?.boardTheme ?? storeTheme);
+  const [selectedLead, setSelectedLead] = useState<LeadName>(
+    () => restored?.selectedLead ?? storeLead ?? 'II'
+  );
+  const [customImageUrl, setCustomImageUrl] = useState<string | null>(
+    () => restored?.customImageUrl ?? null
+  );
+  const [customImageName, setCustomImageName] = useState<string>(
+    () => restored?.customImageName ?? 'Imagen clínica'
+  );
 
   // Teaching / blind mode controls
-  const [blindMode, setBlindMode] = useState<boolean>(false);
-  const [revealed, setRevealed] = useState<boolean>(false);
-  const [showQuestion, setShowQuestion] = useState<boolean>(false);
+  const [blindMode, setBlindMode] = useState<boolean>(() => restored?.blindMode ?? false);
+  const [revealed, setRevealed] = useState<boolean>(() => restored?.revealed ?? false);
+  const revealedRef = useRef<boolean>(revealed);
+  revealedRef.current = revealed;
+  const [showQuestion, setShowQuestion] = useState<boolean>(() => restored?.showQuestion ?? false);
   const [questionText, setQuestionText] = useState<string>(
-    '¿Qué ritmo observas y cuál sería tu conducta inicial?'
+    () => restored?.questionText ?? '¿Qué ritmo observas y cuál sería tu conducta inicial?'
   );
   const [editingQuestion, setEditingQuestion] = useState<boolean>(false);
 
@@ -537,29 +1166,32 @@ export const WhiteboardView: React.FC = () => {
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
 
   // Drawing state
-  const [tool, setTool] = useState<DrawTool>('pan');
+  const [tool, setTool] = useState<DrawTool>(() => restored?.tool ?? 'pan');
   const [inkColor, setInkColor] = useState<string>(
-    storeTheme === 'paper' ? '#E34F55' : '#F59E0B'
+    () => restored?.inkColor ?? (storeTheme === 'paper' ? '#E34F55' : '#F59E0B')
   );
-  const [strokeWidth, setStrokeWidth] = useState<number>(4.5);
-  const [highlighterWidth, setHighlighterWidth] = useState<number>(20);
-  const [annotations, setAnnotations] = useState<Annotation[]>([]);
-  const annotationsRef = useRef<Annotation[]>([]);
+  const [strokeWidth, setStrokeWidth] = useState<number>(() => restored?.strokeWidth ?? 4.5);
+  const [highlighterWidth, setHighlighterWidth] = useState<number>(
+    () => restored?.highlighterWidth ?? 20
+  );
+  const [annotations, setAnnotations] = useState<Annotation[]>(() => restored?.annotations ?? []);
+  const annotationsRef = useRef<Annotation[]>(annotations);
   annotationsRef.current = annotations;
-  const [redoStack, setRedoStack] = useState<Annotation[]>([]);
+  const [redoStack, setRedoStack] = useState<Annotation[]>(() => restored?.redoStack ?? []);
+  const redoStackRef = useRef<Annotation[]>(redoStack);
+  redoStackRef.current = redoStack;
   const [draftAnn, setDraftAnn] = useState<Annotation | null>(null);
+  const draftAnnRef = useRef<Annotation | null>(null);
 
   // Inline text placement
   const [pendingTextPt, setPendingTextPt] = useState<Point | null>(null);
   const [pendingTextValue, setPendingTextValue] = useState<string>('');
 
   // Zoom & Pan (1 = fit inside viewport)
-  const [zoom, setZoom] = useState<number>(1);
-  const [pan, setPan] = useState<Point>({ x: 0, y: 0 });
+  const [zoom, setZoom] = useState<number>(() => restored?.zoom ?? 1);
+  const [pan, setPan] = useState<Point>(() => restored?.pan ?? { x: 0, y: 0 });
   const zoomRef = useRef(zoom);
   const panRef = useRef(pan);
-  zoomRef.current = zoom;
-  panRef.current = pan;
 
   // Refs for canvases & images
   const stageRef = useRef<HTMLDivElement>(null);
@@ -568,6 +1200,12 @@ export const WhiteboardView: React.FC = () => {
   const bgCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const loadedImageRef = useRef<HTMLImageElement | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const zoomBadgeHeaderRef = useRef<HTMLSpanElement>(null);
+  const zoomBadgeToolbarRef = useRef<HTMLSpanElement>(null);
+  const centrarBtnZoomRef = useRef<HTMLSpanElement>(null);
+  const widgetElemRefs = useRef<Map<string, HTMLDivElement>>(new Map());
+  const redrawRafRef = useRef<number>(0);
+  const viewportCommitTimerRef = useRef<number | null>(null);
 
   // Active pointers for pinch-to-zoom & smooth touch handling
   const activePointersRef = useRef<Map<number, { x: number; y: number }>>(new Map());
@@ -577,7 +1215,7 @@ export const WhiteboardView: React.FC = () => {
     anchorWorldX: number;
     anchorWorldY: number;
   } | null>(null);
-  const lastFocusWorldRef = useRef<Point | null>(null);
+  const lastFocusWorldRef = useRef<Point | null>(restored?.lastFocusWorld ?? null);
   const lastTapRef = useRef<{ t: number; x: number; y: number } | null>(null);
   const panStartClientRef = useRef<{ x: number; y: number; moved: boolean } | null>(null);
   const [zoomFocusUi, setZoomFocusUi] = useState<{ x: number; y: number; key: number } | null>(null);
@@ -587,7 +1225,6 @@ export const WhiteboardView: React.FC = () => {
   const pinnedCaliperRef = useRef<Annotation | null>(null);
   const draggingCaliperHandleRef = useRef<{ id: string; endpoint: 'start' | 'end' } | null>(null);
   const [imageReadyVersion, setImageReadyVersion] = useState(0);
-  const [bgVersion, setBgVersion] = useState(0);
 
   // Floating Magnifier Loupe (optical temporary overlay, never saved to PNG)
   const [loupeZoom, setLoupeZoom] = useState<number>(2.5);
@@ -597,15 +1234,18 @@ export const WhiteboardView: React.FC = () => {
   loupePosRef.current = loupePos;
 
   // Marching Calipers (R-R / P-P walking divider overlay, persists while switching to pen/laser!)
-  const [marching, setMarching] = useState<MarchingCaliperState>({
-    active: false,
-    x1: 520,
-    x2: 708,
-    y: 360,
-    mode: 'RR',
-    locked: false,
-    showGhostSteps: true,
-  });
+  const [marching, setMarching] = useState<MarchingCaliperState>(
+    () =>
+      restored?.marching ?? {
+        active: false,
+        x1: 520,
+        x2: 708,
+        y: 360,
+        mode: 'RR',
+        locked: false,
+        showGhostSteps: true,
+      }
+  );
   const marchingRef = useRef(marching);
   marchingRef.current = marching;
   const draggingMarchRef = useRef<
@@ -615,20 +1255,31 @@ export const WhiteboardView: React.FC = () => {
   >(null);
 
   // Interactive Side-by-Side Sliding Reference Panel (Criteria / Hexaxial / Atlas / Measurements)
-  const [refPanelOpen, setRefPanelOpen] = useState<boolean>(false);
-  const [refPanelTab, setRefPanelTab] = useState<ReferencePanelTab>('criteria');
-  const [refPanelCategory, setRefPanelCategory] = useState<CriteriaCategory>('all');
-  const [refPanelPercent, setRefPanelPercent] = useState<number>(38);
+  const [refPanelOpen, setRefPanelOpen] = useState<boolean>(() => restored?.refPanelOpen ?? false);
+  const [refPanelTab, setRefPanelTab] = useState<ReferencePanelTab>(
+    () => restored?.refPanelTab ?? 'criteria'
+  );
+  const [refPanelCategory, setRefPanelCategory] = useState<CriteriaCategory>(
+    () => restored?.refPanelCategory ?? 'all'
+  );
+  const [refPanelPercent, setRefPanelPercent] = useState<number>(
+    () => restored?.refPanelPercent ?? 38
+  );
   const [isDraggingSplit, setIsDraggingSplit] = useState<boolean>(false);
   const splitContainerRef = useRef<HTMLDivElement>(null);
 
   // Prepared Interactive Classes (Clases para pizarra)
   const [classesModalOpen, setClassesModalOpen] = useState<boolean>(false);
-  const [activeClassDeck, setActiveClassDeck] = useState<WhiteboardClassDeck | null>(null);
-  const [activeSlideIdx, setActiveSlideIdx] = useState<number>(0);
-  const [classForceBlind, setClassForceBlind] = useState<boolean>(false);
-  const [showTeacherNotes, setShowTeacherNotes] = useState<boolean>(false);
-  const slideAnnotationsRef = useRef<Map<string, Annotation[]>>(new Map());
+  const [activeClassDeck, setActiveClassDeck] = useState<WhiteboardClassDeck | null>(
+    () => restored?.activeClassDeck ?? null
+  );
+  const [activeSlideIdx, setActiveSlideIdx] = useState<number>(() => restored?.activeSlideIdx ?? 0);
+  const [classForceBlind, setClassForceBlind] = useState<boolean>(
+    () => restored?.classForceBlind ?? false
+  );
+  const [showTeacherNotes, setShowTeacherNotes] = useState<boolean>(
+    () => restored?.showTeacherNotes ?? false
+  );
 
   // Live interactive widgets pinned directly onto the infinite white canvas (Hexaxial, Atlas, Measures, Criteria)
   interface PinnedBoardWidget {
@@ -644,11 +1295,17 @@ export const WhiteboardView: React.FC = () => {
     maxInnerH: number; // max scrollable body height in logical CSS px
     z?: number;
   }
-  const [pinnedWidgets, setPinnedWidgets] = useState<PinnedBoardWidget[]>([]);
-  const pinnedWidgetsRef = useRef<PinnedBoardWidget[]>([]);
+  const [pinnedWidgets, setPinnedWidgets] = useState<PinnedBoardWidget[]>(
+    () => restored?.pinnedWidgets ?? []
+  );
+  const pinnedWidgetsRef = useRef<PinnedBoardWidget[]>(pinnedWidgets);
   pinnedWidgetsRef.current = pinnedWidgets;
-  const maxWidgetZRef = useRef<number>(1);
-  const [widgetsLocked, setWidgetsLocked] = useState<boolean>(false);
+  const maxWidgetZRef = useRef<number>(
+    Math.max(1, ...(restored?.pinnedWidgets ?? []).map((w) => w.z ?? 1))
+  );
+  const [widgetsLocked, setWidgetsLocked] = useState<boolean>(
+    () => restored?.widgetsLocked ?? false
+  );
   const [stageSize, setStageSize] = useState<{ w: number; h: number }>({ w: 800, h: 480 });
   const draggingWidgetRef = useRef<
     | { mode: 'move'; id: string; startClientX: number; startClientY: number; origX: number; origY: number }
@@ -857,25 +1514,32 @@ export const WhiteboardView: React.FC = () => {
   useEffect(() => {
     if (tool !== 'caliper' && pinnedCaliperRef.current) {
       pinnedCaliperRef.current = null;
+      draftAnnRef.current = null;
       setDraftAnn(null);
     }
   }, [tool]);
 
-  // Load raster image when switching to atlas or custom image
+  // Load raster image when switching to atlas or custom image (with module-level cache)
   useEffect(() => {
-    let src: string | null = null;
-    if (bgKind === 'atlas_electrodes') src = torsoCleanImg;
-    else if (bgKind === 'atlas_conduction') src = conductionSystemImg;
-    else if (bgKind === 'custom_image' && customImageUrl) src = customImageUrl;
+    const src = getRasterSrcForBgKind(bgKind, customImageUrl);
 
     if (!src) {
       loadedImageRef.current = null;
       return;
     }
+
+    const cached = loadedRasterCache.get(src);
+    if (cached && cached.naturalWidth > 0) {
+      loadedImageRef.current = cached;
+      setImageReadyVersion((v) => v + 1);
+      return;
+    }
+
     let cancelled = false;
     const img = new Image();
     const markReady = () => {
       if (!cancelled && img.naturalWidth > 0) {
+        loadedRasterCache.set(src, img);
         loadedImageRef.current = img;
         setImageReadyVersion((v) => v + 1);
       }
@@ -890,427 +1554,109 @@ export const WhiteboardView: React.FC = () => {
     };
   }, [bgKind, customImageUrl]);
 
-  // Render high-res offscreen background (3200x1920 via BG_SCALE = 2)
-  useEffect(() => {
-    if (!bgCanvasRef.current) {
-      bgCanvasRef.current = document.createElement('canvas');
-    }
-    const bgCanvas = bgCanvasRef.current;
-    const targetW = WORLD_W * BG_SCALE;
-    const targetH = WORLD_H * BG_SCALE;
-    if (bgCanvas.width !== targetW || bgCanvas.height !== targetH) {
-      bgCanvas.width = targetW;
-      bgCanvas.height = targetH;
-    }
-    const ctx = bgCanvas.getContext('2d');
-    if (!ctx) return;
-
-    ctx.setTransform(BG_SCALE, 0, 0, BG_SCALE, 0, 0);
-    ctx.imageSmoothingEnabled = true;
-    ctx.imageSmoothingQuality = 'high';
-
-    const palette = getEcgPalette(boardTheme);
-    const mergedParams = applyNoisePreset(
-      { ...DEFAULT_ECG_PARAMS, ...ecgSource.params },
-      noisePreset
-    );
-    const hideDiagnosis = blindMode && !revealed;
-
-    ctx.clearRect(0, 0, WORLD_W, WORLD_H);
-
-    if (bgKind === 'blank_grid') {
-      const pxPerMm = 10;
-      ctx.fillStyle = palette.bg;
-      ctx.fillRect(0, 0, WORLD_W, WORLD_H);
-      drawAlignedGrid(ctx, WORLD_W, WORLD_H, 50, WORLD_H / 2, pxPerMm, palette.gridMinor, 0.85);
-      drawAlignedGrid(ctx, WORLD_W, WORLD_H, 50, WORLD_H / 2, pxPerMm * 5, palette.gridMajor, 1.5);
-      ctx.font = '600 17px "IBM Plex Mono", monospace';
-      ctx.fillStyle = palette.textMuted;
-      ctx.fillText('PIZARRA MILIMETRADA · 25 mm/s · 10 mm/mV (1 cuadro = 40 ms × 0,1 mV)', 28, 36);
-      setBgVersion((v) => v + 1);
-      return;
-    }
-
-    if (bgKind === 'atlas_hexaxial') {
-      const cx = WORLD_W / 2;
-      const cy = WORLD_H / 2 + 12;
-      const R = 345;
-      ctx.fillStyle = '#0B1412';
-      ctx.fillRect(0, 0, WORLD_W, WORLD_H);
-
-      // Subtle technical grid
-      drawAlignedGrid(ctx, WORLD_W, WORLD_H, cx, cy, 40, 'rgba(38,68,60,0.22)', 1);
-
-      // Colored quadrant sectors (ECG angle: 0° right, +90° down, -90° up, ±180° left)
-      const drawSector = (startDeg: number, endDeg: number, fill: string) => {
-        ctx.beginPath();
-        ctx.moveTo(cx, cy);
-        ctx.arc(cx, cy, R, (startDeg * Math.PI) / 180, (endDeg * Math.PI) / 180, false);
-        ctx.closePath();
-        ctx.fillStyle = fill;
-        ctx.fill();
-      };
-      drawSector(-30, 90, 'rgba(32, 214, 154, 0.14)'); // Normal
-      drawSector(-90, -30, 'rgba(229, 184, 92, 0.14)'); // Left axis deviation
-      drawSector(90, 180, 'rgba(56, 189, 248, 0.14)'); // Right axis deviation
-      drawSector(180, 270, 'rgba(227, 79, 85, 0.14)'); // Extreme axis
-
-      // Concentric circles
-      [0.33, 0.66, 1].forEach((f, idx) => {
-        ctx.beginPath();
-        ctx.arc(cx, cy, R * f, 0, Math.PI * 2);
-        ctx.strokeStyle = idx === 2 ? 'rgba(184,243,217,0.55)' : 'rgba(143,168,159,0.22)';
-        ctx.lineWidth = idx === 2 ? 2.4 : 1.2;
-        ctx.stroke();
-      });
-
-      // 6 Hexaxial leads (positive & negative poles)
-      const leads = [
-        { name: 'I', deg: 0, neg: '±180°' },
-        { name: 'II', deg: 60, neg: '−120°' },
-        { name: 'aVF', deg: 90, neg: '−90°' },
-        { name: 'III', deg: 120, neg: '−60°' },
-        { name: 'aVR', deg: -150, neg: '+30°' },
-        { name: 'aVL', deg: -30, neg: '+150°' },
-      ];
-      leads.forEach((ld) => {
-        const rad = (ld.deg * Math.PI) / 180;
-        const px = cx + Math.cos(rad) * R;
-        const py = cy + Math.sin(rad) * R;
-        const nx = cx - Math.cos(rad) * R;
-        const ny = cy - Math.sin(rad) * R;
-
-        // Negative dashed half
-        ctx.save();
-        ctx.setLineDash([8, 6]);
-        ctx.beginPath();
-        ctx.moveTo(cx, cy);
-        ctx.lineTo(nx, ny);
-        ctx.strokeStyle = 'rgba(143, 168, 159, 0.45)';
-        ctx.lineWidth = 1.8;
-        ctx.stroke();
-        ctx.restore();
-
-        // Positive solid half
-        ctx.beginPath();
-        ctx.moveTo(cx, cy);
-        ctx.lineTo(px, py);
-        ctx.strokeStyle = '#B8F3D9';
-        ctx.lineWidth = 2.6;
-        ctx.stroke();
-
-        // Positive dot
-        ctx.beginPath();
-        ctx.arc(px, py, 6, 0, Math.PI * 2);
-        ctx.fillStyle = '#20D69A';
-        ctx.fill();
-
-        // Labels outside ring
-        const lx = cx + Math.cos(rad) * (R + 48);
-        const ly = cy + Math.sin(rad) * (R + 48);
-        ctx.textAlign = 'center';
-        ctx.textBaseline = 'middle';
-        ctx.font = '700 22px "IBM Plex Mono", monospace';
-        ctx.fillStyle = '#20D69A';
-        ctx.fillText(`+${ld.name}`, lx, ly - 10);
-        ctx.font = '600 15px "IBM Plex Mono", monospace';
-        ctx.fillStyle = '#CFE0D9';
-        const degText = ld.deg === 0 ? '0°' : ld.deg > 0 ? `+${ld.deg}°` : `−${Math.abs(ld.deg)}°`;
-        ctx.fillText(degText, lx, ly + 12);
-
-        const nlx = cx - Math.cos(rad) * (R + 36);
-        const nly = cy - Math.sin(rad) * (R + 36);
-        ctx.font = '600 14px "IBM Plex Mono", monospace';
-        ctx.fillStyle = '#8FA89F';
-        ctx.fillText(ld.neg, nlx, nly);
-      });
-
-      // Center origin
-      ctx.beginPath();
-      ctx.arc(cx, cy, 7, 0, Math.PI * 2);
-      ctx.fillStyle = '#EAF3EF';
-      ctx.fill();
-
-      // Quadrant legend cards on corners
-      const quadCards = [
-        { x: 36, y: 120, color: '#E34F55', title: 'EJE EXTREMO', range: '−90° a ±180° (DI − · aVF −)' },
-        { x: WORLD_W - 320, y: 120, color: '#E5B85C', title: 'DESV. IZQUIERDA', range: '−30° a −90° (DI + · aVF −)' },
-        { x: 36, y: WORLD_H - 120, color: '#38BDF8', title: 'DESV. DERECHA', range: '+90° a +180° (DI − · aVF +)' },
-        { x: WORLD_W - 320, y: WORLD_H - 120, color: '#20D69A', title: 'EJE NORMAL', range: '−30° a +90° (DI + · aVF +)' },
-      ];
-      quadCards.forEach((qc) => {
-        ctx.fillStyle = 'rgba(19, 32, 29, 0.88)';
-        ctx.strokeStyle = qc.color;
-        ctx.lineWidth = 1.8;
-        ctx.fillRect(qc.x, qc.y, 284, 62);
-        ctx.strokeRect(qc.x, qc.y, 284, 62);
-        ctx.textAlign = 'left';
-        ctx.font = '700 15px "IBM Plex Mono", monospace';
-        ctx.fillStyle = qc.color;
-        ctx.fillText(qc.title, qc.x + 14, qc.y + 24);
-        ctx.font = '500 13px "IBM Plex Mono", monospace';
-        ctx.fillStyle = '#CFE0D9';
-        ctx.fillText(qc.range, qc.x + 14, qc.y + 45);
-      });
-
-      ctx.textAlign = 'left';
-      ctx.font = '700 20px "IBM Plex Mono", monospace';
-      ctx.fillStyle = '#EAF3EF';
-      ctx.fillText('SISTEMA HEXAXIAL DE BAILEY · EJE ELÉCTRICO CARDÍACO (PLANO FRONTAL)', 32, 42);
-      setBgVersion((v) => v + 1);
-      return;
-    }
-
-    if (
-      bgKind === 'atlas_electrodes' ||
-      bgKind === 'atlas_conduction' ||
-      bgKind === 'custom_image'
-    ) {
-      ctx.fillStyle = '#0B1412';
-      ctx.fillRect(0, 0, WORLD_W, WORLD_H);
-      const img = loadedImageRef.current;
-      if (img && img.naturalWidth > 0) {
-        const scale = Math.min(WORLD_W / img.naturalWidth, WORLD_H / img.naturalHeight);
-        const dw = img.naturalWidth * scale;
-        const dh = img.naturalHeight * scale;
-        const dx = (WORLD_W - dw) / 2;
-        const dy = (WORLD_H - dh) / 2;
-        ctx.drawImage(img, dx, dy, dw, dh);
-      }
-      ctx.font = '600 16px "IBM Plex Mono", monospace';
-      ctx.fillStyle = 'rgba(207, 224, 217, 0.78)';
-      const caption =
-        bgKind === 'atlas_electrodes'
-          ? 'LÁMINA ANATÓMICA · COLOCACIÓN DE ELECTRODOS (12 DERIV.)'
-          : bgKind === 'atlas_conduction'
-            ? 'LÁMINA ANATÓMICA · SISTEMA DE CONDUCCIÓN CARDÍACO'
-            : `IMAGEN CLÍNICA · ${customImageName.toUpperCase()}`;
-      ctx.fillText(caption, 24, 34);
-      setBgVersion((v) => v + 1);
-      return;
-    }
-
-    if (bgKind === 'ecg_strip') {
-      const pxPerMm = 9.4; // 6 s = 150 mm = 1410 px
-      const pxPerMv = 10 * pxPerMm;
-      const baseline = WORLD_H * 0.56;
-      const pulseStartX = 48;
-      const pulseW = 5 * pxPerMm;
-      const pulseH = pxPerMv;
-      const traceStartX = pulseStartX + pulseW + 18;
-      const traceW = 150 * pxPerMm; // exact 6.0 s
-
-      ctx.fillStyle = palette.bg;
-      ctx.fillRect(0, 0, WORLD_W, WORLD_H);
-      drawAlignedGrid(ctx, WORLD_W, WORLD_H, traceStartX, baseline, pxPerMm, palette.gridMinor, 0.85);
-      drawAlignedGrid(ctx, WORLD_W, WORLD_H, traceStartX, baseline, pxPerMm * 5, palette.gridMajor, 1.55);
-
-      // Calibration pulse 1.0 mV x 200 ms
-      ctx.beginPath();
-      ctx.strokeStyle = palette.tracePrimary;
-      ctx.lineWidth = 2.6;
-      ctx.moveTo(28, baseline);
-      ctx.lineTo(pulseStartX, baseline);
-      ctx.lineTo(pulseStartX, baseline - pulseH);
-      ctx.lineTo(pulseStartX + pulseW, baseline - pulseH);
-      ctx.lineTo(pulseStartX + pulseW, baseline);
-      ctx.lineTo(traceStartX, baseline);
-      ctx.stroke();
-
-      // Waveform (6.0 seconds at 1000 Hz HD sampling for razor-sharp R/S peaks)
-      const samples = generateLeadSeries(selectedLead, mergedParams, 6.0, 1000, 0);
-      const denom = Math.max(1, samples.length - 1);
-      ctx.beginPath();
-      ctx.lineJoin = 'round';
-      ctx.lineCap = 'round';
-      for (let i = 0; i < samples.length; i++) {
-        const x = traceStartX + (i / denom) * traceW;
-        const y = baseline - samples[i] * pxPerMv;
-        if (i === 0) ctx.moveTo(x, y);
-        else ctx.lineTo(x, y);
-      }
-      if (palette.traceGlow !== 'transparent') {
-        ctx.strokeStyle = palette.traceGlow;
-        ctx.lineWidth = 6;
-        ctx.stroke();
-      }
-      ctx.strokeStyle = palette.tracePrimary;
-      ctx.lineWidth = boardTheme === 'paper' ? 2.7 : 2.6;
-      ctx.stroke();
-
-      // 0s / 3s / 6s time ruler along bottom
-      const yRuler = WORLD_H - 42;
-      ctx.strokeStyle = palette.textAccent;
-      ctx.lineWidth = 2;
-      ctx.beginPath();
-      ctx.moveTo(traceStartX, yRuler - 12);
-      ctx.lineTo(traceStartX, yRuler);
-      ctx.lineTo(traceStartX + traceW, yRuler);
-      ctx.lineTo(traceStartX + traceW, yRuler - 12);
-      ctx.moveTo(traceStartX + traceW / 2, yRuler - 10);
-      ctx.lineTo(traceStartX + traceW / 2, yRuler);
-      ctx.stroke();
-      ctx.font = '700 18px "IBM Plex Mono", monospace';
-      ctx.fillStyle = palette.textAccent;
-      ctx.fillText('0 s', traceStartX + 6, yRuler - 16);
-      ctx.fillText('3 s (15 cg)', traceStartX + traceW / 2 + 6, yRuler - 16);
-      ctx.textAlign = 'right';
-      ctx.fillText('6 s (30 cuadros grandes)', traceStartX + traceW - 6, yRuler - 16);
-      ctx.textAlign = 'left';
-
-      // Top clinical header
-      ctx.font = '700 26px "IBM Plex Mono", monospace';
-      ctx.fillStyle = palette.textPrimary;
-      ctx.fillText(`DERIV. ${selectedLead}`, 34, 48);
-
-      ctx.font = '600 18px "IBM Plex Mono", monospace';
-      ctx.fillStyle = palette.textMuted;
-      ctx.fillText(
-        hideDiagnosis ? 'CASO CLÍNICO OCULTO · 25 mm/s · 10 mm/mV' : `${ecgSource.title} · 25 mm/s · 10 mm/mV`,
-        215,
-        46
-      );
-
-      if (!hideDiagnosis) {
-        const hr = getDisplayedHeartRate(mergedParams);
-        ctx.font = '700 28px "IBM Plex Mono", monospace';
-        ctx.fillStyle = hr !== null ? palette.hrColor : palette.alertColor;
-        ctx.textAlign = 'right';
-        ctx.fillText(hr !== null ? `FC ${hr} lpm` : 'FC —', WORLD_W - 34, 48);
-        ctx.textAlign = 'left';
-      }
-
-      setBgVersion((v) => v + 1);
-      return;
-    }
-
-    // 12-Lead complete sheet (4x3 columns of 2.5 s + full 10 s Lead II rhythm strip)
-    const pxPerMm = 5.4; // 250 mm = 1350 px
-    const pxPerMv = 10 * pxPerMm;
-    const leftPad = 110;
-    const colW = 62.5 * pxPerMm; // 2.5 s = 62.5 mm = 337.5 px
-    const sheetW = colW * 4;
-    const rowBaselines = [215, 420, 625];
-    const rhythmBaseline = 828;
-
-    ctx.fillStyle = palette.bg;
-    ctx.fillRect(0, 0, WORLD_W, WORLD_H);
-    drawAlignedGrid(ctx, WORLD_W, WORLD_H, leftPad, rowBaselines[0], pxPerMm, palette.gridMinor, 0.7);
-    drawAlignedGrid(ctx, WORLD_W, WORLD_H, leftPad, rowBaselines[0], pxPerMm * 5, palette.gridMajor, 1.3);
-
-    // Header bar
-    ctx.font = '700 22px "IBM Plex Mono", monospace';
-    ctx.fillStyle = palette.textPrimary;
-    ctx.fillText(
-      hideDiagnosis ? 'ECG 12 DERIVACIONES · CASO INCÓGNITO' : `ECG 12 DERIVACIONES · ${ecgSource.title}`,
-      36,
-      46
-    );
-    ctx.font = '600 16px "IBM Plex Mono", monospace';
-    ctx.fillStyle = palette.textMuted;
-    ctx.fillText('25 mm/s · 10 mm/mV · 0,05–150 Hz · ECG PROFESSIONAL', 36, 72);
-
-    if (!hideDiagnosis) {
-      const hr = getDisplayedHeartRate(mergedParams);
-      ctx.textAlign = 'right';
-      ctx.font = '700 22px "IBM Plex Mono", monospace';
-      ctx.fillStyle = hr !== null ? palette.hrColor : palette.alertColor;
-      ctx.fillText(
-        hr !== null ? `FC ${hr} lpm · PR ${ecgSource.prLabel} · QRS ${ecgSource.qrsLabel} · QTc ${ecgSource.qtcLabel}` : 'FC —',
-        WORLD_W - 36,
-        50
-      );
-      ctx.textAlign = 'left';
-    }
-
-    // Draw 4 calibration pulses on left
-    const drawCalPulse = (by: number) => {
-      const pw = 5 * pxPerMm;
-      const ph = pxPerMv;
-      const sx = leftPad - pw - 22;
-      ctx.beginPath();
-      ctx.strokeStyle = palette.tracePrimary;
-      ctx.lineWidth = 2;
-      ctx.moveTo(sx - 12, by);
-      ctx.lineTo(sx, by);
-      ctx.lineTo(sx, by - ph);
-      ctx.lineTo(sx + pw, by - ph);
-      ctx.lineTo(sx + pw, by);
-      ctx.lineTo(sx + pw + 12, by);
-      ctx.stroke();
-    };
-
-    rowBaselines.forEach((by, rIdx) => {
-      drawCalPulse(by);
-      TWELVE_LEAD_GRID[rIdx].forEach((leadName, cIdx) => {
-        const startX = leftPad + cIdx * colW;
-        const startSec = cIdx * 2.5;
-        const samples = generateLeadSeries(leadName, mergedParams, 2.5, 1000, startSec);
-        const denom = Math.max(1, samples.length - 1);
-
-        // Separator notch between columns
-        if (cIdx > 0) {
-          ctx.beginPath();
-          ctx.strokeStyle = palette.divider;
-          ctx.lineWidth = 1.6;
-          ctx.moveTo(startX, by - 26);
-          ctx.lineTo(startX, by + 26);
-          ctx.stroke();
-        }
-
-        // Lead label
-        ctx.font = '700 18px "IBM Plex Mono", monospace';
-        ctx.fillStyle = palette.textPrimary;
-        ctx.fillText(leadName, startX + 8, by - 70);
-
-        ctx.beginPath();
-        ctx.lineJoin = 'round';
-        ctx.lineCap = 'round';
-        for (let i = 0; i < samples.length; i++) {
-          const x = startX + (i / denom) * colW;
-          const y = by - samples[i] * pxPerMv;
-          if (i === 0) ctx.moveTo(x, y);
-          else ctx.lineTo(x, y);
-        }
-        ctx.strokeStyle = palette.tracePrimary;
-        ctx.lineWidth = 2.0;
-        ctx.stroke();
-      });
-    });
-
-    // Rhythm strip Lead II (10 s)
-    drawCalPulse(rhythmBaseline);
-    ctx.font = '700 18px "IBM Plex Mono", monospace';
-    ctx.fillStyle = palette.textPrimary;
-    ctx.fillText('II (Tira de ritmo · 10 s)', leftPad + 8, rhythmBaseline - 68);
-    const rhythmSamples = generateLeadSeries('II', mergedParams, 10.0, 1000, 0);
-    const rDenom = Math.max(1, rhythmSamples.length - 1);
-    ctx.beginPath();
-    ctx.lineJoin = 'round';
-    ctx.lineCap = 'round';
-    for (let i = 0; i < rhythmSamples.length; i++) {
-      const x = leftPad + (i / rDenom) * sheetW;
-      const y = rhythmBaseline - rhythmSamples[i] * pxPerMv;
-      if (i === 0) ctx.moveTo(x, y);
-      else ctx.lineTo(x, y);
-    }
-    ctx.strokeStyle = palette.tracePrimary;
-    ctx.lineWidth = 2.0;
-    ctx.stroke();
-
-    setBgVersion((v) => v + 1);
-  }, [
+  // Snapshot refs synced on render so navigating away to another app screen preserves class, slide & zoom
+  const snapshotLatestRef = useRef({
+    activeClassDeck,
+    activeSlideIdx,
+    classForceBlind,
+    showTeacherNotes,
+    ecgSource,
     bgKind,
     boardTheme,
-    blindMode,
-    revealed,
-    ecgSource,
     selectedLead,
-    noisePreset,
-    customImageName,
     customImageUrl,
-    imageReadyVersion,
-  ]);
+    customImageName,
+    blindMode,
+    showQuestion,
+    questionText,
+    tool,
+    inkColor,
+    strokeWidth,
+    highlighterWidth,
+    refPanelOpen,
+    refPanelTab,
+    refPanelCategory,
+    refPanelPercent,
+    widgetsLocked,
+    storeParamsKey,
+  });
+  snapshotLatestRef.current = {
+    activeClassDeck,
+    activeSlideIdx,
+    classForceBlind,
+    showTeacherNotes,
+    ecgSource,
+    bgKind,
+    boardTheme,
+    selectedLead,
+    customImageUrl,
+    customImageName,
+    blindMode,
+    showQuestion,
+    questionText,
+    tool,
+    inkColor,
+    strokeWidth,
+    highlighterWidth,
+    refPanelOpen,
+    refPanelTab,
+    refPanelCategory,
+    refPanelPercent,
+    widgetsLocked,
+    storeParamsKey,
+  };
+
+  useEffect(() => {
+    return () => {
+      const cur = snapshotLatestRef.current;
+      if (cur.activeClassDeck) {
+        const currSlide = cur.activeClassDeck.slides[cur.activeSlideIdx];
+        if (currSlide) {
+          slideSessionMemory.set(`${cur.activeClassDeck.id}::${currSlide.id}`, {
+            annotations: [...annotationsRef.current],
+            redoStack: [...redoStackRef.current],
+            zoom: zoomRef.current,
+            pan: { ...panRef.current },
+            lastFocusWorld: lastFocusWorldRef.current ? { ...lastFocusWorldRef.current } : null,
+            revealed: revealedRef.current,
+          });
+        }
+      }
+      savedWhiteboardSession = {
+        activeClassDeck: cur.activeClassDeck,
+        activeSlideIdx: cur.activeSlideIdx,
+        classForceBlind: cur.classForceBlind,
+        showTeacherNotes: cur.showTeacherNotes,
+        ecgSource: cur.ecgSource,
+        bgKind: cur.bgKind,
+        boardTheme: cur.boardTheme,
+        selectedLead: cur.selectedLead,
+        customImageUrl: cur.customImageUrl,
+        customImageName: cur.customImageName,
+        blindMode: cur.blindMode,
+        revealed: revealedRef.current,
+        showQuestion: cur.showQuestion,
+        questionText: cur.questionText,
+        annotations: [...annotationsRef.current],
+        redoStack: [...redoStackRef.current],
+        zoom: zoomRef.current,
+        pan: { ...panRef.current },
+        lastFocusWorld: lastFocusWorldRef.current ? { ...lastFocusWorldRef.current } : null,
+        tool: cur.tool,
+        inkColor: cur.inkColor,
+        strokeWidth: cur.strokeWidth,
+        highlighterWidth: cur.highlighterWidth,
+        marching: { ...marchingRef.current },
+        refPanelOpen: cur.refPanelOpen,
+        refPanelTab: cur.refPanelTab,
+        refPanelCategory: cur.refPanelCategory,
+        refPanelPercent: cur.refPanelPercent,
+        widgetsLocked: cur.widgetsLocked,
+        pinnedWidgets: [...pinnedWidgetsRef.current],
+        lastStoreParamsKey: cur.storeParamsKey,
+      };
+    };
+  }, []);
 
   // Compute current view transform mapping WORLD -> display CSS pixels
   const getViewTransform = useCallback(() => {
@@ -1373,27 +1719,24 @@ export const WhiteboardView: React.FC = () => {
         bgCtx.translate(bOx, bOy);
         bgCtx.scale(bScale, bScale);
 
-        const viewMinX = -bOx / bScale;
-        const viewMinY = -bOy / bScale;
-        const viewMaxX = (cw - bOx) / bScale;
-        const viewMaxY = (ch - bOy) / bScale;
-        const dotStep = 40;
-        const startX = Math.floor(viewMinX / dotStep) * dotStep;
-        const startY = Math.floor(viewMinY / dotStep) * dotStep;
-        bgCtx.fillStyle = '#CBD5E1';
-        for (let gx = startX; gx <= viewMaxX; gx += dotStep) {
-          for (let gy = startY; gy <= viewMaxY; gy += dotStep) {
-            if (gx >= 0 && gx <= WORLD_W && gy >= 0 && gy <= WORLD_H) continue;
-            bgCtx.fillRect(gx - 1, gy - 1, 2, 2);
+        if (bScale > 0.18) {
+          const pattern = bgCtx.createPattern(getDotPatternTile(), 'repeat');
+          if (pattern) {
+            const viewMinX = -bOx / bScale;
+            const viewMinY = -bOy / bScale;
+            const viewMaxX = (cw - bOx) / bScale;
+            const viewMaxY = (ch - bOy) / bScale;
+            bgCtx.fillStyle = pattern;
+            bgCtx.fillRect(viewMinX, viewMinY, viewMaxX - viewMinX, viewMaxY - viewMinY);
           }
         }
 
-        bgCtx.save();
-        bgCtx.shadowColor = 'rgba(15, 23, 42, 0.14)';
-        bgCtx.shadowBlur = 18;
-        bgCtx.shadowOffsetY = 4;
+        // Subtle fast paper elevation without per-frame Gaussian shadowBlur over 3200x1920 buffer
+        bgCtx.fillStyle = 'rgba(15, 23, 42, 0.06)';
+        bgCtx.fillRect(-3, 2, WORLD_W + 6, WORLD_H + 8);
+        bgCtx.fillStyle = 'rgba(15, 23, 42, 0.10)';
+        bgCtx.fillRect(0, 4, WORLD_W, WORLD_H);
         bgCtx.drawImage(bg, 0, 0, WORLD_W, WORLD_H);
-        bgCtx.restore();
 
         bgCtx.strokeStyle = '#94A3B8';
         bgCtx.lineWidth = Math.max(1.2, 1.5 / bScale);
@@ -1425,11 +1768,13 @@ export const WhiteboardView: React.FC = () => {
     ctx.scale(scale, scale);
 
     // Draw saved annotations ON TOP of background AND pinned atlas/diagram widgets
-    for (let i = 0; i < annotations.length; i++) {
-      renderAnnotationToCtx(ctx, annotations[i], activePxPerMm);
+    const activeAnns = annotationsRef.current;
+    for (let i = 0; i < activeAnns.length; i++) {
+      renderAnnotationToCtx(ctx, activeAnns[i], activePxPerMm);
     }
-    if (draftAnn) {
-      renderAnnotationToCtx(ctx, draftAnn, activePxPerMm);
+    const curDraft = draftAnnRef.current;
+    if (curDraft) {
+      renderAnnotationToCtx(ctx, curDraft, activePxPerMm);
     }
 
     // Draw temporary fading laser pointer trail (never saved to annotations or PNG)
@@ -1691,11 +2036,12 @@ export const WhiteboardView: React.FC = () => {
       ctx.imageSmoothingQuality = 'high';
       ctx.drawImage(bg, 0, 0, WORLD_W, WORLD_H);
 
-      for (let i = 0; i < annotations.length; i++) {
-        renderAnnotationToCtx(ctx, annotations[i], activePxPerMm);
+      const activeAnnsLoupe = annotationsRef.current;
+      for (let i = 0; i < activeAnnsLoupe.length; i++) {
+        renderAnnotationToCtx(ctx, activeAnnsLoupe[i], activePxPerMm);
       }
-      if (draftAnn) {
-        renderAnnotationToCtx(ctx, draftAnn, activePxPerMm);
+      if (curDraft) {
+        renderAnnotationToCtx(ctx, curDraft, activePxPerMm);
       }
       ctx.restore();
 
@@ -1741,12 +2087,163 @@ export const WhiteboardView: React.FC = () => {
 
       ctx.restore();
     }
-  }, [annotations, draftAnn, activePxPerMm, getViewTransform, tool, loupeZoom, loupePinned]);
+  }, [annotations, activePxPerMm, getViewTransform, tool, loupeZoom, loupePinned]);
 
   const laserTrailRef = useRef<Array<{ x: number; y: number; t: number }>>([]);
   const laserRafRef = useRef<number>(0);
   const redrawRef = useRef(redrawDisplay);
   redrawRef.current = redrawDisplay;
+
+  const scheduleRedraw = useCallback(() => {
+    if (redrawRafRef.current) return;
+    redrawRafRef.current = requestAnimationFrame(() => {
+      redrawRafRef.current = 0;
+      redrawRef.current();
+    });
+  }, []);
+
+  const syncInteractiveDomFromRefs = useCallback(() => {
+    const pct = `${Math.round(zoomRef.current * 100)}%`;
+    if (zoomBadgeHeaderRef.current) {
+      zoomBadgeHeaderRef.current.textContent = pct;
+    }
+    if (zoomBadgeToolbarRef.current) {
+      zoomBadgeToolbarRef.current.textContent = pct;
+    }
+    if (centrarBtnZoomRef.current) {
+      centrarBtnZoomRef.current.textContent = `Centrar (${pct})`;
+    }
+    const widgets = pinnedWidgetsRef.current;
+    if (widgets.length > 0 && stageRef.current) {
+      const cw = Math.max(200, stageRef.current.clientWidth);
+      const ch = Math.max(200, stageRef.current.clientHeight);
+      const baseScale = Math.min(cw / WORLD_W, ch / WORLD_H);
+      const curScale = Math.max(0.05, baseScale * zoomRef.current);
+      const ox = (cw - WORLD_W * curScale) / 2 + panRef.current.x;
+      const oy = (ch - WORLD_H * curScale) / 2 + panRef.current.y;
+      for (let i = 0; i < widgets.length; i++) {
+        const w = widgets[i];
+        const el = widgetElemRefs.current.get(w.id);
+        if (!el) continue;
+        const leftPx = ox + w.x * curScale;
+        const topPx = oy + w.y * curScale;
+        const cssScale = (w.w * curScale) / w.innerW;
+        el.style.transform = `translate3d(${leftPx}px, ${topPx}px, 0) scale(${cssScale})`;
+      }
+    }
+  }, []);
+
+  const flushViewportCommit = useCallback(() => {
+    if (viewportCommitTimerRef.current !== null) {
+      window.clearTimeout(viewportCommitTimerRef.current);
+      viewportCommitTimerRef.current = null;
+    }
+    setZoom(zoomRef.current);
+    setPan({ ...panRef.current });
+  }, []);
+
+  const scheduleViewportCommit = useCallback(
+    (immediate = false) => {
+      if (immediate) {
+        flushViewportCommit();
+        return;
+      }
+      if (viewportCommitTimerRef.current !== null) {
+        window.clearTimeout(viewportCommitTimerRef.current);
+      }
+      viewportCommitTimerRef.current = window.setTimeout(() => {
+        viewportCommitTimerRef.current = null;
+        setZoom(zoomRef.current);
+        setPan({ ...panRef.current });
+      }, 90);
+    },
+    [flushViewportCommit]
+  );
+
+  // Render or retrieve cached 3200x1920 background buffer for instant slide switching
+  useEffect(() => {
+    const spec: BgRenderSpec = {
+      bgKind,
+      boardTheme,
+      selectedLead,
+      noisePreset,
+      ecgSource,
+      hideDiagnosis: blindMode && !revealed,
+      customImageUrl,
+      customImageName,
+    };
+    const { canvas } = getOrRenderCachedBackgroundCanvas(spec, loadedImageRef.current);
+    bgCanvasRef.current = canvas;
+    redrawRef.current();
+  }, [
+    bgKind,
+    boardTheme,
+    blindMode,
+    revealed,
+    ecgSource,
+    selectedLead,
+    noisePreset,
+    customImageName,
+    customImageUrl,
+    imageReadyVersion,
+  ]);
+
+  // Pre-warm adjacent class slides during idle time so Anterior / Siguiente transitions are instantaneous
+  useEffect(() => {
+    if (!activeClassDeck) return;
+    const neighborIndices = [activeSlideIdx + 1, activeSlideIdx - 1].filter(
+      (idx) => idx >= 0 && idx < activeClassDeck.slides.length
+    );
+    if (neighborIndices.length === 0) return;
+
+    let cancelled = false;
+    const timer = window.setTimeout(() => {
+      if (cancelled) return;
+      for (const idx of neighborIndices) {
+        const slide = activeClassDeck.slides[idx];
+        if (!slide) continue;
+        const spec = buildSlideBgSpec(
+          slide,
+          ecgSource,
+          selectedLead,
+          boardTheme,
+          noisePreset,
+          classForceBlind
+        );
+        const rasterSrc = getRasterSrcForBgKind(spec.bgKind, spec.customImageUrl);
+        if (rasterSrc) {
+          const cachedImg = loadedRasterCache.get(rasterSrc);
+          if (cachedImg && cachedImg.naturalWidth > 0) {
+            getOrRenderCachedBackgroundCanvas(spec, cachedImg);
+          } else {
+            const preloadImg = new Image();
+            preloadImg.onload = () => {
+              if (!cancelled && preloadImg.naturalWidth > 0) {
+                loadedRasterCache.set(rasterSrc, preloadImg);
+                getOrRenderCachedBackgroundCanvas(spec, preloadImg);
+              }
+            };
+            preloadImg.src = rasterSrc;
+          }
+        } else {
+          getOrRenderCachedBackgroundCanvas(spec, null);
+        }
+      }
+    }, 90);
+
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+    };
+  }, [
+    activeClassDeck,
+    activeSlideIdx,
+    ecgSource,
+    selectedLead,
+    boardTheme,
+    noisePreset,
+    classForceBlind,
+  ]);
 
   const scheduleLaserFadeLoop = useCallback(() => {
     if (laserRafRef.current) return;
@@ -1764,28 +2261,43 @@ export const WhiteboardView: React.FC = () => {
   useEffect(() => {
     return () => {
       if (laserRafRef.current) cancelAnimationFrame(laserRafRef.current);
+      if (redrawRafRef.current) cancelAnimationFrame(redrawRafRef.current);
+      if (viewportCommitTimerRef.current !== null) {
+        window.clearTimeout(viewportCommitTimerRef.current);
+      }
     };
   }, []);
 
   useEffect(() => {
-    redrawDisplay();
-  }, [redrawDisplay, zoom, pan, bgVersion, fullscreen, marching, loupePos, refPanelOpen, refPanelPercent]);
+    scheduleRedraw();
+  }, [scheduleRedraw, redrawDisplay, fullscreen, marching, loupePos, refPanelOpen, refPanelPercent]);
 
   useEffect(() => {
     const stage = stageRef.current;
     if (!stage || typeof ResizeObserver === 'undefined') return;
-    const syncSize = () => {
-      setStageSize({
-        w: Math.max(200, stage.clientWidth),
-        h: Math.max(200, stage.clientHeight),
-      });
-      redrawDisplay();
+    let rafId = 0;
+    const syncSizeNow = () => {
+      const w = Math.max(200, stage.clientWidth);
+      const h = Math.max(200, stage.clientHeight);
+      setStageSize((prev) => (prev.w === w && prev.h === h ? prev : { w, h }));
+      syncInteractiveDomFromRefs();
+      scheduleRedraw();
     };
-    syncSize();
+    const syncSize = () => {
+      if (rafId) return;
+      rafId = requestAnimationFrame(() => {
+        rafId = 0;
+        syncSizeNow();
+      });
+    };
+    syncSizeNow();
     const obs = new ResizeObserver(syncSize);
     obs.observe(stage);
-    return () => obs.disconnect();
-  }, [redrawDisplay]);
+    return () => {
+      if (rafId) cancelAnimationFrame(rafId);
+      obs.disconnect();
+    };
+  }, [scheduleRedraw, syncInteractiveDomFromRefs]);
 
   const flashZoomFocusAtScreen = useCallback((sx: number, sy: number) => {
     setZoomFocusUi({ x: sx, y: sy, key: performance.now() });
@@ -1809,6 +2321,9 @@ export const WhiteboardView: React.FC = () => {
       if (widgetPanDragRef.current?.pointerId === pointerId) {
         widgetPanDragRef.current = null;
       }
+      if (activePointersRef.current.size === 0) {
+        flushViewportCommit();
+      }
     };
     const onWinPointerUp = (e: PointerEvent) => cleanupPointer(e.pointerId);
     const onWinBlur = () => {
@@ -1818,6 +2333,7 @@ export const WhiteboardView: React.FC = () => {
       widgetPanDragRef.current = null;
       draggingWidgetRef.current = null;
       isDrawingRef.current = false;
+      flushViewportCommit();
     };
     window.addEventListener('pointerup', onWinPointerUp);
     window.addEventListener('pointercancel', onWinPointerUp);
@@ -1830,7 +2346,7 @@ export const WhiteboardView: React.FC = () => {
         window.clearTimeout(zoomFocusTimerRef.current);
       }
     };
-  }, []);
+  }, [flushViewportCommit]);
 
   const clampPanForView = useCallback((targetZoom: number, rawPan: Point): Point => {
     const stage = stageRef.current;
@@ -1896,28 +2412,84 @@ export const WhiteboardView: React.FC = () => {
   }, []);
 
   const applyZoomAndPan = useCallback(
-    (rawNextZoom: number, rawNextPan: Point) => {
+    (
+      rawNextZoom: number,
+      rawNextPan: Point,
+      commitMode: 'immediate' | 'debounced' | 'raf-only' = 'debounced'
+    ) => {
+      const wasMoved =
+        Math.abs(zoomRef.current - 1) > 0.02 ||
+        Math.abs(panRef.current.x) > 4 ||
+        Math.abs(panRef.current.y) > 4;
       const clampedZoom = Math.max(0.25, Math.min(10, Number(rawNextZoom.toFixed(3))));
       const clampedPan = clampPanForView(clampedZoom, rawNextPan);
       zoomRef.current = clampedZoom;
       panRef.current = clampedPan;
-      setZoom(clampedZoom);
-      setPan(clampedPan);
+      const nowMoved =
+        Math.abs(clampedZoom - 1) > 0.02 ||
+        Math.abs(clampedPan.x) > 4 ||
+        Math.abs(clampedPan.y) > 4;
+
+      syncInteractiveDomFromRefs();
+      scheduleRedraw();
+
+      if (commitMode === 'immediate' || wasMoved !== nowMoved) {
+        flushViewportCommit();
+      } else if (commitMode === 'debounced') {
+        scheduleViewportCommit(false);
+      }
     },
-    [clampPanForView]
+    [
+      clampPanForView,
+      flushViewportCommit,
+      scheduleRedraw,
+      scheduleViewportCommit,
+      syncInteractiveDomFromRefs,
+    ]
   );
 
   const applyPanOnly = useCallback(
-    (rawNextPan: Point) => {
+    (
+      rawNextPan: Point,
+      commitMode: 'immediate' | 'debounced' | 'raf-only' = 'raf-only'
+    ) => {
+      const wasMoved =
+        Math.abs(zoomRef.current - 1) > 0.02 ||
+        Math.abs(panRef.current.x) > 4 ||
+        Math.abs(panRef.current.y) > 4;
       const clampedPan = clampPanForView(zoomRef.current, rawNextPan);
       panRef.current = clampedPan;
-      setPan(clampedPan);
+      const nowMoved =
+        Math.abs(zoomRef.current - 1) > 0.02 ||
+        Math.abs(clampedPan.x) > 4 ||
+        Math.abs(clampedPan.y) > 4;
+
+      syncInteractiveDomFromRefs();
+      scheduleRedraw();
+
+      if (commitMode === 'immediate' || wasMoved !== nowMoved) {
+        flushViewportCommit();
+      } else if (commitMode === 'debounced') {
+        scheduleViewportCommit(false);
+      }
     },
-    [clampPanForView]
+    [
+      clampPanForView,
+      flushViewportCommit,
+      scheduleRedraw,
+      scheduleViewportCommit,
+      syncInteractiveDomFromRefs,
+    ]
   );
 
   const zoomToLevelAtScreenPoint = useCallback(
-    (sx: number, sy: number, rawNextZoom: number, showPulse = false) => {
+    (
+      sx: number,
+      sy: number,
+      rawNextZoom: number,
+      showPulse = false,
+      commitMode: 'immediate' | 'debounced' | 'raf-only' = 'immediate'
+    ) => {
       const prevZoom = zoomRef.current;
       const nextZoom = Math.max(0.25, Math.min(10, Number(rawNextZoom.toFixed(3))));
       if (Math.abs(nextZoom - prevZoom) < 0.001) return;
@@ -1934,7 +2506,7 @@ export const WhiteboardView: React.FC = () => {
       const nextPanY = sy - wy * nextScale - (ch - WORLD_H * nextScale) / 2;
 
       lastFocusWorldRef.current = { x: wx, y: wy };
-      applyZoomAndPan(nextZoom, { x: nextPanX, y: nextPanY });
+      applyZoomAndPan(nextZoom, { x: nextPanX, y: nextPanY }, commitMode);
       if (showPulse) {
         flashZoomFocusAtScreen(sx, sy);
       }
@@ -1952,7 +2524,7 @@ export const WhiteboardView: React.FC = () => {
       const sy = clientY - rect.top;
       const clampedDelta = Math.max(-180, Math.min(180, deltaY));
       const factor = Math.pow(0.9985, clampedDelta);
-      zoomToLevelAtScreenPoint(sx, sy, zoomRef.current * factor, false);
+      zoomToLevelAtScreenPoint(sx, sy, zoomRef.current * factor, false, 'debounced');
     },
     [zoomToLevelAtScreenPoint]
   );
@@ -1999,7 +2571,7 @@ export const WhiteboardView: React.FC = () => {
     const nextPanX = curSx - pinch.anchorWorldX * nextScale - (cw - WORLD_W * nextScale) / 2;
     const nextPanY = curSy - pinch.anchorWorldY * nextScale - (ch - WORLD_H * nextScale) / 2;
 
-    applyZoomAndPan(nextZoom, { x: nextPanX, y: nextPanY });
+    applyZoomAndPan(nextZoom, { x: nextPanX, y: nextPanY }, 'raf-only');
   }, [applyZoomAndPan, getViewTransform]);
 
   const handleWheel = (e: React.WheelEvent<HTMLCanvasElement>) => {
@@ -2011,8 +2583,9 @@ export const WhiteboardView: React.FC = () => {
     lastFocusWorldRef.current = null;
     zoomRef.current = 1;
     panRef.current = { x: 0, y: 0 };
-    setZoom(1);
-    setPan({ x: 0, y: 0 });
+    syncInteractiveDomFromRefs();
+    scheduleRedraw();
+    flushViewportCommit();
   };
 
   const adjustZoom = (deltaFactor: number) => {
@@ -2028,7 +2601,7 @@ export const WhiteboardView: React.FC = () => {
         sy = fy;
       }
     }
-    zoomToLevelAtScreenPoint(sx, sy, zoomRef.current * deltaFactor, true);
+    zoomToLevelAtScreenPoint(sx, sy, zoomRef.current * deltaFactor, true, 'immediate');
   };
 
   // Pointer events (supports single-finger draw, double-tap focal zoom, and 2-finger pinch-to-zoom/pan!)
@@ -2043,6 +2616,7 @@ export const WhiteboardView: React.FC = () => {
     // If 2 pointers down -> switch smoothly into focal pinch-to-zoom / two-finger pan
     if (activePointersRef.current.size === 2) {
       isDrawingRef.current = false;
+      draftAnnRef.current = null;
       setDraftAnn(null);
       panDragStartRef.current = null;
       panStartClientRef.current = null;
@@ -2194,7 +2768,9 @@ export const WhiteboardView: React.FC = () => {
           end: wp,
         };
         pinnedCaliperRef.current = null;
+        draftAnnRef.current = updated;
         setDraftAnn(updated);
+        scheduleRedraw();
         return;
       }
 
@@ -2216,37 +2792,45 @@ export const WhiteboardView: React.FC = () => {
       // 3) Otherwise place new Point A anchor and drag out to Point B
       isDrawingRef.current = true;
       const id = `cal_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
-      setDraftAnn({
+      const initCal: Annotation = {
         id,
         tool: 'caliper',
         color: inkColor,
         width: strokeWidth,
         start: wp,
         end: wp,
-      });
+      };
+      draftAnnRef.current = initCal;
+      setDraftAnn(initCal);
+      scheduleRedraw();
       return;
     }
 
     isDrawingRef.current = true;
     const id = `ann_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
     if (tool === 'pen' || tool === 'highlighter') {
-      setDraftAnn({
+      const initStroke: Annotation = {
         id,
         tool,
         color: inkColor,
         width: tool === 'highlighter' ? highlighterWidth / 4.4 : strokeWidth,
         points: [wp],
-      });
+      };
+      draftAnnRef.current = initStroke;
+      setDraftAnn(initStroke);
     } else {
-      setDraftAnn({
+      const initShape: Annotation = {
         id,
         tool,
         color: inkColor,
         width: strokeWidth,
         start: wp,
         end: wp,
-      });
+      };
+      draftAnnRef.current = initShape;
+      setDraftAnn(initShape);
     }
+    scheduleRedraw();
   };
 
   const handlePointerMove = (e: React.PointerEvent<HTMLCanvasElement>) => {
@@ -2276,10 +2860,11 @@ export const WhiteboardView: React.FC = () => {
       pinnedCaliperRef.current.start
     ) {
       const wp = clientToWorld(e.clientX, e.clientY);
-      setDraftAnn({
+      draftAnnRef.current = {
         ...pinnedCaliperRef.current,
         end: wp,
-      });
+      };
+      scheduleRedraw();
       return;
     }
 
@@ -2299,10 +2884,13 @@ export const WhiteboardView: React.FC = () => {
         panStartClientRef.current.moved = true;
         lastFocusWorldRef.current = null;
       }
-      applyPanOnly({
-        x: panDragStartRef.current.panX + dx,
-        y: panDragStartRef.current.panY + dy,
-      });
+      applyPanOnly(
+        {
+          x: panDragStartRef.current.panX + dx,
+          y: panDragStartRef.current.panY + dy,
+        },
+        'raf-only'
+      );
       return;
     }
 
@@ -2374,16 +2962,19 @@ export const WhiteboardView: React.FC = () => {
       return;
     }
 
-    setDraftAnn((curr) => {
-      if (!curr) return curr;
-      if (curr.tool === 'pen' || curr.tool === 'highlighter') {
-        const pts = curr.points ?? [];
-        const last = pts[pts.length - 1];
-        if (last && Math.hypot(wp.x - last.x, wp.y - last.y) < 1.8) return curr;
-        return { ...curr, points: [...pts, wp] };
-      }
-      return { ...curr, end: wp };
-    });
+    const curr = draftAnnRef.current;
+    if (!curr) return;
+    if (curr.tool === 'pen' || curr.tool === 'highlighter') {
+      const pts = curr.points ?? [];
+      const last = pts[pts.length - 1];
+      if (last && Math.hypot(wp.x - last.x, wp.y - last.y) < 1.8) return;
+      pts.push(wp);
+      curr.points = pts;
+      scheduleRedraw();
+    } else {
+      curr.end = wp;
+      scheduleRedraw();
+    }
   };
 
   const handlePointerUpOrCancel = (e: React.PointerEvent<HTMLCanvasElement>) => {
@@ -2426,9 +3017,9 @@ export const WhiteboardView: React.FC = () => {
           const sx = e.clientX - rect.left;
           const sy = e.clientY - rect.top;
           if (zoomRef.current >= 1.8) {
-            zoomToLevelAtScreenPoint(sx, sy, 1, true);
+            zoomToLevelAtScreenPoint(sx, sy, 1, true, 'immediate');
           } else {
-            zoomToLevelAtScreenPoint(sx, sy, Math.max(2.2, zoomRef.current * 1.9), true);
+            zoomToLevelAtScreenPoint(sx, sy, Math.max(2.2, zoomRef.current * 1.9), true, 'immediate');
           }
           return;
         }
@@ -2437,6 +3028,9 @@ export const WhiteboardView: React.FC = () => {
       }
     } else if (activePointersRef.current.size === 0) {
       panStartClientRef.current = null;
+    }
+    if (activePointersRef.current.size === 0 && (wasPinching || tool === 'pan')) {
+      flushViewportCommit();
     }
     if (draggingMarchRef.current) {
       draggingMarchRef.current = null;
@@ -2450,22 +3044,27 @@ export const WhiteboardView: React.FC = () => {
       draggingCaliperHandleRef.current = null;
       return;
     }
-    if (isDrawingRef.current && draftAnn) {
+    const curDraft = draftAnnRef.current;
+    if (isDrawingRef.current && curDraft) {
       // For caliper: if user tapped to place Point A (didn't drag yet), pin Point A so they can drag/tap Point B!
       if (
-        draftAnn.tool === 'caliper' &&
-        draftAnn.start &&
-        draftAnn.end &&
-        Math.hypot(draftAnn.end.x - draftAnn.start.x, draftAnn.end.y - draftAnn.start.y) < 10
+        curDraft.tool === 'caliper' &&
+        curDraft.start &&
+        curDraft.end &&
+        Math.hypot(curDraft.end.x - curDraft.start.x, curDraft.end.y - curDraft.start.y) < 10
       ) {
-        const anchor: Annotation = { ...draftAnn, end: draftAnn.start };
+        const anchor: Annotation = { ...curDraft, end: curDraft.start };
         pinnedCaliperRef.current = anchor;
+        draftAnnRef.current = anchor;
         setDraftAnn(anchor);
+        scheduleRedraw();
         isDrawingRef.current = false;
         return;
       }
 
-      const finished = draftAnn;
+      const finished: Annotation =
+        curDraft.points ? { ...curDraft, points: [...curDraft.points] } : { ...curDraft };
+      draftAnnRef.current = null;
       setAnnotations((prev) => [...prev, finished]);
       setRedoStack([]);
       setDraftAnn(null);
@@ -2516,6 +3115,7 @@ export const WhiteboardView: React.FC = () => {
       return;
     }
     pinnedCaliperRef.current = null;
+    draftAnnRef.current = null;
     setDraftAnn(null);
     setAnnotations([]);
     setRedoStack([]);
@@ -2653,6 +3253,7 @@ export const WhiteboardView: React.FC = () => {
     setBlindMode(true);
     setRevealed(false);
     pinnedCaliperRef.current = null;
+    draftAnnRef.current = null;
     setDraftAnn(null);
     setAnnotations([]);
     setRedoStack([]);
@@ -2662,9 +3263,26 @@ export const WhiteboardView: React.FC = () => {
     setTimeout(() => setStatusMsg(null), 3500);
   };
 
-  // Apply a prepared interactive class slide to the whiteboard
+  const saveCurrentSlideToMemory = useCallback(
+    (deck: WhiteboardClassDeck | null, slideIdx: number) => {
+      if (!deck) return;
+      const currSlide = deck.slides[slideIdx];
+      if (!currSlide) return;
+      slideSessionMemory.set(`${deck.id}::${currSlide.id}`, {
+        annotations: [...annotationsRef.current],
+        redoStack: [...redoStackRef.current],
+        zoom: zoomRef.current,
+        pan: { ...panRef.current },
+        lastFocusWorld: lastFocusWorldRef.current ? { ...lastFocusWorldRef.current } : null,
+        revealed: revealedRef.current,
+      });
+    },
+    []
+  );
+
+  // Apply a prepared interactive class slide to the whiteboard (preserving prior zoom, pan & ink per slide)
   const applyClassSlide = useCallback(
-    (slide: WhiteboardClassSlide, forceBlind: boolean) => {
+    (deckId: string, slide: WhiteboardClassSlide, forceBlind: boolean) => {
       if (slide.rhythmId && (slide.bgKind === 'ecg_strip' || slide.bgKind === 'ecg_12lead')) {
         const rhythm = getRhythmById(slide.rhythmId);
         if (rhythm) {
@@ -2694,11 +3312,12 @@ export const WhiteboardView: React.FC = () => {
       if (slide.lead) setSelectedLead(slide.lead);
       if (slide.theme) setBoardTheme(slide.theme);
 
+      const saved = slideSessionMemory.get(`${deckId}::${slide.id}`);
       const shouldBlind =
         (slide.bgKind === 'ecg_strip' || slide.bgKind === 'ecg_12lead') &&
         (forceBlind || !!slide.blindMode);
       setBlindMode(shouldBlind);
-      setRevealed(false);
+      setRevealed(saved ? saved.revealed : false);
 
       if (slide.question) {
         setQuestionText(slide.question);
@@ -2731,21 +3350,46 @@ export const WhiteboardView: React.FC = () => {
       }
 
       pinnedCaliperRef.current = null;
+      draftAnnRef.current = null;
       setDraftAnn(null);
-      setRedoStack([]);
+      setRedoStack(saved ? [...saved.redoStack] : []);
       setConfirmClear(false);
-      // Restore previously drawn annotations for this slide during the session
-      const saved = slideAnnotationsRef.current.get(slide.id);
-      setAnnotations(saved ? [...saved] : []);
-      setZoom(1);
-      setPan({ x: 0, y: 0 });
+      setAnnotations(saved ? [...saved.annotations] : []);
+
+      const nextZoom = saved ? saved.zoom : 1;
+      const nextPan = saved ? { ...saved.pan } : { x: 0, y: 0 };
+      lastFocusWorldRef.current = saved?.lastFocusWorld ? { ...saved.lastFocusWorld } : null;
+      zoomRef.current = nextZoom;
+      panRef.current = nextPan;
+      if (viewportCommitTimerRef.current !== null) {
+        window.clearTimeout(viewportCommitTimerRef.current);
+        viewportCommitTimerRef.current = null;
+      }
+      setZoom(nextZoom);
+      setPan(nextPan);
+      syncInteractiveDomFromRefs();
+      scheduleRedraw();
     },
-    []
+    [scheduleRedraw, syncInteractiveDomFromRefs]
   );
 
   const handleLaunchClass = useCallback(
-    (deck: WhiteboardClassDeck, startIndex = 0, forceBlind = false) => {
-      slideAnnotationsRef.current.clear();
+    (
+      deck: WhiteboardClassDeck,
+      startIndex = 0,
+      forceBlind = false,
+      resetDeckSession = false
+    ) => {
+      if (resetDeckSession) {
+        const prefix = `${deck.id}::`;
+        for (const key of Array.from(slideSessionMemory.keys())) {
+          if (key.startsWith(prefix)) {
+            slideSessionMemory.delete(key);
+          }
+        }
+      } else if (activeClassDeck) {
+        saveCurrentSlideToMemory(activeClassDeck, activeSlideIdx);
+      }
       const clampedIdx = Math.max(0, Math.min(deck.slides.length - 1, startIndex));
       setActiveClassDeck(deck);
       setActiveSlideIdx(clampedIdx);
@@ -2753,37 +3397,33 @@ export const WhiteboardView: React.FC = () => {
       setShowTeacherNotes(false);
       const targetSlide = deck.slides[clampedIdx];
       if (targetSlide) {
-        applyClassSlide(targetSlide, forceBlind);
+        applyClassSlide(deck.id, targetSlide, forceBlind);
         setStatusMsg(`Clase iniciada: ${deck.title} (${clampedIdx + 1}/${deck.slides.length})`);
         setTimeout(() => setStatusMsg(null), 3200);
       }
     },
-    [applyClassSlide]
+    [activeClassDeck, activeSlideIdx, applyClassSlide, saveCurrentSlideToMemory]
   );
 
   const handleGoToClassSlide = useCallback(
     (nextIdx: number) => {
       if (!activeClassDeck) return;
       if (nextIdx < 0 || nextIdx >= activeClassDeck.slides.length) return;
-      // Save current slide's drawings before switching
-      const currSlide = activeClassDeck.slides[activeSlideIdx];
-      if (currSlide) {
-        slideAnnotationsRef.current.set(currSlide.id, annotations);
-      }
+      saveCurrentSlideToMemory(activeClassDeck, activeSlideIdx);
       setActiveSlideIdx(nextIdx);
       const nextSlide = activeClassDeck.slides[nextIdx];
       if (nextSlide) {
-        applyClassSlide(nextSlide, classForceBlind);
+        applyClassSlide(activeClassDeck.id, nextSlide, classForceBlind);
       }
     },
-    [activeClassDeck, activeSlideIdx, annotations, applyClassSlide, classForceBlind]
+    [activeClassDeck, activeSlideIdx, applyClassSlide, classForceBlind, saveCurrentSlideToMemory]
   );
 
   const handleExitClass = () => {
+    saveCurrentSlideToMemory(activeClassDeck, activeSlideIdx);
     setActiveClassDeck(null);
     setActiveSlideIdx(0);
     setShowTeacherNotes(false);
-    slideAnnotationsRef.current.clear();
   };
 
   // Drag handler for horizontal sliding split pane divider (uses sync ref for instant touch response)
@@ -2837,6 +3477,7 @@ export const WhiteboardView: React.FC = () => {
       }
       if (next === 'caliper' && pinnedCaliperRef.current) {
         pinnedCaliperRef.current = null;
+        draftAnnRef.current = null;
         setDraftAnn(null);
       }
       setTool('pan');
@@ -2859,6 +3500,7 @@ export const WhiteboardView: React.FC = () => {
     }
     if (next !== 'caliper' && pinnedCaliperRef.current) {
       pinnedCaliperRef.current = null;
+      draftAnnRef.current = null;
       setDraftAnn(null);
     }
   };
@@ -2968,7 +3610,8 @@ export const WhiteboardView: React.FC = () => {
                         : customImageName}
             </div>
             <div className="text-[10px] font-mono-tabular text-[#8FA89F] truncate">
-              Pizarra Clínica Interactiva · Pellizca o usa rueda para zoom ({Math.round(zoom * 100)}%)
+              Pizarra Clínica Interactiva · Pellizca o usa rueda para zoom (
+              <span ref={zoomBadgeHeaderRef}>{Math.round(zoom * 100)}%</span>)
             </div>
           </div>
         </div>
@@ -3459,7 +4102,10 @@ export const WhiteboardView: React.FC = () => {
           >
             <ZoomOut className="w-3.5 h-3.5" aria-hidden="true" />
           </button>
-          <span className="text-[11px] font-mono-tabular text-[#B8F3D9] w-11 text-center">
+          <span
+            ref={zoomBadgeToolbarRef}
+            className="text-[11px] font-mono-tabular text-[#B8F3D9] w-11 text-center"
+          >
             {Math.round(zoom * 100)}%
           </span>
           <button
@@ -3864,6 +4510,10 @@ export const WhiteboardView: React.FC = () => {
                   return (
                     <div
                       key={w.id}
+                      ref={(el) => {
+                        if (el) widgetElemRefs.current.set(w.id, el);
+                        else widgetElemRefs.current.delete(w.id);
+                      }}
                       onWheel={(e) => {
                         if (!interactive) return;
                         e.stopPropagation();
@@ -3935,10 +4585,13 @@ export const WhiteboardView: React.FC = () => {
                           }
                         }
                         if (drag.didDrag) {
-                          applyPanOnly({
-                            x: drag.origPanX + dx,
-                            y: drag.origPanY + dy,
-                          });
+                          applyPanOnly(
+                            {
+                              x: drag.origPanX + dx,
+                              y: drag.origPanY + dy,
+                            },
+                            'raf-only'
+                          );
                         }
                       }}
                       onPointerUp={(e) => {
@@ -3966,6 +4619,7 @@ export const WhiteboardView: React.FC = () => {
                           return;
                         }
                         const drag = widgetPanDragRef.current;
+                        let didDoubleTapZoom = false;
                         if (drag && drag.pointerId === e.pointerId) {
                           const wasTap = !drag.didDrag && !wasPinching;
                           if (drag.didDrag) {
@@ -3985,16 +4639,20 @@ export const WhiteboardView: React.FC = () => {
                                 const rect = stageEl.getBoundingClientRect();
                                 const sx = e.clientX - rect.left;
                                 const sy = e.clientY - rect.top;
+                                didDoubleTapZoom = true;
                                 if (zoomRef.current >= 1.8) {
-                                  zoomToLevelAtScreenPoint(sx, sy, 1, true);
+                                  zoomToLevelAtScreenPoint(sx, sy, 1, true, 'immediate');
                                 } else {
-                                  zoomToLevelAtScreenPoint(sx, sy, Math.max(2.2, zoomRef.current * 1.9), true);
+                                  zoomToLevelAtScreenPoint(sx, sy, Math.max(2.2, zoomRef.current * 1.9), true, 'immediate');
                                 }
                               }
                             } else {
                               lastTapRef.current = { t: now, x: e.clientX, y: e.clientY };
                             }
                           }
+                        }
+                        if (!didDoubleTapZoom && activePointersRef.current.size === 0) {
+                          flushViewportCommit();
                         }
                       }}
                       onPointerCancel={(e) => {
@@ -4004,6 +4662,9 @@ export const WhiteboardView: React.FC = () => {
                         }
                         if (widgetPanDragRef.current?.pointerId === e.pointerId) {
                           widgetPanDragRef.current = null;
+                        }
+                        if (activePointersRef.current.size === 0) {
+                          flushViewportCommit();
                         }
                       }}
                       onClickCapture={(e) => {
@@ -4314,7 +4975,7 @@ export const WhiteboardView: React.FC = () => {
                     style={{ zIndex: 20 }}
                   >
                     <g transform={`translate(${ox}, ${oy}) scale(${curScale})`}>
-                      {[...annotations, ...(draftAnn ? [draftAnn] : [])].map((ann) => {
+                      {[...annotations, ...(draftAnnRef.current ? [draftAnnRef.current] : [])].map((ann) => {
                         if ((ann.tool === 'pen' || ann.tool === 'highlighter') && ann.points && ann.points.length > 0) {
                           const d = ann.points
                             .map((pt, i) => `${i === 0 ? 'M' : 'L'} ${pt.x} ${pt.y}`)
@@ -4588,7 +5249,7 @@ export const WhiteboardView: React.FC = () => {
               className="absolute bottom-2 right-2 z-10 min-h-[32px] px-2.5 py-1 bg-[#101A18]/92 hover:bg-[#192824] border border-[#20D69A] text-[#20D69A] text-[11px] font-semibold inline-flex items-center gap-1.5 shadow-md transition-colors"
             >
               <Crosshair className="w-3.5 h-3.5" aria-hidden="true" />
-              Centrar ({Math.round(zoom * 100)}%)
+              <span ref={centrarBtnZoomRef}>Centrar ({Math.round(zoom * 100)}%)</span>
             </button>
           )}
           {/* Subtle slim right-edge pull-tab to slide open the side reference panel */}

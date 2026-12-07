@@ -147,9 +147,9 @@ export function renderEcgPaperCanvas(options: Omit<EcgPaperExportOptions, 'filen
 
   const viewLabel =
     viewMode === 'twelve'
-      ? '12 Derivaciones (3×4 + Tira II)'
+      ? '12 Derivaciones simultáneas (3×4) + Tira II general'
       : viewMode === 'six'
-      ? '6 Derivaciones Frontales + Tira II'
+      ? '6 Derivaciones Frontales simultáneas + Tira II general'
       : `Derivación ${settings.activeLead}`;
   const compareInfo =
     secondaryParams && secondaryLabel
@@ -226,6 +226,9 @@ export function renderEcgPaperCanvas(options: Omit<EcgPaperExportOptions, 'filen
     const chunk = generateTwelveLeadChunk(params, 0, sampleCount, hz);
     const totalSamples = chunk.II.length;
     const cols = 4;
+    const colW = traceWidthPx / cols;
+    const colDurationSec = totalDurationSec / cols;
+    const colEndIdx = Math.min(totalSamples - 1, Math.max(1, Math.round(colDurationSec * hz)));
     const colLeads: LeadName[][] = [
       ['I', 'II', 'III'],
       ['aVR', 'aVL', 'aVF'],
@@ -248,27 +251,36 @@ export function renderEcgPaperCanvas(options: Omit<EcgPaperExportOptions, 'filen
 
       for (let c = 0; c < cols; c++) {
         const lead = colLeads[c][r];
-        const startRatio = c / cols;
-        const endRatio = (c + 1) / cols;
-        const startIdx = Math.floor(startRatio * (totalSamples - 1));
-        const endIdx = Math.min(totalSamples - 1, Math.ceil(endRatio * (totalSamples - 1)));
-        const colX = calMargin + startRatio * traceWidthPx;
+        const colX = calMargin + c * colW;
+        const colSamples = chunk[lead].subarray(0, colEndIdx + 1);
 
+        ctx.save();
+        ctx.beginPath();
+        ctx.rect(colX + 0.5, y0, colW - 1, rowH);
+        ctx.clip();
         strokeContinuousTrace(
           ctx,
-          chunk[lead],
-          startIdx,
-          endIdx,
-          calMargin,
-          traceWidthPx,
+          colSamples,
+          0,
+          colSamples.length - 1,
+          colX,
+          colW,
           baselineY,
           pxPerMv,
           PAPER_PALETTE.tracePrimary,
           2.0
         );
+        ctx.restore();
 
-        // Authentic column transition marker tick at boundaries c = 1, 2, 3
+        // Column boundary divider + marker ticks at c = 1, 2, 3
         if (c > 0) {
+          ctx.strokeStyle = 'rgba(17, 24, 39, 0.22)';
+          ctx.lineWidth = 1.0;
+          ctx.beginPath();
+          ctx.moveTo(colX, y0);
+          ctx.lineTo(colX, y0 + rowH);
+          ctx.stroke();
+
           ctx.strokeStyle = 'rgba(17, 24, 39, 0.55)';
           ctx.lineWidth = 1.5;
           ctx.beginPath();
@@ -288,7 +300,7 @@ export function renderEcgPaperCanvas(options: Omit<EcgPaperExportOptions, 'filen
       }
     }
 
-    // Continuous Lead II rhythm strip across bottom row
+    // Continuous Lead II rhythm strip across bottom row (general continuous time compás)
     const ry0 = headerH + 3 * rowH;
     const rBaselineY = ry0 + 120;
     ctx.strokeStyle = PAPER_PALETTE.divider;
@@ -321,15 +333,18 @@ export function renderEcgPaperCanvas(options: Omit<EcgPaperExportOptions, 'filen
     );
 
     ctx.fillStyle = PAPER_PALETTE.stampBg;
-    ctx.fillRect(calMargin + 8, ry0 + 8, 250, 22);
+    ctx.fillRect(calMargin + 8, ry0 + 8, 290, 22);
     ctx.fillStyle = PAPER_PALETTE.textAccent;
     ctx.font = '700 15px "IBM Plex Mono", monospace';
-    ctx.fillText(`II · TIRA CONTINUA DE RITMO (${totalDurationSec.toFixed(1)} s)`, calMargin + 12, ry0 + 24);
+    ctx.fillText(`II · TIRA CONTINUA GENERAL (${totalDurationSec.toFixed(1)} s)`, calMargin + 12, ry0 + 24);
   } else if (viewMode === 'six') {
     const sampleCount = Math.max(2, Math.round(totalDurationSec * hz) + 1);
     const chunk = generateTwelveLeadChunk(params, 0, sampleCount, hz);
     const totalSamples = chunk.II.length;
     const cols = 3;
+    const colW = traceWidthPx / cols;
+    const colDurationSec = totalDurationSec / cols;
+    const colEndIdx = Math.min(totalSamples - 1, Math.max(1, Math.round(colDurationSec * hz)));
     const colLeads: LeadName[][] = [
       ['I', 'aVR'],
       ['II', 'aVL'],
@@ -351,26 +366,35 @@ export function renderEcgPaperCanvas(options: Omit<EcgPaperExportOptions, 'filen
 
       for (let c = 0; c < cols; c++) {
         const lead = colLeads[c][r];
-        const startRatio = c / cols;
-        const endRatio = (c + 1) / cols;
-        const startIdx = Math.floor(startRatio * (totalSamples - 1));
-        const endIdx = Math.min(totalSamples - 1, Math.ceil(endRatio * (totalSamples - 1)));
-        const colX = calMargin + startRatio * traceWidthPx;
+        const colX = calMargin + c * colW;
+        const colSamples = chunk[lead].subarray(0, colEndIdx + 1);
 
+        ctx.save();
+        ctx.beginPath();
+        ctx.rect(colX + 0.5, y0, colW - 1, rowH);
+        ctx.clip();
         strokeContinuousTrace(
           ctx,
-          chunk[lead],
-          startIdx,
-          endIdx,
-          calMargin,
-          traceWidthPx,
+          colSamples,
+          0,
+          colSamples.length - 1,
+          colX,
+          colW,
           baselineY,
           pxPerMv,
           PAPER_PALETTE.tracePrimary,
           2.05
         );
+        ctx.restore();
 
         if (c > 0) {
+          ctx.strokeStyle = 'rgba(17, 24, 39, 0.22)';
+          ctx.lineWidth = 1.0;
+          ctx.beginPath();
+          ctx.moveTo(colX, y0);
+          ctx.lineTo(colX, y0 + rowH);
+          ctx.stroke();
+
           ctx.strokeStyle = 'rgba(17, 24, 39, 0.55)';
           ctx.lineWidth = 1.5;
           ctx.beginPath();
@@ -421,10 +445,10 @@ export function renderEcgPaperCanvas(options: Omit<EcgPaperExportOptions, 'filen
     );
 
     ctx.fillStyle = PAPER_PALETTE.stampBg;
-    ctx.fillRect(calMargin + 8, ry0 + 8, 250, 22);
+    ctx.fillRect(calMargin + 8, ry0 + 8, 290, 22);
     ctx.fillStyle = PAPER_PALETTE.textAccent;
     ctx.font = '700 15px "IBM Plex Mono", monospace';
-    ctx.fillText(`II · TIRA CONTINUA FRONTAL (${totalDurationSec.toFixed(1)} s)`, calMargin + 12, ry0 + 24);
+    ctx.fillText(`II · TIRA CONTINUA GENERAL (${totalDurationSec.toFixed(1)} s)`, calMargin + 12, ry0 + 24);
   } else {
     const baselineY = headerH + 160; // exact multiple of 40 px
     drawCalibrationPulse(
