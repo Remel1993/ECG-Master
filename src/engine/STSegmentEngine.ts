@@ -223,15 +223,19 @@ export function synthesizeBeatStSegment(
     if (rId === 'lmca_avr_pattern') {
       acc.stReciprocalMv += -0.14 * respAmp * inBlend * outBlend;
     }
-  } else if (isPericarditis || isEarlyRepol) {
+  } else if (isPericarditis || isEarlyRepol || params.variantMod === 'myocarditis') {
     const inBlend = smoothstep(jPoint - 0.012, jPoint + 0.018, localT);
     const outBlend = 1 - smoothstep(tPeakCenter - 0.015, tPeakCenter + 0.05, localT);
-    acc.stPericarditisMv += (isEarlyRepol ? 0.085 : 0.16) * respAmp * inBlend * outBlend;
+    const ampPeric = params.variantMod === 'myocarditis' ? 0.105 : isEarlyRepol ? 0.085 : 0.16;
+    acc.stPericarditisMv += ampPeric * respAmp * inBlend * outBlend;
   } else if (isBrugada) {
+    const isBrugada3 = params.variantMod === 'brugada_type3';
     const jElev = smoothstep(qrsCenter + halfQrs * 0.12, jPoint + 0.004, localT);
     const covedRamp = 1 - smoothstep(jPoint + 0.006, tPeakCenter - 0.012, localT);
-    const negT = -0.30 * beatTJitter * respAmp * skewWave(localT, tPeakCenter + 0.012, 0.038, 0.030);
-    acc.stBrugadaV1Mv += 0.28 * respAmp * jElev * covedRamp + negT;
+    const negT = isBrugada3
+      ? 0.20 * beatTJitter * respAmp * skewWave(localT, tPeakCenter + 0.010, 0.036, 0.028)
+      : -0.30 * beatTJitter * respAmp * skewWave(localT, tPeakCenter + 0.012, 0.038, 0.030);
+    acc.stBrugadaV1Mv += (isBrugada3 ? 0.105 : 0.28) * respAmp * jElev * covedRamp + negT;
   } else if (isBrugada2) {
     const jElev = smoothstep(qrsCenter + halfQrs * 0.12, jPoint + 0.004, localT);
     const saddleHump = 0.16 * respAmp * jElev * gaussian(localT, jPoint + 0.005, 0.016);
@@ -242,6 +246,16 @@ export function synthesizeBeatStSegment(
       (1 - smoothstep(tPeakCenter - 0.015, tPeakCenter + 0.018, localT));
     const posT = 0.26 * beatTJitter * respAmp * skewWave(localT, tPeakCenter + 0.01, 0.034, 0.028);
     acc.stBrugadaV1Mv += saddleHump + saddleDip + posT;
+  }
+
+  if (params.variantMod === 'stemi_resolving') {
+    const inBlend = smoothstep(jPoint - 0.010, jPoint + 0.014, localT);
+    const earlyDome = skewWave(localT, jPoint + 0.040, 0.034, 0.040);
+    if (rId === 'stemi_inferior' || rId === 'stemi_inferolateral' || rId === 'rv_infarction') {
+      acc.stInferiorMv = acc.stInferiorMv * 0.35 + 0.08 * respAmp * inBlend * earlyDome;
+    } else {
+      acc.stAnteriorMv = acc.stAnteriorMv * 0.35 + 0.12 * respAmp * inBlend * earlyDome;
+    }
   }
 
   return stSeg;

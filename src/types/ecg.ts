@@ -191,6 +191,22 @@ export type RhythmId =
   | 'lead_reversal_la_ra'
   | 'artifact_loose_lead';
 
+export type EcgVariantMod =
+  | 'atrial_bigeminy'
+  | 'atrial_trigeminy'
+  | 'ventricular_triplet'
+  | 'nonresp_sinus_arrhythmia'
+  | 'ectopic_atrial'
+  | 'brugada_type3'
+  | 'hcm_apical'
+  | 'dcm'
+  | 'myocarditis'
+  | 'stemi_resolving'
+  | 'pseudonorm_t'
+  | 'fine_vfib'
+  | 'coarse_vfib'
+  | 'ist';
+
 export interface EcgParameters {
   rhythmId: RhythmId;
   heartRate: number; // bpm (0 - 300)
@@ -208,6 +224,7 @@ export interface EcgParameters {
   ectopicRate: number; // 0 - 0.5 probability of PVC/PAC injection
   ectopicType: 'none' | 'pvc' | 'pac';
   axisDegrees: number; // -90 to +180 mean frontal QRS axis
+  variantMod?: EcgVariantMod;
 }
 
 export type NoisePreset = 'intense';
@@ -544,3 +561,89 @@ export interface PersistedUserData {
   lastActivityLabel: string;
   lastModule: ModuleId;
 }
+
+export type Ecg500CategoryId =
+  | 'sinusales'
+  | 'supraventriculares'
+  | 'ventriculares'
+  | 'conduccion'
+  | 'isquemia'
+  | 'electrolitos'
+  | 'sindromes'
+  | 'emergencias';
+
+export interface Ecg500CategoryMeta {
+  id: Ecg500CategoryId;
+  code: number;
+  title: string;
+  shortTitle: string;
+  targetCount: number;
+  description: string;
+  accentColor: string;
+}
+
+export interface Ecg500Measurements {
+  heartRateBpm: number;
+  rateDisplay: string;
+  regularity: string;
+  pWaveStatus: string;
+  pToQrsRatio: string;
+  prIntervalMs: number | null;
+  prDisplay: string;
+  qrsDurationMs: number;
+  qrsDisplay: string;
+  qtIntervalMs: number | null;
+  qtcBazettMs: number | null;
+  qtDisplay: string;
+  axisDegrees: number;
+  axisQuadrant: string;
+}
+
+export interface Ecg500Record {
+  id: string;
+  diagnosisName: string;
+  categoryId: Ecg500CategoryId;
+  categoryLabel: string;
+  subcategory: string;
+  level: DifficultyLevel;
+  measurements: Ecg500Measurements;
+  morphology: {
+    pWave: string;
+    qrsComplex: string;
+    tWave: string;
+  };
+  stSegment: string;
+  affectedLeads: LeadName[];
+  primaryDiagnosis: string;
+  differentialDiagnoses: string[];
+  interpretationExplanation: string;
+  characteristicFindings: string[];
+  clinicalRelevance: {
+    urgency: 'Rutina / Benigno' | 'Moderada / Seguimiento' | 'Alta / Urgencia' | 'Crítica / Emergencia Vital';
+    clinicalSummary: string;
+    clinicalVignette: string;
+    commonPitfalls: string[];
+  };
+  bibliography: Array<{
+    sourceId: string;
+    citation: string;
+  }>;
+  shockable?: boolean;
+  params: EcgParameters;
+}
+
+export interface EcgTemporalStage {
+  stageLabel: string;
+  timeOffsetLabel: string;
+  ecgId: string;
+  clinicalNote: string;
+}
+
+export interface EcgTemporalSequence {
+  id: string;
+  title: string;
+  pathology: string;
+  description: string;
+  stages: EcgTemporalStage[];
+}
+

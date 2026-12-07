@@ -254,19 +254,25 @@ export function sampleDipoleAtTime(
   }
 
   if (rId === 'vfib') {
-    const c1 = chaoticSpline(tSec, 5.7, 101);
-    const c2 = 0.52 * chaoticSpline(tSec + 0.17, 10.6, 307);
-    const c3 = 0.24 * chaoticSpline(tSec + 0.05, 16.2, 613);
+    const isFineVf = params.variantMod === 'fine_vfib';
+    const isCoarseVf = params.variantMod === 'coarse_vfib';
+    const f1 = isFineVf ? 7.2 : 5.7;
+    const f2 = isFineVf ? 12.8 : 10.6;
+    const f3 = isFineVf ? 18.5 : 16.2;
+    const c1 = chaoticSpline(tSec, f1, 101);
+    const c2 = 0.52 * chaoticSpline(tSec + 0.17, f2, 307);
+    const c3 = 0.24 * chaoticSpline(tSec + 0.05, f3, 613);
     const env = 0.42 + 0.58 * (0.5 + 0.5 * chaoticSpline(tSec, 0.9, 881));
-    const amp = params.amplitudeMv * 0.56 * env;
+    const ampScaleVf = isFineVf ? 0.22 : isCoarseVf ? 0.78 : 0.56;
+    const amp = params.amplitudeMv * ampScaleVf * env;
     const chII = computeHospitalNoise(tSec, params.noiseLevel, params.baselineWander, 151);
     const chI = computeHospitalNoise(tSec, params.noiseLevel, params.baselineWander, 223);
     const baseII = (c1 + c2 + c3) * amp + chII.wander * 0.65 + chII.emg;
     const baseI =
-      (0.65 * chaoticSpline(tSec + 0.04, 5.9, 509) + 0.35 * c2 + 0.2 * c3) * amp * 0.85 +
+      (0.65 * chaoticSpline(tSec + 0.04, f1 + 0.2, 509) + 0.35 * c2 + 0.2 * c3) * amp * 0.85 +
       chI.wander * 0.6 +
       chI.emg * 0.9;
-    const prec = (chaoticSpline(tSec + 0.09, 6.4, 701) + 0.35 * c3) * amp * 0.55;
+    const prec = (chaoticSpline(tSec + 0.09, f1 + 0.7, 701) + 0.35 * c3) * amp * 0.55;
     const precordialNoise = buildPrecordialNoiseTuple(
       tSec,
       params.noiseLevel,

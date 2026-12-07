@@ -16,6 +16,7 @@ import { MiniEcgStrip } from '../components/canvas/MiniEcgStrip';
 import { ACADEMY_LESSONS } from '../data/academy';
 import { BIBLIOGRAPHY_SOURCES, MEGA_CATEGORY_META } from '../data/bibliography';
 import { EMERGENCY_SCENARIOS } from '../data/emergencies';
+import { ECG_500_CATALOG } from '../data/ecg500';
 import { EXAM_MODE_INFO } from '../data/evaluations';
 import { RHYTHM_CATALOG } from '../data/rhythms';
 import { useIsMobile } from '../hooks/useIsMobile';
@@ -98,8 +99,8 @@ export const DashboardView: React.FC = () => {
         id: 'biblioteca',
         code: '03',
         title: 'Biblioteca Clínica',
-        metric: `${RHYTHM_CATALOG.length} patrones`,
-        description: 'Fichas de 22 campos, búsqueda por criterios y citas verificadas.',
+        metric: `${ECG_500_CATALOG.length} ECG + ${RHYTHM_CATALOG.length} base`,
+        description: 'Archivo de 500 trazados, evolución temporal, criterios y citas verificadas.',
         icon: Library,
         accentClass: 'text-[#00F068]',
       },
@@ -196,11 +197,11 @@ export const DashboardView: React.FC = () => {
             </button>
             <button
               type="button"
-              onClick={() => openMegaCategoryInLibrary('all')}
+              onClick={() => handleOpenModuleCard('biblioteca')}
               className="w-full sm:w-auto min-h-[44px] px-4 py-2 bg-[#0F1B24] hover:bg-[#162734] border border-[#192A37] text-xs font-medium text-[#E6EFF4] transition-colors inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-sm"
             >
               <Library className="w-4 h-4 text-[#38BDF8]" aria-hidden="true" />
-              <span>Explorar {RHYTHM_CATALOG.length} Patrones</span>
+              <span>Biblioteca {ECG_500_CATALOG.length} ECG</span>
             </button>
             <button
               type="button"

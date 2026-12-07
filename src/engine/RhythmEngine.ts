@@ -44,7 +44,9 @@ export function buildBeatDescriptor(
   const rNoise2 = hashNoise(beatIdx * 31 + 11);
 
   const respMod =
-    rId === 'sinus_arrhythmia'
+    params.variantMod === 'nonresp_sinus_arrhythmia'
+      ? 0.14 * Math.sin(beatIdx * 1.9 + 0.5) + 0.09 * rNoise2
+      : rId === 'sinus_arrhythmia'
       ? 0.16 * Math.sin(2 * Math.PI * 0.22 * currStart)
       : params.variability * 0.08 * Math.sin(2 * Math.PI * 0.25 * currStart);
 
@@ -86,6 +88,7 @@ export function buildBeatDescriptor(
   const nsvtStart = 2 + epochInt(epoch10, 41, 2); // 2 or 3
   const nsvtLen = 3 + epochInt(epoch10, 67, 3); // 3, 4, or 5 beats
 
+  const pos7 = ((beatIdx % 7) + 7) % 7;
   const isBigeminyPvc = rId === 'ventricular_bigeminy' && ((beatIdx % 2) + 2) % 2 === 1;
   const isBigeminySinus = rId === 'ventricular_bigeminy' && ((beatIdx % 2) + 2) % 2 === 0;
   const isTrigeminyPvc = rId === 'ventricular_trigeminy' && ((beatIdx % 3) + 3) % 3 === 2;
@@ -93,6 +96,17 @@ export function buildBeatDescriptor(
   const isCoupletPre = rId === 'ventricular_couplet' && ((beatIdx % 6) + 6) % 6 === 1;
   const isCoupletFirst = rId === 'ventricular_couplet' && ((beatIdx % 6) + 6) % 6 === 2;
   const isCoupletSecond = rId === 'ventricular_couplet' && ((beatIdx % 6) + 6) % 6 === 3;
+  const isTripletMod = params.variantMod === 'ventricular_triplet';
+  const isTripletPre = isTripletMod && pos7 === 1;
+  const isTripletPvc1 = isTripletMod && pos7 === 2;
+  const isTripletPvc2 = isTripletMod && pos7 === 3;
+  const isTripletPvc3 = isTripletMod && pos7 === 4;
+  const isAtrialBigeminyMod = params.variantMod === 'atrial_bigeminy';
+  const isAtrialBigeminySinus = isAtrialBigeminyMod && ((beatIdx % 2) + 2) % 2 === 0;
+  const isAtrialBigeminyPac = isAtrialBigeminyMod && ((beatIdx % 2) + 2) % 2 === 1;
+  const isAtrialTrigeminyMod = params.variantMod === 'atrial_trigeminy';
+  const isAtrialTrigeminyPre = isAtrialTrigeminyMod && ((beatIdx % 3) + 3) % 3 === 1;
+  const isAtrialTrigeminyPac = isAtrialTrigeminyMod && ((beatIdx % 3) + 3) % 3 === 2;
   const isNsvtBurst = rId === 'nsvt' && pos10 >= nsvtStart && pos10 < nsvtStart + nsvtLen;
 
   const isIsoPvcRhythm = rId === 'pvc' || rId === 'pvc_polymorphic' || rId === 'pvc_r_on_t';
@@ -104,8 +118,8 @@ export function buildBeatDescriptor(
 
   const isScheduledIsoPvc = isIsoPvcRhythm && pos5 === slot5;
   const isPreIsoPvc = isIsoPvcRhythm && pos5 === slot5 - 1;
-  const isScheduledIsoPac = isIsoPacRhythm && pos5 === slot5;
-  const isPreIsoPac = isIsoPacRhythm && pos5 === slot5 - 1;
+  const isScheduledIsoPac = isIsoPacRhythm && !isAtrialBigeminyMod && !isAtrialTrigeminyMod && pos5 === slot5;
+  const isPreIsoPac = isIsoPacRhythm && !isAtrialBigeminyMod && !isAtrialTrigeminyMod && pos5 === slot5 - 1;
   const isScheduledIsoPjc = isIsoPjcRhythm && pos5 === slot5;
   const isPreIsoPjc = isIsoPjcRhythm && pos5 === slot5 - 1;
 
@@ -116,6 +130,9 @@ export function buildBeatDescriptor(
     !isIsoPvcRhythm &&
     !isIsoPacRhythm &&
     !isIsoPjcRhythm &&
+    !isTripletMod &&
+    !isAtrialBigeminyMod &&
+    !isAtrialTrigeminyMod &&
     Math.abs(hashNoise(epoch5 * 83 + 13)) < Math.min(0.95, params.ectopicRate * 1.9);
   const isInjectedBeat = triggerInjected && pos5 === injectedEctopicSlot;
   const isPreInjected = triggerInjected && pos5 === injectedEctopicSlot - 1;
@@ -124,6 +141,9 @@ export function buildBeatDescriptor(
     isBigeminySinus ||
     isTrigeminyPre ||
     isCoupletPre ||
+    isTripletPre ||
+    isAtrialBigeminySinus ||
+    isAtrialTrigeminyPre ||
     isPreIsoPvc ||
     isPreIsoPac ||
     isPreIsoPjc ||
@@ -134,13 +154,19 @@ export function buildBeatDescriptor(
     isTrigeminyPvc ||
     isCoupletFirst ||
     isCoupletSecond ||
+    isTripletPvc1 ||
+    isTripletPvc2 ||
+    isTripletPvc3 ||
     isNsvtBurst ||
     isScheduledIsoPvc ||
     isInterpolatedPvc ||
     (isInjectedBeat && params.ectopicType === 'pvc');
 
   const isEctopicPac =
-    isScheduledIsoPac || (isInjectedBeat && params.ectopicType === 'pac');
+    isAtrialBigeminyPac ||
+    isAtrialTrigeminyPac ||
+    isScheduledIsoPac ||
+    (isInjectedBeat && params.ectopicType === 'pac');
 
   const isEctopicPjc = isScheduledIsoPjc;
 
@@ -149,16 +175,18 @@ export function buildBeatDescriptor(
     rr =
       rId === 'blocked_pac'
         ? baseRr * (0.52 + 0.06 * Math.abs(hashNoise(epoch5 * 19)))
-        : isBigeminySinus || isTrigeminyPre
+        : isBigeminySinus || isTrigeminyPre || isAtrialBigeminySinus || isAtrialTrigeminyPre
         ? baseRr * (0.70 + (organicMode ? 0.04 * rNoise2 : 0))
-        : isCoupletPre
+        : isCoupletPre || isTripletPre
         ? baseRr * 0.65
         : baseRr * coupling5;
-  } else if (isBigeminyPvc || isTrigeminyPvc || isCoupletSecond) {
+  } else if (isBigeminyPvc || isTrigeminyPvc || isCoupletSecond || isTripletPvc3) {
     // Full compensatory pause after ventricular ectopy
     rr = baseRr * (1.28 + (organicMode ? 0.05 * rNoise2 : 0));
-  } else if (isCoupletFirst) {
-    rr = baseRr * 0.56;
+  } else if (isCoupletFirst || isTripletPvc1 || isTripletPvc2) {
+    rr = baseRr * 0.54;
+  } else if (isAtrialBigeminyPac || isAtrialTrigeminyPac) {
+    rr = baseRr * (1.18 + (organicMode ? 0.04 * rNoise2 : 0));
   } else if (isNsvtBurst) {
     rr = Math.max(0.30, baseRr * (0.42 + 0.05 * rNoise1));
   } else if (rId === 'nsvt' && pos10 === nsvtStart + nsvtLen) {

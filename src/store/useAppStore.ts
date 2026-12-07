@@ -60,6 +60,8 @@ interface AppState {
   triggerSimReset: () => void;
   updateEcgParams: (partial: Partial<EcgParameters>) => void;
   loadRhythmInSimulator: (rhythmId: RhythmId, navigateToSim?: boolean) => void;
+  loadEcgParamsInSimulator: (params: EcgParameters, label?: string, navigateToSim?: boolean) => void;
+  loadEcgPairInLab: (paramsA: EcgParameters, paramsB: EcgParameters, lead?: LeadName) => void;
   updateMonitorSettings: (partial: Partial<MonitorSettings>) => void;
 
   // Lab actions
@@ -246,7 +248,55 @@ export const useAppStore = create<AppState>((set, get) => ({
       return {
         ecgParams: correctedParams,
         simRunning: true,
+        simulatorMode: navigateToSim ? 'monitor' : state.simulatorMode,
         activeModule: navigateToSim ? 'simulador' : state.activeModule,
+        persisted: nextPersisted,
+      };
+    });
+  },
+
+  loadEcgParamsInSimulator: (params, label, navigateToSim = true) => {
+    set((state) => {
+      const displayLabel = label ?? getRhythmById(params.rhythmId).name;
+      const nextPersisted: PersistedUserData = {
+        ...state.persisted,
+        lastActivityLabel: `Simulación de ${displayLabel}`,
+      };
+      persistHelper(nextPersisted);
+      const { correctedParams } = sanitizeClinicalEcgParams(
+        applyNoisePreset(params, state.persisted.settings.noisePreset)
+      );
+      return {
+        ecgParams: correctedParams,
+        simRunning: true,
+        simulatorMode: navigateToSim ? 'monitor' : state.simulatorMode,
+        activeModule: navigateToSim ? 'simulador' : state.activeModule,
+        persisted: nextPersisted,
+      };
+    });
+  },
+
+  loadEcgPairInLab: (paramsA, paramsB, lead = 'II') => {
+    set((state) => {
+      const cleanA = sanitizeClinicalEcgParams(
+        applyNoisePreset(paramsA, state.persisted.settings.noisePreset)
+      ).correctedParams;
+      const cleanB = sanitizeClinicalEcgParams(
+        applyNoisePreset(paramsB, state.persisted.settings.noisePreset)
+      ).correctedParams;
+      const nextPersisted: PersistedUserData = {
+        ...state.persisted,
+        lastModule: 'simulador',
+        lastActivityLabel: 'Comparación dual en Laboratorio A/B',
+      };
+      persistHelper(nextPersisted);
+      return {
+        labParamsA: cleanA,
+        labParamsB: cleanB,
+        labCompareEnabled: true,
+        labLead: lead,
+        simulatorMode: 'lab',
+        activeModule: 'simulador',
         persisted: nextPersisted,
       };
     });

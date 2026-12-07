@@ -19,6 +19,9 @@ import { LeadName, MegaCategoryId, RhythmId } from '../types/ecg';
 import { searchRhythmsSmart } from '../utils/rhythmSearch';
 import { resetScrollToTop } from '../utils/scrollUtils';
 
+import { Ecg500ArchivePane } from './Ecg500ArchivePane';
+import { ECG_500_CATALOG } from '../data/ecg500';
+
 const QUICK_CLINICAL_QUERIES = [
   'QRS ancho y ritmo irregular',
   'PR corto onda delta',
@@ -27,6 +30,8 @@ const QUICK_CLINICAL_QUERIES = [
   'espículas marcapasos',
   'artefacto o inversión electrodos',
 ];
+
+type LibraryWorkspaceTab = 'archivo500' | 'evoluciones' | 'base124';
 
 export const LibraryView: React.FC = () => {
   const isMobile = useIsMobile(768);
@@ -37,6 +42,9 @@ export const LibraryView: React.FC = () => {
   const recordRhythmPractice = useAppStore((s) => s.recordRhythmPractice);
   const rhythmPractice = useAppStore((s) => s.persisted.rhythmPractice);
 
+  const [workspaceTab, setWorkspaceTab] = useState<LibraryWorkspaceTab>(() =>
+    storeMegaCategory !== 'all' || storeSelectedId !== 'nsr' ? 'base124' : 'archivo500'
+  );
   const [selectedMegaCategory, setSelectedMegaCategory] = useState<'all' | MegaCategoryId>(storeMegaCategory);
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedRhythmId, setSelectedRhythmId] = useState<RhythmId>(storeSelectedId);
@@ -50,6 +58,7 @@ export const LibraryView: React.FC = () => {
   useEffect(() => {
     setSelectedMegaCategory(storeMegaCategory);
     if (storeMegaCategory !== 'all') {
+      setWorkspaceTab('base124');
       const firstInCat = RHYTHM_CATALOG.find((r) => r.megaCategory === storeMegaCategory);
       if (firstInCat) {
         setSelectedRhythmId(firstInCat.id);
@@ -61,6 +70,9 @@ export const LibraryView: React.FC = () => {
   }, [storeMegaCategory]);
 
   useEffect(() => {
+    if (storeSelectedId !== 'nsr') {
+      setWorkspaceTab('base124');
+    }
     const target = getRhythmById(storeSelectedId);
     setSelectedRhythmId(target.id);
     setStripLead(target.clinicalSheet?.bestLeads[0] ?? 'II');
@@ -70,7 +82,7 @@ export const LibraryView: React.FC = () => {
 
   useLayoutEffect(() => {
     resetScrollToTop([detailContainerRef.current]);
-  }, [selectedRhythmId, mobileShowDetail]);
+  }, [selectedRhythmId, mobileShowDetail, workspaceTab]);
 
   useLayoutEffect(() => {
     resetScrollToTop([listContainerRef.current, detailContainerRef.current]);
@@ -110,13 +122,58 @@ export const LibraryView: React.FC = () => {
 
   return (
     <div className="space-y-3 sm:space-y-4">
-      {/* Header, Smart Clinical Search & Mega-Categories A-J */}
-      <section
-        className={`border border-[#192A37] bg-[#0A131A] divide-y divide-[#192A37] ${
-          mobileShowDetail ? 'hidden lg:block' : 'block'
-        }`}
+      {/* Top Library Workspace Tabs */}
+      <nav
+        aria-label="Vistas de Biblioteca ECG"
+        className="border border-[#192A37] bg-[#070E14] p-1.5 flex items-center gap-1.5 overflow-x-auto no-scrollbar sm:flex-wrap"
       >
-        <div className="p-3.5 sm:p-4 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+        <button
+          type="button"
+          onClick={() => setWorkspaceTab('archivo500')}
+          className={`min-h-[38px] px-3.5 py-1.5 text-xs font-semibold rounded-sm border transition-colors whitespace-nowrap shrink-0 ${
+            workspaceTab === 'archivo500'
+              ? 'bg-[#00F068]/15 border-[#00F068] text-[#00F068]'
+              : 'bg-[#050A0E] border-[#192A37] text-[#839BA8] hover:text-[#E6EFF4]'
+          }`}
+        >
+          Archivo {ECG_500_CATALOG.length} ECG (8 Categorías)
+        </button>
+        <button
+          type="button"
+          onClick={() => setWorkspaceTab('evoluciones')}
+          className={`min-h-[38px] px-3.5 py-1.5 text-xs font-semibold rounded-sm border transition-colors whitespace-nowrap shrink-0 ${
+            workspaceTab === 'evoluciones'
+              ? 'bg-[#38BDF8]/15 border-[#38BDF8] text-[#38BDF8]'
+              : 'bg-[#050A0E] border-[#192A37] text-[#839BA8] hover:text-[#E6EFF4]'
+          }`}
+        >
+          Evolución Temporal ECG
+        </button>
+        <button
+          type="button"
+          onClick={() => setWorkspaceTab('base124')}
+          className={`min-h-[38px] px-3.5 py-1.5 text-xs font-semibold rounded-sm border transition-colors whitespace-nowrap shrink-0 ${
+            workspaceTab === 'base124'
+              ? 'bg-[#00F068]/15 border-[#00F068] text-[#00F068]'
+              : 'bg-[#050A0E] border-[#192A37] text-[#839BA8] hover:text-[#E6EFF4]'
+          }`}
+        >
+          Modelos Base A–J ({RHYTHM_CATALOG.length})
+        </button>
+      </nav>
+
+      {workspaceTab === 'archivo500' && <Ecg500ArchivePane subMode="archive" />}
+      {workspaceTab === 'evoluciones' && <Ecg500ArchivePane subMode="evolutions" />}
+
+      {workspaceTab === 'base124' && (
+        <>
+          {/* Header, Smart Clinical Search & Mega-Categories A-J */}
+          <section
+            className={`border border-[#192A37] bg-[#0A131A] divide-y divide-[#192A37] ${
+              mobileShowDetail ? 'hidden lg:block' : 'block'
+            }`}
+          >
+            <div className="p-3.5 sm:p-4 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
           <div>
             <h2 className="text-sm sm:text-base font-semibold text-[#E6EFF4]">
               Megabiblioteca Científica ECG ({RHYTHM_CATALOG.length} Patrones)
@@ -620,6 +677,8 @@ export const LibraryView: React.FC = () => {
           </div>
         </section>
       </div>
+        </>
+      )}
     </div>
   );
 };

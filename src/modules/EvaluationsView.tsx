@@ -13,12 +13,15 @@ import { useAppStore } from '../store/useAppStore';
 import { ExamModeId, ExamQuestion, ExamResultRecord } from '../types/ecg';
 import { resetScrollToTop } from '../utils/scrollUtils';
 
+import { Ecg500TrainingPane } from './Ecg500TrainingPane';
+
 export const EvaluationsView: React.FC = () => {
   const isMobile = useIsMobile(768);
   const recordExamResult = useAppStore((s) => s.recordExamResult);
   const examHistory = useAppStore((s) => s.persisted.examHistory);
   const noisePreset = useAppStore((s) => s.persisted.settings.noisePreset);
 
+  const [evalTab, setEvalTab] = useState<'training500' | 'classic'>('training500');
   const [activeMode, setActiveMode] = useState<ExamModeId | null>(null);
   const [questions, setQuestions] = useState<ExamQuestion[]>([]);
   const [currentIdx, setCurrentIdx] = useState(0);
@@ -30,7 +33,7 @@ export const EvaluationsView: React.FC = () => {
 
   useLayoutEffect(() => {
     resetScrollToTop();
-  }, [activeMode, currentIdx, result]);
+  }, [activeMode, currentIdx, result, evalTab]);
 
   useEffect(() => {
     if (!activeMode || result) return;
@@ -103,40 +106,70 @@ export const EvaluationsView: React.FC = () => {
   if (!activeMode) {
     return (
       <div className="space-y-3 sm:space-y-4">
-        <section className="border border-[#192A37] bg-[#0A131A] p-3.5 sm:p-4 space-y-1">
-          <h2 className="text-sm sm:text-base font-semibold text-[#E6EFF4]">
-            Evaluaciones y Entrenamiento Aleatorizado
-          </h2>
-          <p className="text-xs text-[#839BA8]">
-            Selecciona una modalidad. Las preguntas se extraen aleatoriamente del banco estructurado y los resultados se guardan en tu historial local.
-          </p>
+        <section className="border border-[#192A37] bg-[#0A131A] p-3.5 sm:p-4 space-y-3">
+          <div className="space-y-1">
+            <h2 className="text-sm sm:text-base font-semibold text-[#E6EFF4]">
+              Centro de Entrenamiento y Evaluaciones ECG
+            </h2>
+            <p className="text-xs text-[#839BA8]">
+              Practica con el archivo de 500 trazados en 6 modalidades clínicas o realiza exámenes estructurados del banco clásico. Todos los intentos se guardan en tu historial local.
+            </p>
+          </div>
+          <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar sm:flex-wrap">
+            <button
+              type="button"
+              onClick={() => setEvalTab('training500')}
+              className={`min-h-[36px] px-3.5 py-1.5 text-xs font-semibold rounded-sm border whitespace-nowrap shrink-0 transition-colors ${
+                evalTab === 'training500'
+                  ? 'bg-[#00F068]/15 border-[#00F068] text-[#00F068]'
+                  : 'bg-[#050A0E] border-[#192A37] text-[#839BA8] hover:text-[#E6EFF4]'
+              }`}
+            >
+              Entrenamiento 500 ECG (6 Modos)
+            </button>
+            <button
+              type="button"
+              onClick={() => setEvalTab('classic')}
+              className={`min-h-[36px] px-3.5 py-1.5 text-xs font-semibold rounded-sm border whitespace-nowrap shrink-0 transition-colors ${
+                evalTab === 'classic'
+                  ? 'bg-[#38BDF8]/15 border-[#38BDF8] text-[#38BDF8]'
+                  : 'bg-[#050A0E] border-[#192A37] text-[#839BA8] hover:text-[#E6EFF4]'
+              }`}
+            >
+              Evaluaciones Clásicas ({EXAM_MODE_INFO.length} Modos)
+            </button>
+          </div>
         </section>
 
-        <div className="border border-[#192A37] bg-[#192A37] grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-px">
-          {EXAM_MODE_INFO.map((m) => (
-            <div
-              key={m.id}
-              className="p-4 flex flex-col justify-between gap-3.5 bg-[#0A131A]"
-            >
-              <div className="space-y-1">
-                <div className="text-sm font-semibold text-[#E6EFF4]">{m.title}</div>
-                <p className="text-xs text-[#839BA8] leading-relaxed">{m.description}</p>
-              </div>
-              <div className="space-y-2.5">
-                <div className="text-[11px] font-mono-tabular text-[#38BDF8]">
-                  {m.questionCount} preguntas{m.timeLimitSec ? ` · Límite ${m.timeLimitSec} s` : ''}
+        {evalTab === 'training500' ? (
+          <Ecg500TrainingPane />
+        ) : (
+          <div className="border border-[#192A37] bg-[#192A37] grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-px">
+            {EXAM_MODE_INFO.map((m) => (
+              <div
+                key={m.id}
+                className="p-4 flex flex-col justify-between gap-3.5 bg-[#0A131A]"
+              >
+                <div className="space-y-1">
+                  <div className="text-sm font-semibold text-[#E6EFF4]">{m.title}</div>
+                  <p className="text-xs text-[#839BA8] leading-relaxed">{m.description}</p>
                 </div>
-                <button
-                  type="button"
-                  onClick={() => startExam(m.id)}
-                  className="w-full min-h-[42px] px-3.5 py-2 bg-[#00F068] text-[#041008] hover:bg-[#19F87C] text-xs font-semibold transition-colors rounded-sm"
-                >
-                  Comenzar evaluación
-                </button>
+                <div className="space-y-2.5">
+                  <div className="text-[11px] font-mono-tabular text-[#38BDF8]">
+                    {m.questionCount} preguntas{m.timeLimitSec ? ` · Límite ${m.timeLimitSec} s` : ''}
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => startExam(m.id)}
+                    className="w-full min-h-[42px] px-3.5 py-2 bg-[#00F068] text-[#041008] hover:bg-[#19F87C] text-xs font-semibold transition-colors rounded-sm"
+                  >
+                    Comenzar evaluación
+                  </button>
+                </div>
               </div>
-            </div>
-          ))}
-        </div>
+            ))}
+          </div>
+        )}
 
         {examHistory.length > 0 && (
           <section className="border border-[#192A37] bg-[#0A131A] p-4 space-y-3">

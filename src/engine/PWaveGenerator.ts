@@ -38,6 +38,9 @@ export function synthesizeBeatAtrialActivity(
     let pShift = 0;
     if (rId === 'atach' || rId === 'atach_variable') {
       pShape = -0.82;
+    } else if (params.variantMod === 'ectopic_atrial') {
+      pShape = -0.64;
+      pShift = -0.008;
     } else if (rId === 'pat_with_block') {
       pShape = 0.85;
     } else if (rId === 'mat' || rId === 'wandering_pacemaker') {

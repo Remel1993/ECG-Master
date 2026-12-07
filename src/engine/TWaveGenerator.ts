@@ -54,7 +54,28 @@ export function synthesizeBeatTWaveAndU(
 
   let tWave = 0;
 
-  if (isHyperK) {
+  const isHcmApical = params.variantMod === 'hcm_apical';
+  const isMyocarditis = params.variantMod === 'myocarditis';
+  const isStemiResolving = params.variantMod === 'stemi_resolving';
+  const isPseudonormT = params.variantMod === 'pseudonorm_t';
+
+  if (isPseudonormT) {
+    tWave =
+      Math.max(0.24, Math.abs(params.tWaveMv)) *
+      beatTJitter *
+      respAmp *
+      skewWave(localT, tPeakCenter, Math.max(0.040, qtSec * 0.21), Math.max(0.024, qtSec * 0.11));
+  } else if (isHcmApical) {
+    tWave = -0.26 * beatTJitter * respAmp * skewWave(localT, tPeakCenter, 0.044, 0.040);
+    acc.tAnteriorInvMv += -0.78 * beatTJitter * respAmp * skewWave(localT, tPeakCenter, 0.046, 0.044);
+    acc.tWellensV23Mv += -0.88 * beatTJitter * respAmp * skewWave(localT, tPeakCenter, 0.046, 0.044);
+  } else if (isMyocarditis) {
+    tWave = -0.09 * beatTJitter * respAmp * skewWave(localT, tPeakCenter, 0.040, 0.032);
+    acc.tAnteriorInvMv += -0.15 * beatTJitter * respAmp * skewWave(localT, tPeakCenter, 0.040, 0.034);
+  } else if (isStemiResolving) {
+    tWave = -0.18 * beatTJitter * respAmp * skewWave(localT, tPeakCenter + 0.01, 0.038, 0.038);
+    acc.tAnteriorInvMv += -0.42 * beatTJitter * respAmp * skewWave(localT, tPeakCenter + 0.01, 0.038, 0.038);
+  } else if (isHyperK) {
     const tPeak = Math.min(1.25, Math.max(0.75, params.tWaveMv * 1.15)) * beatTJitter * respAmp;
     tWave = tPeak * peakedTWave(localT, tPeakCenter, 0.027);
   } else if (isHyperacuteT) {

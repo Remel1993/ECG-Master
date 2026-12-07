@@ -412,7 +412,9 @@ export function synthesizeBeatQrs(
     acc.postS += -0.82 * skewWave(localT, qrsCenter - 0.004, 0.018, 0.018) * ampScale;
   } else {
     const qScale = isLafB ? -0.15 : isStemiInf ? -0.22 : isStemiLat ? -0.18 : -0.10;
-    const lvhBoost = isLvh ? 1.28 : 1.0;
+    const isHcmApical = params.variantMod === 'hcm_apical';
+    const isDcm = params.variantMod === 'dcm';
+    const lvhBoost = isHcmApical ? 1.48 : isLvh ? 1.28 : isDcm ? 0.78 : 1.0;
     acc.qVal +=
       qScale *
       crispQrsDeflection(localT, qCenter, Math.max(0.0085, halfQrs * 0.20), Math.max(0.009, halfQrs * 0.22)) *
@@ -437,7 +439,7 @@ export function synthesizeBeatQrs(
       acc.precordialBias += 0.38 * gaussian(localT, qrsCenter + halfQrs * 0.45, 0.015) * ampScale;
     } else {
       acc.antR +=
-        (isTombstone ? 0.22 : isStemiAntSeptal ? 0.08 : isStemiAnt ? 0.32 : 0.88) *
+        (isTombstone ? 0.22 : isStemiAntSeptal ? 0.08 : isStemiAnt ? 0.32 : isDcm ? 0.36 : 0.88) *
         crispQrsDeflection(
           localT,
           qrsCenter - halfQrs * 0.34,
@@ -446,7 +448,7 @@ export function synthesizeBeatQrs(
         ) *
         ampScale;
       acc.postS +=
-        -(isTombstone ? 0.14 : isStemiAntSeptal ? 0.62 : isStemiAnt ? 0.46 : isEpsilon ? 0.82 : isLvh ? 1.28 : 1.06) *
+        -(isTombstone ? 0.14 : isStemiAntSeptal ? 0.62 : isStemiAnt ? 0.46 : isEpsilon ? 0.82 : isHcmApical ? 1.42 : isLvh ? 1.28 : 1.06) *
         crispQrsDeflection(
           localT,
           qrsCenter + halfQrs * 0.06,
