@@ -100,31 +100,54 @@ export const SimulatorView: React.FC = () => {
     void updateAppSettings({ audioBeepEnabled: next });
   };
 
-  const handleExportPng = () => {
+  const [exportStatus, setExportStatus] = useState<string | null>(null);
+  const [exportPreview, setExportPreview] = useState<{ url: string; filename: string } | null>(null);
+  const [exportingPng, setExportingPng] = useState(false);
+
+  const handleExportPng = async () => {
+    if (exportingPng) return;
+    setExportingPng(true);
+    setExportStatus(null);
     const isLab = simulatorMode === 'lab';
     const tag = isLab ? 'laboratorio' : blindMode ? 'patron-oculto' : ecgParams.rhythmId;
     const viewSuffix = isLab ? 'single' : monitorSettings.viewMode;
-    exportEcgPaperPng({
-      params: isLab ? labParamsA : ecgParams,
-      secondaryParams: isLab && labCompareEnabled ? labParamsB : null,
-      secondaryLabel: isLab && labCompareEnabled ? `Señal B (${getRhythmById(labParamsB.rhythmId).name})` : undefined,
-      settings: isLab
-        ? {
-            ...monitorSettings,
-            viewMode: 'single',
-            activeLead: labLead,
-            compareLead: null,
-            speedMmPerSec: 25,
-            gainMmPerMv: 10,
-            displayTheme: 'paper',
-          }
-        : {
-            ...monitorSettings,
-            displayTheme: 'paper',
-          },
-      blindMode: !isLab && blindMode,
-      filename: `ecg-master-${tag}-${viewSuffix}.png`,
-    });
+    const filename = `ecg-professional-${tag}-${viewSuffix}.png`;
+    try {
+      const res = await exportEcgPaperPng({
+        params: isLab ? labParamsA : ecgParams,
+        secondaryParams: isLab && labCompareEnabled ? labParamsB : null,
+        secondaryLabel:
+          isLab && labCompareEnabled
+            ? `Señal B (${getRhythmById(labParamsB.rhythmId).name})`
+            : undefined,
+        settings: isLab
+          ? {
+              ...monitorSettings,
+              viewMode: 'single',
+              activeLead: labLead,
+              compareLead: null,
+              speedMmPerSec: 25,
+              gainMmPerMv: 10,
+              displayTheme: 'paper',
+            }
+          : {
+              ...monitorSettings,
+              displayTheme: 'paper',
+            },
+        blindMode: !isLab && blindMode,
+        filename,
+      });
+      setExportStatus(res.message);
+      if (res.method === 'preview' && res.previewDataUrl) {
+        setExportPreview({ url: res.previewDataUrl, filename });
+      }
+      window.setTimeout(() => setExportStatus(null), 4500);
+    } catch {
+      setExportStatus('No se pudo exportar la imagen del trazado.');
+      window.setTimeout(() => setExportStatus(null), 4000);
+    } finally {
+      setExportingPng(false);
+    }
   };
 
   return (
@@ -221,15 +244,84 @@ export const SimulatorView: React.FC = () => {
 
           <button
             type="button"
-            onClick={handleExportPng}
+            onClick={() => void handleExportPng()}
+            disabled={exportingPng}
             aria-label="Exportar trazo ECG en PNG"
-            className="min-h-[36px] px-2.5 py-1.5 border border-[#263B35] bg-[#101A18] hover:border-[#B8F3D9] text-xs font-medium text-[#EAF3EF] inline-flex items-center gap-1.5 transition-colors rounded-sm"
+            className="min-h-[36px] px-2.5 py-1.5 border border-[#263B35] bg-[#101A18] hover:border-[#20D69A] disabled:opacity-60 text-xs font-medium text-[#EAF3EF] inline-flex items-center gap-1.5 transition-colors rounded-sm"
           >
-            <Camera className="w-3.5 h-3.5 text-[#B8F3D9]" aria-hidden="true" />
-            <span className="hidden sm:inline">Exportar PNG</span>
+            <Camera className="w-3.5 h-3.5 text-[#20D69A]" aria-hidden="true" />
+            <span className="hidden sm:inline">{exportingPng ? 'Generando...' : 'Exportar PNG'}</span>
           </button>
         </div>
       </div>
+
+      {exportStatus && (
+        <div
+          role="status"
+          className="border border-[#20D69A]/40 bg-[#192824] px-3.5 py-2 text-xs text-[#B8F3D9] flex flex-wrap items-center justify-between gap-2"
+        >
+          <span>{exportStatus}</span>
+          <button
+            type="button"
+            onClick={() => setExportStatus(null)}
+            className="text-[#8FA89F] hover:text-[#EAF3EF] font-medium"
+          >
+            Cerrar
+          </button>
+        </div>
+      )}
+
+      {exportPreview && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Vista previa de captura ECG"
+          className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-5"
+        >
+          <button
+            type="button"
+            aria-label="Cerrar vista previa"
+            onClick={() => setExportPreview(null)}
+            className="absolute inset-0 bg-[#080E0C]/85"
+          />
+          <div className="relative z-10 w-full max-w-3xl max-h-[90vh] flex flex-col border border-[#263B35] bg-[#192824] divide-y divide-[#263B35]">
+            <div className="px-4 py-3 flex items-center justify-between gap-3">
+              <div className="min-w-0">
+                <div className="text-sm font-semibold text-[#EAF3EF]">Captura ECG generada</div>
+                <div className="text-[11px] font-mono-tabular text-[#8FA89F] break-all">
+                  {exportPreview.filename}
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setExportPreview(null)}
+                className="min-h-[36px] px-3 py-1.5 border border-[#263B35] bg-[#101A18] text-xs font-medium text-[#EAF3EF] rounded-sm shrink-0"
+              >
+                Cerrar
+              </button>
+            </div>
+            <div className="p-3 bg-[#101A18] overflow-auto flex-1">
+              <img
+                src={exportPreview.url}
+                alt="Captura de trazado electrocardiográfico en papel milimetrado"
+                className="w-full h-auto border border-[#263B35] select-auto"
+              />
+            </div>
+            <div className="px-4 py-3 bg-[#13201D] flex flex-wrap items-center justify-between gap-2 text-xs">
+              <span className="text-[#8FA89F]">
+                En móvil también puedes mantener presionada la imagen para guardarla en tu galería.
+              </span>
+              <a
+                href={exportPreview.url}
+                download={exportPreview.filename}
+                className="min-h-[38px] px-4 py-2 bg-[#20D69A] hover:bg-[#2CE2A6] text-[#071611] font-semibold rounded-sm inline-flex items-center justify-center"
+              >
+                Descargar PNG
+              </a>
+            </div>
+          </div>
+        </div>
+      )}
 
       {simulatorMode === 'lab' ? (
         <LabView embedded />

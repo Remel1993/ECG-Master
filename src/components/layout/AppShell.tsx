@@ -71,10 +71,28 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
   const mobileMenuOpenRef = useRef(mobileMenuOpen);
   const exitModalOpenRef = useRef(exitModalOpen);
   const allowExitRef = useRef(false);
+  const guardArmedWithGestureRef = useRef(false);
 
   activeModuleRef.current = activeModule;
   mobileMenuOpenRef.current = mobileMenuOpen;
   exitModalOpenRef.current = exitModalOpen;
+
+  const armHistoryGuard = useCallback((forceNewEntry = false) => {
+    if (typeof window === 'undefined' || allowExitRef.current) return;
+    try {
+      const st = window.history.state as { ecgProGuard?: boolean; seq?: number } | null;
+      if (forceNewEntry || !st?.ecgProGuard) {
+        const nextSeq = (st?.seq ?? 0) + 1;
+        window.history.pushState(
+          { ecgProGuard: true, seq: nextSeq, module: activeModuleRef.current },
+          '',
+          `#${activeModuleRef.current}`
+        );
+      }
+    } catch {
+      // ignore restricted history environments
+    }
+  }, []);
 
   const handleBackAction = useCallback(() => {
     if (exitModalOpenRef.current) {
@@ -95,16 +113,32 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
   useEffect(() => {
     if (typeof window === 'undefined') return;
 
-    const currentState = window.history.state as { ecgMaster?: string } | null;
-    if (currentState?.ecgMaster !== 'guard') {
-      window.history.replaceState({ ...(currentState ?? {}), ecgMaster: 'root' }, '');
-      window.history.pushState({ ecgMaster: 'guard' }, '');
+    // Initial base + guard entry (note: Chrome/Android PWA skips pushState created
+    // without a user gesture, so we also re-arm on the very first user tap/key below).
+    try {
+      const currentState = window.history.state as { ecgProRoot?: boolean; ecgProGuard?: boolean } | null;
+      if (!currentState?.ecgProGuard) {
+        window.history.replaceState({ ecgProRoot: true, seq: 0 }, '', '#inicio');
+        window.history.pushState({ ecgProGuard: true, seq: 1, module: activeModuleRef.current }, '', `#${activeModuleRef.current}`);
+      }
+    } catch {
+      // ignore restricted history environments
     }
+
+    const onFirstUserGesture = () => {
+      if (allowExitRef.current) return;
+      if (!guardArmedWithGestureRef.current) {
+        guardArmedWithGestureRef.current = true;
+        armHistoryGuard(true);
+      }
+    };
 
     const onPopState = () => {
       if (allowExitRef.current) return;
+      guardArmedWithGestureRef.current = false;
       handleBackAction();
-      window.history.pushState({ ecgMaster: 'guard' }, '');
+      // Re-arm immediately so a second back press from Inicio opens the exit modal
+      armHistoryGuard(true);
     };
 
     const onDocumentBackButton = (event: Event) => {
@@ -112,20 +146,35 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
       handleBackAction();
     };
 
+    window.addEventListener('pointerdown', onFirstUserGesture, { passive: true, capture: true });
+    window.addEventListener('keydown', onFirstUserGesture, { passive: true, capture: true });
     window.addEventListener('popstate', onPopState);
     document.addEventListener('backbutton', onDocumentBackButton, false);
 
     type CapacitorAppPlugin = {
       addListener?: (
         eventName: 'backButton',
-        listenerFunc: () => void
+        listenerFunc: (data?: { canGoBack?: boolean }) => void
       ) => Promise<{ remove: () => Promise<void> | void }> | { remove: () => Promise<void> | void };
       exitApp?: () => Promise<void> | void;
     };
-    const capApp = (window as unknown as { Capacitor?: { Plugins?: { App?: CapacitorAppPlugin } } })
-      .Capacitor?.Plugins?.App;
+    type CapacitorGlobal = {
+      Plugins?: { App?: CapacitorAppPlugin };
+      isNativePlatform?: () => boolean;
+      registerPlugin?: (name: string) => CapacitorAppPlugin;
+    };
+
     let removeCapListener: (() => void) | null = null;
-    if (capApp?.addListener) {
+    let capAttached = false;
+
+    const attachCapacitorBackListener = () => {
+      if (capAttached) return;
+      const cap = (window as unknown as { Capacitor?: CapacitorGlobal }).Capacitor;
+      if (!cap) return;
+      const capApp = cap.Plugins?.App ?? (cap.isNativePlatform?.() ? cap.registerPlugin?.('App') : undefined);
+      if (!capApp?.addListener) return;
+
+      capAttached = true;
       const handleOrPromise = capApp.addListener('backButton', () => {
         handleBackAction();
       });
@@ -140,14 +189,32 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
           void handleOrPromise.remove();
         };
       }
-    }
+    };
+
+    attachCapacitorBackListener();
+    document.addEventListener('deviceready', attachCapacitorBackListener, false);
+    const capRetryTimer = window.setTimeout(attachCapacitorBackListener, 350);
 
     return () => {
+      window.removeEventListener('pointerdown', onFirstUserGesture, true);
+      window.removeEventListener('keydown', onFirstUserGesture, true);
       window.removeEventListener('popstate', onPopState);
       document.removeEventListener('backbutton', onDocumentBackButton, false);
+      document.removeEventListener('deviceready', attachCapacitorBackListener, false);
+      window.clearTimeout(capRetryTimer);
       removeCapListener?.();
     };
-  }, [handleBackAction]);
+  }, [armHistoryGuard, handleBackAction]);
+
+  // Whenever the user navigates to a module other than inicio, push a fresh
+  // user-activated history entry so browser/PWA/WebView back always catches it.
+  useEffect(() => {
+    if (typeof window === 'undefined' || allowExitRef.current) return;
+    if (activeModule !== 'inicio') {
+      guardArmedWithGestureRef.current = true;
+      armHistoryGuard(true);
+    }
+  }, [activeModule, armHistoryGuard]);
 
   useEffect(() => {
     if (!exitModalOpen) return;
@@ -162,11 +229,16 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
 
   const handleConfirmExit = () => {
     setExitModalOpen(false);
-    const capApp = (
+    const cap = (
       window as unknown as {
-        Capacitor?: { Plugins?: { App?: { exitApp?: () => Promise<void> | void } } };
+        Capacitor?: {
+          Plugins?: { App?: { exitApp?: () => Promise<void> | void } };
+          isNativePlatform?: () => boolean;
+          registerPlugin?: (name: string) => { exitApp?: () => Promise<void> | void };
+        };
       }
-    ).Capacitor?.Plugins?.App;
+    ).Capacitor;
+    const capApp = cap?.Plugins?.App ?? (cap?.isNativePlatform?.() ? cap?.registerPlugin?.('App') : undefined);
 
     if (capApp?.exitApp) {
       void capApp.exitApp();
@@ -175,15 +247,14 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
 
     allowExitRef.current = true;
     window.close();
-    window.history.go(-2);
+    const depth = Math.max(2, window.history.length);
+    window.history.go(-depth);
 
     window.setTimeout(() => {
       allowExitRef.current = false;
-      const st = window.history.state as { ecgMaster?: string } | null;
-      if (st?.ecgMaster !== 'guard') {
-        window.history.pushState({ ecgMaster: 'guard' }, '');
-      }
-    }, 600);
+      guardArmedWithGestureRef.current = false;
+      armHistoryGuard(true);
+    }, 700);
   };
 
   useLayoutEffect(() => {

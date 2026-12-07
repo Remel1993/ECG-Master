@@ -3,6 +3,7 @@ import { Database, Download, RotateCcw, Save, Upload } from 'lucide-react';
 import { PWAInstallButton } from '../components/pwa/PWAInstallButton';
 import { useAppStore } from '../store/useAppStore';
 import { DisplayTheme } from '../types/ecg';
+import { saveTextFile } from '../utils/ecgCanvasTheme';
 import { unlockMonitorAudio } from '../utils/monitorAudio';
 
 export const SettingsView: React.FC = () => {
@@ -29,14 +30,11 @@ export const SettingsView: React.FC = () => {
     setTimeout(() => setStatusMsg(null), 2500);
   };
 
-  const handleExportJson = () => {
-    const blob = new Blob([JSON.stringify(persisted, null, 2)], { type: 'application/json' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `ecg-master-respaldo-${new Date().toISOString().slice(0, 10)}.json`;
-    a.click();
-    URL.revokeObjectURL(url);
+  const handleExportJson = async () => {
+    const filename = `ecg-professional-respaldo-${new Date().toISOString().slice(0, 10)}.json`;
+    const res = await saveTextFile(JSON.stringify(persisted, null, 2), filename, 'application/json');
+    setStatusMsg(res.message);
+    window.setTimeout(() => setStatusMsg(null), 3500);
   };
 
   const handleImportJson = async (e: React.ChangeEvent<HTMLInputElement>) => {

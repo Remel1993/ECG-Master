@@ -6,7 +6,7 @@ import {
   validateEcgCoherence,
 } from '../engine/ecgMath';
 import { EcgParameters, LeadName, MonitorSettings } from '../types/ecg';
-import { PAPER_PALETTE, downloadCanvasAsPng } from './ecgCanvasTheme';
+import { ExportFileResult, PAPER_PALETTE, saveCanvasAsPng } from './ecgCanvasTheme';
 
 export interface EcgPaperExportOptions {
   params: EcgParameters;
@@ -517,7 +517,9 @@ export function renderEcgPaperCanvas(options: Omit<EcgPaperExportOptions, 'filen
   return canvas;
 }
 
-export function exportEcgPaperPng(options: EcgPaperExportOptions): boolean {
+export async function exportEcgPaperPng(
+  options: EcgPaperExportOptions
+): Promise<ExportFileResult> {
   const canvas = renderEcgPaperCanvas(options);
-  return downloadCanvasAsPng(canvas, options.filename);
+  return saveCanvasAsPng(canvas, options.filename);
 }
