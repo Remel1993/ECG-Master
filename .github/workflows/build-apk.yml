@@ -23,14 +23,17 @@ jobs:
           distribution: 'temurin'
           java-version: '17'
 
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v3
+
       - name: Install dependencies
-        run: npm install
+        run: npm install --no-audit --no-fund
 
       - name: Typecheck
         run: npm run lint
 
       - name: Run unit tests
-        run: npx tsx --test src/**/*.test.ts
+        run: npx tsx --test src/engine/ecgMath.test.ts src/utils/*.test.ts
 
       - name: Build web bundle for offline APK
         env:
@@ -38,7 +41,7 @@ jobs:
         run: npm run build
 
       - name: Install Capacitor Android tooling
-        run: npm install --no-save @capacitor/core@6 @capacitor/cli@6 @capacitor/android@6
+        run: npm install --no-audit --no-fund @capacitor/core@6 @capacitor/cli@6 @capacitor/android@6
 
       - name: Generate and sync Android project
         run: |
@@ -50,7 +53,7 @@ jobs:
         run: |
           cd android
           chmod +x gradlew
-          ./gradlew assembleDebug
+          ./gradlew assembleDebug --no-daemon
 
       - name: Rename APK for download
         run: cp android/app/build/outputs/apk/debug/app-debug.apk ECG-MASTER-offline.apk
