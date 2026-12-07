@@ -29,12 +29,27 @@ import {
   UserProfile,
 } from '../types/ecg';
 
+export interface ModuleViewMemory {
+  libraryTab?: 'archivo500' | 'base124' | 'evoluciones';
+  libraryBase124Detail?: boolean;
+  ecg500SelectedId?: string;
+  ecg500MobileDetail?: boolean;
+  academyLevel?: 1 | 2 | 3 | 4 | 5;
+  academyLessonId?: string;
+  academyMobileShowLesson?: boolean;
+  evalTab?: 'training500' | 'classic';
+  bibTab?: 'fuentes' | 'documentos' | 'reglas';
+  bibSourceId?: string;
+  bibMobileShowSource?: boolean;
+}
+
 export interface NavigationSnapshot {
   module: ModuleId;
   simulatorMode: 'monitor' | 'lab';
   viewMode: MonitorSettings['viewMode'];
   librarySelectedRhythmId: RhythmId;
   librarySelectedMegaCategory: 'all' | MegaCategoryId;
+  viewMemory: ModuleViewMemory;
 }
 
 const MAX_NAV_HISTORY = 60;
@@ -42,6 +57,8 @@ const MAX_NAV_HISTORY = 60;
 interface AppState {
   activeModule: ModuleId;
   navigationHistory: NavigationSnapshot[];
+  viewMemory: ModuleViewMemory;
+  navTransitionToken: number;
   isHydrated: boolean;
   storageMode: 'indexeddb' | 'localstorage' | 'memory';
   persisted: PersistedUserData;
@@ -70,6 +87,7 @@ interface AppState {
   initPersistence: () => Promise<void>;
   setActiveModule: (module: ModuleId) => void;
   goBack: () => boolean;
+  updateViewMemory: (partial: Partial<ModuleViewMemory>) => void;
   setSimulatorMode: (mode: 'monitor' | 'lab') => void;
   openTwelveLeadViewer: () => void;
   openClinicalCases: () => void;
@@ -116,6 +134,7 @@ function captureNavSnapshot(state: AppState): NavigationSnapshot {
     viewMode: state.monitorSettings.viewMode,
     librarySelectedRhythmId: state.librarySelectedRhythmId,
     librarySelectedMegaCategory: state.librarySelectedMegaCategory,
+    viewMemory: { ...state.viewMemory },
   };
 }
 
@@ -154,6 +173,8 @@ function pushNavHistory(
 export const useAppStore = create<AppState>((set, get) => ({
   activeModule: 'inicio',
   navigationHistory: [],
+  viewMemory: {},
+  navTransitionToken: 0,
   isHydrated: false,
   storageMode: 'indexeddb',
   persisted: INITIAL_PERSISTED_DATA,
@@ -241,11 +262,17 @@ export const useAppStore = create<AppState>((set, get) => ({
       return {
         activeModule: resolvedModule,
         navigationHistory: nextHistory,
+        navTransitionToken: state.navTransitionToken + 1,
         simulatorMode: nextSimMode,
         persisted: nextPersisted,
       };
     });
   },
+
+  updateViewMemory: (partial) =>
+    set((state) => ({
+      viewMemory: { ...state.viewMemory, ...partial },
+    })),
 
   goBack: () => {
     const state = get();
@@ -260,6 +287,8 @@ export const useAppStore = create<AppState>((set, get) => ({
       set({
         activeModule: prev.module,
         navigationHistory: nextHistory,
+        navTransitionToken: state.navTransitionToken + 1,
+        viewMemory: { ...state.viewMemory, ...prev.viewMemory },
         simulatorMode: prev.module === 'simulador' ? prev.simulatorMode : state.simulatorMode,
         monitorSettings:
           prev.module === 'simulador'
@@ -287,6 +316,7 @@ export const useAppStore = create<AppState>((set, get) => ({
       persistHelper(nextPersisted);
       set({
         activeModule: 'inicio',
+        navTransitionToken: state.navTransitionToken + 1,
         pendingTraining500Mode: null,
         persisted: nextPersisted,
       });
@@ -299,6 +329,10 @@ export const useAppStore = create<AppState>((set, get) => ({
   setSimulatorMode: (mode) =>
     set((state) => ({
       simulatorMode: mode,
+      navTransitionToken:
+        state.activeModule === 'simulador' && state.simulatorMode !== mode
+          ? state.navTransitionToken + 1
+          : state.navTransitionToken,
       navigationHistory:
         state.activeModule === 'simulador'
           ? pushNavHistory(state, { module: 'simulador', simulatorMode: mode })
@@ -321,6 +355,7 @@ export const useAppStore = create<AppState>((set, get) => ({
       return {
         activeModule: 'simulador',
         navigationHistory: nextHistory,
+        navTransitionToken: state.navTransitionToken + 1,
         simulatorMode: 'monitor',
         monitorSettings: {
           ...state.monitorSettings,
@@ -343,6 +378,8 @@ export const useAppStore = create<AppState>((set, get) => ({
       return {
         activeModule: 'evaluaciones',
         navigationHistory: nextHistory,
+        navTransitionToken: state.navTransitionToken + 1,
+        viewMemory: { ...state.viewMemory, evalTab: 'training500' },
         pendingTraining500Mode: 'casos',
         persisted: nextPersisted,
       };
@@ -370,6 +407,12 @@ export const useAppStore = create<AppState>((set, get) => ({
         librarySelectedMegaCategory: 'all',
         activeModule: 'biblioteca',
         navigationHistory: nextHistory,
+        navTransitionToken: state.navTransitionToken + 1,
+        viewMemory: {
+          ...state.viewMemory,
+          libraryTab: 'base124',
+          libraryBase124Detail: true,
+        },
         persisted: nextPersisted,
       };
     });
@@ -400,6 +443,13 @@ export const useAppStore = create<AppState>((set, get) => ({
         ...(firstMatch ? { librarySelectedRhythmId: firstMatch.id } : {}),
         activeModule: 'biblioteca',
         navigationHistory: nextHistory,
+        navTransitionToken: state.navTransitionToken + 1,
+        viewMemory: {
+          ...state.viewMemory,
+          ...(megaCategory !== 'all'
+            ? { libraryTab: 'base124' as const, libraryBase124Detail: false }
+            : {}),
+        },
         persisted: nextPersisted,
       };
     });
@@ -439,6 +489,9 @@ export const useAppStore = create<AppState>((set, get) => ({
         simulatorMode: navigateToSim ? 'monitor' : state.simulatorMode,
         activeModule: navigateToSim ? 'simulador' : state.activeModule,
         navigationHistory: nextHistory,
+        navTransitionToken: navigateToSim
+          ? state.navTransitionToken + 1
+          : state.navTransitionToken,
         persisted: nextPersisted,
       };
     });
@@ -465,6 +518,9 @@ export const useAppStore = create<AppState>((set, get) => ({
         simulatorMode: navigateToSim ? 'monitor' : state.simulatorMode,
         activeModule: navigateToSim ? 'simulador' : state.activeModule,
         navigationHistory: nextHistory,
+        navTransitionToken: navigateToSim
+          ? state.navTransitionToken + 1
+          : state.navTransitionToken,
         persisted: nextPersisted,
       };
     });
@@ -496,15 +552,31 @@ export const useAppStore = create<AppState>((set, get) => ({
         simulatorMode: 'lab',
         activeModule: 'simulador',
         navigationHistory: nextHistory,
+        navTransitionToken: state.navTransitionToken + 1,
         persisted: nextPersisted,
       };
     });
   },
 
   updateMonitorSettings: (partial) =>
-    set((state) => ({
-      monitorSettings: { ...state.monitorSettings, ...partial },
-    })),
+    set((state) => {
+      const nextViewMode = partial.viewMode;
+      const viewModeChanged =
+        state.activeModule === 'simulador' &&
+        state.simulatorMode === 'monitor' &&
+        nextViewMode !== undefined &&
+        nextViewMode !== state.monitorSettings.viewMode;
+      return {
+        monitorSettings: { ...state.monitorSettings, ...partial },
+        navigationHistory: viewModeChanged
+          ? pushNavHistory(state, {
+              module: 'simulador',
+              simulatorMode: 'monitor',
+              viewMode: nextViewMode,
+            })
+          : state.navigationHistory,
+      };
+    }),
 
   updateLabParamsA: (partial) =>
     set((state) => ({ labParamsA: { ...state.labParamsA, ...partial } })),

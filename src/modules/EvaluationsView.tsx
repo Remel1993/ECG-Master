@@ -12,6 +12,7 @@ import { useIsMobile } from '../hooks/useIsMobile';
 import { useAppStore } from '../store/useAppStore';
 import { ExamModeId, ExamQuestion, ExamResultRecord } from '../types/ecg';
 import { resetScrollToTop } from '../utils/scrollUtils';
+import { notifySubViewPushed, useBackInterceptor } from '../utils/backNavigation';
 
 import { Ecg500TrainingPane } from './Ecg500TrainingPane';
 
@@ -22,8 +23,13 @@ export const EvaluationsView: React.FC = () => {
   const modeScores = useAppStore((s) => s.persisted.modeScores);
   const noisePreset = useAppStore((s) => s.persisted.settings.noisePreset);
   const pendingTraining500Mode = useAppStore((s) => s.pendingTraining500Mode);
+  const viewMemory = useAppStore((s) => s.viewMemory);
+  const updateViewMemory = useAppStore((s) => s.updateViewMemory);
 
-  const [evalTab, setEvalTab] = useState<'training500' | 'classic'>('training500');
+  const [evalTab, setEvalTab] = useState<'training500' | 'classic'>(
+    () => viewMemory.evalTab ?? 'training500'
+  );
+  const [evalTabHistory, setEvalTabHistory] = useState<Array<'training500' | 'classic'>>([]);
   const [activeMode, setActiveMode] = useState<ExamModeId | null>(null);
   const [questions, setQuestions] = useState<ExamQuestion[]>([]);
   const [currentIdx, setCurrentIdx] = useState(0);
@@ -31,6 +37,46 @@ export const EvaluationsView: React.FC = () => {
   const [elapsedSec, setElapsedSec] = useState(0);
   const [result, setResult] = useState<ExamResultRecord | null>(null);
   const [isNewRecord, setIsNewRecord] = useState(false);
+  const prevEvalTabRef = useRef<'training500' | 'classic'>(evalTab);
+  const isPoppingEvalTabRef = useRef(false);
+
+  useEffect(() => {
+    updateViewMemory({ evalTab });
+    if (prevEvalTabRef.current !== evalTab) {
+      if (!isPoppingEvalTabRef.current) {
+        setEvalTabHistory((h) => [...h.slice(-9), prevEvalTabRef.current]);
+        notifySubViewPushed();
+      }
+      isPoppingEvalTabRef.current = false;
+      prevEvalTabRef.current = evalTab;
+    }
+  }, [evalTab, updateViewMemory]);
+
+  useEffect(() => {
+    if (activeMode) {
+      notifySubViewPushed();
+    }
+  }, [activeMode]);
+
+  useBackInterceptor(() => {
+    if (result) {
+      setResult(null);
+      setActiveMode(null);
+      return true;
+    }
+    if (activeMode) {
+      setActiveMode(null);
+      return true;
+    }
+    if (evalTabHistory.length > 0) {
+      const prevTab = evalTabHistory[evalTabHistory.length - 1];
+      setEvalTabHistory((h) => h.slice(0, -1));
+      isPoppingEvalTabRef.current = true;
+      setEvalTab(prevTab);
+      return true;
+    }
+    return false;
+  });
 
   useEffect(() => {
     if (pendingTraining500Mode) {

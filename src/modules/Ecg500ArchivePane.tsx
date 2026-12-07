@@ -1,4 +1,4 @@
-import React, { useLayoutEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
   Activity,
   AlertTriangle,
@@ -28,6 +28,7 @@ import { useIsMobile } from '../hooks/useIsMobile';
 import { useAppStore } from '../store/useAppStore';
 import { DifficultyLevel, Ecg500CategoryId, Ecg500Record, LeadName } from '../types/ecg';
 import { resetScrollToTop } from '../utils/scrollUtils';
+import { notifySubViewPushed, useBackInterceptor } from '../utils/backNavigation';
 
 interface Ecg500ArchivePaneProps {
   subMode: 'archive' | 'evolutions';
@@ -55,15 +56,31 @@ export const Ecg500ArchivePane: React.FC<Ecg500ArchivePaneProps> = ({ subMode })
   const setActiveModule = useAppStore((s) => s.setActiveModule);
   const loadEcgParamsInSimulator = useAppStore((s) => s.loadEcgParamsInSimulator);
   const loadEcgPairInLab = useAppStore((s) => s.loadEcgPairInLab);
+  const viewMemory = useAppStore((s) => s.viewMemory);
+  const updateViewMemory = useAppStore((s) => s.updateViewMemory);
 
   const [categoryFilter, setCategoryFilter] = useState<Ecg500CategoryId | 'todas'>('todas');
   const [levelFilter, setLevelFilter] = useState<DifficultyLevel | 'todos'>('todos');
   const [query, setQuery] = useState('');
   const [visibleLimit, setVisibleLimit] = useState(60);
-  const [selectedId, setSelectedId] = useState<string>('ECG-001');
+  const [selectedId, setSelectedId] = useState<string>(() => viewMemory.ecg500SelectedId ?? 'ECG-001');
   const [stripLead, setStripLead] = useState<LeadName>('II');
   const [leadMode, setLeadMode] = useState<'single' | 'twelve'>('single');
-  const [mobileShowDetail, setMobileShowDetail] = useState(false);
+  const [mobileShowDetail, setMobileShowDetail] = useState<boolean>(() =>
+    Boolean(viewMemory.ecg500MobileDetail)
+  );
+
+  useEffect(() => {
+    updateViewMemory({ ecg500SelectedId: selectedId, ecg500MobileDetail: mobileShowDetail });
+  }, [selectedId, mobileShowDetail, updateViewMemory]);
+
+  useBackInterceptor(() => {
+    if (subMode === 'archive' && mobileShowDetail) {
+      setMobileShowDetail(false);
+      return true;
+    }
+    return false;
+  });
 
   // Temporal evolution state
   const [selectedSeqId, setSelectedSeqId] = useState<string>(ECG_TEMPORAL_SEQUENCES[0].id);
@@ -102,6 +119,7 @@ export const Ecg500ArchivePane: React.FC<Ecg500ArchivePaneProps> = ({ subMode })
     setSelectedId(rec.id);
     setStripLead(rec.affectedLeads[0] ?? 'II');
     setMobileShowDetail(true);
+    notifySubViewPushed();
   };
 
   const handlePickRandom = () => {

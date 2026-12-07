@@ -27,6 +27,7 @@ import { useIsMobile } from '../hooks/useIsMobile';
 import { useAppStore } from '../store/useAppStore';
 import { DifficultyLevel, Ecg500CategoryId, ExamResultRecord } from '../types/ecg';
 import { resetScrollToTop } from '../utils/scrollUtils';
+import { notifySubViewPushed, useBackInterceptor } from '../utils/backNavigation';
 
 interface ModeDescriptor {
   id: Ecg500TrainingMode;
@@ -129,6 +130,25 @@ export const Ecg500TrainingPane: React.FC = () => {
   const [questionSec, setQuestionSec] = useState<number>(0);
   const [finishedResult, setFinishedResult] = useState<ExamResultRecord | null>(null);
   const [isNewRecord, setIsNewRecord] = useState<boolean>(false);
+
+  useEffect(() => {
+    if (activeMode) {
+      notifySubViewPushed();
+    }
+  }, [activeMode]);
+
+  useBackInterceptor(() => {
+    if (finishedResult) {
+      setFinishedResult(null);
+      setActiveMode(null);
+      return true;
+    }
+    if (activeMode) {
+      setActiveMode(null);
+      return true;
+    }
+    return false;
+  });
 
   useLayoutEffect(() => {
     resetScrollToTop();

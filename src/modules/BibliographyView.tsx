@@ -31,6 +31,7 @@ import {
   searchBibliographyDocuments,
 } from '../utils/docExtractor';
 import { resetScrollToTop } from '../utils/scrollUtils';
+import { notifySubViewPushed, useBackInterceptor } from '../utils/backNavigation';
 
 type BibTab = 'fuentes' | 'reglas' | 'documentos';
 
@@ -46,10 +47,56 @@ const SOURCE_TYPES: BibliographySourceType[] = [
 ];
 
 export const BibliographyView: React.FC = () => {
-  const [activeTab, setActiveTab] = useState<BibTab>('fuentes');
-  const [selectedSourceId, setSelectedSourceId] = useState<string>(BIBLIOGRAPHY_SOURCES[0].id);
-  const [mobileShowSource, setMobileShowSource] = useState(false);
+  const viewMemory = useAppStore((s) => s.viewMemory);
+  const updateViewMemory = useAppStore((s) => s.updateViewMemory);
+  const [activeTab, setActiveTab] = useState<BibTab>(() => viewMemory.bibTab ?? 'fuentes');
+  const [tabHistory, setTabHistory] = useState<BibTab[]>([]);
+  const [selectedSourceId, setSelectedSourceId] = useState<string>(
+    () => viewMemory.bibSourceId ?? BIBLIOGRAPHY_SOURCES[0].id
+  );
+  const [mobileShowSource, setMobileShowSource] = useState<boolean>(() =>
+    Boolean(viewMemory.bibMobileShowSource)
+  );
   const [sourceQuery, setSourceQuery] = useState('');
+  const prevTabRef = useRef<BibTab>(activeTab);
+  const isPoppingTabRef = useRef(false);
+
+  useEffect(() => {
+    updateViewMemory({
+      bibTab: activeTab,
+      bibSourceId: selectedSourceId,
+      bibMobileShowSource: mobileShowSource,
+    });
+    if (mobileShowSource) {
+      notifySubViewPushed();
+    }
+  }, [activeTab, selectedSourceId, mobileShowSource, updateViewMemory]);
+
+  useEffect(() => {
+    if (prevTabRef.current !== activeTab) {
+      if (!isPoppingTabRef.current) {
+        setTabHistory((h) => [...h.slice(-9), prevTabRef.current]);
+        notifySubViewPushed();
+      }
+      isPoppingTabRef.current = false;
+      prevTabRef.current = activeTab;
+    }
+  }, [activeTab]);
+
+  useBackInterceptor(() => {
+    if (activeTab === 'fuentes' && mobileShowSource) {
+      setMobileShowSource(false);
+      return true;
+    }
+    if (tabHistory.length > 0) {
+      const prevTab = tabHistory[tabHistory.length - 1];
+      setTabHistory((h) => h.slice(0, -1));
+      isPoppingTabRef.current = true;
+      setActiveTab(prevTab);
+      return true;
+    }
+    return false;
+  });
 
   // Personal Document Ingestion State
   const [uploadedDocs, setUploadedDocs] = useState<UploadedBibliographyDoc[]>([]);

@@ -1,4 +1,4 @@
-import React, { useLayoutEffect, useMemo, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useMemo, useState } from 'react';
 import { Activity, ArrowLeft, BookOpen, CheckCircle2, ChevronRight } from 'lucide-react';
 import { MiniEcgStrip } from '../components/canvas/MiniEcgStrip';
 import { ACADEMY_LESSONS } from '../data/academy';
@@ -6,21 +6,28 @@ import { useIsMobile } from '../hooks/useIsMobile';
 import { useAppStore } from '../store/useAppStore';
 import { AcademyLesson } from '../types/ecg';
 import { resetScrollToTop } from '../utils/scrollUtils';
+import { notifySubViewPushed, useBackInterceptor } from '../utils/backNavigation';
 
 const LEVELS: Array<1 | 2 | 3 | 4 | 5> = [1, 2, 3, 4, 5];
 type LearningTrack = 'all' | 'principiante' | 'intermedio' | 'avanzado';
 
 export const AcademyView: React.FC = () => {
   const isMobile = useIsMobile(768);
+  const viewMemory = useAppStore((s) => s.viewMemory);
+  const updateViewMemory = useAppStore((s) => s.updateViewMemory);
   const [learningTrack, setLearningTrack] = useState<LearningTrack>('all');
-  const [activeLevel, setActiveLevel] = useState<1 | 2 | 3 | 4 | 5>(1);
+  const [activeLevel, setActiveLevel] = useState<1 | 2 | 3 | 4 | 5>(() => viewMemory.academyLevel ?? 1);
   const lessonsInLevel = useMemo(
     () => ACADEMY_LESSONS.filter((l) => l.level === activeLevel),
     [activeLevel]
   );
-  const [selectedLessonId, setSelectedLessonId] = useState<string>(ACADEMY_LESSONS[0].id);
+  const [selectedLessonId, setSelectedLessonId] = useState<string>(
+    () => viewMemory.academyLessonId ?? ACADEMY_LESSONS[0].id
+  );
   const [selectedExampleIdx, setSelectedExampleIdx] = useState<number>(0);
-  const [mobileShowLesson, setMobileShowLesson] = useState(false);
+  const [mobileShowLesson, setMobileShowLesson] = useState<boolean>(() =>
+    Boolean(viewMemory.academyMobileShowLesson)
+  );
   const [answers, setAnswers] = useState<Record<string, number>>({});
   const [submittedLesson, setSubmittedLesson] = useState<string | null>(null);
 
@@ -30,6 +37,25 @@ export const AcademyView: React.FC = () => {
   const loadRhythmInSimulator = useAppStore((s) => s.loadRhythmInSimulator);
   const openRhythmInLibrary = useAppStore((s) => s.openRhythmInLibrary);
   const updateMonitorSettings = useAppStore((s) => s.updateMonitorSettings);
+
+  useEffect(() => {
+    updateViewMemory({
+      academyLevel: activeLevel,
+      academyLessonId: selectedLessonId,
+      academyMobileShowLesson: mobileShowLesson,
+    });
+    if (mobileShowLesson) {
+      notifySubViewPushed();
+    }
+  }, [activeLevel, selectedLessonId, mobileShowLesson, updateViewMemory]);
+
+  useBackInterceptor(() => {
+    if (mobileShowLesson) {
+      setMobileShowLesson(false);
+      return true;
+    }
+    return false;
+  });
 
   useLayoutEffect(() => {
     resetScrollToTop();

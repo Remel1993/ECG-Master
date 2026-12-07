@@ -24,6 +24,7 @@ import { ModuleId } from '../../types/ecg';
 import { OfflineIndicator } from '../pwa/OfflineIndicator';
 import { PWAInstallButton } from '../pwa/PWAInstallButton';
 import { resetScrollToTop } from '../../utils/scrollUtils';
+import { runBackInterceptors, setBrowserBackGuardArmer } from '../../utils/backNavigation';
 
 export interface NavItem {
   id: ModuleId;
@@ -55,7 +56,9 @@ interface AppShellProps {
 export const AppShell: React.FC<AppShellProps> = ({ children }) => {
   const activeModule = useAppStore((s) => s.activeModule);
   const navigationHistory = useAppStore((s) => s.navigationHistory);
+  const navTransitionToken = useAppStore((s) => s.navTransitionToken);
   const simulatorMode = useAppStore((s) => s.simulatorMode);
+  const viewMode = useAppStore((s) => s.monitorSettings.viewMode);
   const librarySelectedRhythmId = useAppStore((s) => s.librarySelectedRhythmId);
   const librarySelectedMegaCategory = useAppStore((s) => s.librarySelectedMegaCategory);
   const setActiveModule = useAppStore((s) => s.setActiveModule);
@@ -74,6 +77,7 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
   const exitModalOpenRef = useRef(exitModalOpen);
   const allowExitRef = useRef(false);
   const guardArmedWithGestureRef = useRef(false);
+  const lastBackAtRef = useRef(0);
 
   activeModuleRef.current = activeModule;
   mobileMenuOpenRef.current = mobileMenuOpen;
@@ -96,7 +100,15 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
     }
   }, []);
 
-  const handleBackAction = useCallback(() => {
+  const handleBackAction = useCallback((fromSystemEvent = false) => {
+    // Prevent double-firing when Android WebView/Capacitor dispatches both
+    // native backButton and window popstate for a single hardware press.
+    const now = Date.now();
+    if (fromSystemEvent && now - lastBackAtRef.current < 160) {
+      return;
+    }
+    lastBackAtRef.current = now;
+
     if (exitModalOpenRef.current) {
       setExitModalOpen(false);
       return;
@@ -105,14 +117,35 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
       setMobileMenuOpen(false);
       return;
     }
-    const navigatedBack = goBack();
-    if (!navigatedBack) {
-      setExitModalOpen(true);
+    if (runBackInterceptors()) {
+      resetScrollToTop([mainRef.current]);
+      return;
     }
+    const navigatedBack = goBack();
+    if (navigatedBack) {
+      resetScrollToTop([mainRef.current]);
+      return;
+    }
+    setExitModalOpen(true);
   }, [goBack]);
 
   useEffect(() => {
     if (typeof window === 'undefined') return;
+
+    // Prevent browsers / Android WebView from asynchronously restoring old
+    // scroll offsets after popstate navigation.
+    try {
+      if ('scrollRestoration' in window.history) {
+        window.history.scrollRestoration = 'manual';
+      }
+    } catch {
+      // ignore
+    }
+
+    setBrowserBackGuardArmer(() => {
+      guardArmedWithGestureRef.current = true;
+      armHistoryGuard(true);
+    });
 
     // Initial base + guard entry (note: Chrome/Android PWA skips pushState created
     // without a user gesture, so we also re-arm on the very first user tap/key below).
@@ -137,14 +170,14 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
     const onPopState = () => {
       if (allowExitRef.current) return;
       guardArmedWithGestureRef.current = false;
-      handleBackAction();
-      // Re-arm immediately so a second back press from Inicio opens the exit modal
+      handleBackAction(true);
+      // Re-arm immediately so a subsequent back press is also intercepted
       armHistoryGuard(true);
     };
 
     const onDocumentBackButton = (event: Event) => {
       event.preventDefault();
-      handleBackAction();
+      handleBackAction(true);
     };
 
     window.addEventListener('pointerdown', onFirstUserGesture, { passive: true, capture: true });
@@ -177,7 +210,7 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
 
       capAttached = true;
       const handleOrPromise = capApp.addListener('backButton', () => {
-        handleBackAction();
+        handleBackAction(true);
       });
       if (handleOrPromise && typeof (handleOrPromise as Promise<unknown>).then === 'function') {
         void (handleOrPromise as Promise<{ remove: () => Promise<void> | void }>).then((h) => {
@@ -197,6 +230,7 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
     const capRetryTimer = window.setTimeout(attachCapacitorBackListener, 350);
 
     return () => {
+      setBrowserBackGuardArmer(null);
       window.removeEventListener('pointerdown', onFirstUserGesture, true);
       window.removeEventListener('keydown', onFirstUserGesture, true);
       window.removeEventListener('popstate', onPopState);
@@ -264,7 +298,14 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
 
   useLayoutEffect(() => {
     resetScrollToTop([mainRef.current]);
-  }, [activeModule, simulatorMode, librarySelectedRhythmId, librarySelectedMegaCategory]);
+  }, [
+    activeModule,
+    navTransitionToken,
+    simulatorMode,
+    viewMode,
+    librarySelectedRhythmId,
+    librarySelectedMegaCategory,
+  ]);
 
   const activeItem = NAV_ITEMS.find((i) => i.id === activeModule) ?? NAV_ITEMS[0];
   const canGoBack = navigationHistory.length > 0 || activeModule !== 'inicio';
@@ -284,16 +325,19 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
   const handleSelect = (id: ModuleId) => {
     setActiveModule(id);
     setMobileMenuOpen(false);
+    resetScrollToTop([mainRef.current]);
   };
 
   const handleOpen12Lead = () => {
     openTwelveLeadViewer();
     setMobileMenuOpen(false);
+    resetScrollToTop([mainRef.current]);
   };
 
   const handleOpenCases = () => {
     openClinicalCases();
     setMobileMenuOpen(false);
+    resetScrollToTop([mainRef.current]);
   };
 
   const renderDesktopGroup = (title: string, group: NavItem['group']) => {
@@ -452,7 +496,7 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
           {canGoBack && (
             <button
               type="button"
-              onClick={handleBackAction}
+              onClick={() => handleBackAction(false)}
               aria-label={`Volver a ${backTargetLabel}`}
               title={`Volver a ${backTargetLabel}`}
               className="w-8 h-8 rounded-sm border border-[#263B35] bg-[#192824] text-[#EAF3EF] hover:border-[#20D69A] flex items-center justify-center shrink-0 transition-colors"
@@ -569,7 +613,7 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
             {canGoBack && (
               <button
                 type="button"
-                onClick={handleBackAction}
+                onClick={() => handleBackAction(false)}
                 aria-label={`Volver a ${backTargetLabel}`}
                 className="px-2.5 py-1.5 border border-[#263B35] bg-[#192824] hover:border-[#20D69A] text-[#8FA89F] hover:text-[#EAF3EF] text-xs font-medium inline-flex items-center gap-1.5 rounded-sm transition-colors whitespace-nowrap shrink-0"
               >

@@ -35,6 +35,7 @@ import { useAppStore } from '../store/useAppStore';
 import { ALL_LEADS, RhythmId } from '../types/ecg';
 import { savePngDataUrl, sharePngDataUrl } from '../utils/ecgCanvasTheme';
 import { exportEcgPaperPng } from '../utils/ecgPaperExport';
+import { notifySubViewPushed, useBackInterceptor } from '../utils/backNavigation';
 import { unlockMonitorAudio } from '../utils/monitorAudio';
 import {
   pointerXToSteppedValue,
@@ -107,6 +108,18 @@ export const SimulatorView: React.FC = () => {
   const [exportingPng, setExportingPng] = useState(false);
   const [modalSavingPng, setModalSavingPng] = useState(false);
   const [modalSaveStatus, setModalSaveStatus] = useState<string | null>(null);
+
+  useBackInterceptor(() => {
+    if (exportPreview) {
+      setExportPreview(null);
+      return true;
+    }
+    if (mobileToolsOpen) {
+      setMobileToolsOpen(false);
+      return true;
+    }
+    return false;
+  });
 
   const handleModalDownloadPng = async () => {
     if (!exportPreview || modalSavingPng) return;
@@ -295,6 +308,7 @@ export const SimulatorView: React.FC = () => {
                   onClick={() => {
                     setModalSaveStatus(null);
                     setExportPreview(lastCapture);
+                    notifySubViewPushed();
                   }}
                   className="px-2 py-1 border border-[#263B35] bg-[#101A18] hover:border-[#20D69A] text-[#EAF3EF] font-medium rounded-sm"
                 >

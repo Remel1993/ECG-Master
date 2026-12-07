@@ -18,6 +18,7 @@ import { useAppStore } from '../store/useAppStore';
 import { LeadName, MegaCategoryId, RhythmId } from '../types/ecg';
 import { searchRhythmsSmart } from '../utils/rhythmSearch';
 import { resetScrollToTop } from '../utils/scrollUtils';
+import { notifySubViewPushed, useBackInterceptor } from '../utils/backNavigation';
 
 import { Ecg500ArchivePane } from './Ecg500ArchivePane';
 import { ECG_500_CATALOG } from '../data/ecg500';
@@ -41,21 +42,64 @@ export const LibraryView: React.FC = () => {
   const loadRhythmInSimulator = useAppStore((s) => s.loadRhythmInSimulator);
   const recordRhythmPractice = useAppStore((s) => s.recordRhythmPractice);
   const rhythmPractice = useAppStore((s) => s.persisted.rhythmPractice);
+  const viewMemory = useAppStore((s) => s.viewMemory);
+  const updateViewMemory = useAppStore((s) => s.updateViewMemory);
 
-  const [workspaceTab, setWorkspaceTab] = useState<LibraryWorkspaceTab>(() =>
-    storeMegaCategory !== 'all' || storeSelectedId !== 'nsr' ? 'base124' : 'archivo500'
-  );
+  const [workspaceTab, setWorkspaceTab] = useState<LibraryWorkspaceTab>(() => {
+    if (viewMemory.libraryTab) return viewMemory.libraryTab;
+    return storeMegaCategory !== 'all' || storeSelectedId !== 'nsr' ? 'base124' : 'archivo500';
+  });
+  const [tabHistory, setTabHistory] = useState<LibraryWorkspaceTab[]>([]);
   const [selectedMegaCategory, setSelectedMegaCategory] = useState<'all' | MegaCategoryId>(storeMegaCategory);
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedRhythmId, setSelectedRhythmId] = useState<RhythmId>(storeSelectedId);
   const [stripLead, setStripLead] = useState<LeadName>('II');
-  const [mobileShowDetail, setMobileShowDetail] = useState(false);
+  const [mobileShowDetail, setMobileShowDetail] = useState<boolean>(() =>
+    Boolean(viewMemory.libraryBase124Detail)
+  );
   const [exerciseChoice, setExerciseChoice] = useState<number | null>(null);
   const [exerciseStartTime, setExerciseStartTime] = useState<number>(() => Date.now());
   const listContainerRef = useRef<HTMLDivElement>(null);
   const detailContainerRef = useRef<HTMLElement>(null);
+  const prevTabRef = useRef<LibraryWorkspaceTab>(workspaceTab);
+  const isPoppingTabRef = useRef(false);
 
   useEffect(() => {
+    updateViewMemory({ libraryTab: workspaceTab, libraryBase124Detail: mobileShowDetail });
+  }, [workspaceTab, mobileShowDetail, updateViewMemory]);
+
+  useEffect(() => {
+    if (prevTabRef.current !== workspaceTab) {
+      if (!isPoppingTabRef.current) {
+        setTabHistory((h) => [...h.slice(-19), prevTabRef.current]);
+        notifySubViewPushed();
+      }
+      isPoppingTabRef.current = false;
+      prevTabRef.current = workspaceTab;
+    }
+  }, [workspaceTab]);
+
+  useBackInterceptor(() => {
+    if (workspaceTab === 'base124' && mobileShowDetail) {
+      setMobileShowDetail(false);
+      return true;
+    }
+    if (tabHistory.length > 0) {
+      const prevTab = tabHistory[tabHistory.length - 1];
+      setTabHistory((h) => h.slice(0, -1));
+      isPoppingTabRef.current = true;
+      setWorkspaceTab(prevTab);
+      return true;
+    }
+    return false;
+  });
+
+  const prevStoreMegaRef = useRef(storeMegaCategory);
+  const prevStoreSelectedRef = useRef(storeSelectedId);
+
+  useEffect(() => {
+    if (prevStoreMegaRef.current === storeMegaCategory) return;
+    prevStoreMegaRef.current = storeMegaCategory;
     setSelectedMegaCategory(storeMegaCategory);
     if (storeMegaCategory !== 'all') {
       setWorkspaceTab('base124');
@@ -70,15 +114,17 @@ export const LibraryView: React.FC = () => {
   }, [storeMegaCategory]);
 
   useEffect(() => {
-    if (storeSelectedId !== 'nsr') {
-      setWorkspaceTab('base124');
-    }
+    if (prevStoreSelectedRef.current === storeSelectedId) return;
+    prevStoreSelectedRef.current = storeSelectedId;
     const target = getRhythmById(storeSelectedId);
     setSelectedRhythmId(target.id);
     setStripLead(target.clinicalSheet?.bestLeads[0] ?? 'II');
     setExerciseChoice(null);
     setExerciseStartTime(Date.now());
-  }, [storeSelectedId]);
+    if (viewMemory.libraryTab === 'base124') {
+      setWorkspaceTab('base124');
+    }
+  }, [storeSelectedId, viewMemory.libraryTab]);
 
   useLayoutEffect(() => {
     resetScrollToTop([detailContainerRef.current]);
@@ -105,6 +151,7 @@ export const LibraryView: React.FC = () => {
     setExerciseChoice(null);
     setExerciseStartTime(Date.now());
     setMobileShowDetail(true);
+    notifySubViewPushed();
   };
 
   const handleAnswerExercise = async (idx: number) => {
