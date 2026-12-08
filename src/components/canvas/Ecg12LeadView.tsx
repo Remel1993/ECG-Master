@@ -583,6 +583,16 @@ export const Ecg12LeadView: React.FC<Ecg12LeadViewProps> = ({
 
       const hitboxes: Array<{ lead: LeadName; x: number; y: number; w: number; h: number }> = [];
 
+      const zoomNorm = Math.max(0.75, Math.min(1.8, curSettings.zoom));
+      const zoomCompact =
+        zoomNorm > 1.0
+          ? Math.max(0.84, 1 - (zoomNorm - 1) * 0.16)
+          : Math.max(0.86, 0.9 + (zoomNorm - 0.75) * 0.4);
+      const cellCompact = colW < 120 ? 0.9 : 1;
+      const leadFontPx = Number((9.8 * zoomCompact * cellCompact).toFixed(1));
+      const metaFontPx = Number((9.4 * zoomCompact).toFixed(1));
+      const hrFontPx = Number((10.0 * zoomCompact).toFixed(1));
+
       orderedGrid.forEach((lead, idx) => {
         const r = Math.floor(idx / cols);
         const c = idx % cols;
@@ -660,13 +670,15 @@ export const Ecg12LeadView: React.FC<Ecg12LeadViewProps> = ({
 
         ctx.restore();
 
-        // Compact crisp lead stamp
+        // Compact zoom-adaptive crisp lead stamp
+        ctx.font = `600 ${leadFontPx}px "IBM Plex Mono", monospace`;
+        const lw = ctx.measureText(lead).width + 6;
+        const lh = Math.ceil(leadFontPx + 3);
         ctx.fillStyle = palette.stampBg;
-        ctx.fillRect(x0 + 3, y0 + 3, lead.length > 2 ? 26 : 18, 13);
-        ctx.font = '600 10px "IBM Plex Mono", monospace';
+        ctx.fillRect(x0 + 3, y0 + 3, lw, lh);
         ctx.fillStyle =
           !isPaper && curSettings.activeLead === lead ? palette.hrColor : palette.textPrimary;
-        ctx.fillText(lead, x0 + 5, y0 + 13);
+        ctx.fillText(lead, x0 + 6, y0 + 3 + leadFontPx * 0.95);
       });
 
       cellHitboxesRef.current = hitboxes;
@@ -747,28 +759,86 @@ export const Ecg12LeadView: React.FC<Ecg12LeadViewProps> = ({
       }
       ctx.restore();
 
-      const stripLabel = isPortrait
-        ? `II · Tira general (${stripSec.toFixed(1)}s · ${curSettings.speedMmPerSec} mm/s)`
-        : `II · Tira continua general (${stripSec.toFixed(1)} s · ${curSettings.speedMmPerSec} mm/s · ${curSettings.gainMmPerMv} mm/mV)`;
-      ctx.font = '600 10px "IBM Plex Mono", monospace';
-      const labelW = ctx.measureText(stripLabel).width + 8;
-      ctx.fillStyle = palette.stampBg;
-      ctx.fillRect(calMargin + 2, ry0 + 3, labelW, 14);
-      ctx.fillStyle = palette.textAccent;
-      ctx.fillText(stripLabel, calMargin + 5, ry0 + 13);
+      // Dynamic calibrated time ticks along the bottom of the rhythm strip
+      if (curSettings.showGrid) {
+        ctx.save();
+        const rBotY = ry0 + rhythmStripHeight - 2;
+        const show200ms = pxPerSec * 0.2 >= 18;
+        const show200msLbl = pxPerSec * 0.2 >= 42;
+        if (show200ms) {
+          ctx.strokeStyle = palette.textAccent;
+          ctx.globalAlpha = 0.55;
+          ctx.lineWidth = 0.75;
+          ctx.beginPath();
+          for (let q = 1; calMargin + q * 0.2 * pxPerSec < cssWidth - 6; q++) {
+            if (q % 5 === 0) continue;
+            const x = calMargin + q * 0.2 * pxPerSec;
+            ctx.moveTo(x, rBotY - 3.5);
+            ctx.lineTo(x, rBotY);
+          }
+          ctx.stroke();
+        }
+        ctx.strokeStyle = palette.textAccent;
+        ctx.globalAlpha = 0.85;
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        for (let s = 0; calMargin + s * pxPerSec < cssWidth - 4; s++) {
+          const x = calMargin + s * pxPerSec;
+          ctx.moveTo(x, rBotY - 6);
+          ctx.lineTo(x, rBotY);
+        }
+        ctx.stroke();
 
+        const tickFontPx = Number((7.8 * zoomCompact).toFixed(1));
+        ctx.font = `600 ${tickFontPx}px "IBM Plex Mono", monospace`;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'bottom';
+        const secStep = pxPerSec >= 34 ? 1 : 2;
+        for (let s = 0; calMargin + s * pxPerSec < cssWidth - 14; s += 0.2) {
+          const secRound = Math.round(s * 10) / 10;
+          const isWhole = Math.abs(secRound - Math.round(secRound)) < 1e-4;
+          if (!isWhole && !show200msLbl) continue;
+          if (isWhole && Math.round(secRound) % secStep !== 0) continue;
+          const x = calMargin + secRound * pxPerSec;
+          if (x < calMargin + 10) continue;
+          const lbl = isWhole ? `${Math.round(secRound)}s` : `${secRound.toFixed(1)}s`;
+          const tw = ctx.measureText(lbl).width + 3;
+          ctx.globalAlpha = 0.68;
+          ctx.fillStyle = palette.stampBg;
+          ctx.fillRect(x - tw / 2, rBotY - 14, tw, 8.5);
+          ctx.globalAlpha = isWhole ? 0.92 : 0.72;
+          ctx.fillStyle = isWhole ? palette.textAccent : palette.textMuted;
+          ctx.fillText(lbl, x, rBotY - 6);
+        }
+        ctx.restore();
+      }
+
+      let hrBoxW = 0;
       if (!curSettings.blindMode) {
         const displayedHr = getDisplayedHeartRate(curParams);
         const hrText = displayedHr !== null ? `FC ${displayedHr} lpm` : 'FC —';
-        ctx.font = '700 10.5px "IBM Plex Mono", monospace';
-        const hrW = ctx.measureText(hrText).width + 10;
+        ctx.font = `700 ${hrFontPx}px "IBM Plex Mono", monospace`;
+        hrBoxW = ctx.measureText(hrText).width + 10;
+        const hrBoxH = Math.ceil(hrFontPx + 3.5);
         ctx.fillStyle = palette.stampBg;
-        ctx.fillRect(cssWidth - hrW - 6, ry0 + 3, hrW, 14);
+        ctx.fillRect(cssWidth - hrBoxW - 6, ry0 + 3, hrBoxW, hrBoxH);
         ctx.fillStyle = displayedHr !== null ? palette.hrColor : palette.alertColor;
         ctx.textAlign = 'right';
-        ctx.fillText(hrText, cssWidth - 10, ry0 + 13);
+        ctx.fillText(hrText, cssWidth - 10, ry0 + 3 + hrFontPx * 0.95);
         ctx.textAlign = 'left';
       }
+
+      const stripLabel = isPortrait
+        ? `II · Tira (${stripSec.toFixed(1)}s · ${curSettings.speedMmPerSec} mm/s)`
+        : `II · Tira continua general (${stripSec.toFixed(1)} s · ${curSettings.speedMmPerSec} mm/s · ${curSettings.gainMmPerMv} mm/mV)`;
+      ctx.font = `600 ${metaFontPx}px "IBM Plex Mono", monospace`;
+      const maxLabelW = Math.max(60, cssWidth - calMargin - hrBoxW - 18);
+      const labelW = Math.min(maxLabelW, ctx.measureText(stripLabel).width + 8);
+      const labelH = Math.ceil(metaFontPx + 3.5);
+      ctx.fillStyle = palette.stampBg;
+      ctx.fillRect(calMargin + 2, ry0 + 3, labelW, labelH);
+      ctx.fillStyle = palette.textAccent;
+      ctx.fillText(stripLabel, calMargin + 5, ry0 + 3 + metaFontPx * 0.95, maxLabelW - 6);
 
       ctx.restore();
       if (runningRef.current) {

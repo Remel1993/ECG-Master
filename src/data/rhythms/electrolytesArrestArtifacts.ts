@@ -220,7 +220,7 @@ export const ELECTROLYTE_ARREST_ARTIFACT_RHYTHMS: RhythmDefinition[] = [
       clinicalRelevance:
         'Acortamiento extremo del QT sugiere hipercalcemia grave (hiperparatiroidismo, neoplasia metastásica); vigilar arritmias si toma digoxina (sinergia tóxica).',
       guidelineReference: 'Vélez · Castellano · Dubin',
-      defaultParams: makeParams({ rhythmId: 'hypercalcemia', heartRate: 72, qtIntervalMs: 270, tWaveMv: 0.34, qrsDurationMs: 84 }),
+      defaultParams: makeParams({ rhythmId: 'hypercalcemia', heartRate: 72, amplitudeMv: 0.96, pWaveMv: 0.13, qtIntervalMs: 270, tWaveMv: 0.34, qrsDurationMs: 84, axisDegrees: 46 }),
       exercise: {
         question: '¿Cómo altera la hipercalcemia el intervalo QT en el electrocardiograma?',
         options: [
@@ -283,7 +283,7 @@ export const ELECTROLYTE_ARREST_ARTIFACT_RHYTHMS: RhythmDefinition[] = [
       clinicalRelevance:
         'Predispone raramente a Torsades de Pointes y refleja hipocalcemia sintomática que requiere calcio IV si hay tetania o convulsiones.',
       guidelineReference: 'Vélez · Castellano · Dubin',
-      defaultParams: makeParams({ rhythmId: 'hypocalcemia', heartRate: 70, qtIntervalMs: 530, tWaveMv: 0.28, qrsDurationMs: 86 }),
+      defaultParams: makeParams({ rhythmId: 'hypocalcemia', heartRate: 70, amplitudeMv: 0.94, pWaveMv: 0.13, qtIntervalMs: 530, tWaveMv: 0.28, qrsDurationMs: 86, axisDegrees: 50 }),
       exercise: {
         question: '¿Qué rasgo morfológico distingue el QT largo por hipocalcemia del provocado por hipopotasemia o fármacos?',
         options: [
@@ -346,7 +346,7 @@ export const ELECTROLYTE_ARREST_ARTIFACT_RHYTHMS: RhythmDefinition[] = [
       clinicalRelevance:
         'El sulfato de magnesio IV es el tratamiento agudo de primera línea para prevenir y abortar Torsades de Pointes, incluso con magnesemia límite.',
       guidelineReference: 'AHA ACLS · Castellano · Vélez',
-      defaultParams: makeParams({ rhythmId: 'hypomagnesemia', heartRate: 84, qtIntervalMs: 495, tWaveMv: 0.14, stDeviationMv: -0.06 }),
+      defaultParams: makeParams({ rhythmId: 'hypomagnesemia', heartRate: 84, amplitudeMv: 0.92, pWaveMv: 0.12, qtIntervalMs: 495, tWaveMv: 0.14, stDeviationMv: -0.06, axisDegrees: 42 }),
       exercise: {
         question: '¿Por qué es obligatorio evaluar y reponer magnesio en un paciente con hipopotasemia refractaria o QTc largo con ectopias?',
         options: [
@@ -472,7 +472,7 @@ export const ELECTROLYTE_ARREST_ARTIFACT_RHYTHMS: RhythmDefinition[] = [
       clinicalRelevance:
         'Distinguir entre efecto terapéutico benigno (cubeta aislada) y toxicidad digitálica (arritmias excitatorias + bloqueos AV, agravada por hipopotasemia).',
       guidelineReference: 'Castellano · Dubin · Vélez',
-      defaultParams: makeParams({ rhythmId: 'digitalis_effect', heartRate: 64, prIntervalMs: 205, qtIntervalMs: 320, stDeviationMv: -0.14, tWaveMv: 0.10 }),
+      defaultParams: makeParams({ rhythmId: 'digitalis_effect', heartRate: 64, amplitudeMv: 0.86, pWaveMv: 0.12, prIntervalMs: 205, qrsDurationMs: 90, qtIntervalMs: 320, stDeviationMv: -0.14, tWaveMv: 0.10, axisDegrees: 26 }),
       exercise: {
         question: '¿Qué afirmación es correcta respecto a la "cubeta digitálica" en el electrocardiograma?',
         options: [
@@ -538,7 +538,7 @@ export const ELECTROLYTE_ARREST_ARTIFACT_RHYTHMS: RhythmDefinition[] = [
       clinicalRelevance:
         'Emergencia toxicológica crítica: el tratamiento específico que revierte el ensanchamiento del QRS y previene TV/FV es el BICARBONATO SÓDICO IV en bolos (alcalinización + carga de sodio).',
       guidelineReference: 'AHA ACLS · Castellano',
-      defaultParams: makeParams({ rhythmId: 'tca_toxicity', heartRate: 122, qrsDurationMs: 132, qtIntervalMs: 470 }),
+      defaultParams: makeParams({ rhythmId: 'tca_toxicity', heartRate: 122, amplitudeMv: 0.92, pWaveMv: 0.12, qrsDurationMs: 132, tWaveMv: 0.22, qtIntervalMs: 470, axisDegrees: 112 }),
       exercise: {
         question: 'En un paciente con sobredosis de amitriptilina que presenta taquicardia sinusal a 124 lpm, QRS de 136 ms y onda R\' terminal de 4 mm en aVR, ¿cuál es el antídoto inicial de elección para estrechar el QRS?',
         options: [
@@ -605,7 +605,7 @@ export const ELECTROLYTE_ARREST_ARTIFACT_RHYTHMS: RhythmDefinition[] = [
       clinicalRelevance:
         'Evaluar siempre captura (QRS tras espícula) y sensado adecuado (inhibición ante latidos propios). En FA crónica lenta es el modo habitual.',
       guidelineReference: 'Vélez · Dubin · Castellano · ESC 2021 Pacing',
-      defaultParams: makeParams({ rhythmId: 'pacemaker', heartRate: 70, qrsDurationMs: 148, pWaveMv: 0.0 }),
+      defaultParams: makeParams({ rhythmId: 'pacemaker', heartRate: 70, amplitudeMv: 0.96, qrsDurationMs: 148, pWaveMv: 0.0, tWaveMv: 0.26, qtIntervalMs: 410, axisDegrees: -25 }),
       exercise: {
         question: 'En un ritmo con estimulación ventricular derecha efectiva (VVI), ¿qué debe aparecer inmediatamente después de cada espícula de marcapasos?',
         options: [
@@ -670,7 +670,7 @@ export const ELECTROLYTE_ARREST_ARTIFACT_RHYTHMS: RhythmDefinition[] = [
       clinicalRelevance:
         'Preserva la sincronía AV y evita la asincronía ventricular de la estimulación apical derecha, pero requiere vigilancia si el paciente desarrolla bloqueo AV.',
       guidelineReference: 'Vélez · Castellano · ESC 2021 Pacing',
-      defaultParams: makeParams({ rhythmId: 'pacemaker_aai', heartRate: 68, prIntervalMs: 165, qrsDurationMs: 88, pWaveMv: 0.14 }),
+      defaultParams: makeParams({ rhythmId: 'pacemaker_aai', heartRate: 68, amplitudeMv: 0.94, prIntervalMs: 165, qrsDurationMs: 88, pWaveMv: 0.14, tWaveMv: 0.25, axisDegrees: 38 }),
       exercise: {
         question: '¿Qué hallazgo electrocardiográfico distingue un marcapasos auricular (AAI) normofuncionante?',
         options: [
@@ -734,7 +734,7 @@ export const ELECTROLYTE_ARREST_ARTIFACT_RHYTHMS: RhythmDefinition[] = [
       clinicalRelevance:
         'Es el modo fisiológico estándar en pacientes en ritmo sinusal con bloqueo AV completo o disfunción binodal para prevenir el síndrome de marcapasos.',
       guidelineReference: 'Castellano · Vélez · Dubin · ESC 2021 Pacing',
-      defaultParams: makeParams({ rhythmId: 'pacemaker_ddd', heartRate: 70, prIntervalMs: 165, qrsDurationMs: 148, pWaveMv: 0.13 }),
+      defaultParams: makeParams({ rhythmId: 'pacemaker_ddd', heartRate: 70, amplitudeMv: 0.92, prIntervalMs: 165, qrsDurationMs: 148, pWaveMv: 0.13, tWaveMv: 0.24, qtIntervalMs: 410, axisDegrees: -18 }),
       exercise: {
         question: 'En estimulación bicameral secuencial completa (DDD), ¿qué secuencia eléctrica se observa en cada ciclo cardíaco?',
         options: [
@@ -1113,7 +1113,7 @@ export const ELECTROLYTE_ARREST_ARTIFACT_RHYTHMS: RhythmDefinition[] = [
       clinicalRelevance:
         'Verificar onda R dominante en V1 y q/QS en I/aVL confirma que el electrodo del seno coronario (VI) está capturando eficazmente.',
       guidelineReference: 'ESC 2021 Pacing & CRT · Castellano · Vélez',
-      defaultParams: makeParams({ rhythmId: 'pacemaker_crt', heartRate: 72, prIntervalMs: 130, qrsDurationMs: 112, pWaveMv: 0.13 }),
+      defaultParams: makeParams({ rhythmId: 'pacemaker_crt', heartRate: 72, amplitudeMv: 1.04, prIntervalMs: 130, qrsDurationMs: 112, pWaveMv: 0.13, tWaveMv: 0.26, axisDegrees: 42 }),
       exercise: {
         question: 'En un paciente portador de Terapia de Resincronización Cardíaca (marcapasos biventricular normofuncionante), ¿qué morfología espera encontrarse en V1 y en I/aVL?',
         options: [

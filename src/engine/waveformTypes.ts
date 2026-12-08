@@ -110,6 +110,7 @@ export interface DipoleSample {
   epsilonNotchMv: number;
   wanderNoise: number;
   precordialNoise: [number, number, number, number, number, number];
+  precordialRotationBias: number;
   isChaoticOrFlat: boolean;
   isConcordantVentricular: boolean;
   isLbbbPrecordial: boolean;

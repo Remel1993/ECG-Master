@@ -27,7 +27,7 @@ export const VENTRICULAR_AND_BLOCK_RHYTHMS: RhythmDefinition[] = [
       clinicalRelevance:
         'Aisladas pueden ser benignas; si son frecuentes, multifocales, en salvas o con fenómeno R-sobre-T aumentan riesgo de arritmias sostenidas.',
       guidelineReference: 'ESC 2022 Ventricular Arrhythmias · Dubin · Vélez',
-      defaultParams: makeParams({ rhythmId: 'pvc', heartRate: 74, ectopicType: 'pvc', ectopicRate: 0.25 }),
+      defaultParams: makeParams({ rhythmId: 'pvc', heartRate: 74, amplitudeMv: 0.94, pWaveMv: 0.13, tWaveMv: 0.27, axisDegrees: 38, ectopicType: 'pvc', ectopicRate: 0.25 }),
       exercise: {
         question: '¿Qué caracteriza morfológicamente a una extrasístole ventricular aislada?',
         options: [
@@ -94,7 +94,7 @@ export const VENTRICULAR_AND_BLOCK_RHYTHMS: RhythmDefinition[] = [
       clinicalRelevance:
         'A diferencia de las EV unifocales aisladas, las EV multifocales sugieren sustrato miocárdico activo (isquemia aguda, hipoxemia, hipopotasemia o miocardiopatía) y mayor riesgo de progresar a TV polimórfica o FV.',
       guidelineReference: 'ESC 2022 Ventricular Arrhythmias · Vélez · Castellano',
-      defaultParams: makeParams({ rhythmId: 'pvc_polymorphic', heartRate: 76, ectopicType: 'pvc', ectopicRate: 0.28 }),
+      defaultParams: makeParams({ rhythmId: 'pvc_polymorphic', heartRate: 76, amplitudeMv: 0.90, pWaveMv: 0.12, qrsDurationMs: 92, tWaveMv: 0.24, axisDegrees: 24, ectopicType: 'pvc', ectopicRate: 0.28 }),
       exercise: {
         question: '¿Qué hallazgo confirma que las extrasístoles ventriculares son polimórficas (multifocales) y no unifocales?',
         options: [
@@ -223,7 +223,7 @@ export const VENTRICULAR_AND_BLOCK_RHYTHMS: RhythmDefinition[] = [
       clinicalRelevance:
         'Evaluar isquemia, desequilibrio hidroelectrolítico (K+, Mg2+) o intoxicación digitálica; el pulso radial puede contar la mitad de la frecuencia real.',
       guidelineReference: 'Vélez · Dubin · ESC 2022 Ventricular Arrhythmias',
-      defaultParams: makeParams({ rhythmId: 'ventricular_bigeminy', heartRate: 76, qrsDurationMs: 88, ectopicType: 'pvc', ectopicRate: 0 }),
+      defaultParams: makeParams({ rhythmId: 'ventricular_bigeminy', heartRate: 76, amplitudeMv: 0.92, pWaveMv: 0.13, qrsDurationMs: 88, tWaveMv: 0.25, axisDegrees: 32, ectopicType: 'pvc', ectopicRate: 0 }),
       exercise: {
         question: '¿Cómo se define el patrón de bigeminismo ventricular en la tira de ritmo?',
         options: [
@@ -286,7 +286,7 @@ export const VENTRICULAR_AND_BLOCK_RHYTHMS: RhythmDefinition[] = [
       clinicalRelevance:
         'Representa una carga ectópica ventricular cercana al 33%, suficiente para producir síntomas o deterioro sistólico si es crónica.',
       guidelineReference: 'Dubin · Vélez · ESC 2022 Ventricular Arrhythmias',
-      defaultParams: makeParams({ rhythmId: 'ventricular_trigeminy', heartRate: 76, qrsDurationMs: 88, ectopicType: 'pvc', ectopicRate: 0 }),
+      defaultParams: makeParams({ rhythmId: 'ventricular_trigeminy', heartRate: 76, amplitudeMv: 0.96, pWaveMv: 0.14, qrsDurationMs: 88, tWaveMv: 0.27, axisDegrees: 46, ectopicType: 'pvc', ectopicRate: 0 }),
       exercise: {
         question: '¿Qué secuencia caracteriza al trigeminismo ventricular?',
         options: [
@@ -404,7 +404,7 @@ export const VENTRICULAR_AND_BLOCK_RHYTHMS: RhythmDefinition[] = [
       clinicalRelevance:
         'Emergencia potencialmente mortal; requiere evaluación inmediata de pulso y estabilidad hemodinámica (cardioversión vs desfibrilación en TV sin pulso).',
       guidelineReference: 'AHA ACLS 2020/2025 · ESC 2022 Ventricular Arrhythmias',
-      defaultParams: makeParams({ rhythmId: 'vt_mono', heartRate: 168, qrsDurationMs: 160, pWaveMv: 0, amplitudeMv: 1.2 }),
+      defaultParams: makeParams({ rhythmId: 'vt_mono', heartRate: 168, qrsDurationMs: 160, pWaveMv: 0, amplitudeMv: 1.24, tWaveMv: 0.34, qtIntervalMs: 310, axisDegrees: 48 }),
       exercise: {
         question: '¿Qué hallazgo en una taquicardia de QRS ancho confirma prácticamente una Taquicardia Ventricular?',
         options: [
@@ -727,7 +727,7 @@ export const VENTRICULAR_AND_BLOCK_RHYTHMS: RhythmDefinition[] = [
       clinicalRelevance:
         'Implica riesgo alto de asistolia y bajo gasto cardíaco; nunca debe suprimirse farmacológicamente sin soporte de marcapasos.',
       guidelineReference: 'AHA ACLS · Vélez · Dubin',
-      defaultParams: makeParams({ rhythmId: 'idioventricular', heartRate: 32, qrsDurationMs: 165, pWaveMv: 0 }),
+      defaultParams: makeParams({ rhythmId: 'idioventricular', heartRate: 32, amplitudeMv: 0.88, qrsDurationMs: 165, pWaveMv: 0, tWaveMv: 0.32, qtIntervalMs: 460, axisDegrees: -22 }),
       exercise: {
         question: '¿Qué combinación identifica un ritmo de escape idioventricular puro?',
         options: [
@@ -864,7 +864,7 @@ export const VENTRICULAR_AND_BLOCK_RHYTHMS: RhythmDefinition[] = [
       clinicalRelevance:
         'A diferencia de la TV rápida, suele ser un signo favorable de reperfusión que no requiere antiarrítmicos agresivos ni cardioversión.',
       guidelineReference: 'Castellano · Vélez · ESC 2023 ACS Guidelines',
-      defaultParams: makeParams({ rhythmId: 'riva', heartRate: 72, qrsDurationMs: 148, pWaveMv: 0 }),
+      defaultParams: makeParams({ rhythmId: 'riva', heartRate: 72, amplitudeMv: 0.96, qrsDurationMs: 148, pWaveMv: 0, tWaveMv: 0.28, qtIntervalMs: 390, axisDegrees: 35 }),
       exercise: {
         question: 'En un paciente sometido a angioplastia primaria por IAMCEST, la aparición de un ritmo regular con QRS ancho a 74 lpm bien tolerado sugiere:',
         options: [
@@ -1054,7 +1054,7 @@ export const VENTRICULAR_AND_BLOCK_RHYTHMS: RhythmDefinition[] = [
       clinicalRelevance:
         'Usualmente benigno y asintomático cuando es aislado, aunque requiere vigilancia si coexiste con bloqueo de rama o PR > 300 ms.',
       guidelineReference: 'ESC 2021 Pacing · Dubin · Vélez',
-      defaultParams: makeParams({ rhythmId: 'avb_1', heartRate: 68, prIntervalMs: 260, qrsDurationMs: 88 }),
+      defaultParams: makeParams({ rhythmId: 'avb_1', heartRate: 68, amplitudeMv: 0.90, pWaveMv: 0.13, prIntervalMs: 260, qrsDurationMs: 92, tWaveMv: 0.25, qtIntervalMs: 395, axisDegrees: 28 }),
       exercise: {
         question: '¿Qué parámetro define el bloqueo AV de primer grado?',
         options: [
@@ -1117,7 +1117,7 @@ export const VENTRICULAR_AND_BLOCK_RHYTHMS: RhythmDefinition[] = [
       clinicalRelevance:
         'Localización habitualmente suprahisiana (nodal AV); suele ser transitorio en infarto inferior o exceso vagal/farmacológico.',
       guidelineReference: 'ESC 2021 Pacing · Dubin · Vélez',
-      defaultParams: makeParams({ rhythmId: 'avb_2_mobitz1', heartRate: 70, prIntervalMs: 170, qrsDurationMs: 88 }),
+      defaultParams: makeParams({ rhythmId: 'avb_2_mobitz1', heartRate: 70, amplitudeMv: 0.94, pWaveMv: 0.14, prIntervalMs: 170, qrsDurationMs: 88, tWaveMv: 0.27, qtIntervalMs: 390, axisDegrees: 46 }),
       exercise: {
         question: 'En el fenómeno de Wenckebach (Mobitz I), ¿cómo se comporta el intervalo PR inmediatamente después de la onda P bloqueada?',
         options: [
@@ -1181,7 +1181,7 @@ export const VENTRICULAR_AND_BLOCK_RHYTHMS: RhythmDefinition[] = [
       clinicalRelevance:
         'Significado clínico más serio que Mobitz I; requiere monitorización estrecha y valoración para marcapasos en contexto clínico.',
       guidelineReference: 'AHA ACLS · ESC 2021 Cardiac Pacing',
-      defaultParams: makeParams({ rhythmId: 'avb_2_mobitz2', heartRate: 66, prIntervalMs: 165, qrsDurationMs: 126 }),
+      defaultParams: makeParams({ rhythmId: 'avb_2_mobitz2', heartRate: 66, amplitudeMv: 0.86, pWaveMv: 0.12, prIntervalMs: 165, qrsDurationMs: 126, tWaveMv: 0.23, qtIntervalMs: 405, axisDegrees: 14 }),
       exercise: {
         question: '¿Cuál es el dato clave que distingue al bloqueo AV Mobitz II del Mobitz I?',
         options: [
@@ -1308,7 +1308,7 @@ export const VENTRICULAR_AND_BLOCK_RHYTHMS: RhythmDefinition[] = [
       clinicalRelevance:
         'Causa frecuente de síncope (crisis de Stokes-Adams) e inestabilidad hemodinámica; requiere soporte avanzado y marcapasos.',
       guidelineReference: 'AHA ACLS Bradicardia · ESC 2021 Pacing',
-      defaultParams: makeParams({ rhythmId: 'avb_3', heartRate: 36, qrsDurationMs: 136, prIntervalMs: 160 }),
+      defaultParams: makeParams({ rhythmId: 'avb_3', heartRate: 36, amplitudeMv: 0.84, qrsDurationMs: 136, pWaveMv: 0.13, prIntervalMs: 160, tWaveMv: 0.25, qtIntervalMs: 470, axisDegrees: 18 }),
       exercise: {
         question: 'Si las ondas P aparecen regularmente cada 800 ms (75 lpm) y los QRS aparecen regularmente cada 1600 ms (37 lpm) sin relación fija de PR, se trata de:',
         options: ['Bloqueo AV completo (tercer grado)', 'Bloqueo AV de primer grado', 'Taquicardia ventricular monomórfica', 'Fibrilación auricular'],
@@ -1369,7 +1369,7 @@ export const VENTRICULAR_AND_BLOCK_RHYTHMS: RhythmDefinition[] = [
       clinicalRelevance:
         'Trampa clásica clínica: si se confunde con bradicardia sinusal se omite el riesgo de progresión (sobre todo con QRS ancho); si responde a ejercicio/atropina orienta a localización nodal.',
       guidelineReference: 'ESC 2021 Pacing · Dubin · Castellano · Vélez',
-      defaultParams: makeParams({ rhythmId: 'avb_2_2to1', heartRate: 84, prIntervalMs: 175, qrsDurationMs: 124 }),
+      defaultParams: makeParams({ rhythmId: 'avb_2_2to1', heartRate: 84, amplitudeMv: 0.88, pWaveMv: 0.13, prIntervalMs: 175, qrsDurationMs: 124, tWaveMv: 0.24, axisDegrees: 22 }),
       exercise: {
         question: '¿Por qué un bloqueo AV fijo 2:1 no permite distinguir directamente en la tira básica entre mecanismo Mobitz I y Mobitz II?',
         options: [
@@ -1436,7 +1436,7 @@ export const VENTRICULAR_AND_BLOCK_RHYTHMS: RhythmDefinition[] = [
       clinicalRelevance:
         'Puede ser un hallazgo benigno aislado o indicar sobrecarga ventricular derecha aguda (ej. tromboembolia pulmonar) o enfermedad degenerativa.',
       guidelineReference: 'AHA/ACCF/HRS Standardization · Castellano · Vélez',
-      defaultParams: makeParams({ rhythmId: 'rbbb', heartRate: 74, qrsDurationMs: 138 }),
+      defaultParams: makeParams({ rhythmId: 'rbbb', heartRate: 74, amplitudeMv: 0.94, pWaveMv: 0.13, prIntervalMs: 166, qrsDurationMs: 138, tWaveMv: 0.24, qtIntervalMs: 390, axisDegrees: 48 }),
       exercise: {
         question: '¿En qué derivaciones se observa de forma típica el patrón rSR\' del bloqueo completo de rama derecha?',
         options: [
@@ -1501,7 +1501,7 @@ export const VENTRICULAR_AND_BLOCK_RHYTHMS: RhythmDefinition[] = [
       clinicalRelevance:
         'El BRI nuevo o presunto nuevo con clínica isquémica requiere aplicar criterios de Sgarbossa modificados para detectar infarto agudo.',
       guidelineReference: 'ESC 2023 ACS · AHA/ACCF/HRS Standardization · Castellano',
-      defaultParams: makeParams({ rhythmId: 'lbbb', heartRate: 70, qrsDurationMs: 146 }),
+      defaultParams: makeParams({ rhythmId: 'lbbb', heartRate: 70, amplitudeMv: 1.06, pWaveMv: 0.13, prIntervalMs: 178, qrsDurationMs: 146, tWaveMv: 0.26, qtIntervalMs: 415, axisDegrees: -12 }),
       exercise: {
         question: '¿Cuál es el rasgo característico del BRI en las derivaciones laterales izquierdas (I, aVL, V5, V6)?',
         options: [
@@ -1694,7 +1694,7 @@ export const VENTRICULAR_AND_BLOCK_RHYTHMS: RhythmDefinition[] = [
       clinicalRelevance:
         'Si el paciente presenta síncope inexplicado requiere estudio electrofisiológico o marcapasos según guías ESC 2021.',
       guidelineReference: 'ESC 2021 Pacing · Castellano · Vélez',
-      defaultParams: makeParams({ rhythmId: 'bifascicular_block', heartRate: 70, qrsDurationMs: 138, axisDegrees: -55 }),
+      defaultParams: makeParams({ rhythmId: 'bifascicular_block', heartRate: 70, amplitudeMv: 0.92, pWaveMv: 0.12, prIntervalMs: 176, qrsDurationMs: 138, tWaveMv: 0.24, axisDegrees: -55 }),
       exercise: {
         question: '¿Qué combinación electrocardiográfica representa el bloqueo bifascicular más común en la práctica clínica?',
         options: [
@@ -1758,7 +1758,7 @@ export const VENTRICULAR_AND_BLOCK_RHYTHMS: RhythmDefinition[] = [
       clinicalRelevance:
         'Requiere búsqueda dirigida de síncope y valoración cardiológica por riesgo de bloqueo AV paroxístico completo.',
       guidelineReference: 'ESC 2021 Pacing · Vélez · Castellano',
-      defaultParams: makeParams({ rhythmId: 'trifascicular_block', heartRate: 64, prIntervalMs: 245, qrsDurationMs: 140, axisDegrees: -55 }),
+      defaultParams: makeParams({ rhythmId: 'trifascicular_block', heartRate: 64, amplitudeMv: 0.86, pWaveMv: 0.12, prIntervalMs: 245, qrsDurationMs: 140, tWaveMv: 0.22, qtIntervalMs: 415, axisDegrees: -55 }),
       exercise: {
         question: '¿Qué tres hallazgos conforman el patrón clásico denominado bloqueo trifascicular incompleto en el ECG de superficie?',
         options: [
@@ -1822,7 +1822,7 @@ export const VENTRICULAR_AND_BLOCK_RHYTHMS: RhythmDefinition[] = [
       clinicalRelevance:
         'Un QRS > 120 ms inespecífico en paciente con insuficiencia cardíaca indica peor pronóstico y exige revisar fármacos o toxicidades.',
       guidelineReference: 'AHA/ACCF/HRS Standardization · Castellano',
-      defaultParams: makeParams({ rhythmId: 'ivcd', heartRate: 72, qrsDurationMs: 132 }),
+      defaultParams: makeParams({ rhythmId: 'ivcd', heartRate: 72, amplitudeMv: 0.90, pWaveMv: 0.13, prIntervalMs: 172, qrsDurationMs: 132, tWaveMv: 0.24, axisDegrees: 16 }),
       exercise: {
         question: '¿Cuándo se diagnostica un retraso inespecífico de conducción intraventricular (RICIV)?',
         options: [
@@ -1885,7 +1885,7 @@ export const VENTRICULAR_AND_BLOCK_RHYTHMS: RhythmDefinition[] = [
       clinicalRelevance:
         'En presencia de fibrilación auricular preexcitada deben evitarse bloqueadores del nodo AV (adenosina, verapamilo, digoxina) por riesgo de degenerar en FV.',
       guidelineReference: 'ESC 2019 SVT · Dubin · Castellano',
-      defaultParams: makeParams({ rhythmId: 'wpw', heartRate: 74, prIntervalMs: 100, qrsDurationMs: 134, stDeviationMv: -0.06, tWaveMv: 0.16 }),
+      defaultParams: makeParams({ rhythmId: 'wpw', heartRate: 74, amplitudeMv: 1.18, pWaveMv: 0.15, prIntervalMs: 100, qrsDurationMs: 134, stDeviationMv: -0.06, tWaveMv: 0.16, qtIntervalMs: 390, axisDegrees: 42 }),
       exercise: {
         question: '¿Qué tríada electrocardiográfica define el patrón de preexcitación tipo Wolff-Parkinson-White en ritmo sinusal?',
         options: [
@@ -1951,7 +1951,7 @@ export const VENTRICULAR_AND_BLOCK_RHYTHMS: RhythmDefinition[] = [
       clinicalRelevance:
         'Aislado y asintomático suele ser benigno; si se acompaña de eje derecho y soplo fijo desdoblado sospechar comunicación interauricular (CIA), y si hay elevación J en V1–V2 descartar Brugada.',
       guidelineReference: 'AHA/ACCF/HRS Standardization · Castellano · Vélez',
-      defaultParams: makeParams({ rhythmId: 'incomplete_rbbb', heartRate: 72, qrsDurationMs: 106 }),
+      defaultParams: makeParams({ rhythmId: 'incomplete_rbbb', heartRate: 72, amplitudeMv: 1.08, pWaveMv: 0.14, prIntervalMs: 152, qrsDurationMs: 106, tWaveMv: 0.31, axisDegrees: 68 }),
       exercise: {
         question: '¿Qué criterio electrocardiográfico diferencia un Bloqueo Incompleto de Rama Derecha (BIRD) de un BRD completo y del patrón de Brugada tipo 2?',
         options: [

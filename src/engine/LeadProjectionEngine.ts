@@ -63,6 +63,7 @@ export function projectToLead(lead: LeadName, d: DipoleSample): number {
     rvhLatSMv,
     epsilonNotchMv,
     precordialNoise,
+    precordialRotationBias,
     isChaoticOrFlat,
     isConcordantVentricular,
     isLbbbPrecordial,
@@ -230,7 +231,8 @@ export function projectToLead(lead: LeadName, d: DipoleSample): number {
           ? 0.20 * antR + 1.55 * qVal + 0.65 * rVal + 1.15 * sVal
           : isPoorRProg || isCopd
           ? 0.16 * rVal + 2.55 * sVal
-          : 0.72 * rVal + 2.55 * sVal) +
+          : (0.72 + precordialRotationBias * 0.9) * rVal +
+            (2.55 - precordialRotationBias * 1.4) * sVal) +
         normalJTakeoffMv * 1.0 +
         (stDiscordantV1Mv > 0
           ? stDiscordantV1Mv * 0.62 + 0.15 * stTVal
@@ -265,7 +267,9 @@ export function projectToLead(lead: LeadName, d: DipoleSample): number {
           ? 0.48 * rVal + 0.62 * postS
           : isPoorRProg || isCopd
           ? 0.24 * qVal + 0.36 * rVal + 1.72 * sVal
-          : (isOldQ ? 0.95 : isOldQLateral ? 0.25 : 0.48) * qVal + 1.14 * rVal + 1.05 * sVal) +
+          : (isOldQ ? 0.95 : isOldQLateral ? 0.25 : 0.48) * qVal +
+            (1.14 + precordialRotationBias * 0.45) * rVal +
+            (1.05 - precordialRotationBias * 0.9) * sVal) +
         normalJTakeoffMv * 0.55 +
         (isLbbbPrecordial
           ? 0.35 * stTVal + 0.24 * stDiscordantV1Mv

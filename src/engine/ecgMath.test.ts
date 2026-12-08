@@ -4,6 +4,7 @@ import { RHYTHM_CATALOG } from '../data/rhythms';
 import {
   DEFAULT_ECG_PARAMS,
   analyzeEqualizerParameters,
+  applyClinicalConstitutionProfile,
   applyNoisePreset,
   generateLeadSeries,
   generateTwelveLeadChunk,
@@ -789,5 +790,78 @@ test('Newly added clinical syndromes (LGL, Bayés, Haïssaguerre, Kounis, Anders
   const ctwV3 = Array.from(generateLeadSeries('V3', ctw, 1.0, 500, 0));
   assert.ok(Math.min(...ctwV3.slice(210, 340)) < -0.55, 'Expected giant inverted T wave in V3 for cerebral T waves');
 });
+
+test('Principal rhythms exhibit realistic normal patient dispersion and constitutional profiles preserve diagnoses', () => {
+  // 1. Principal rhythms do not share identical cloned amplitudeMv=1.00 & axisDegrees=60°
+  const principalIds = ['nsr', 'sinus_brady', 'sinus_tachy', 'afib', 'aflutter', 'avb_1', 'rbbb', 'lbbb', 'stemi_anterior'] as const;
+  const amps = new Set(principalIds.map((id) => RHYTHM_CATALOG.find((r) => r.id === id)!.defaultParams.amplitudeMv));
+  const axes = new Set(principalIds.map((id) => RHYTHM_CATALOG.find((r) => r.id === id)!.defaultParams.axisDegrees));
+  assert.ok(amps.size >= 5, `Expected realistic voltage diversity across principal rhythms, got ${amps.size} distinct values`);
+  assert.ok(axes.size >= 6, `Expected realistic axis diversity across principal rhythms, got ${axes.size} distinct values`);
+
+  // 2. Constitutional profiles (leptosomic, pyknic, athlete, elderly) produce distinct normal variations while preserving clinical validity
+  for (const baseId of ['nsr', 'afib', 'avb_1', 'wpw', 'rbbb'] as const) {
+    const base = RHYTHM_CATALOG.find((r) => r.id === baseId)!.defaultParams;
+    const lep = applyClinicalConstitutionProfile(base, 'leptosomic');
+    const pyk = applyClinicalConstitutionProfile(base, 'pyknic');
+    const ath = applyClinicalConstitutionProfile(base, 'athlete');
+    const eld = applyClinicalConstitutionProfile(base, 'elderly');
+
+    assert.ok(lep.amplitudeMv > pyk.amplitudeMv, `Expected leptosomic voltage > pyknic voltage for ${baseId}`);
+    assert.ok(lep.axisDegrees > pyk.axisDegrees, `Expected vertical axis shift in leptosomic vs pyknic for ${baseId}`);
+    assert.ok(ath.tWaveMv >= pyk.tWaveMv, `Expected athlete T-wave >= pyknic for ${baseId}`);
+    assert.ok(eld.prIntervalMs >= lep.prIntervalMs, `Expected elderly PR >= leptosomic PR for ${baseId}`);
+    assert.equal(validateClinicalEcg(lep).valid, true);
+    assert.equal(validateClinicalEcg(pyk).valid, true);
+    assert.equal(validateClinicalEcg(ath).valid, true);
+    assert.equal(validateClinicalEcg(eld).valid, true);
+  }
+});
+
+test('Literature-faithful electrophysiology criteria handle QTc Fridericia vs Bazett, incomplete QRS delay, T flattening, P hypovoltage, and rhythm rate ranges', () => {
+  // 1. Bazett overcorrection at fast rate (Sinus Tachycardia 130 bpm, QT 320 ms -> QTcB 471 ms vs QTcF 414 ms)
+  const tachyBase = RHYTHM_CATALOG.find((r) => r.id === 'sinus_tachy')!.defaultParams;
+  const tachyReport = analyzeEqualizerParameters(
+    { ...tachyBase, heartRate: 130, qtIntervalMs: 320 },
+    tachyBase
+  );
+  assert.ok(tachyReport.coherence.qtcBazettMs >= 470 && tachyReport.coherence.qtcFridericiaMs < 460);
+  assert.notEqual(tachyReport.parameterStatus.qtIntervalMs, 'pathological');
+  assert.notEqual(tachyReport.parameterStatus.qtIntervalMs, 'critical');
+
+  // 2. Borderline QTc (450-469 ms) at normal HR
+  const borderlineQtc = analyzeEqualizerParameters(
+    { ...DEFAULT_ECG_PARAMS, qtIntervalMs: 420 },
+    DEFAULT_ECG_PARAMS
+  );
+  assert.ok(borderlineQtc.alerts.some((a) => a.id === 'qtc-borderline-long' && a.severity === 'altered'));
+
+  // 3. Incomplete intraventricular delay (110-119 ms) vs upper borderline (100-109 ms)
+  const incDelay = analyzeEqualizerParameters(
+    { ...DEFAULT_ECG_PARAMS, qrsDurationMs: 112 },
+    DEFAULT_ECG_PARAMS
+  );
+  assert.equal(incDelay.parameterStatus.qrsDurationMs, 'pathological');
+  assert.ok(incDelay.alerts.some((a) => a.id === 'qrs-path-incomplete-delay'));
+
+  // 4. Flat T wave & Low P amplitude & Rhythm-specific rate incompatibilities (idioventricular > 45, AVB3 > 65)
+  const flatT = analyzeEqualizerParameters(
+    { ...DEFAULT_ECG_PARAMS, tWaveMv: 0.04 },
+    DEFAULT_ECG_PARAMS
+  );
+  assert.ok(flatT.alerts.some((a) => a.id === 't-path-flat' && a.severity === 'pathological'));
+
+  const lowP = analyzeEqualizerParameters(
+    { ...DEFAULT_ECG_PARAMS, pWaveMv: 0.04 },
+    DEFAULT_ECG_PARAMS
+  );
+  assert.ok(lowP.alerts.some((a) => a.id === 'p-path-low' && a.severity === 'pathological'));
+
+  const avb3Base = RHYTHM_CATALOG.find((r) => r.id === 'avb_3')!.defaultParams;
+  const badAvb3 = analyzeEqualizerParameters({ ...avb3Base, heartRate: 95 }, avb3Base);
+  assert.equal(badAvb3.overallSeverity, 'incompatible');
+  assert.ok(badAvb3.alerts.some((a) => a.id === 'hr-incompatible-avb3'));
+});
+
 
 

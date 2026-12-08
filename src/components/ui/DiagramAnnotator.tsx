@@ -14,8 +14,14 @@ import {
   Trash2,
   Type,
   Undo2,
+  Wand2,
   X,
 } from 'lucide-react';
+import {
+  RecentStrokeHint,
+  beautifyFreehandStroke,
+  pointsToSmoothSvgPath,
+} from '../../utils/strokeBeautifier';
 
 export type DiagramTool =
   | 'explore'
@@ -150,6 +156,10 @@ export function useDiagramAnnotator(options: UseDiagramAnnotatorOptions = {}) {
   const [pendingTextPt, setPendingTextPt] = useState<DiagramPoint | null>(null);
   const [pendingTextValue, setPendingTextValue] = useState<string>('');
   const [laserVersion, setLaserVersion] = useState<number>(0);
+  const [strokeAssist, setStrokeAssist] = useState<boolean>(true);
+  const [strokeAssistHint, setStrokeAssistHint] = useState<string | null>(null);
+  const recentStrokeHintsRef = useRef<RecentStrokeHint[]>([]);
+  const strokeHintTimerRef = useRef<number | null>(null);
 
   const laserTrailRef = useRef<Array<{ x: number; y: number; t: number }>>([]);
   const laserRafRef = useRef<number>(0);
@@ -260,6 +270,17 @@ export function useDiagramAnnotator(options: UseDiagramAnnotatorOptions = {}) {
     setPendingTextValue('');
   }, [pendingTextPt, pendingTextValue, inkColor, strokeWidth]);
 
+  const notifyStrokeHint = useCallback((label: string) => {
+    if (strokeHintTimerRef.current !== null) {
+      window.clearTimeout(strokeHintTimerRef.current);
+    }
+    setStrokeAssistHint(label);
+    strokeHintTimerRef.current = window.setTimeout(() => {
+      setStrokeAssistHint(null);
+      strokeHintTimerRef.current = null;
+    }, 1900);
+  }, []);
+
   return {
     toolsOpen,
     setToolsOpen,
@@ -292,6 +313,11 @@ export function useDiagramAnnotator(options: UseDiagramAnnotatorOptions = {}) {
     laserTrailRef,
     laserVersion,
     scheduleLaserTick,
+    strokeAssist,
+    setStrokeAssist,
+    strokeAssistHint,
+    notifyStrokeHint,
+    recentStrokeHintsRef,
   };
 }
 
@@ -342,6 +368,9 @@ export const DiagramAnnotatorToolbar: React.FC<DiagramAnnotatorToolbarProps> = (
     setLoupePinned,
     loupePos,
     setLoupePos,
+    strokeAssist,
+    setStrokeAssist,
+    strokeAssistHint,
   } = controller;
 
   const isInkTool =
@@ -365,30 +394,52 @@ export const DiagramAnnotatorToolbar: React.FC<DiagramAnnotatorToolbarProps> = (
           {TOOL_BUTTONS.map((btn) => {
             const Icon = btn.icon;
             const active = tool === btn.id;
+            const isAiPen = btn.id === 'pen' && strokeAssist;
             return (
               <button
                 key={btn.id}
                 type="button"
                 onClick={() => selectTool(btn.id)}
-                title={btn.label}
+                title={isAiPen ? `${btn.label} (Modo IA activo)` : btn.label}
                 aria-pressed={active}
                 className={`min-h-[30px] px-2 py-1 border text-[11px] font-medium inline-flex items-center gap-1 transition-colors ${
                   active
                     ? btn.id === 'laser'
                       ? 'bg-[#E34F55]/20 border-[#E34F55] text-[#FCA5A5]'
-                      : 'bg-[#20D69A] border-[#20D69A] text-[#071611] font-semibold'
-                    : 'bg-[#13201D] border-[#263B35] text-[#CFE0D9] hover:border-[#20D69A] hover:text-[#EAF3EF]'
+                      : isAiPen
+                        ? 'bg-[#EF4444]/20 border-[#EF4444] text-[#FCA5A5] font-semibold'
+                        : 'bg-[#20D69A] border-[#20D69A] text-[#071611] font-semibold'
+                    : isAiPen
+                      ? 'bg-[#13201D] border-[#263B35] text-[#CFE0D9] hover:border-[#EF4444] hover:text-[#FCA5A5]'
+                      : 'bg-[#13201D] border-[#263B35] text-[#CFE0D9] hover:border-[#20D69A] hover:text-[#EAF3EF]'
                 }`}
               >
-                <Icon className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                <Icon
+                  className={`w-3.5 h-3.5 shrink-0 ${isAiPen ? 'text-[#EF4444]' : ''}`}
+                  aria-hidden="true"
+                />
                 <span className={compact ? 'hidden sm:inline' : ''}>{btn.label}</span>
               </button>
             );
           })}
         </div>
 
-        {/* History Actions */}
+        {/* History & Auto-trazo Actions */}
         <div className="flex items-center gap-1">
+          <button
+            type="button"
+            onClick={() => setStrokeAssist((v) => !v)}
+            aria-pressed={strokeAssist}
+            title="Auto-trazo: perfila trazos rectos, redondea círculos y detecta letras con lápiz o marcador"
+            className={`min-h-[30px] px-2 py-1 border text-[11px] font-medium inline-flex items-center gap-1 transition-colors ${
+              strokeAssist
+                ? 'bg-[#20D69A]/15 border-[#20D69A] text-[#20D69A]'
+                : 'bg-[#13201D] border-[#263B35] text-[#8FA89F] hover:text-[#EAF3EF]'
+            }`}
+          >
+            <Wand2 className="w-3.5 h-3.5" aria-hidden="true" />
+            <span className="hidden sm:inline">Auto-trazo</span>
+          </button>
           <button
             type="button"
             disabled={annotations.length === 0}
@@ -412,6 +463,12 @@ export const DiagramAnnotatorToolbar: React.FC<DiagramAnnotatorToolbarProps> = (
           </button>
         </div>
       </div>
+      {strokeAssistHint && (
+        <div className="flex items-center gap-1.5 text-[10px] font-mono-tabular text-[#20D69A]">
+          <Wand2 className="w-3 h-3 shrink-0" aria-hidden="true" />
+          <span>{strokeAssistHint}</span>
+        </div>
+      )}
 
       {/* Contextual Ink / Loupe Options Row (outside the diagram!) */}
       {(isInkTool || tool === 'loupe' || loupePinned) && (
@@ -634,6 +691,9 @@ export const DiagramAnnotatorStage: React.FC<DiagramAnnotatorStageProps> = ({
     commitText,
     laserTrailRef,
     scheduleLaserTick,
+    strokeAssist,
+    notifyStrokeHint,
+    recentStrokeHintsRef,
   } = controller;
 
   const containerRef = useRef<HTMLDivElement>(null);
@@ -823,16 +883,44 @@ export const DiagramAnnotatorStage: React.FC<DiagramAnnotatorStageProps> = ({
     }
 
     if (valid) {
-      setAnnotations((prev) => [...prev, curr]);
+      let finalAnn = curr;
+      if (
+        strokeAssist &&
+        (curr.tool === 'pen' || curr.tool === 'highlighter') &&
+        curr.points &&
+        curr.points.length >= 3
+      ) {
+        const nowMs = Date.now();
+        const stageScale = stageSize.w / Math.max(1, viewW);
+        const beautified = beautifyFreehandStroke(curr.points, {
+          tool: curr.tool,
+          viewScale: stageScale,
+          recentStrokes: recentStrokeHintsRef.current,
+          nowMs,
+        });
+        finalAnn = { ...curr, points: beautified.points };
+        recentStrokeHintsRef.current = [
+          ...recentStrokeHintsRef.current.slice(-7),
+          {
+            bbox: beautified.bbox,
+            timestamp: nowMs,
+            kind: beautified.kind,
+            tool: curr.tool,
+          },
+        ];
+        notifyStrokeHint(beautified.label);
+      }
+      setAnnotations((prev) => [...prev, finalAnn]);
     }
     setDraftAnn(null);
   };
 
-  const renderAnnotationSvgElement = (ann: DiagramAnnotation) => {
+  const renderAnnotationSvgElement = (ann: DiagramAnnotation, viewScale = 1) => {
+    const invS = 1 / Math.max(0.5, viewScale);
+    const uiS = viewScale > 1 ? invS * Math.max(0.84, 1 - Math.log2(viewScale) * 0.08) : 1;
+
     if ((ann.tool === 'pen' || ann.tool === 'highlighter') && ann.points && ann.points.length > 0) {
-      const d = ann.points
-        .map((p, idx) => `${idx === 0 ? 'M' : 'L'} ${p.x.toFixed(1)} ${p.y.toFixed(1)}`)
-        .join(' ');
+      const d = pointsToSmoothSvgPath(ann.points);
       return (
         <path
           key={ann.id}
@@ -905,35 +993,79 @@ export const DiagramAnnotatorStage: React.FC<DiagramAnnotatorStageProps> = ({
       const dist = Math.hypot(x2 - x1, y2 - y1);
 
       let label = `${Math.round((dist / viewW) * 100)}%`;
+      const tickLines: Array<{ x1: number; y1: number; x2: number; y2: number; major: boolean }> = [];
       if (mmWidth && mmWidth > 0) {
         const dxMm = (dx / viewW) * mmWidth;
         const ms = Math.round(dxMm * 40);
         const bpm = ms >= 160 && ms <= 2500 ? ` · ${Math.round(60000 / ms)} lpm` : '';
         label = `${ms} ms (${dxMm.toFixed(1)} mm)${bpm}`;
+
+        if (dist >= 12) {
+          const pxPerMmStage = (viewW / mmWidth) * viewScale;
+          const totalMm = (dist / viewW) * mmWidth;
+          const minorMm = pxPerMmStage >= 7 ? 0.5 : pxPerMmStage >= 3.2 ? 1 : 5;
+          const ux = (x2 - x1) / dist;
+          const uy = (y2 - y1) / dist;
+          const nx = -uy;
+          const ny = ux;
+          for (let mm = minorMm; mm < totalMm - 0.15; mm += minorMm) {
+            const t = mm / totalMm;
+            const px = x1 + (x2 - x1) * t;
+            const py = y1 + (y2 - y1) * t;
+            const major = Math.abs(mm / 5 - Math.round(mm / 5)) < 1e-4;
+            const whole = Math.abs(mm - Math.round(mm)) < 1e-4;
+            const halfLen = (major ? 6.5 : whole ? 3.8 : 2.2) * uiS;
+            tickLines.push({
+              x1: px - nx * halfLen,
+              y1: py - ny * halfLen,
+              x2: px + nx * halfLen,
+              y2: py + ny * halfLen,
+              major,
+            });
+          }
+        }
       }
-      const boxW = Math.max(54, label.length * 7.6 + 16);
+
+      const fontSize = 10.5 * uiS;
+      const boxH = 17 * uiS;
+      const boxW = Math.max(48 * uiS, label.length * (6.7 * uiS) + 14 * uiS);
+      const hairH = 14 * uiS;
+      const dotR = 4.2 * uiS;
+      const badgeGap = 9 * uiS;
       return (
         <g key={ann.id}>
-          <line x1={x1} y1={y1 - 14} x2={x1} y2={y1 + 14} stroke={ann.color} strokeWidth={1.6} strokeDasharray="3 3" />
-          <line x1={x2} y1={y2 - 14} x2={x2} y2={y2 + 14} stroke={ann.color} strokeWidth={1.6} strokeDasharray="3 3" />
-          <line x1={x1} y1={y1} x2={x2} y2={y2} stroke={ann.color} strokeWidth={2.4} />
-          <circle cx={x1} cy={y1} r={4.5} fill={ann.color} stroke="#08110F" strokeWidth={1.2} />
-          <circle cx={x2} cy={y2} r={4.5} fill={ann.color} stroke="#08110F" strokeWidth={1.2} />
+          <line x1={x1} y1={y1 - hairH} x2={x1} y2={y1 + hairH} stroke={ann.color} strokeWidth={1.5 * uiS} strokeDasharray={`${3 * uiS} ${3 * uiS}`} />
+          <line x1={x2} y1={y2 - hairH} x2={x2} y2={y2 + hairH} stroke={ann.color} strokeWidth={1.5 * uiS} strokeDasharray={`${3 * uiS} ${3 * uiS}`} />
+          <line x1={x1} y1={y1} x2={x2} y2={y2} stroke={ann.color} strokeWidth={2.1 * uiS} />
+          {tickLines.map((tk, idx) => (
+            <line
+              key={idx}
+              x1={tk.x1}
+              y1={tk.y1}
+              x2={tk.x2}
+              y2={tk.y2}
+              stroke={ann.color}
+              strokeWidth={(tk.major ? 1.25 : 0.85) * uiS}
+              strokeOpacity={tk.major ? 0.92 : 0.72}
+            />
+          ))}
+          <circle cx={x1} cy={y1} r={dotR} fill={ann.color} stroke="#08110F" strokeWidth={1.1 * uiS} />
+          <circle cx={x2} cy={y2} r={dotR} fill={ann.color} stroke="#08110F" strokeWidth={1.1 * uiS} />
           <rect
             x={midX - boxW / 2}
-            y={midY - 26}
+            y={midY - boxH - badgeGap}
             width={boxW}
-            height={18}
-            rx={2}
+            height={boxH}
+            rx={2 * uiS}
             fill="rgba(8, 17, 15, 0.92)"
             stroke={ann.color}
-            strokeWidth={1.2}
+            strokeWidth={1.1 * uiS}
           />
           <text
             x={midX}
-            y={midY - 17}
+            y={midY - boxH / 2 - badgeGap}
             fill="#F8FAFC"
-            fontSize="11"
+            fontSize={fontSize}
             fontWeight="700"
             fontFamily="'IBM Plex Mono', monospace"
             textAnchor="middle"
@@ -946,24 +1078,26 @@ export const DiagramAnnotatorStage: React.FC<DiagramAnnotatorStageProps> = ({
     }
 
     if (ann.tool === 'text' && ann.start && ann.text) {
-      const boxW = Math.max(44, ann.text.length * 9.5 + 18);
+      const fontSize = 14 * uiS;
+      const boxH = 24 * uiS;
+      const boxW = Math.max(40 * uiS, ann.text.length * (9 * uiS) + 16 * uiS);
       return (
         <g key={ann.id}>
           <rect
             x={ann.start.x}
-            y={ann.start.y - 16}
+            y={ann.start.y - 15 * uiS}
             width={boxW}
-            height={26}
-            rx={3}
+            height={boxH}
+            rx={3 * uiS}
             fill="rgba(8, 17, 15, 0.90)"
             stroke={ann.color}
-            strokeWidth={1.6}
+            strokeWidth={1.5 * uiS}
           />
           <text
-            x={ann.start.x + 9}
-            y={ann.start.y - 3}
+            x={ann.start.x + 8 * uiS}
+            y={ann.start.y - 3 * uiS}
             fill={ann.color}
-            fontSize="14.5"
+            fontSize={fontSize}
             fontWeight="700"
             fontFamily="'IBM Plex Sans', sans-serif"
             dominantBaseline="central"
@@ -1028,7 +1162,7 @@ export const DiagramAnnotatorStage: React.FC<DiagramAnnotatorStageProps> = ({
     );
   };
 
-  const renderAnnotationsSvg = (interactive: boolean) => (
+  const renderAnnotationsSvg = (interactive: boolean, viewScale = 1) => (
     <svg
       viewBox={`0 0 ${viewW} ${viewH}`}
       preserveAspectRatio="none"
@@ -1059,8 +1193,8 @@ export const DiagramAnnotatorStage: React.FC<DiagramAnnotatorStageProps> = ({
           : 'pointer-events-none'
       }`}
     >
-      {annotations.map(renderAnnotationSvgElement)}
-      {draftAnn && renderAnnotationSvgElement(draftAnn)}
+      {annotations.map((ann) => renderAnnotationSvgElement(ann, viewScale))}
+      {draftAnn && renderAnnotationSvgElement(draftAnn, viewScale)}
       {interactive && renderLaserLayer()}
     </svg>
   );
@@ -1143,7 +1277,7 @@ export const DiagramAnnotatorStage: React.FC<DiagramAnnotatorStageProps> = ({
               }}
             >
               {children}
-              {renderAnnotationsSvg(false)}
+              {renderAnnotationsSvg(false, loupeZoom)}
             </div>
 
             {/* Delicate Optical Crosshair */}

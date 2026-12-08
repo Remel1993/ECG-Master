@@ -96,7 +96,7 @@ export const SINUS_AND_SVT_RHYTHMS: RhythmDefinition[] = [
       clinicalRelevance:
         'En ausencia de síntomas de hipoperfusión no requiere intervención; si es sintomática, se evalúa según algoritmo de bradicardia AHA ACLS.',
       guidelineReference: 'AHA ACLS Guidelines 2020/2025 · ESC Pacing 2021',
-      defaultParams: makeParams({ rhythmId: 'sinus_brady', heartRate: 44, prIntervalMs: 170, qrsDurationMs: 86 }),
+      defaultParams: makeParams({ rhythmId: 'sinus_brady', heartRate: 44, amplitudeMv: 1.16, pWaveMv: 0.12, prIntervalMs: 174, qrsDurationMs: 86, tWaveMv: 0.36, qtIntervalMs: 435, axisDegrees: 70 }),
       exercise: {
         question: 'En un paciente asintomático con frecuencia de 46 lpm, onda P normal antes de cada QRS y PR de 160 ms, ¿cuál es la interpretación más exacta?',
         options: ['Bloqueo AV completo', 'Bradicardia sinusal', 'Ritmo idioventricular acelerado', 'Fibrilación auricular con respuesta lenta'],
@@ -163,7 +163,7 @@ export const SINUS_AND_SVT_RHYTHMS: RhythmDefinition[] = [
       clinicalRelevance:
         'El manejo educativo enfatiza tratar la causa subyacente (fiebre, shock, dolor) antes que frenar el nodo SA.',
       guidelineReference: 'ESC 2019 SVT Guidelines · Dubin · Vélez',
-      defaultParams: makeParams({ rhythmId: 'sinus_tachy', heartRate: 128, prIntervalMs: 140, qrsDurationMs: 84, qtIntervalMs: 320 }),
+      defaultParams: makeParams({ rhythmId: 'sinus_tachy', heartRate: 128, amplitudeMv: 0.92, pWaveMv: 0.17, prIntervalMs: 140, qrsDurationMs: 84, tWaveMv: 0.24, qtIntervalMs: 315, axisDegrees: 50, variability: 0.05 }),
       exercise: {
         question: '¿Qué rasgo diferencia clínicamente la taquicardia sinusal de una taquicardia supraventricular paroxística?',
         options: [
@@ -235,7 +235,7 @@ export const SINUS_AND_SVT_RHYTHMS: RhythmDefinition[] = [
       clinicalRelevance:
         'Variante fisiológica normal; es crucial distinguirla de ritmos patológicos irregulares verificando ondas P idénticas.',
       guidelineReference: 'AHA/ACCF/HRS Standards · Dubin',
-      defaultParams: makeParams({ rhythmId: 'sinus_arrhythmia', heartRate: 70, rrRegularity: 0.04, variability: 0.35 }),
+      defaultParams: makeParams({ rhythmId: 'sinus_arrhythmia', heartRate: 70, rrRegularity: 0.04, amplitudeMv: 1.12, pWaveMv: 0.15, prIntervalMs: 150, qrsDurationMs: 84, tWaveMv: 0.34, qtIntervalMs: 390, axisDegrees: 74, variability: 0.35 }),
       exercise: {
         question: '¿Cómo se diferencia una arritmia sinusal respiratoria de una fibrilación auricular?',
         options: [
@@ -300,7 +300,7 @@ export const SINUS_AND_SVT_RHYTHMS: RhythmDefinition[] = [
       clinicalRelevance:
         'Si produce presíncope, síncope o pausas diurnas > 3 s suele asociarse a síndrome del nodo sinusal enfermo.',
       guidelineReference: 'ESC 2021 Pacing Guidelines · Vélez · Castellano',
-      defaultParams: makeParams({ rhythmId: 'sinus_pause', heartRate: 62, prIntervalMs: 165, qrsDurationMs: 88 }),
+      defaultParams: makeParams({ rhythmId: 'sinus_pause', heartRate: 62, amplitudeMv: 0.88, pWaveMv: 0.12, prIntervalMs: 168, qrsDurationMs: 88, tWaveMv: 0.25, qtIntervalMs: 405, axisDegrees: 32 }),
       exercise: {
         question: '¿Cómo se distingue una pausa o paro sinusal de un bloqueo sinoauricular tipo II?',
         options: [
@@ -372,7 +372,7 @@ export const SINUS_AND_SVT_RHYTHMS: RhythmDefinition[] = [
       clinicalRelevance:
         'Traduce enfermedad del nodo sinusal o toxicidad farmacológica (digital, antiarrítmicos, hiperpotasemia).',
       guidelineReference: 'Castellano · Vélez · ESC 2021 Pacing Guidelines',
-      defaultParams: makeParams({ rhythmId: 'sinoatrial_block', heartRate: 66, prIntervalMs: 160, qrsDurationMs: 88 }),
+      defaultParams: makeParams({ rhythmId: 'sinoatrial_block', heartRate: 66, amplitudeMv: 0.90, pWaveMv: 0.13, prIntervalMs: 164, qrsDurationMs: 88, tWaveMv: 0.26, qtIntervalMs: 395, axisDegrees: 38 }),
       exercise: {
         question: 'Si el intervalo P-P basal es de 850 ms y súbitamente falta una onda P con una pausa exacta de 1700 ms (2 × 850 ms), ¿cuál es el diagnóstico?',
         options: [
@@ -438,7 +438,7 @@ export const SINUS_AND_SVT_RHYTHMS: RhythmDefinition[] = [
       clinicalRelevance:
         'Indicación clásica de marcapasos cuando el tratamiento de la taquiarritmia (betabloqueadores/antiarrítmicos) agrava las pausas sintomáticas.',
       guidelineReference: 'ESC 2021 Cardiac Pacing Guidelines · Vélez · Castellano',
-      defaultParams: makeParams({ rhythmId: 'sick_sinus', heartRate: 68, prIntervalMs: 170, qrsDurationMs: 88 }),
+      defaultParams: makeParams({ rhythmId: 'sick_sinus', heartRate: 68, amplitudeMv: 0.84, pWaveMv: 0.11, prIntervalMs: 176, qrsDurationMs: 94, tWaveMv: 0.22, qtIntervalMs: 400, axisDegrees: 18 }),
       exercise: {
         question: 'En el síndrome bradicardia-taquicardia (nodo sinusal enfermo), ¿por qué aparece una pausa prolongada justo al terminar una salva de taquicardia auricular?',
         options: [
@@ -502,7 +502,7 @@ export const SINUS_AND_SVT_RHYTHMS: RhythmDefinition[] = [
       clinicalRelevance:
         'A menudo variante benigna en jóvenes, deportistas o ancianos; también aparece en enfermedad pulmonar crónica o intoxicación digitálica incipiente.',
       guidelineReference: 'Dubin · Castellano · Vélez',
-      defaultParams: makeParams({ rhythmId: 'wandering_pacemaker', heartRate: 74, rrRegularity: 0.14, prIntervalMs: 155 }),
+      defaultParams: makeParams({ rhythmId: 'wandering_pacemaker', heartRate: 74, rrRegularity: 0.14, amplitudeMv: 0.95, pWaveMv: 0.13, prIntervalMs: 155, tWaveMv: 0.27, qtIntervalMs: 375, axisDegrees: 48 }),
       exercise: {
         question: '¿Qué parámetro separa operativamente al Marcapasos Auricular Errante de la Taquicardia Auricular Multifocal (TAM) cuando ambos muestran ≥ 3 morfologías de onda P?',
         options: [
@@ -569,7 +569,7 @@ export const SINUS_AND_SVT_RHYTHMS: RhythmDefinition[] = [
       clinicalRelevance:
         'Generalmente benignas; si son muy frecuentes pueden preceder a fibrilación o taquicardia auricular.',
       guidelineReference: 'Dubin · Vélez · Castellano',
-      defaultParams: makeParams({ rhythmId: 'pac', heartRate: 72, ectopicType: 'pac', ectopicRate: 0.25 }),
+      defaultParams: makeParams({ rhythmId: 'pac', heartRate: 72, amplitudeMv: 0.96, pWaveMv: 0.15, tWaveMv: 0.27, axisDegrees: 44, ectopicType: 'pac', ectopicRate: 0.25 }),
       exercise: {
         question: '¿Qué diferencia clásicamente a una extrasístole auricular (EA) de una extrasístole ventricular (EV)?',
         options: [
@@ -635,7 +635,7 @@ export const SINUS_AND_SVT_RHYTHMS: RhythmDefinition[] = [
       clinicalRelevance:
         'A diferencia del flutter, presenta línea isoeléctrica clara entre ondas P; si presenta bloqueo AV 2:1 sospechar toxicidad digitálica.',
       guidelineReference: 'ESC 2019 SVT Guidelines · Castellano',
-      defaultParams: makeParams({ rhythmId: 'atach', heartRate: 138, prIntervalMs: 150, pWaveMv: 0.16 }),
+      defaultParams: makeParams({ rhythmId: 'atach', heartRate: 138, amplitudeMv: 0.90, prIntervalMs: 150, pWaveMv: 0.17, tWaveMv: 0.23, qtIntervalMs: 300, axisDegrees: 54 }),
       exercise: {
         question: '¿Qué distingue a la taquicardia auricular focal del flutter auricular?',
         options: [
@@ -699,7 +699,7 @@ export const SINUS_AND_SVT_RHYTHMS: RhythmDefinition[] = [
       clinicalRelevance:
         'Obliga siempre a descartar intoxicación digitálica e hipopotasemia asociada.',
       guidelineReference: 'Castellano · Vélez · ESC 2019 SVT',
-      defaultParams: makeParams({ rhythmId: 'atach_variable', heartRate: 148, prIntervalMs: 160, pWaveMv: 0.16 }),
+      defaultParams: makeParams({ rhythmId: 'atach_variable', heartRate: 148, amplitudeMv: 0.88, prIntervalMs: 160, pWaveMv: 0.16, tWaveMv: 0.22, qtIntervalMs: 295, axisDegrees: 40 }),
       exercise: {
         question: '¿Qué combinación sugiere clásicamente intoxicación digitálica?',
         options: [
@@ -763,7 +763,7 @@ export const SINUS_AND_SVT_RHYTHMS: RhythmDefinition[] = [
       clinicalRelevance:
         'El manejo se centra en corregir la insuficiencia respiratoria o hipoxia subyacente antes que usar cardioversión.',
       guidelineReference: 'Castellano · Vélez · ESC 2019 SVT',
-      defaultParams: makeParams({ rhythmId: 'mat', heartRate: 122, rrRegularity: 0.24, prIntervalMs: 145, pWaveMv: 0.16 }),
+      defaultParams: makeParams({ rhythmId: 'mat', heartRate: 122, rrRegularity: 0.24, amplitudeMv: 0.78, prIntervalMs: 145, pWaveMv: 0.19, qrsDurationMs: 84, tWaveMv: 0.20, qtIntervalMs: 315, axisDegrees: 82 }),
       exercise: {
         question: '¿Cuál criterio distingue una Taquicardia Auricular Multifocal de la Fibrilación Auricular?',
         options: [
@@ -827,7 +827,7 @@ export const SINUS_AND_SVT_RHYTHMS: RhythmDefinition[] = [
       clinicalRelevance:
         'Ante toda taquicardia regular de QRS estrecho a ~150 lpm debe buscarse activamente un flutter auricular con conducción 2:1.',
       guidelineReference: 'ESC 2019 SVT · ESC 2024 AFib · Vélez',
-      defaultParams: makeParams({ rhythmId: 'aflutter', heartRate: 75, pWaveMv: 0, rrRegularity: 0.01 }),
+      defaultParams: makeParams({ rhythmId: 'aflutter', heartRate: 75, amplitudeMv: 0.94, pWaveMv: 0, qrsDurationMs: 86, tWaveMv: 0.24, qtIntervalMs: 365, rrRegularity: 0.01, axisDegrees: 42 }),
       exercise: {
         question: 'Una taquicardia regular de QRS estrecho exactamente a 150 lpm debe hacer sospechar en primer lugar:',
         options: ['Flutter auricular con conducción AV 2:1', 'Bloqueo AV completo', 'Torsades de Pointes', 'Bradicardia sinusal extrema'],
@@ -888,7 +888,7 @@ export const SINUS_AND_SVT_RHYTHMS: RhythmDefinition[] = [
       clinicalRelevance:
         'A menudo más resistente al tratamiento farmacológico y requiere mapeo electrofisiológico 3D si se indica ablación.',
       guidelineReference: 'ESC 2019 SVT Guidelines · Castellano',
-      defaultParams: makeParams({ rhythmId: 'aflutter_atypical', heartRate: 92, pWaveMv: 0, rrRegularity: 0.08 }),
+      defaultParams: makeParams({ rhythmId: 'aflutter_atypical', heartRate: 92, amplitudeMv: 0.88, pWaveMv: 0, qrsDurationMs: 90, tWaveMv: 0.22, qtIntervalMs: 345, rrRegularity: 0.08, axisDegrees: 28 }),
       exercise: {
         question: '¿Qué caracteriza fisiopatológicamente al flutter auricular atípico respecto al típico?',
         options: [
@@ -951,7 +951,7 @@ export const SINUS_AND_SVT_RHYTHMS: RhythmDefinition[] = [
       clinicalRelevance:
         'Arritmia sostenida más común en adultos; aumenta el riesgo tromboembólico (ictus) y reduce el gasto cardíaco por pérdida de la contracción auricular.',
       guidelineReference: 'ESC 2024 AFib Guidelines · Vélez · Dubin',
-      defaultParams: makeParams({ rhythmId: 'afib', heartRate: 112, rrRegularity: 0.45, pWaveMv: 0, variability: 0.25 }),
+      defaultParams: makeParams({ rhythmId: 'afib', heartRate: 112, rrRegularity: 0.45, amplitudeMv: 0.86, pWaveMv: 0, qrsDurationMs: 90, tWaveMv: 0.22, qtIntervalMs: 335, axisDegrees: 24, variability: 0.25 }),
       exercise: {
         question: '¿Cuáles son los dos criterios cardinales de la fibrilación auricular en el ECG?',
         options: [
@@ -1019,7 +1019,7 @@ export const SINUS_AND_SVT_RHYTHMS: RhythmDefinition[] = [
       clinicalRelevance:
         'Responde muy bien a maniobras vagales (Valsalva modificado) y adenosina; ablación de la vía lenta es curativa (> 95%).',
       guidelineReference: 'ESC 2019 SVT Guidelines · AHA ACLS · Castellano',
-      defaultParams: makeParams({ rhythmId: 'avnrt', heartRate: 182, rrRegularity: 0.004, qrsDurationMs: 84, qtIntervalMs: 280 }),
+      defaultParams: makeParams({ rhythmId: 'avnrt', heartRate: 182, rrRegularity: 0.004, amplitudeMv: 1.08, qrsDurationMs: 84, tWaveMv: 0.24, qtIntervalMs: 265, axisDegrees: 68 }),
       exercise: {
         question: '¿Qué hallazgo sugiere fuertemente una TRNAV típica frente a una TRAV ortodrómica en el ECG de 12 derivaciones?',
         options: [
@@ -1084,7 +1084,7 @@ export const SINUS_AND_SVT_RHYTHMS: RhythmDefinition[] = [
       clinicalRelevance:
         'Conocer si hay preexcitación en el ECG sinusal basal es fundamental para el manejo seguro y la derivación a ablación de la vía accesoria.',
       guidelineReference: 'ESC 2019 SVT Guidelines · Vélez · Castellano',
-      defaultParams: makeParams({ rhythmId: 'avrt', heartRate: 188, rrRegularity: 0.005, qrsDurationMs: 86, qtIntervalMs: 295 }),
+      defaultParams: makeParams({ rhythmId: 'avrt', heartRate: 188, rrRegularity: 0.005, amplitudeMv: 1.14, qrsDurationMs: 86, tWaveMv: 0.27, qtIntervalMs: 270, axisDegrees: 72 }),
       exercise: {
         question: 'En una TRAV ortodrómica, ¿por qué el complejo QRS es estrecho durante la taquicardia incluso en pacientes con patrón WPW?',
         options: [
@@ -1149,7 +1149,7 @@ export const SINUS_AND_SVT_RHYTHMS: RhythmDefinition[] = [
       clinicalRelevance:
         'En pacientes estables responde frecuentemente a maniobras vagales o adenosina bajo algoritmos ACLS.',
       guidelineReference: 'AHA ACLS 2020/2025 · ESC 2019 SVT',
-      defaultParams: makeParams({ rhythmId: 'svt', heartRate: 178, rrRegularity: 0.005, prIntervalMs: 110, qtIntervalMs: 280 }),
+      defaultParams: makeParams({ rhythmId: 'svt', heartRate: 178, rrRegularity: 0.005, amplitudeMv: 1.06, prIntervalMs: 110, tWaveMv: 0.25, qtIntervalMs: 270, axisDegrees: 64 }),
       exercise: {
         question: '¿Cuál es el hallazgo clásico de una TSV paroxística típica?',
         options: [
@@ -1273,7 +1273,7 @@ export const SINUS_AND_SVT_RHYTHMS: RhythmDefinition[] = [
       clinicalRelevance:
         'Es un ritmo protector secundario; su supresión farmacológica sin tratar la causa subyacente es contraproducente.',
       guidelineReference: 'AHA ACLS · Dubin · Vélez',
-      defaultParams: makeParams({ rhythmId: 'junctional_escape', heartRate: 48, pWaveMv: 0, prIntervalMs: 100 }),
+      defaultParams: makeParams({ rhythmId: 'junctional_escape', heartRate: 48, amplitudeMv: 0.88, pWaveMv: 0, prIntervalMs: 100, qrsDurationMs: 90, tWaveMv: 0.24, qtIntervalMs: 425, axisDegrees: 36 }),
       exercise: {
         question: '¿Cuál es el rango de frecuencia intrínseca esperado de un ritmo de escape de la unión AV?',
         options: ['40 – 60 lpm', '100 – 140 lpm', '15 – 25 lpm', '180 – 220 lpm'],
@@ -1332,7 +1332,7 @@ export const SINUS_AND_SVT_RHYTHMS: RhythmDefinition[] = [
       clinicalRelevance:
         'Aunque suele ser hemodinámicamente estable, en un paciente que toma digoxina es un signo clásico de intoxicación digitálica.',
       guidelineReference: 'Castellano · Vélez · ESC 2019 SVT',
-      defaultParams: makeParams({ rhythmId: 'accelerated_junctional', heartRate: 78, pWaveMv: 0, prIntervalMs: 95 }),
+      defaultParams: makeParams({ rhythmId: 'accelerated_junctional', heartRate: 78, amplitudeMv: 0.93, pWaveMv: 0, prIntervalMs: 95, qrsDurationMs: 88, tWaveMv: 0.25, qtIntervalMs: 365, axisDegrees: 46 }),
       exercise: {
         question: 'Un trazado regular a 78 lpm con QRS estrecho y ondas P invertidas en II/III/aVF pegadas justo antes del QRS (PR 90 ms) corresponde a:',
         options: [
@@ -1396,7 +1396,7 @@ export const SINUS_AND_SVT_RHYTHMS: RhythmDefinition[] = [
       clinicalRelevance:
         'A diferencia de la TRNAV, no suele responder de forma sostenida a cardioversión eléctrica ni adenosina (solo enlentece transitoriamente); requiere control farmacológico o tratar causa.',
       guidelineReference: 'ESC 2019 SVT Guidelines · Castellano',
-      defaultParams: makeParams({ rhythmId: 'junctional_tachy', heartRate: 128, pWaveMv: 0, qrsDurationMs: 86 }),
+      defaultParams: makeParams({ rhythmId: 'junctional_tachy', heartRate: 128, amplitudeMv: 1.04, pWaveMv: 0, qrsDurationMs: 86, tWaveMv: 0.24, qtIntervalMs: 315, axisDegrees: 58 }),
       exercise: {
         question: '¿Qué hallazgo orienta hacia una taquicardia ectópica de la unión (JET) más que hacia una TRNAV?',
         options: [
@@ -1590,7 +1590,7 @@ export const SINUS_AND_SVT_RHYTHMS: RhythmDefinition[] = [
       clinicalRelevance:
         'Frecuentemente benignas en sujetos sanos o por catecolaminas; en pacientes tratados con digoxina obligan a descartar toxicidad digitálica temprana.',
       guidelineReference: 'Dubin · Vélez · ESC 2019 SVT',
-      defaultParams: makeParams({ rhythmId: 'pjc', heartRate: 74, qrsDurationMs: 86, ectopicType: 'none', ectopicRate: 0 }),
+      defaultParams: makeParams({ rhythmId: 'pjc', heartRate: 74, amplitudeMv: 0.96, pWaveMv: 0.13, qrsDurationMs: 86, tWaveMv: 0.28, axisDegrees: 44, ectopicType: 'none', ectopicRate: 0 }),
       exercise: {
         question: '¿Qué distingue a una extrasístole de la unión AV (PJC) de una extrasístole auricular (EA) y de una ventricular (EV)?',
         options: [
@@ -1719,7 +1719,7 @@ export const SINUS_AND_SVT_RHYTHMS: RhythmDefinition[] = [
       clinicalRelevance:
         'A menudo se confunde con fibrilación auricular por la irregularidad del pulso, pero las ondas F organizadas permiten planificar ablación curativa del istmo cavotricuspídeo y obligan al mismo criterio de anticoagulación que la FA.',
       guidelineReference: 'ESC 2024 AFib · ESC 2019 SVT · Vélez · Castellano',
-      defaultParams: makeParams({ rhythmId: 'aflutter_variable', heartRate: 95, rrRegularity: 0.25, pWaveMv: 0, qrsDurationMs: 86 }),
+      defaultParams: makeParams({ rhythmId: 'aflutter_variable', heartRate: 95, rrRegularity: 0.25, amplitudeMv: 0.91, pWaveMv: 0, qrsDurationMs: 86, tWaveMv: 0.23, qtIntervalMs: 345, axisDegrees: 36 }),
       exercise: {
         question: '¿Qué hallazgo electrocardiográfico distingue un Flutter Auricular con Conducción Variable (2:1–4:1) de una Fibrilación Auricular?',
         options: [

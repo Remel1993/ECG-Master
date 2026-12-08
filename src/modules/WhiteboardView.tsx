@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
+  Activity,
   ArrowUpRight,
   Camera,
   ChevronDown,
@@ -12,22 +13,28 @@ import {
   Eraser,
   Eye,
   EyeOff,
+  FilePlus2,
   FileText,
   GraduationCap,
+  Grid,
   GripVertical,
   Hand,
   HelpCircle,
   Highlighter,
   Image as ImageIcon,
+  ImageOff,
   Layers,
   Lock,
   Maximize2,
   Minimize2,
+  Monitor,
   MoveHorizontal,
   PanelRight,
+  Pause,
   PenTool,
   Pin,
   PinOff,
+  Play,
   Radio,
   Redo2,
   Ruler,
@@ -39,10 +46,17 @@ import {
   Unlock,
   Upload,
   Video,
+  Wand2,
   X,
   ZoomIn,
   ZoomOut,
 } from 'lucide-react';
+import {
+  BeautifiedStrokeKind,
+  RecentStrokeHint,
+  beautifyFreehandStroke,
+  pointsToSmoothSvgPath,
+} from '../utils/strokeBeautifier';
 import torsoCleanImg from '../assets/images/ecg_torso_clean_1796634185360.jpg';
 import conductionSystemImg from '../assets/images/cardiac_conduction_system_1796634056969.jpg';
 import { ClinicalAnatomyAtlas } from '../components/ui/ClinicalAnatomyAtlas';
@@ -72,6 +86,7 @@ import {
   generateLeadSeries,
   generateTwelveLeadChunk,
   getDisplayedHeartRate,
+  sampleLeadAtTime,
 } from '../engine/ecgMath';
 import { useAppStore } from '../store/useAppStore';
 import { ALL_LEADS, DisplayTheme, EcgParameters, LeadName, NoisePreset } from '../types/ecg';
@@ -118,6 +133,8 @@ type BoardBgKind =
   | 'ecg_strip'
   | 'ecg_12lead'
   | 'blank_grid'
+  | 'blank_white'
+  | 'empty'
   | 'atlas_electrodes'
   | 'atlas_conduction'
   | 'atlas_hexaxial'
@@ -302,123 +319,199 @@ function renderAnnotationToCtx(
     ctx.stroke();
   } else if (ann.tool === 'caliper' && ann.start && ann.end) {
     const { start, end } = ann;
+    const dx = Math.abs(end.x - start.x);
+    const dy = Math.abs(end.y - start.y);
     const dist = Math.hypot(end.x - start.x, end.y - start.y);
-    const vertical = Math.abs(end.y - start.y) > Math.abs(end.x - start.x) * 1.4;
+    const vertical = dy > dx * 1.4;
+
+    // Dynamic screen-adaptive sizing: stays small, crisp & legible as zoom changes
+    const effScale = Math.max(0.14, viewScale);
+    const invS = 1 / effScale;
+    const zoomCompact = effScale > 0.65 ? Math.max(0.8, 1 - Math.log2(effScale / 0.65) * 0.065) : 1;
+    const uiS = invS * zoomCompact;
+
     ctx.strokeStyle = ann.color;
-    ctx.lineWidth = Math.max(2.6, ann.width * 0.78);
+    ctx.lineWidth = Math.max(0.9, Math.min(ann.width * 0.78, 2.0 * uiS));
 
-    const handleScale = Math.max(0.75, Math.min(2.8, 0.5 / Math.max(0.12, viewScale)));
-
-    // If only anchor Point A is pinned (dist < 4), draw clear crosshair target + pulsing ring
+    // If only anchor Point A is pinned (dist < 4), draw clear crosshair target + compact hint
     if (dist < 4) {
       ctx.save();
-      ctx.setLineDash([6, 4]);
+      ctx.setLineDash([5 * uiS, 4 * uiS]);
       ctx.globalAlpha = 0.85;
+      ctx.lineWidth = Math.max(0.8, 1.2 * uiS);
       ctx.beginPath();
-      ctx.moveTo(start.x, start.y - 68);
-      ctx.lineTo(start.x, start.y + 68);
-      ctx.moveTo(start.x - 40, start.y);
-      ctx.lineTo(start.x + 40, start.y);
+      ctx.moveTo(start.x, start.y - 44 * uiS);
+      ctx.lineTo(start.x, start.y + 44 * uiS);
+      ctx.moveTo(start.x - 28 * uiS, start.y);
+      ctx.lineTo(start.x + 28 * uiS, start.y);
       ctx.stroke();
       ctx.restore();
 
       ctx.beginPath();
-      ctx.arc(start.x, start.y, 16 * handleScale, 0, Math.PI * 2);
+      ctx.arc(start.x, start.y, 12 * uiS, 0, Math.PI * 2);
       ctx.strokeStyle = ann.color;
-      ctx.lineWidth = 2.2;
+      ctx.lineWidth = Math.max(1, 1.6 * uiS);
       ctx.stroke();
 
       ctx.beginPath();
-      ctx.arc(start.x, start.y, 7.5 * handleScale, 0, Math.PI * 2);
+      ctx.arc(start.x, start.y, 5.5 * uiS, 0, Math.PI * 2);
       ctx.fillStyle = ann.color;
       ctx.fill();
       ctx.strokeStyle = '#FFFFFF';
-      ctx.lineWidth = 2;
+      ctx.lineWidth = Math.max(0.9, 1.4 * uiS);
       ctx.stroke();
 
-      const hint = 'PUNTO A · Arrastra o toca Punto B';
-      ctx.font = '700 15px "IBM Plex Mono", monospace';
+      const hint = 'PUNTO A · Toca o arrastra Punto B';
+      const hintFontPx = 10.5 * uiS;
+      ctx.font = `700 ${hintFontPx.toFixed(2)}px "IBM Plex Mono", monospace`;
       const tw = ctx.measureText(hint).width;
-      const bw = tw + 20;
-      const bh = 28;
+      const bw = tw + 14 * uiS;
+      const bh = 20 * uiS;
       const bx = Math.max(8, Math.min(WORLD_W - bw - 8, start.x - bw / 2));
-      const by = Math.max(8, start.y - 52);
+      const by = Math.max(8, start.y - 36 * uiS);
       ctx.fillStyle = 'rgba(10, 18, 16, 0.92)';
       ctx.strokeStyle = ann.color;
-      ctx.lineWidth = 1.6;
+      ctx.lineWidth = Math.max(0.9, 1.3 * uiS);
       ctx.fillRect(bx, by, bw, bh);
       ctx.strokeRect(bx, by, bw, bh);
       ctx.fillStyle = '#F8FAFC';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      ctx.fillText(hint, bx + bw / 2, by + bh / 2 + 1);
+      ctx.fillText(hint, bx + bw / 2, by + bh / 2 + 0.5 * uiS);
       ctx.restore();
       return;
     }
 
-    // Reference vertical/horizontal guide hairlines spanning wave height
+    // Reference vertical/horizontal guide hairlines scaled cleanly to screen
+    const guideHalf = (vertical ? 34 : 46) * uiS;
     ctx.save();
-    ctx.setLineDash([7, 5]);
+    ctx.setLineDash([5 * uiS, 4 * uiS]);
     ctx.globalAlpha = 0.78;
+    ctx.lineWidth = Math.max(0.75, 1.15 * uiS);
     ctx.beginPath();
     if (vertical) {
-      ctx.moveTo(start.x - 54, start.y);
-      ctx.lineTo(start.x + 54, start.y);
-      ctx.moveTo(end.x - 54, end.y);
-      ctx.lineTo(end.x + 54, end.y);
+      ctx.moveTo(start.x - guideHalf, start.y);
+      ctx.lineTo(start.x + guideHalf, start.y);
+      ctx.moveTo(end.x - guideHalf, end.y);
+      ctx.lineTo(end.x + guideHalf, end.y);
     } else {
-      ctx.moveTo(start.x, start.y - 72);
-      ctx.lineTo(start.x, start.y + 72);
-      ctx.moveTo(end.x, end.y - 72);
-      ctx.lineTo(end.x, end.y + 72);
+      ctx.moveTo(start.x, start.y - guideHalf);
+      ctx.lineTo(start.x, start.y + guideHalf);
+      ctx.moveTo(end.x, end.y - guideHalf);
+      ctx.lineTo(end.x, end.y + guideHalf);
     }
     ctx.stroke();
     ctx.restore();
 
-    // Solid measurement bar (snapped slightly cleaner display)
+    // Solid measurement bar
     ctx.beginPath();
     ctx.moveTo(start.x, start.y);
     ctx.lineTo(end.x, end.y);
     ctx.stroke();
 
+    // Dynamic graduated millimeter/time ticks along the ruler bar proportional to zoom
+    if (pxPerMm && pxPerMm > 0 && dist >= 16 * uiS) {
+      const screenPxPerMm = pxPerMm * effScale;
+      const stepMm =
+        screenPxPerMm >= 14 ? 0.5 : screenPxPerMm >= 5 ? 1 : screenPxPerMm * 5 >= 10 ? 5 : 0;
+      if (stepMm > 0) {
+        const segX = end.x - start.x;
+        const segY = end.y - start.y;
+        const ux = segX / dist;
+        const uy = segY / dist;
+        // Perpendicular normal pointing upward/left cleanly
+        let nx = -uy;
+        let ny = ux;
+        if (ny > 0.2) {
+          nx = -nx;
+          ny = -ny;
+        }
+        const axisSpanPx = vertical ? dy : dx;
+        const totalMm = axisSpanPx / pxPerMm;
+        const showTickNumbers = screenPxPerMm * 5 >= 28;
+        const tickFontPx = 8.5 * uiS;
+
+        ctx.save();
+        ctx.strokeStyle = ann.color;
+        ctx.fillStyle = ann.color;
+        ctx.globalAlpha = 0.85;
+        ctx.font = `600 ${tickFontPx.toFixed(2)}px "IBM Plex Mono", monospace`;
+        ctx.textAlign = vertical ? 'left' : 'center';
+        ctx.textBaseline = vertical ? 'middle' : 'bottom';
+
+        const maxSteps = Math.min(260, Math.floor(totalMm / stepMm));
+        for (let s = 1; s <= maxSteps; s++) {
+          const mmVal = Number((s * stepMm).toFixed(2));
+          const frac = Math.min(1, mmVal / Math.max(0.0001, totalMm));
+          if (frac > 0.995) break;
+          const tx = start.x + segX * frac;
+          const ty = start.y + segY * frac;
+          const isFiveMm = Math.abs(mmVal % 5) < 0.01;
+          const isOneMm = Math.abs(mmVal % 1) < 0.01;
+          const tickLen = (isFiveMm ? 7.5 : isOneMm ? 4.2 : 2.6) * uiS;
+
+          ctx.lineWidth = Math.max(0.65, (isFiveMm ? 1.25 : 0.85) * uiS);
+          ctx.beginPath();
+          ctx.moveTo(tx, ty);
+          ctx.lineTo(tx + nx * tickLen, ty + ny * tickLen);
+          ctx.stroke();
+
+          if (isFiveMm && showTickNumbers) {
+            const labelTick = vertical ? `${mmVal}` : `${Math.round(mmVal * 40)}`;
+            ctx.fillText(
+              labelTick,
+              tx + nx * (tickLen + 2.5 * uiS),
+              ty + ny * (tickLen + 2.5 * uiS)
+            );
+          }
+        }
+        ctx.restore();
+      }
+    }
+
     // Draggable high-contrast circular handles at start (A) and end (B)
     [start, end].forEach((p) => {
       ctx.beginPath();
-      ctx.arc(p.x, p.y, 12.5 * handleScale, 0, Math.PI * 2);
+      ctx.arc(p.x, p.y, 9.5 * uiS, 0, Math.PI * 2);
       ctx.fillStyle = 'rgba(10, 18, 16, 0.68)';
       ctx.fill();
 
       ctx.beginPath();
-      ctx.arc(p.x, p.y, 7.8 * handleScale, 0, Math.PI * 2);
+      ctx.arc(p.x, p.y, 5.4 * uiS, 0, Math.PI * 2);
       ctx.fillStyle = ann.color;
       ctx.fill();
       ctx.strokeStyle = '#FFFFFF';
-      ctx.lineWidth = 2;
+      ctx.lineWidth = Math.max(0.9, 1.4 * uiS);
       ctx.stroke();
     });
 
-    // Floating measurement readout pill
+    // Floating measurement readout pill (compact, small & crisp at any zoom)
     const label = formatDurationBadge(start, end, pxPerMm);
-    ctx.font = '700 18px "IBM Plex Mono", monospace';
+    const pillFontPx = 11 * uiS;
+    ctx.font = `700 ${pillFontPx.toFixed(2)}px "IBM Plex Mono", monospace`;
     const textW = ctx.measureText(label).width;
-    const padX = 12;
+    const padX = 8 * uiS;
     const boxW = textW + padX * 2;
-    const boxH = 30;
+    const boxH = 19 * uiS;
     const midX = (start.x + end.x) / 2;
-    const midY = Math.min(start.y, end.y) - 28;
-    const bx = Math.max(8, Math.min(WORLD_W - boxW - 8, midX - boxW / 2));
-    const by = Math.max(8, midY - boxH / 2);
+    const offsetGap = 20 * uiS;
+    const aboveY = Math.min(start.y, end.y) - offsetGap;
+    const belowY = Math.max(start.y, end.y) + offsetGap;
+    const preferBelow = aboveY - boxH / 2 < 8;
+    const midY = preferBelow ? belowY : aboveY;
+    const bx = Math.max(6, Math.min(WORLD_W - boxW - 6, midX - boxW / 2));
+    const by = Math.max(6, Math.min(WORLD_H - boxH - 6, midY - boxH / 2));
 
     ctx.fillStyle = 'rgba(10, 18, 16, 0.94)';
     ctx.strokeStyle = ann.color;
-    ctx.lineWidth = 1.8;
+    ctx.lineWidth = Math.max(0.9, 1.3 * uiS);
     ctx.fillRect(bx, by, boxW, boxH);
     ctx.strokeRect(bx, by, boxW, boxH);
 
     ctx.fillStyle = '#F8FAFC';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.fillText(label, bx + boxW / 2, by + boxH / 2 + 1);
+    ctx.fillText(label, bx + boxW / 2, by + boxH / 2 + 0.5 * uiS);
   } else if (ann.tool === 'text' && ann.start && ann.text) {
     const fontSize = Math.round(20 + ann.width * 2.2);
     ctx.font = `700 ${fontSize}px "IBM Plex Mono", system-ui, sans-serif`;
@@ -538,6 +631,7 @@ interface WhiteboardSessionSnapshot {
   inkColor: string;
   strokeWidth: number;
   highlighterWidth: number;
+  strokeAssist?: boolean;
   marching: MarchingCaliperState;
   refPanelOpen: boolean;
   refPanelTab: ReferencePanelTab;
@@ -558,13 +652,30 @@ interface WhiteboardSessionSnapshot {
     z?: number;
   }>;
   lastStoreParamsKey: string;
+  liveSimActive?: boolean;
+  liveSimRunning?: boolean;
+  liveSimTimeSec?: number;
 }
 
+interface LiveEcgChunkCache {
+  mode: 'single' | 'twelve';
+  lead: LeadName;
+  paramsKey: string;
+  startSec: number;
+  hz: number;
+  sampleCount: number;
+  singleSamples?: Float32Array;
+  twelveBuffers?: Record<LeadName, Float32Array>;
+}
+
+const LIVE_SIM_HZ = 500;
+const LIVE_CHUNK_SECONDS = 24;
 const MAX_UNDO_STEPS = 40;
 const slideSessionMemory = new Map<string, SlideSessionState>();
 let savedWhiteboardSession: WhiteboardSessionSnapshot | null = null;
 const loadedRasterCache = new Map<string, HTMLImageElement>();
 const bgCanvasLruCache = new Map<string, HTMLCanvasElement>();
+const staticEcgGridCache = new Map<string, HTMLCanvasElement>();
 const MAX_BG_CACHE_ENTRIES = 18;
 let dotPatternTileCanvas: HTMLCanvasElement | null = null;
 
@@ -597,6 +708,12 @@ function buildBgCacheKey(spec: BgRenderSpec): string {
   const { bgKind, boardTheme, selectedLead, noisePreset, ecgSource, hideDiagnosis, customImageUrl, customImageName } = spec;
   if (bgKind === 'blank_grid') {
     return `blank_grid|${boardTheme}`;
+  }
+  if (bgKind === 'blank_white') {
+    return 'blank_white';
+  }
+  if (bgKind === 'empty') {
+    return 'empty';
   }
   if (bgKind === 'atlas_hexaxial') {
     return 'atlas_hexaxial';
@@ -657,15 +774,22 @@ function drawBackgroundSpecToCanvas(
 
   ctx.clearRect(0, 0, WORLD_W, WORLD_H);
 
+  if (bgKind === 'empty') {
+    return;
+  }
+
+  if (bgKind === 'blank_white') {
+    ctx.fillStyle = '#FFFFFF';
+    ctx.fillRect(0, 0, WORLD_W, WORLD_H);
+    return;
+  }
+
   if (bgKind === 'blank_grid') {
     const pxPerMm = 10;
     ctx.fillStyle = palette.bg;
     ctx.fillRect(0, 0, WORLD_W, WORLD_H);
     drawAlignedGrid(ctx, WORLD_W, WORLD_H, 50, WORLD_H / 2, pxPerMm, palette.gridMinor, 0.85);
     drawAlignedGrid(ctx, WORLD_W, WORLD_H, 50, WORLD_H / 2, pxPerMm * 5, palette.gridMajor, 1.5);
-    ctx.font = '600 17px "IBM Plex Mono", monospace';
-    ctx.fillStyle = palette.textMuted;
-    ctx.fillText('PIZARRA MILIMETRADA · 25 mm/s · 10 mm/mV (1 cuadro = 40 ms × 0,1 mV)', 28, 36);
     return;
   }
 
@@ -815,31 +939,18 @@ function drawBackgroundSpecToCanvas(
     return;
   }
 
+  if (bgKind === 'ecg_strip' || bgKind === 'ecg_12lead') {
+    drawStaticEcgSheetToCtx(ctx, bgKind, boardTheme);
+  }
+
   if (bgKind === 'ecg_strip') {
     const pxPerMm = 9.4;
     const pxPerMv = 10 * pxPerMm;
     const baseline = WORLD_H * 0.56;
     const pulseStartX = 48;
     const pulseW = 5 * pxPerMm;
-    const pulseH = pxPerMv;
     const traceStartX = pulseStartX + pulseW + 18;
     const traceW = 150 * pxPerMm;
-
-    ctx.fillStyle = palette.bg;
-    ctx.fillRect(0, 0, WORLD_W, WORLD_H);
-    drawAlignedGrid(ctx, WORLD_W, WORLD_H, traceStartX, baseline, pxPerMm, palette.gridMinor, 0.85);
-    drawAlignedGrid(ctx, WORLD_W, WORLD_H, traceStartX, baseline, pxPerMm * 5, palette.gridMajor, 1.55);
-
-    ctx.beginPath();
-    ctx.strokeStyle = palette.tracePrimary;
-    ctx.lineWidth = 2.6;
-    ctx.moveTo(28, baseline);
-    ctx.lineTo(pulseStartX, baseline);
-    ctx.lineTo(pulseStartX, baseline - pulseH);
-    ctx.lineTo(pulseStartX + pulseW, baseline - pulseH);
-    ctx.lineTo(pulseStartX + pulseW, baseline);
-    ctx.lineTo(traceStartX, baseline);
-    ctx.stroke();
 
     const samples = generateLeadSeries(selectedLead, mergedParams, 6.0, 1000, 0);
     const denom = Math.max(1, samples.length - 1);
@@ -860,46 +971,6 @@ function drawBackgroundSpecToCanvas(
     ctx.strokeStyle = palette.tracePrimary;
     ctx.lineWidth = boardTheme === 'paper' ? 2.7 : 2.6;
     ctx.stroke();
-
-    const yRuler = WORLD_H - 42;
-    ctx.strokeStyle = palette.textAccent;
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    ctx.moveTo(traceStartX, yRuler - 12);
-    ctx.lineTo(traceStartX, yRuler);
-    ctx.lineTo(traceStartX + traceW, yRuler);
-    ctx.lineTo(traceStartX + traceW, yRuler - 12);
-    ctx.moveTo(traceStartX + traceW / 2, yRuler - 10);
-    ctx.lineTo(traceStartX + traceW / 2, yRuler);
-    ctx.stroke();
-    ctx.font = '700 18px "IBM Plex Mono", monospace';
-    ctx.fillStyle = palette.textAccent;
-    ctx.fillText('0 s', traceStartX + 6, yRuler - 16);
-    ctx.fillText('3 s (15 cg)', traceStartX + traceW / 2 + 6, yRuler - 16);
-    ctx.textAlign = 'right';
-    ctx.fillText('6 s (30 cuadros grandes)', traceStartX + traceW - 6, yRuler - 16);
-    ctx.textAlign = 'left';
-
-    ctx.font = '700 26px "IBM Plex Mono", monospace';
-    ctx.fillStyle = palette.textPrimary;
-    ctx.fillText(`DERIV. ${selectedLead}`, 34, 48);
-
-    ctx.font = '600 18px "IBM Plex Mono", monospace';
-    ctx.fillStyle = palette.textMuted;
-    ctx.fillText(
-      hideDiagnosis ? 'CASO CLÍNICO OCULTO · 25 mm/s · 10 mm/mV' : `${ecgSource.title} · 25 mm/s · 10 mm/mV`,
-      215,
-      46
-    );
-
-    if (!hideDiagnosis) {
-      const hr = getDisplayedHeartRate(mergedParams);
-      ctx.font = '700 28px "IBM Plex Mono", monospace';
-      ctx.fillStyle = hr !== null ? palette.hrColor : palette.alertColor;
-      ctx.textAlign = 'right';
-      ctx.fillText(hr !== null ? `FC ${hr} lpm` : 'FC —', WORLD_W - 34, 48);
-      ctx.textAlign = 'left';
-    }
     return;
   }
 
@@ -912,74 +983,15 @@ function drawBackgroundSpecToCanvas(
   const rowBaselines = [215, 420, 625];
   const rhythmBaseline = 828;
 
-  ctx.fillStyle = palette.bg;
-  ctx.fillRect(0, 0, WORLD_W, WORLD_H);
-  drawAlignedGrid(ctx, WORLD_W, WORLD_H, leftPad, rowBaselines[0], pxPerMm, palette.gridMinor, 0.7);
-  drawAlignedGrid(ctx, WORLD_W, WORLD_H, leftPad, rowBaselines[0], pxPerMm * 5, palette.gridMajor, 1.3);
-
-  ctx.font = '700 22px "IBM Plex Mono", monospace';
-  ctx.fillStyle = palette.textPrimary;
-  ctx.fillText(
-    hideDiagnosis ? 'ECG 12 DERIVACIONES · CASO INCÓGNITO' : `ECG 12 DERIVACIONES · ${ecgSource.title}`,
-    36,
-    46
-  );
-  ctx.font = '600 16px "IBM Plex Mono", monospace';
-  ctx.fillStyle = palette.textMuted;
-  ctx.fillText('25 mm/s · 10 mm/mV · 12 deriv. mismo compás (2,5 s) · Tira II general (10 s) · ECG PROFESSIONAL', 36, 72);
-
-  if (!hideDiagnosis) {
-    const hr = getDisplayedHeartRate(mergedParams);
-    ctx.textAlign = 'right';
-    ctx.font = '700 22px "IBM Plex Mono", monospace';
-    ctx.fillStyle = hr !== null ? palette.hrColor : palette.alertColor;
-    ctx.fillText(
-      hr !== null ? `FC ${hr} lpm · PR ${ecgSource.prLabel} · QRS ${ecgSource.qrsLabel} · QTc ${ecgSource.qtcLabel}` : 'FC —',
-      WORLD_W - 36,
-      50
-    );
-    ctx.textAlign = 'left';
-  }
-
-  const drawCalPulse = (by: number) => {
-    const pw = 5 * pxPerMm;
-    const ph = pxPerMv;
-    const sx = leftPad - pw - 22;
-    ctx.beginPath();
-    ctx.strokeStyle = palette.tracePrimary;
-    ctx.lineWidth = 2;
-    ctx.moveTo(sx - 12, by);
-    ctx.lineTo(sx, by);
-    ctx.lineTo(sx, by - ph);
-    ctx.lineTo(sx + pw, by - ph);
-    ctx.lineTo(sx + pw, by);
-    ctx.lineTo(sx + pw + 12, by);
-    ctx.stroke();
-  };
-
   // Generate 10.0s chunk once: 12 leads all use [0..2.5s] (exact same compás) and bottom Lead II uses [0..10.0s] (general rhythm compás)
   const sheetChunk = generateTwelveLeadChunk(mergedParams, 0, 10001, 1000);
   const colSampleLen = 2501;
 
   rowBaselines.forEach((by, rIdx) => {
-    drawCalPulse(by);
     TWELVE_LEAD_GRID[rIdx].forEach((leadName, cIdx) => {
       const startX = leftPad + cIdx * colW;
       const samples = sheetChunk[leadName].subarray(0, colSampleLen);
       const denom = Math.max(1, samples.length - 1);
-
-      if (cIdx > 0) {
-        ctx.beginPath();
-        ctx.strokeStyle = palette.divider;
-        ctx.lineWidth = 1.6;
-        ctx.moveTo(startX, by - 96);
-        ctx.lineTo(startX, by + 96);
-        ctx.stroke();
-      }
-
-      ctx.font = '700 18px "IBM Plex Mono", monospace';
-      ctx.fillStyle = palette.textPrimary;
-      ctx.fillText(leadName, startX + 8, by - 70);
 
       ctx.save();
       ctx.beginPath();
@@ -1001,10 +1013,6 @@ function drawBackgroundSpecToCanvas(
     });
   });
 
-  drawCalPulse(rhythmBaseline);
-  ctx.font = '700 18px "IBM Plex Mono", monospace';
-  ctx.fillStyle = palette.textPrimary;
-  ctx.fillText('II (Tira general de ritmo · 10 s)', leftPad + 8, rhythmBaseline - 68);
   const rhythmSamples = sheetChunk.II;
   const rDenom = Math.max(1, rhythmSamples.length - 1);
   ctx.beginPath();
@@ -1019,6 +1027,679 @@ function drawBackgroundSpecToCanvas(
   ctx.strokeStyle = palette.tracePrimary;
   ctx.lineWidth = 2.0;
   ctx.stroke();
+}
+
+function drawStaticEcgSheetToCtx(
+  ctx: CanvasRenderingContext2D,
+  bgKind: 'ecg_strip' | 'ecg_12lead',
+  boardTheme: DisplayTheme
+) {
+  const palette = getEcgPalette(boardTheme);
+
+  if (bgKind === 'ecg_strip') {
+    const pxPerMm = 9.4;
+    const pxPerMv = 10 * pxPerMm;
+    const baseline = WORLD_H * 0.56;
+    const pulseStartX = 48;
+    const pulseW = 5 * pxPerMm;
+    const pulseH = pxPerMv;
+    const traceStartX = pulseStartX + pulseW + 18;
+
+    ctx.fillStyle = palette.bg;
+    ctx.fillRect(0, 0, WORLD_W, WORLD_H);
+    drawAlignedGrid(ctx, WORLD_W, WORLD_H, traceStartX, baseline, pxPerMm, palette.gridMinor, 0.85);
+    drawAlignedGrid(ctx, WORLD_W, WORLD_H, traceStartX, baseline, pxPerMm * 5, palette.gridMajor, 1.55);
+
+    ctx.beginPath();
+    ctx.strokeStyle = palette.tracePrimary;
+    ctx.lineWidth = 2.6;
+    ctx.moveTo(28, baseline);
+    ctx.lineTo(pulseStartX, baseline);
+    ctx.lineTo(pulseStartX, baseline - pulseH);
+    ctx.lineTo(pulseStartX + pulseW, baseline - pulseH);
+    ctx.lineTo(pulseStartX + pulseW, baseline);
+    ctx.lineTo(traceStartX, baseline);
+    ctx.stroke();
+    return;
+  }
+
+  const pxPerMm = 5.4;
+  const pxPerMv = 10 * pxPerMm;
+  const leftPad = 110;
+  const colW = 62.5 * pxPerMm;
+  const rowBaselines = [215, 420, 625];
+  const rhythmBaseline = 828;
+
+  ctx.fillStyle = palette.bg;
+  ctx.fillRect(0, 0, WORLD_W, WORLD_H);
+  drawAlignedGrid(ctx, WORLD_W, WORLD_H, leftPad, rowBaselines[0], pxPerMm, palette.gridMinor, 0.7);
+  drawAlignedGrid(ctx, WORLD_W, WORLD_H, leftPad, rowBaselines[0], pxPerMm * 5, palette.gridMajor, 1.3);
+
+  const drawCalPulse = (by: number) => {
+    const pw = 5 * pxPerMm;
+    const ph = pxPerMv;
+    const sx = leftPad - pw - 22;
+    ctx.beginPath();
+    ctx.strokeStyle = palette.tracePrimary;
+    ctx.lineWidth = 2;
+    ctx.moveTo(sx - 12, by);
+    ctx.lineTo(sx, by);
+    ctx.lineTo(sx, by - ph);
+    ctx.lineTo(sx + pw, by - ph);
+    ctx.lineTo(sx + pw, by);
+    ctx.lineTo(sx + pw + 12, by);
+    ctx.stroke();
+  };
+
+  rowBaselines.forEach((by) => {
+    drawCalPulse(by);
+    for (let cIdx = 1; cIdx < 4; cIdx++) {
+      const startX = leftPad + cIdx * colW;
+      ctx.beginPath();
+      ctx.strokeStyle = palette.divider;
+      ctx.lineWidth = 1.6;
+      ctx.moveTo(startX, by - 96);
+      ctx.lineTo(startX, by + 96);
+      ctx.stroke();
+    }
+  });
+  drawCalPulse(rhythmBaseline);
+}
+
+function getOrRenderStaticEcgGridCanvas(
+  bgKind: 'ecg_strip' | 'ecg_12lead',
+  boardTheme: DisplayTheme
+): HTMLCanvasElement {
+  const key = `${bgKind}|${boardTheme}`;
+  const existing = staticEcgGridCache.get(key);
+  if (existing) return existing;
+  const canvas = document.createElement('canvas');
+  canvas.width = WORLD_W * BG_SCALE;
+  canvas.height = WORLD_H * BG_SCALE;
+  const ctx = canvas.getContext('2d');
+  if (ctx) {
+    ctx.setTransform(BG_SCALE, 0, 0, BG_SCALE, 0, 0);
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = 'high';
+    ctx.clearRect(0, 0, WORLD_W, WORLD_H);
+    drawStaticEcgSheetToCtx(ctx, bgKind, boardTheme);
+  }
+  staticEcgGridCache.set(key, canvas);
+  return canvas;
+}
+
+function drawLiveEcgTracesToCtx(
+  ctx: CanvasRenderingContext2D,
+  spec: BgRenderSpec,
+  simTimeSec: number,
+  isSweeping: boolean,
+  evalSample: (tSec: number, lead: LeadName, params: EcgParameters, mode: 'single' | 'twelve') => number
+) {
+  const { bgKind, boardTheme, selectedLead, noisePreset, ecgSource } = spec;
+  if (bgKind !== 'ecg_strip' && bgKind !== 'ecg_12lead') return;
+
+  const palette = getEcgPalette(boardTheme);
+  const mergedParams = applyNoisePreset(
+    { ...DEFAULT_ECG_PARAMS, ...ecgSource.params },
+    noisePreset
+  );
+
+  ctx.save();
+  ctx.lineJoin = 'round';
+  ctx.lineCap = 'round';
+
+  if (bgKind === 'ecg_strip') {
+    const pxPerMm = 9.4;
+    const pxPerMv = 10 * pxPerMm;
+    const baseline = WORLD_H * 0.56;
+    const pulseStartX = 48;
+    const pulseW = 5 * pxPerMm;
+    const traceStartX = pulseStartX + pulseW + 18;
+    const traceW = 150 * pxPerMm;
+    const visibleDuration = 6.0;
+    const pxPerSec = traceW / visibleDuration;
+    const sweepPosSec = ((simTimeSec % visibleDuration) + visibleDuration) % visibleDuration;
+    const sweepX = traceStartX + sweepPosSec * pxPerSec;
+    const cycleBase = Math.floor(simTimeSec / visibleDuration) * visibleDuration;
+    const gapPx = isSweeping ? 26 : 0;
+    const traceEndX = traceStartX + traceW;
+    const stepPx = 1.0;
+
+    const strokeSegment = (xFrom: number, xTo: number, timeBase: number, alpha: number) => {
+      if (xTo - xFrom < 0.8) return;
+      ctx.beginPath();
+      for (let x = xFrom; x < xTo; x += stepPx) {
+        const t = timeBase + (x - traceStartX) / pxPerSec;
+        const y = baseline - evalSample(t, selectedLead, mergedParams, 'single') * pxPerMv;
+        if (x === xFrom) ctx.moveTo(x, y);
+        else ctx.lineTo(x, y);
+      }
+      const tEnd = timeBase + (xTo - traceStartX) / pxPerSec;
+      ctx.lineTo(xTo, baseline - evalSample(tEnd, selectedLead, mergedParams, 'single') * pxPerMv);
+
+      if (palette.traceGlow !== 'transparent') {
+        ctx.globalAlpha = alpha * 0.34;
+        ctx.strokeStyle = palette.traceGlow;
+        ctx.lineWidth = 6;
+        ctx.stroke();
+      }
+      ctx.globalAlpha = alpha;
+      ctx.strokeStyle = palette.tracePrimary;
+      ctx.lineWidth = boardTheme === 'paper' ? 2.7 : 2.6;
+      ctx.stroke();
+    };
+
+    strokeSegment(traceStartX, sweepX, cycleBase, 1);
+
+    if (cycleBase > 0 && sweepX + gapPx < traceEndX) {
+      strokeSegment(
+        sweepX + gapPx,
+        traceEndX,
+        cycleBase - visibleDuration,
+        isSweeping ? 0.52 : 0.82
+      );
+    }
+
+    if (isSweeping) {
+      const tipMv = evalSample(simTimeSec, selectedLead, mergedParams, 'single');
+      const tipY = baseline - tipMv * pxPerMv;
+      ctx.globalAlpha = 1;
+      ctx.fillStyle = palette.traceTip;
+      ctx.beginPath();
+      ctx.arc(sweepX, tipY, 4.8, 0, Math.PI * 2);
+      ctx.fill();
+    } else if (cycleBase > 0) {
+      ctx.save();
+      ctx.globalAlpha = 0.35;
+      ctx.strokeStyle = boardTheme === 'paper' ? '#0F172A' : '#20D69A';
+      ctx.lineWidth = 1.4;
+      ctx.setLineDash([6, 5]);
+      ctx.beginPath();
+      ctx.moveTo(sweepX, baseline - 120);
+      ctx.lineTo(sweepX, baseline + 120);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    ctx.restore();
+    return;
+  }
+
+  // 12-Lead synchronized real-time sweep across 4 x 2.5s columns + continuous 10.0s Lead II rhythm strip
+  const pxPerMm = 5.4;
+  const pxPerMv = 10 * pxPerMm;
+  const leftPad = 110;
+  const colW = 62.5 * pxPerMm;
+  const sheetW = colW * 4;
+  const rowBaselines = [215, 420, 625];
+  const rhythmBaseline = 828;
+  const visibleDuration = 10.0;
+  const pxPerSec = sheetW / visibleDuration;
+  const sweepPosSec = ((simTimeSec % visibleDuration) + visibleDuration) % visibleDuration;
+  const cycleBase = Math.floor(simTimeSec / visibleDuration) * visibleDuration;
+  const gapSec = isSweeping ? 0.18 : 0;
+  const stepPx = 1.0;
+
+  const strokeTimedLead = (
+    leadName: LeadName,
+    by: number,
+    secStart: number,
+    secEnd: number,
+    timeOffsetSec: number,
+    alpha: number
+  ) => {
+    if (secEnd - secStart < 0.01) return;
+    const xStart = leftPad + secStart * pxPerSec;
+    const xEnd = leftPad + secEnd * pxPerSec;
+    ctx.beginPath();
+    for (let x = xStart; x < xEnd; x += stepPx) {
+      const localSec = (x - leftPad) / pxPerSec;
+      const y = by - evalSample(timeOffsetSec + localSec, leadName, mergedParams, 'twelve') * pxPerMv;
+      if (x === xStart) ctx.moveTo(x, y);
+      else ctx.lineTo(x, y);
+    }
+    const endLocalSec = (xEnd - leftPad) / pxPerSec;
+    ctx.lineTo(xEnd, by - evalSample(timeOffsetSec + endLocalSec, leadName, mergedParams, 'twelve') * pxPerMv);
+    ctx.globalAlpha = alpha;
+    ctx.strokeStyle = palette.tracePrimary;
+    ctx.lineWidth = 2.0;
+    ctx.stroke();
+  };
+
+  rowBaselines.forEach((by, rIdx) => {
+    TWELVE_LEAD_GRID[rIdx].forEach((leadName, cIdx) => {
+      const startX = leftPad + cIdx * colW;
+      const colStartSec = cIdx * 2.5;
+      const colEndSec = (cIdx + 1) * 2.5;
+
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(startX + 1, by - 102, colW - 2, 200);
+      ctx.clip();
+
+      const freshEnd = Math.min(colEndSec, sweepPosSec);
+      if (freshEnd > colStartSec) {
+        strokeTimedLead(leadName, by, colStartSec, freshEnd, cycleBase, 1);
+      }
+
+      if (cycleBase > 0) {
+        const trailStart = Math.max(colStartSec, sweepPosSec + gapSec);
+        if (colEndSec > trailStart) {
+          strokeTimedLead(
+            leadName,
+            by,
+            trailStart,
+            colEndSec,
+            cycleBase - visibleDuration,
+            isSweeping ? 0.52 : 0.82
+          );
+        }
+      }
+
+      ctx.restore();
+    });
+  });
+
+  strokeTimedLead('II', rhythmBaseline, 0, sweepPosSec, cycleBase, 1);
+  if (cycleBase > 0 && sweepPosSec + gapSec < visibleDuration) {
+    strokeTimedLead(
+      'II',
+      rhythmBaseline,
+      sweepPosSec + gapSec,
+      visibleDuration,
+      cycleBase - visibleDuration,
+      isSweeping ? 0.52 : 0.82
+    );
+  }
+
+  const sweepX = leftPad + sweepPosSec * pxPerSec;
+  if (isSweeping) {
+    const activeColIdx = Math.min(3, Math.floor(sweepPosSec / 2.5));
+    ctx.globalAlpha = 1;
+    ctx.fillStyle = palette.traceTip;
+    rowBaselines.forEach((by, rIdx) => {
+      const leadName = TWELVE_LEAD_GRID[rIdx][activeColIdx];
+      const mv = evalSample(simTimeSec, leadName, mergedParams, 'twelve');
+      ctx.beginPath();
+      ctx.arc(sweepX, by - mv * pxPerMv, 3.6, 0, Math.PI * 2);
+      ctx.fill();
+    });
+    const rTipMv = evalSample(simTimeSec, 'II', mergedParams, 'twelve');
+    ctx.beginPath();
+    ctx.arc(sweepX, rhythmBaseline - rTipMv * pxPerMv, 3.6, 0, Math.PI * 2);
+    ctx.fill();
+  } else if (cycleBase > 0) {
+    ctx.save();
+    ctx.globalAlpha = 0.3;
+    ctx.strokeStyle = boardTheme === 'paper' ? '#0F172A' : '#20D69A';
+    ctx.lineWidth = 1.4;
+    ctx.setLineDash([6, 5]);
+    ctx.beginPath();
+    ctx.moveTo(sweepX, 120);
+    ctx.lineTo(sweepX, 900);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  ctx.restore();
+}
+
+function renderBoardTracingOverlay(
+  ctx: CanvasRenderingContext2D,
+  spec: BgRenderSpec,
+  viewScale: number,
+  viewBounds?: { minX: number; minY: number; maxX: number; maxY: number },
+  isExport = false
+) {
+  const { bgKind, boardTheme, selectedLead, noisePreset, ecgSource, hideDiagnosis } = spec;
+  if (bgKind !== 'blank_grid' && bgKind !== 'ecg_strip' && bgKind !== 'ecg_12lead') {
+    return;
+  }
+
+  const palette = getEcgPalette(boardTheme);
+  const effScale = isExport ? 1.0 : Math.max(0.14, viewScale);
+  const invS = 1 / effScale;
+  const zoomCompact = isExport
+    ? 1
+    : effScale > 0.65
+      ? Math.max(0.8, 1 - Math.log2(effScale / 0.65) * 0.065)
+      : 1;
+  const uiS = invS * zoomCompact;
+  const adaptiveFont = (exportWorld: number, screenTarget: number, maxWorld: number) =>
+    isExport ? exportWorld : Math.min(maxWorld, screenTarget * uiS);
+
+  ctx.save();
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'alphabetic';
+
+  if (bgKind === 'blank_grid') {
+    const pxPerMm = 10;
+    const capFont = adaptiveFont(17, 10.5, 24);
+    ctx.font = `600 ${capFont.toFixed(2)}px "IBM Plex Mono", monospace`;
+    ctx.fillStyle = palette.textMuted;
+    ctx.fillText(
+      'PIZARRA MILIMETRADA · 25 mm/s · 10 mm/mV (1 cuadro = 40 ms × 0,1 mV)',
+      28,
+      24 + capFont * 0.9,
+      WORLD_W - 56
+    );
+
+    // Dynamic graduated scale ruler along the bottom edge
+    const rawRulerY = WORLD_H - 22;
+    const rulerY = viewBounds
+      ? Math.max(80, Math.min(rawRulerY, viewBounds.maxY - 12 * uiS))
+      : rawRulerY;
+    const startX = 50;
+    const endX = WORLD_W - 50;
+    const screenPxPerMm = pxPerMm * effScale;
+    const majorStepMm = screenPxPerMm * 5 >= 22 ? 5 : 10;
+    const minorStepMm = screenPxPerMm >= 6 ? 1 : majorStepMm;
+    const tickFont = adaptiveFont(12, 9.2, 16);
+
+    ctx.strokeStyle = palette.textAccent;
+    ctx.fillStyle = palette.textAccent;
+    ctx.lineWidth = Math.max(0.8, 1.3 * uiS);
+    ctx.beginPath();
+    ctx.moveTo(startX, rulerY);
+    ctx.lineTo(endX, rulerY);
+    ctx.stroke();
+
+    ctx.font = `600 ${tickFont.toFixed(2)}px "IBM Plex Mono", monospace`;
+    ctx.textAlign = 'center';
+    const maxMm = Math.floor((endX - startX) / pxPerMm);
+    for (let mm = 0; mm <= maxMm; mm += minorStepMm) {
+      const tx = startX + mm * pxPerMm;
+      if (viewBounds && (tx < viewBounds.minX - 60 || tx > viewBounds.maxX + 60)) continue;
+      const isMajor = mm % majorStepMm === 0;
+      const tickH = (isMajor ? 9 : 4.5) * uiS;
+      ctx.beginPath();
+      ctx.moveTo(tx, rulerY - tickH);
+      ctx.lineTo(tx, rulerY);
+      ctx.stroke();
+      if (isMajor && (mm === 0 || mm * pxPerMm * effScale >= 24)) {
+        const ms = mm * 40;
+        const lbl = mm === 0 ? '0' : screenPxPerMm * 5 >= 38 ? `${ms}ms` : `${mm}mm`;
+        if (mm === 0 || (mm % (screenPxPerMm * majorStepMm >= 34 ? majorStepMm : majorStepMm * 2) === 0)) {
+          ctx.fillText(lbl, tx, rulerY - tickH - 3 * uiS);
+        }
+      }
+    }
+    ctx.restore();
+    return;
+  }
+
+  const mergedParams = applyNoisePreset(
+    { ...DEFAULT_ECG_PARAMS, ...ecgSource.params },
+    noisePreset
+  );
+
+  if (bgKind === 'ecg_strip') {
+    const pxPerMm = 9.4;
+    const pxPerSec = 25 * pxPerMm;
+    const pulseStartX = 48;
+    const pulseW = 5 * pxPerMm;
+    const traceStartX = pulseStartX + pulseW + 18;
+    const traceW = 150 * pxPerMm;
+
+    // Header variables (shrink proportionally with zoom so they stay crisp & out of the way)
+    const headerTopY = viewBounds
+      ? Math.max(20, Math.min(38, viewBounds.minY + 18 * uiS))
+      : 38;
+    const leadFont = adaptiveFont(24, 12.5, 30);
+    const metaFont = adaptiveFont(17, 10, 22);
+    const hrFont = adaptiveFont(26, 13, 32);
+
+    ctx.font = `700 ${leadFont.toFixed(2)}px "IBM Plex Mono", monospace`;
+    const leadText = `DERIV. ${selectedLead}`;
+    const leadTextW = ctx.measureText(leadText).width;
+    ctx.fillStyle = palette.stampBg;
+    ctx.fillRect(28, headerTopY - leadFont * 0.9, leadTextW + 12 * uiS, leadFont * 1.25);
+    ctx.fillStyle = palette.textPrimary;
+    ctx.fillText(leadText, 34, headerTopY + leadFont * 0.1);
+
+    let hrTextW = 0;
+    if (!hideDiagnosis) {
+      const hr = getDisplayedHeartRate(mergedParams);
+      const hrText = hr !== null ? `FC ${hr} lpm` : 'FC —';
+      ctx.font = `700 ${hrFont.toFixed(2)}px "IBM Plex Mono", monospace`;
+      hrTextW = ctx.measureText(hrText).width;
+      ctx.fillStyle = palette.stampBg;
+      ctx.fillRect(
+        WORLD_W - 34 - hrTextW - 10 * uiS,
+        headerTopY - hrFont * 0.9,
+        hrTextW + 16 * uiS,
+        hrFont * 1.25
+      );
+      ctx.fillStyle = hr !== null ? palette.hrColor : palette.alertColor;
+      ctx.textAlign = 'right';
+      ctx.fillText(hrText, WORLD_W - 34, headerTopY + hrFont * 0.1);
+      ctx.textAlign = 'left';
+    }
+
+    const metaX = 34 + leadTextW + 18 * uiS;
+    const maxMetaW = Math.max(120, WORLD_W - metaX - hrTextW - 64);
+    ctx.font = `600 ${metaFont.toFixed(2)}px "IBM Plex Mono", monospace`;
+    ctx.fillStyle = palette.textMuted;
+    ctx.fillText(
+      hideDiagnosis
+        ? 'CASO CLÍNICO OCULTO · 25 mm/s · 10 mm/mV'
+        : `${ecgSource.title} · 25 mm/s · 10 mm/mV`,
+      metaX,
+      headerTopY + metaFont * 0.1,
+      maxMetaW
+    );
+
+    // Dynamic graduated bottom time ruler (0s..6s, adding 1s, 0.2s / 200ms, and 40ms ticks on zoom!)
+    const rawRulerY = WORLD_H - 40;
+    const yRuler = viewBounds
+      ? Math.max(120, Math.min(rawRulerY, viewBounds.maxY - 10 * uiS))
+      : rawRulerY;
+    const screenPxPerSec = pxPerSec * effScale;
+    const rulerFont = adaptiveFont(16, 9.8, 22);
+    const subTickFont = adaptiveFont(12, 8.6, 15);
+
+    ctx.strokeStyle = palette.textAccent;
+    ctx.lineWidth = Math.max(0.8, 1.45 * uiS);
+    ctx.beginPath();
+    ctx.moveTo(traceStartX, yRuler);
+    ctx.lineTo(traceStartX + traceW, yRuler);
+    ctx.stroke();
+
+    // Fine 40 ms (1 mm) ticks at high zoom
+    if (screenPxPerSec * 0.04 >= 7) {
+      ctx.strokeStyle = palette.textAccent;
+      ctx.globalAlpha = 0.52;
+      ctx.lineWidth = Math.max(0.6, 0.85 * uiS);
+      ctx.beginPath();
+      for (let i = 1; i < 150; i++) {
+        if (i % 5 === 0) continue;
+        const tx = traceStartX + i * pxPerMm;
+        if (viewBounds && (tx < viewBounds.minX - 20 || tx > viewBounds.maxX + 20)) continue;
+        ctx.moveTo(tx, yRuler - 4 * uiS);
+        ctx.lineTo(tx, yRuler);
+      }
+      ctx.stroke();
+      ctx.globalAlpha = 1;
+    }
+
+    // 200 ms (5 mm / 1 large square) subdivisions when zoomed in enough
+    const show200msTicks = screenPxPerSec * 0.2 >= 18;
+    const show200msLabels = screenPxPerSec * 0.2 >= 56;
+    if (show200msTicks) {
+      ctx.strokeStyle = palette.textAccent;
+      ctx.lineWidth = Math.max(0.75, 1.15 * uiS);
+      ctx.beginPath();
+      for (let q = 1; q < 30; q++) {
+        if (q % 5 === 0) continue;
+        const tx = traceStartX + q * 0.2 * pxPerSec;
+        if (viewBounds && (tx < viewBounds.minX - 30 || tx > viewBounds.maxX + 30)) continue;
+        ctx.moveTo(tx, yRuler - 7.5 * uiS);
+        ctx.lineTo(tx, yRuler);
+      }
+      ctx.stroke();
+
+      if (show200msLabels) {
+        ctx.font = `600 ${subTickFont.toFixed(2)}px "IBM Plex Mono", monospace`;
+        ctx.fillStyle = palette.textMuted;
+        ctx.textAlign = 'center';
+        for (let q = 1; q < 30; q++) {
+          if (q % 5 === 0) continue;
+          const tx = traceStartX + q * 0.2 * pxPerSec;
+          if (viewBounds && (tx < viewBounds.minX - 30 || tx > viewBounds.maxX + 30)) continue;
+          ctx.fillText(`${(q * 0.2).toFixed(1)}s`, tx, yRuler - 10 * uiS);
+        }
+      }
+    }
+
+    // Major second ticks (0s..6s)
+    const secStep = screenPxPerSec >= 75 ? 1 : 3;
+    ctx.strokeStyle = palette.textAccent;
+    ctx.lineWidth = Math.max(0.9, 1.5 * uiS);
+    ctx.beginPath();
+    for (let s = 0; s <= 6; s += secStep) {
+      const tx = traceStartX + s * pxPerSec;
+      ctx.moveTo(tx, yRuler - 11.5 * uiS);
+      ctx.lineTo(tx, yRuler);
+    }
+    ctx.stroke();
+
+    ctx.font = `700 ${rulerFont.toFixed(2)}px "IBM Plex Mono", monospace`;
+    ctx.fillStyle = palette.textAccent;
+    for (let s = 0; s <= 6; s += secStep) {
+      const tx = traceStartX + s * pxPerSec;
+      if (viewBounds && (tx < viewBounds.minX - 90 || tx > viewBounds.maxX + 90)) continue;
+      if (s === 0) {
+        ctx.textAlign = 'left';
+        ctx.fillText('0 s', tx + 4 * uiS, yRuler - 14 * uiS);
+      } else if (s === 6) {
+        ctx.textAlign = 'right';
+        ctx.fillText(
+          screenPxPerSec >= 110 ? '6 s (30 cg)' : '6 s (30 cuadros grandes)',
+          tx - 4 * uiS,
+          yRuler - 14 * uiS
+        );
+      } else {
+        ctx.textAlign = 'center';
+        ctx.fillText(s === 3 && secStep === 3 ? '3 s (15 cg)' : `${s} s`, tx, yRuler - 14 * uiS);
+      }
+    }
+
+    ctx.restore();
+    return;
+  }
+
+  // 12-Lead complete sheet dynamic labels & time ruler
+  const pxPerMm = 5.4;
+  const pxPerSec = 25 * pxPerMm;
+  const leftPad = 110;
+  const colW = 62.5 * pxPerMm;
+  const sheetW = colW * 4;
+  const rowBaselines = [215, 420, 625];
+  const rhythmBaseline = 828;
+
+  const titleFont = adaptiveFont(21, 11.5, 26);
+  const subFont = adaptiveFont(15.5, 9.5, 20);
+  const leadFont = adaptiveFont(18, 10.2, 23);
+  const hrFont = adaptiveFont(21, 11.5, 26);
+
+  ctx.font = `700 ${titleFont.toFixed(2)}px "IBM Plex Mono", monospace`;
+  ctx.fillStyle = palette.textPrimary;
+  const titleStr = hideDiagnosis
+    ? 'ECG 12 DERIVACIONES · CASO INCÓGNITO'
+    : `ECG 12 DERIVACIONES · ${ecgSource.title}`;
+
+  let rightTextW = 0;
+  if (!hideDiagnosis) {
+    const hr = getDisplayedHeartRate(mergedParams);
+    const hrLine =
+      hr !== null
+        ? `FC ${hr} lpm · PR ${ecgSource.prLabel} · QRS ${ecgSource.qrsLabel} · QTc ${ecgSource.qtcLabel}`
+        : 'FC —';
+    ctx.font = `700 ${hrFont.toFixed(2)}px "IBM Plex Mono", monospace`;
+    rightTextW = ctx.measureText(hrLine).width;
+    ctx.fillStyle = hr !== null ? palette.hrColor : palette.alertColor;
+    ctx.textAlign = 'right';
+    ctx.fillText(hrLine, WORLD_W - 36, 48, Math.min(WORLD_W * 0.52, rightTextW + 8));
+    ctx.textAlign = 'left';
+  }
+
+  ctx.font = `700 ${titleFont.toFixed(2)}px "IBM Plex Mono", monospace`;
+  ctx.fillStyle = palette.textPrimary;
+  ctx.fillText(titleStr, 36, 46, Math.max(200, WORLD_W - rightTextW - 108));
+
+  ctx.font = `600 ${subFont.toFixed(2)}px "IBM Plex Mono", monospace`;
+  ctx.fillStyle = palette.textMuted;
+  ctx.fillText(
+    '25 mm/s · 10 mm/mV · 12 deriv. mismo compás (2,5 s) · Tira II general (10 s)',
+    36,
+    46 + subFont * 1.45,
+    WORLD_W - 72
+  );
+
+  // Crisp zoom-adaptive lead labels inside every 12-lead cell
+  ctx.font = `700 ${leadFont.toFixed(2)}px "IBM Plex Mono", monospace`;
+  rowBaselines.forEach((by, rIdx) => {
+    TWELVE_LEAD_GRID[rIdx].forEach((leadName, cIdx) => {
+      const startX = leftPad + cIdx * colW;
+      const lw = ctx.measureText(leadName).width + 8 * uiS;
+      const lh = leadFont * 1.28;
+      const lx = startX + 6;
+      const ly = by - 70;
+      ctx.fillStyle = palette.stampBg;
+      ctx.fillRect(lx - 3 * uiS, ly - leadFont * 0.95, lw, lh);
+      ctx.fillStyle = palette.textPrimary;
+      ctx.fillText(leadName, lx, ly);
+    });
+  });
+
+  // Rhythm strip label + dynamic time ticks (0s..10s, plus 0.2s on zoom)
+  const rLabel = 'II (Tira general de ritmo · 10 s)';
+  const rLabelW = ctx.measureText(rLabel).width + 10 * uiS;
+  ctx.fillStyle = palette.stampBg;
+  ctx.fillRect(leftPad + 5, rhythmBaseline - 68 - leadFont * 0.95, rLabelW, leadFont * 1.28);
+  ctx.fillStyle = palette.textPrimary;
+  ctx.fillText(rLabel, leftPad + 8, rhythmBaseline - 68);
+
+  const screenPxPerSec = pxPerSec * effScale;
+  if (screenPxPerSec >= 42) {
+    const rRulerY = WORLD_H - 22;
+    const tickFont = adaptiveFont(13, 8.8, 17);
+    ctx.strokeStyle = palette.textAccent;
+    ctx.fillStyle = palette.textAccent;
+    ctx.lineWidth = Math.max(0.75, 1.2 * uiS);
+    ctx.beginPath();
+    ctx.moveTo(leftPad, rRulerY);
+    ctx.lineTo(leftPad + sheetW, rRulerY);
+    ctx.stroke();
+
+    const showSub = screenPxPerSec * 0.2 >= 20;
+    if (showSub) {
+      ctx.beginPath();
+      for (let q = 1; q < 50; q++) {
+        if (q % 5 === 0) continue;
+        const tx = leftPad + q * 0.2 * pxPerSec;
+        if (viewBounds && (tx < viewBounds.minX - 20 || tx > viewBounds.maxX + 20)) continue;
+        ctx.moveTo(tx, rRulerY - 5 * uiS);
+        ctx.lineTo(tx, rRulerY);
+      }
+      ctx.stroke();
+    }
+
+    const stepS = screenPxPerSec >= 65 ? 1 : 2;
+    ctx.font = `600 ${tickFont.toFixed(2)}px "IBM Plex Mono", monospace`;
+    ctx.textAlign = 'center';
+    for (let s = 0; s <= 10; s += stepS) {
+      const tx = leftPad + s * pxPerSec;
+      if (viewBounds && (tx < viewBounds.minX - 40 || tx > viewBounds.maxX + 40)) continue;
+      ctx.beginPath();
+      ctx.moveTo(tx, rRulerY - 9 * uiS);
+      ctx.lineTo(tx, rRulerY);
+      ctx.stroke();
+      ctx.fillText(`${s}s`, tx, rRulerY - 11 * uiS);
+    }
+  }
+
+  ctx.restore();
 }
 
 function getOrRenderCachedBackgroundCanvas(
@@ -1174,6 +1855,22 @@ export const WhiteboardView: React.FC = () => {
   const [liveFocusMode, setLiveFocusMode] = useState<boolean>(false);
   const [liveStyleOpen, setLiveStyleOpen] = useState<boolean>(false);
   const [confirmClear, setConfirmClear] = useState<boolean>(false);
+  const [liveSimActive, setLiveSimActive] = useState<boolean>(
+    () => restored?.liveSimActive ?? false
+  );
+  const [liveSimRunning, setLiveSimRunning] = useState<boolean>(
+    () => restored?.liveSimRunning ?? false
+  );
+  const liveSimActiveRef = useRef<boolean>(liveSimActive);
+  liveSimActiveRef.current = liveSimActive;
+  const liveSimRunningRef = useRef<boolean>(liveSimRunning);
+  liveSimRunningRef.current = liveSimRunning;
+  const liveSimTimeRef = useRef<number>(restored?.liveSimTimeSec ?? 6.2);
+  const liveWorkerRef = useRef<Worker | null>(null);
+  const livePrimaryChunkRef = useRef<LiveEcgChunkCache | null>(null);
+  const liveNextChunkRef = useRef<LiveEcgChunkCache | null>(null);
+  const liveInFlightKeyRef = useRef<string | null>(null);
+  const liveRequestSeqRef = useRef<number>(0);
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
   const statusTimerRef = useRef<number | null>(null);
   const confirmClearTimerRef = useRef<number | null>(null);
@@ -1198,6 +1895,27 @@ export const WhiteboardView: React.FC = () => {
   const [highlighterWidth, setHighlighterWidth] = useState<number>(
     () => restored?.highlighterWidth ?? 20
   );
+  const [strokeAssist, setStrokeAssist] = useState<boolean>(
+    () => restored?.strokeAssist ?? true
+  );
+  const strokeAssistRef = useRef<boolean>(strokeAssist);
+  strokeAssistRef.current = strokeAssist;
+  const recentStrokeHintsRef = useRef<RecentStrokeHint[]>([]);
+  const [strokeAssistFeedback, setStrokeAssistFeedback] = useState<{
+    label: string;
+    kind: BeautifiedStrokeKind;
+  } | null>(null);
+  const strokeFeedbackTimerRef = useRef<number | null>(null);
+  const triggerStrokeFeedback = useCallback((label: string, kind: BeautifiedStrokeKind) => {
+    if (strokeFeedbackTimerRef.current !== null) {
+      window.clearTimeout(strokeFeedbackTimerRef.current);
+    }
+    setStrokeAssistFeedback({ label, kind });
+    strokeFeedbackTimerRef.current = window.setTimeout(() => {
+      setStrokeAssistFeedback(null);
+      strokeFeedbackTimerRef.current = null;
+    }, 1900);
+  }, []);
   const [annotations, setAnnotations] = useState<Annotation[]>(() => restored?.annotations ?? []);
   const annotationsRef = useRef<Annotation[]>(annotations);
   annotationsRef.current = annotations;
@@ -1229,6 +1947,7 @@ export const WhiteboardView: React.FC = () => {
   const bgDisplayCanvasRef = useRef<HTMLCanvasElement>(null);
   const displayCanvasRef = useRef<HTMLCanvasElement>(null);
   const bgCanvasRef = useRef<HTMLCanvasElement | null>(null);
+  const currentBgSpecRef = useRef<BgRenderSpec | null>(null);
   const loadedImageRef = useRef<HTMLImageElement | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const zoomBadgeHeaderRef = useRef<HTMLSpanElement>(null);
@@ -1724,12 +2443,15 @@ export const WhiteboardView: React.FC = () => {
     inkColor,
     strokeWidth,
     highlighterWidth,
+    strokeAssist,
     refPanelOpen,
     refPanelTab,
     refPanelCategory,
     refPanelPercent,
     widgetsLocked,
     storeParamsKey,
+    liveSimActive,
+    liveSimRunning,
   });
   snapshotLatestRef.current = {
     activeClassDeck,
@@ -1749,12 +2471,25 @@ export const WhiteboardView: React.FC = () => {
     inkColor,
     strokeWidth,
     highlighterWidth,
+    strokeAssist,
     refPanelOpen,
     refPanelTab,
     refPanelCategory,
     refPanelPercent,
     widgetsLocked,
     storeParamsKey,
+    liveSimActive,
+    liveSimRunning,
+  };
+  currentBgSpecRef.current = {
+    bgKind,
+    boardTheme,
+    selectedLead,
+    noisePreset,
+    ecgSource,
+    hideDiagnosis: blindMode && !revealed,
+    customImageUrl,
+    customImageName,
   };
 
   useEffect(() => {
@@ -1799,6 +2534,7 @@ export const WhiteboardView: React.FC = () => {
         inkColor: cur.inkColor,
         strokeWidth: cur.strokeWidth,
         highlighterWidth: cur.highlighterWidth,
+        strokeAssist: cur.strokeAssist,
         marching: { ...marchingRef.current },
         refPanelOpen: cur.refPanelOpen,
         refPanelTab: cur.refPanelTab,
@@ -1807,9 +2543,46 @@ export const WhiteboardView: React.FC = () => {
         widgetsLocked: cur.widgetsLocked,
         pinnedWidgets: [...pinnedWidgetsRef.current],
         lastStoreParamsKey: cur.storeParamsKey,
+        liveSimActive: cur.liveSimActive,
+        liveSimRunning: cur.liveSimRunning,
+        liveSimTimeSec: liveSimTimeRef.current,
       };
     };
   }, []);
+
+  const evalLiveSample = useCallback(
+    (tSec: number, lead: LeadName, mergedParams: EcgParameters, mode: 'single' | 'twelve'): number => {
+      const t = Math.max(0, tSec);
+      const pKey = JSON.stringify(mergedParams);
+
+      const lookupChunk = (chunk: LiveEcgChunkCache | null): number | null => {
+        if (!chunk || chunk.mode !== mode || chunk.paramsKey !== pKey) return null;
+        if (mode === 'single' && chunk.lead !== lead) return null;
+        const arr = mode === 'single' ? chunk.singleSamples : chunk.twelveBuffers?.[lead];
+        if (!arr) return null;
+        const exactIdx = (t - chunk.startSec) * chunk.hz;
+        const i0 = Math.floor(exactIdx);
+        if (i0 < 0 || i0 + 1 >= arr.length) return null;
+        const frac = exactIdx - i0;
+        return arr[i0] * (1 - frac) + arr[i0 + 1] * frac;
+      };
+
+      const vPrimary = lookupChunk(livePrimaryChunkRef.current);
+      if (vPrimary !== null) return vPrimary;
+
+      const vNext = lookupChunk(liveNextChunkRef.current);
+      if (vNext !== null) {
+        if (liveNextChunkRef.current && t >= liveNextChunkRef.current.startSec + 11.0) {
+          livePrimaryChunkRef.current = liveNextChunkRef.current;
+          liveNextChunkRef.current = null;
+        }
+        return vNext;
+      }
+
+      return sampleLeadAtTime(t, lead, mergedParams);
+    },
+    []
+  );
 
   // Compute current view transform mapping WORLD -> display CSS pixels
   const getViewTransform = useCallback(() => {
@@ -1840,13 +2613,11 @@ export const WhiteboardView: React.FC = () => {
     [getViewTransform]
   );
 
-  // Composite background canvas (z-1) + foreground interactive ink/loupe/caliper overlay canvas (z-10, above pinned widgets!)
-  const redrawDisplay = useCallback(() => {
+  const renderBgDisplayCanvas = useCallback(() => {
     const bgDisplay = bgDisplayCanvasRef.current;
-    const canvas = displayCanvasRef.current;
     const stage = stageRef.current;
     const bg = bgCanvasRef.current;
-    if (!canvas || !stage || !bg) return;
+    if (!bgDisplay || !stage || !bg) return;
 
     const dpr = Math.min(window.devicePixelRatio || 1, 3);
     const cw = Math.max(200, stage.clientWidth);
@@ -1854,49 +2625,91 @@ export const WhiteboardView: React.FC = () => {
     const targetW = Math.floor(cw * dpr);
     const targetH = Math.floor(ch * dpr);
 
-    if (bgDisplay) {
-      if (bgDisplay.width !== targetW || bgDisplay.height !== targetH) {
-        bgDisplay.width = targetW;
-        bgDisplay.height = targetH;
-      }
-      const bgCtx = bgDisplay.getContext('2d');
-      if (bgCtx) {
-        bgCtx.save();
-        bgCtx.scale(dpr, dpr);
-        bgCtx.imageSmoothingEnabled = true;
-        bgCtx.imageSmoothingQuality = 'high';
-        bgCtx.fillStyle = '#FFFFFF';
-        bgCtx.fillRect(0, 0, cw, ch);
+    if (bgDisplay.width !== targetW || bgDisplay.height !== targetH) {
+      bgDisplay.width = targetW;
+      bgDisplay.height = targetH;
+    }
+    const bgCtx = bgDisplay.getContext('2d');
+    if (!bgCtx) return;
 
-        const { scale: bScale, ox: bOx, oy: bOy } = getViewTransform();
-        bgCtx.translate(bOx, bOy);
-        bgCtx.scale(bScale, bScale);
+    bgCtx.save();
+    bgCtx.scale(dpr, dpr);
+    bgCtx.imageSmoothingEnabled = true;
+    bgCtx.imageSmoothingQuality = 'high';
+    bgCtx.fillStyle = '#FFFFFF';
+    bgCtx.fillRect(0, 0, cw, ch);
 
-        if (bScale > 0.18) {
-          const pattern = bgCtx.createPattern(getDotPatternTile(), 'repeat');
-          if (pattern) {
-            const viewMinX = -bOx / bScale;
-            const viewMinY = -bOy / bScale;
-            const viewMaxX = (cw - bOx) / bScale;
-            const viewMaxY = (ch - bOy) / bScale;
-            bgCtx.fillStyle = pattern;
-            bgCtx.fillRect(viewMinX, viewMinY, viewMaxX - viewMinX, viewMaxY - viewMinY);
-          }
-        }
+    const { scale: bScale, ox: bOx, oy: bOy } = getViewTransform();
+    bgCtx.translate(bOx, bOy);
+    bgCtx.scale(bScale, bScale);
 
-        // Subtle fast paper elevation without per-frame Gaussian shadowBlur over 3200x1920 buffer
-        bgCtx.fillStyle = 'rgba(15, 23, 42, 0.06)';
-        bgCtx.fillRect(-3, 2, WORLD_W + 6, WORLD_H + 8);
-        bgCtx.fillStyle = 'rgba(15, 23, 42, 0.10)';
-        bgCtx.fillRect(0, 4, WORLD_W, WORLD_H);
-        bgCtx.drawImage(bg, 0, 0, WORLD_W, WORLD_H);
+    const spec = currentBgSpecRef.current;
+    const isEmptyStage = spec?.bgKind === 'empty';
 
-        bgCtx.strokeStyle = '#94A3B8';
-        bgCtx.lineWidth = Math.max(1.2, 1.5 / bScale);
-        bgCtx.strokeRect(0, 0, WORLD_W, WORLD_H);
-        bgCtx.restore();
+    if (!isEmptyStage && bScale > 0.18) {
+      const pattern = bgCtx.createPattern(getDotPatternTile(), 'repeat');
+      if (pattern) {
+        const viewMinX = -bOx / bScale;
+        const viewMinY = -bOy / bScale;
+        const viewMaxX = (cw - bOx) / bScale;
+        const viewMaxY = (ch - bOy) / bScale;
+        bgCtx.fillStyle = pattern;
+        bgCtx.fillRect(viewMinX, viewMinY, viewMaxX - viewMinX, viewMaxY - viewMinY);
       }
     }
+
+    if (!isEmptyStage) {
+      // Subtle fast paper elevation without per-frame Gaussian shadowBlur over 3200x1920 buffer
+      bgCtx.fillStyle = 'rgba(15, 23, 42, 0.06)';
+      bgCtx.fillRect(-3, 2, WORLD_W + 6, WORLD_H + 8);
+      bgCtx.fillStyle = 'rgba(15, 23, 42, 0.10)';
+      bgCtx.fillRect(0, 4, WORLD_W, WORLD_H);
+      bgCtx.drawImage(bg, 0, 0, WORLD_W, WORLD_H);
+
+      if (
+        liveSimActiveRef.current &&
+        spec &&
+        (spec.bgKind === 'ecg_strip' || spec.bgKind === 'ecg_12lead')
+      ) {
+        drawLiveEcgTracesToCtx(
+          bgCtx,
+          spec,
+          liveSimTimeRef.current,
+          liveSimRunningRef.current,
+          evalLiveSample
+        );
+      }
+
+      if (spec) {
+        renderBoardTracingOverlay(bgCtx, spec, bScale, {
+          minX: -bOx / bScale,
+          minY: -bOy / bScale,
+          maxX: (cw - bOx) / bScale,
+          maxY: (ch - bOy) / bScale,
+        });
+      }
+
+      bgCtx.strokeStyle = '#94A3B8';
+      bgCtx.lineWidth = Math.max(1.2, 1.5 / bScale);
+      bgCtx.strokeRect(0, 0, WORLD_W, WORLD_H);
+    }
+    bgCtx.restore();
+  }, [evalLiveSample, getViewTransform]);
+
+  // Composite background canvas (z-1) + foreground interactive ink/loupe/caliper overlay canvas (z-10, above pinned widgets!)
+  const redrawDisplay = useCallback(() => {
+    const canvas = displayCanvasRef.current;
+    const stage = stageRef.current;
+    const bg = bgCanvasRef.current;
+    if (!canvas || !stage || !bg) return;
+
+    renderBgDisplayCanvas();
+
+    const dpr = Math.min(window.devicePixelRatio || 1, 3);
+    const cw = Math.max(200, stage.clientWidth);
+    const ch = Math.max(200, stage.clientHeight);
+    const targetW = Math.floor(cw * dpr);
+    const targetH = Math.floor(ch * dpr);
 
     if (canvas.width !== targetW || canvas.height !== targetH) {
       canvas.width = targetW;
@@ -2005,9 +2818,12 @@ export const WhiteboardView: React.FC = () => {
       const span = Math.max(8, rightX - leftX);
       const accent = mc.mode === 'RR' ? '#0EA5E9' : '#F59E0B';
       const accentDark = mc.mode === 'RR' ? '#0369A1' : '#B45309';
-      const invS = 1 / Math.max(0.35, scale);
-      const legTop = Math.max(24, mc.y - 120 * invS);
-      const legBottom = mc.y + 135 * invS;
+      const effScale = Math.max(0.14, scale);
+      const invS = 1 / effScale;
+      const zoomCompact = effScale > 0.65 ? Math.max(0.8, 1 - Math.log2(effScale / 0.65) * 0.065) : 1;
+      const uiS = invS * zoomCompact;
+      const legTop = Math.max(24, mc.y - 96 * uiS);
+      const legBottom = mc.y + 110 * uiS;
 
       ctx.save();
       // Dashed marching ghost steps extending left and right across visible world
@@ -2015,9 +2831,9 @@ export const WhiteboardView: React.FC = () => {
         const minK = Math.max(-18, Math.floor((viewMinX - leftX) / span) - 1);
         const maxK = Math.min(18, Math.ceil((viewMaxX - rightX) / span) + 1);
         ctx.strokeStyle = mc.mode === 'RR' ? 'rgba(14, 165, 233, 0.52)' : 'rgba(245, 158, 11, 0.58)';
-        ctx.lineWidth = Math.max(1.1, 1.6 * invS);
-        ctx.setLineDash([7 * invS, 6 * invS]);
-        ctx.font = `600 ${Math.round(11 * invS)}px ui-monospace, SFMono-Regular, monospace`;
+        ctx.lineWidth = Math.max(0.85, 1.35 * uiS);
+        ctx.setLineDash([6 * uiS, 5 * uiS]);
+        ctx.font = `600 ${(9.8 * uiS).toFixed(2)}px ui-monospace, SFMono-Regular, monospace`;
         ctx.textAlign = 'center';
         ctx.textBaseline = 'bottom';
 
@@ -2033,14 +2849,14 @@ export const WhiteboardView: React.FC = () => {
           // Step index badge (+1, +2, -1...) near crossbar height
           const label = k > 1 ? `+${k - 1}` : `${k}`;
           ctx.fillStyle = accentDark;
-          ctx.fillText(label, gx, mc.y - 8 * invS);
+          ctx.fillText(label, gx, mc.y - 7 * uiS);
         }
         ctx.setLineDash([]);
       }
 
       // Soft vertical hairline projection for Leg 1 & Leg 2 across ECG plate
       ctx.strokeStyle = mc.mode === 'RR' ? 'rgba(14, 165, 233, 0.35)' : 'rgba(245, 158, 11, 0.38)';
-      ctx.lineWidth = Math.max(1, 1.3 * invS);
+      ctx.lineWidth = Math.max(0.75, 1.1 * uiS);
       ctx.beginPath();
       ctx.moveTo(mc.x1, 0);
       ctx.lineTo(mc.x1, WORLD_H);
@@ -2054,46 +2870,46 @@ export const WhiteboardView: React.FC = () => {
 
       // Solid main caliper needle legs
       ctx.strokeStyle = accent;
-      ctx.lineWidth = Math.max(2, 3 * invS);
+      ctx.lineWidth = Math.max(1.2, 2.3 * uiS);
       ctx.beginPath();
-      ctx.moveTo(mc.x1, legTop + 34 * invS);
+      ctx.moveTo(mc.x1, legTop + 26 * uiS);
       ctx.lineTo(mc.x1, legBottom);
-      ctx.moveTo(mc.x2, legTop + 34 * invS);
+      ctx.moveTo(mc.x2, legTop + 26 * uiS);
       ctx.lineTo(mc.x2, legBottom);
       ctx.stroke();
 
       // Sharp inverted triangle tips at bottom of legs
-      const tipH = 12 * invS;
-      const tipW = 5 * invS;
+      const tipH = 10 * uiS;
+      const tipW = 4.2 * uiS;
       ctx.fillStyle = accent;
       for (const lx of [mc.x1, mc.x2]) {
         ctx.beginPath();
         ctx.moveTo(lx, legBottom + tipH);
-        ctx.lineTo(lx - tipW, legBottom - 1 * invS);
-        ctx.lineTo(lx + tipW, legBottom - 1 * invS);
+        ctx.lineTo(lx - tipW, legBottom - 1 * uiS);
+        ctx.lineTo(lx + tipW, legBottom - 1 * uiS);
         ctx.closePath();
         ctx.fill();
       }
 
       // Bridge crossbar (draggable handle to slide entire caliper)
       ctx.fillStyle = accentDark;
-      const barH = 10 * invS;
+      const barH = 8.5 * uiS;
       ctx.fillRect(leftX, mc.y - barH / 2, span, barH);
       ctx.strokeStyle = '#FFFFFF';
-      ctx.lineWidth = 1.2 * invS;
+      ctx.lineWidth = Math.max(0.75, 1.0 * uiS);
       ctx.strokeRect(leftX, mc.y - barH / 2, span, barH);
 
       // Center grip notch on bridge
       const midX = (leftX + rightX) / 2;
       ctx.fillStyle = '#FFFFFF';
-      for (const offset of [-6, 0, 6]) {
-        if (span > 42 * invS) {
-          ctx.fillRect(midX + offset * invS - 1 * invS, mc.y - 3 * invS, 2 * invS, 6 * invS);
+      for (const offset of [-5, 0, 5]) {
+        if (span > 36 * uiS) {
+          ctx.fillRect(midX + offset * uiS - 0.8 * uiS, mc.y - 2.4 * uiS, 1.6 * uiS, 4.8 * uiS);
         }
       }
 
       // Circular endpoint handles on Leg A and Leg B
-      const handleR = 11 * invS;
+      const handleR = 9.2 * uiS;
       for (const [lx, tag] of [
         [mc.x1, 'A'],
         [mc.x2, 'B'],
@@ -2103,13 +2919,13 @@ export const WhiteboardView: React.FC = () => {
         ctx.fillStyle = '#101A18';
         ctx.fill();
         ctx.strokeStyle = accent;
-        ctx.lineWidth = 2.6 * invS;
+        ctx.lineWidth = Math.max(1.2, 2.0 * uiS);
         ctx.stroke();
         ctx.fillStyle = '#FFFFFF';
-        ctx.font = `700 ${Math.round(10 * invS)}px ui-monospace, SFMono-Regular, monospace`;
+        ctx.font = `700 ${(8.8 * uiS).toFixed(2)}px ui-monospace, SFMono-Regular, monospace`;
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
-        ctx.fillText(tag, lx, mc.y + 0.5 * invS);
+        ctx.fillText(tag, lx, mc.y + 0.5 * uiS);
       }
 
       // Floating measurement badge directly above crossbar
@@ -2123,24 +2939,24 @@ export const WhiteboardView: React.FC = () => {
         return `${mc.mode} ${ms} ms (${mm.toFixed(1)} mm)${bpm}`;
       })();
 
-      const fontSize = Math.round(12 * invS);
-      ctx.font = `700 ${fontSize}px ui-monospace, SFMono-Regular, monospace`;
+      const fontSize = 10.8 * uiS;
+      ctx.font = `700 ${fontSize.toFixed(2)}px ui-monospace, SFMono-Regular, monospace`;
       const textW = ctx.measureText(badgeLabel).width;
-      const padX = 10 * invS;
+      const padX = 8 * uiS;
       const boxW = textW + padX * 2;
-      const boxH = 22 * invS;
+      const boxH = 19 * uiS;
       const boxX = midX - boxW / 2;
-      const boxY = mc.y - 36 * invS;
+      const boxY = mc.y - 31 * uiS;
 
       ctx.fillStyle = 'rgba(16, 26, 24, 0.94)';
       ctx.fillRect(boxX, boxY, boxW, boxH);
       ctx.strokeStyle = accent;
-      ctx.lineWidth = 1.5 * invS;
+      ctx.lineWidth = Math.max(0.9, 1.25 * uiS);
       ctx.strokeRect(boxX, boxY, boxW, boxH);
       ctx.fillStyle = '#F8FAFC';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      ctx.fillText(badgeLabel, midX, boxY + boxH / 2 + 0.5 * invS);
+      ctx.fillText(badgeLabel, midX, boxY + boxH / 2 + 0.5 * uiS);
 
       ctx.restore();
     }
@@ -2203,13 +3019,30 @@ export const WhiteboardView: React.FC = () => {
       ctx.imageSmoothingEnabled = true;
       ctx.imageSmoothingQuality = 'high';
       ctx.drawImage(bg, 0, 0, WORLD_W, WORLD_H);
+      if (
+        liveSimActiveRef.current &&
+        currentBgSpecRef.current &&
+        (currentBgSpecRef.current.bgKind === 'ecg_strip' ||
+          currentBgSpecRef.current.bgKind === 'ecg_12lead')
+      ) {
+        drawLiveEcgTracesToCtx(
+          ctx,
+          currentBgSpecRef.current,
+          liveSimTimeRef.current,
+          liveSimRunningRef.current,
+          evalLiveSample
+        );
+      }
+      if (currentBgSpecRef.current) {
+        renderBoardTracingOverlay(ctx, currentBgSpecRef.current, magScale);
+      }
 
       const activeAnnsLoupe = annotationsRef.current;
       for (let i = 0; i < activeAnnsLoupe.length; i++) {
-        renderAnnotationToCtx(ctx, activeAnnsLoupe[i], activePxPerMm);
+        renderAnnotationToCtx(ctx, activeAnnsLoupe[i], activePxPerMm, magScale);
       }
       if (curDraft) {
-        renderAnnotationToCtx(ctx, curDraft, activePxPerMm);
+        renderAnnotationToCtx(ctx, curDraft, activePxPerMm, magScale);
       }
       ctx.restore();
 
@@ -2255,7 +3088,7 @@ export const WhiteboardView: React.FC = () => {
 
       ctx.restore();
     }
-  }, [annotations, activePxPerMm, getViewTransform, tool, loupeZoom, loupePinned]);
+  }, [annotations, activePxPerMm, evalLiveSample, getViewTransform, loupePinned, loupeZoom, renderBgDisplayCanvas, tool]);
 
   const laserTrailRef = useRef<Array<{ x: number; y: number; t: number; strokeId: number }>>([]);
   const laserStrokeIdRef = useRef(0);
@@ -2263,6 +3096,8 @@ export const WhiteboardView: React.FC = () => {
   const laserRafRef = useRef<number>(0);
   const redrawRef = useRef(redrawDisplay);
   redrawRef.current = redrawDisplay;
+  const renderBgOnlyRef = useRef(renderBgDisplayCanvas);
+  renderBgOnlyRef.current = renderBgDisplayCanvas;
 
   const scheduleRedraw = useCallback(() => {
     if (redrawRafRef.current) return;
@@ -2330,7 +3165,7 @@ export const WhiteboardView: React.FC = () => {
     [flushViewportCommit]
   );
 
-  // Render or retrieve cached 3200x1920 background buffer for instant slide switching
+  // Render or retrieve cached 3200x1920 background buffer for instant slide switching & live grid separation
   useEffect(() => {
     const spec: BgRenderSpec = {
       bgKind,
@@ -2342,8 +3177,13 @@ export const WhiteboardView: React.FC = () => {
       customImageUrl,
       customImageName,
     };
-    const { canvas } = getOrRenderCachedBackgroundCanvas(spec, loadedImageRef.current);
-    bgCanvasRef.current = canvas;
+    currentBgSpecRef.current = spec;
+    if (liveSimActive && (bgKind === 'ecg_strip' || bgKind === 'ecg_12lead')) {
+      bgCanvasRef.current = getOrRenderStaticEcgGridCanvas(bgKind, boardTheme);
+    } else {
+      const { canvas } = getOrRenderCachedBackgroundCanvas(spec, loadedImageRef.current);
+      bgCanvasRef.current = canvas;
+    }
     redrawRef.current();
   }, [
     bgKind,
@@ -2356,7 +3196,176 @@ export const WhiteboardView: React.FC = () => {
     customImageName,
     customImageUrl,
     imageReadyVersion,
+    liveSimActive,
   ]);
+
+  const requestLiveWorkerChunk = useCallback(
+    (startSec: number, asNext: boolean) => {
+      const worker = liveWorkerRef.current;
+      const spec = currentBgSpecRef.current;
+      if (!worker || !spec || (spec.bgKind !== 'ecg_strip' && spec.bgKind !== 'ecg_12lead')) return;
+      const mode: 'single' | 'twelve' = spec.bgKind === 'ecg_12lead' ? 'twelve' : 'single';
+      const mergedParams = applyNoisePreset(
+        { ...DEFAULT_ECG_PARAMS, ...spec.ecgSource.params },
+        spec.noisePreset
+      );
+      const pKey = JSON.stringify(mergedParams);
+      const cleanStart = Math.max(0, startSec);
+      const inFlightKey = `${mode}|${spec.selectedLead}|${pKey}|${cleanStart.toFixed(2)}`;
+      if (liveInFlightKeyRef.current === inFlightKey) return;
+      liveInFlightKeyRef.current = inFlightKey;
+      const reqId = ++liveRequestSeqRef.current;
+      const meta = { reqId, mode, lead: spec.selectedLead, paramsKey: pKey, startSec: cleanStart, asNext, inFlightKey };
+      const metaMap = (worker as unknown as { __metaMap?: Map<number, typeof meta> }).__metaMap;
+      if (metaMap) {
+        metaMap.set(reqId, meta);
+      }
+
+      worker.postMessage({
+        type: mode === 'twelve' ? 'generate_twelve' : 'generate_single',
+        requestId: reqId,
+        startTimeSec: cleanStart,
+        sampleCount: LIVE_CHUNK_SECONDS * LIVE_SIM_HZ,
+        samplingRateHz: LIVE_SIM_HZ,
+        lead: spec.selectedLead,
+        params: mergedParams,
+      });
+    },
+    []
+  );
+
+  // Worker lifecycle for zero-jank real-time ECG waveform precomputation
+  useEffect(() => {
+    if (!liveSimActive) {
+      if (liveWorkerRef.current) {
+        liveWorkerRef.current.terminate();
+        liveWorkerRef.current = null;
+      }
+      livePrimaryChunkRef.current = null;
+      liveNextChunkRef.current = null;
+      liveInFlightKeyRef.current = null;
+      return;
+    }
+
+    try {
+      const worker = new Worker(new URL('../engine/ecgWorker.ts', import.meta.url), {
+        type: 'module',
+      });
+      const metaMap = new Map<
+        number,
+        {
+          reqId: number;
+          mode: 'single' | 'twelve';
+          lead: LeadName;
+          paramsKey: string;
+          startSec: number;
+          asNext: boolean;
+          inFlightKey: string;
+        }
+      >();
+      (worker as unknown as { __metaMap?: typeof metaMap }).__metaMap = metaMap;
+      worker.onmessage = (e) => {
+        const reqId = e.data?.requestId as number | undefined;
+        if (typeof reqId !== 'number') return;
+        const meta = metaMap.get(reqId);
+        metaMap.delete(reqId);
+        if (!meta) return;
+        if (liveInFlightKeyRef.current === meta.inFlightKey) {
+          liveInFlightKeyRef.current = null;
+        }
+        // Discard stale responses superseded by a newer layout/params reset
+        if (meta.reqId < liveRequestSeqRef.current - 2) return;
+
+        const chunk: LiveEcgChunkCache = {
+          mode: meta.mode,
+          lead: meta.lead,
+          paramsKey: meta.paramsKey,
+          startSec: e.data.startTimeSec,
+          hz: LIVE_SIM_HZ,
+          sampleCount: LIVE_CHUNK_SECONDS * LIVE_SIM_HZ,
+          singleSamples: e.data?.type === 'single_chunk' ? e.data.samples : undefined,
+          twelveBuffers: e.data?.type === 'twelve_chunk' ? e.data.buffers : undefined,
+        };
+        if (meta.asNext && livePrimaryChunkRef.current) {
+          liveNextChunkRef.current = chunk;
+        } else {
+          livePrimaryChunkRef.current = chunk;
+          liveNextChunkRef.current = null;
+        }
+        if (!liveSimRunningRef.current) {
+          redrawRef.current();
+        }
+      };
+      liveWorkerRef.current = worker;
+      return () => {
+        metaMap.clear();
+        worker.terminate();
+        liveWorkerRef.current = null;
+        liveInFlightKeyRef.current = null;
+      };
+    } catch {
+      return undefined;
+    }
+  }, [liveSimActive]);
+
+  // Pre-warm chunk whenever signal parameters or layout change while liveSimActive is enabled
+  useEffect(() => {
+    if (!liveSimActive || (bgKind !== 'ecg_strip' && bgKind !== 'ecg_12lead')) return;
+    livePrimaryChunkRef.current = null;
+    liveNextChunkRef.current = null;
+    liveInFlightKeyRef.current = null;
+    requestLiveWorkerChunk(Math.max(0, liveSimTimeRef.current - 11), false);
+  }, [liveSimActive, bgKind, selectedLead, noisePreset, ecgSource, requestLiveWorkerChunk]);
+
+  // Ensure toggling between sweeping and frozen draws the updated cursor/trace state immediately
+  useEffect(() => {
+    if (!liveSimActive) return;
+    redrawRef.current();
+  }, [liveSimActive, liveSimRunning]);
+
+  // 60fps real-time simulator sweep animation loop on the whiteboard
+  useEffect(() => {
+    if (!liveSimActive || !liveSimRunning || (bgKind !== 'ecg_strip' && bgKind !== 'ecg_12lead')) {
+      return;
+    }
+
+    let rafId = 0;
+    let lastPerf = performance.now();
+
+    const tick = (now: number) => {
+      const dtReal = Math.min(0.05, Math.max(0, (now - lastPerf) / 1000));
+      lastPerf = now;
+
+      liveSimTimeRef.current += dtReal;
+
+      const curPrimary = livePrimaryChunkRef.current;
+      const spec = currentBgSpecRef.current;
+      if (spec && (spec.bgKind === 'ecg_strip' || spec.bgKind === 'ecg_12lead')) {
+        const mode: 'single' | 'twelve' = spec.bgKind === 'ecg_12lead' ? 'twelve' : 'single';
+        if (!curPrimary || curPrimary.mode !== mode) {
+          requestLiveWorkerChunk(Math.max(0, liveSimTimeRef.current - 11), false);
+        } else {
+          const endSec = curPrimary.startSec + curPrimary.sampleCount / curPrimary.hz;
+          if (!liveNextChunkRef.current && liveSimTimeRef.current > endSec - 10.5) {
+            requestLiveWorkerChunk(Math.max(0, endSec - 11.0), true);
+          }
+        }
+      }
+
+      if (tool === 'loupe' || loupePinned || laserTrailRef.current.length > 0) {
+        redrawRef.current();
+      } else {
+        renderBgOnlyRef.current();
+      }
+
+      if (liveSimActiveRef.current && liveSimRunningRef.current) {
+        rafId = requestAnimationFrame(tick);
+      }
+    };
+
+    rafId = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(rafId);
+  }, [liveSimActive, liveSimRunning, bgKind, tool, loupePinned, requestLiveWorkerChunk]);
 
   // Pre-warm adjacent class slides during idle time so Anterior / Siguiente transitions are instantaneous
   useEffect(() => {
@@ -3408,8 +4417,35 @@ export const WhiteboardView: React.FC = () => {
         return;
       }
 
-      const finished: Annotation =
+      let finished: Annotation =
         curDraft.points ? { ...curDraft, points: [...curDraft.points] } : { ...curDraft };
+
+      if (
+        strokeAssistRef.current &&
+        (curDraft.tool === 'pen' || curDraft.tool === 'highlighter') &&
+        curDraft.points &&
+        curDraft.points.length >= 3
+      ) {
+        const nowMs = Date.now();
+        const beautified = beautifyFreehandStroke(curDraft.points, {
+          tool: curDraft.tool,
+          viewScale: scale,
+          recentStrokes: recentStrokeHintsRef.current,
+          nowMs,
+        });
+        finished = { ...curDraft, points: beautified.points };
+        recentStrokeHintsRef.current = [
+          ...recentStrokeHintsRef.current.slice(-7),
+          {
+            bbox: beautified.bbox,
+            timestamp: nowMs,
+            kind: beautified.kind,
+            tool: curDraft.tool,
+          },
+        ];
+        triggerStrokeFeedback(beautified.label, beautified.kind);
+      }
+
       draftAnnRef.current = null;
       setDraftAnn(null);
       commitAnnotationsWithUndo([...annotationsRef.current, finished]);
@@ -3549,8 +4585,25 @@ export const WhiteboardView: React.FC = () => {
     ctx.scale(scaleOut, scaleOut);
     ctx.translate(-minX, -minY);
     ctx.drawImage(bg, 0, 0, WORLD_W, WORLD_H);
+    if (
+      liveSimActiveRef.current &&
+      currentBgSpecRef.current &&
+      (currentBgSpecRef.current.bgKind === 'ecg_strip' ||
+        currentBgSpecRef.current.bgKind === 'ecg_12lead')
+    ) {
+      drawLiveEcgTracesToCtx(
+        ctx,
+        currentBgSpecRef.current,
+        liveSimTimeRef.current,
+        false,
+        evalLiveSample
+      );
+    }
+    if (currentBgSpecRef.current) {
+      renderBoardTracingOverlay(ctx, currentBgSpecRef.current, 1.0, undefined, true);
+    }
     for (let i = 0; i < annotations.length; i++) {
-      renderAnnotationToCtx(ctx, annotations[i], activePxPerMm);
+      renderAnnotationToCtx(ctx, annotations[i], activePxPerMm, 1.0);
     }
     if (hasQuestion) {
       const barY = maxY - questionBarH;
@@ -3589,6 +4642,8 @@ export const WhiteboardView: React.FC = () => {
     const reader = new FileReader();
     reader.onload = () => {
       if (typeof reader.result === 'string') {
+        setLiveSimActive(false);
+        setLiveSimRunning(false);
         setCustomImageUrl(reader.result);
         setCustomImageName(file.name.replace(/\.[^.]+$/, ''));
         setBgKind('custom_image');
@@ -3600,13 +4655,124 @@ export const WhiteboardView: React.FC = () => {
     e.target.value = '';
   };
 
-  const handleRemoveCustomImage = () => {
+  const clearBoardContentRefsAndState = useCallback(() => {
+    if (confirmClearTimerRef.current !== null) {
+      window.clearTimeout(confirmClearTimerRef.current);
+      confirmClearTimerRef.current = null;
+    }
+    pinnedCaliperRef.current = null;
+    draggingMarchRef.current = null;
+    draggingCaliperHandleRef.current = null;
+    erasePreSnapshotRef.current = null;
+    draftAnnRef.current = null;
+    setDraftAnn(null);
+    annotationsRef.current = [];
+    undoSnapshotsRef.current = [];
+    redoSnapshotsRef.current = [];
+    recentStrokeHintsRef.current = [];
+    setAnnotations([]);
+    setUndoSnapshots([]);
+    setRedoSnapshots([]);
+    setPendingTextPt(null);
+    setPendingTextValue('');
+    setConfirmClear(false);
+    setMarching((prev) => (prev.active ? { ...prev, active: false } : prev));
+    setLoupePinned(false);
+    setLoupePos(null);
+    pinnedWidgetsRef.current = [];
+    setPinnedWidgets([]);
+    setShowQuestion(false);
+    setEditingQuestion(false);
+    setActiveClassDeck(null);
+    setActiveSlideIdx(0);
+    setShowTeacherNotes(false);
+    if (slideAutoOpenedRefPanelRef.current) {
+      setRefPanelOpen(false);
+      slideAutoOpenedRefPanelRef.current = false;
+    }
+  }, []);
+
+  const handleNewBlankCanvas = () => {
+    setLiveSimActive(false);
+    setLiveSimRunning(false);
+    clearBoardContentRefsAndState();
     loadedImageRef.current = null;
     setCustomImageUrl(null);
     setCustomImageName('Imagen clínica');
-    setBgKind('blank_grid');
+    setBgKind('blank_white');
+    if (inkColor.toUpperCase() === '#F8FAFC') {
+      setInkColor('#0F172A');
+    }
     resetView();
-    showStatus('Imagen quitada · Pizarra en blanco lista para dibujar.', 2600);
+    showStatus('Nuevo lienzo blanco listo para dibujar.', 2600);
+  };
+
+  const handleLoadFromSimulator = () => {
+    const { ecgParams: liveParams, monitorSettings: liveMonitor } = useAppStore.getState();
+    const def = getRhythmById(liveParams.rhythmId);
+    const params: EcgParameters = { ...DEFAULT_ECG_PARAMS, ...liveParams };
+    const hr = Math.max(20, getDisplayedHeartRate(params) ?? params.heartRate);
+    const rrSec = 60 / hr;
+    const qtc = Math.round(params.qtIntervalMs / Math.sqrt(rrSec));
+    const nextLead = liveMonitor.activeLead ?? 'II';
+    const nextTheme = liveMonitor.displayTheme ?? 'monitor';
+    const targetBg: 'ecg_strip' | 'ecg_12lead' = bgKind === 'ecg_12lead' ? 'ecg_12lead' : 'ecg_strip';
+
+    clearBoardContentRefsAndState();
+    loadedImageRef.current = null;
+    setCustomImageUrl(null);
+    setCustomImageName('Imagen clínica');
+    setEcgSource({
+      title: def.name,
+      subtitle: `${def.category} · Trazo del Simulador`,
+      params,
+      findings: def.characteristics.slice(0, 3),
+      prLabel: params.pWaveMv <= 0.01 ? 'No medible' : `${Math.round(params.prIntervalMs)} ms`,
+      qrsLabel: `${Math.round(params.qrsDurationMs)} ms`,
+      qtcLabel: `${qtc} ms`,
+      sourceKind: 'simulator',
+    });
+    setSelectedLead(nextLead);
+    setBoardTheme(nextTheme);
+    setBgKind(targetBg);
+    liveSimTimeRef.current = targetBg === 'ecg_12lead' ? 10.3 : 6.2;
+    setLiveSimActive(true);
+    setLiveSimRunning(true);
+    setBlindMode(true);
+    setRevealed(false);
+    resetView();
+    showStatus(
+      `Simulador en movimiento cargado (Deriv. ${nextLead}). Usa "Pausar" para congelar y medir.`,
+      3400
+    );
+  };
+
+  const handleToggleLiveSimMotion = () => {
+    if (bgKind !== 'ecg_strip' && bgKind !== 'ecg_12lead') return;
+    if (!liveSimActive) {
+      liveSimTimeRef.current = bgKind === 'ecg_12lead' ? 10.3 : 6.2;
+      setLiveSimActive(true);
+      setLiveSimRunning(true);
+    } else if (liveSimRunning) {
+      setLiveSimRunning(false);
+    } else {
+      setLiveSimRunning(true);
+    }
+  };
+
+  const handleRemoveCurrentImage = () => {
+    setLiveSimActive(false);
+    setLiveSimRunning(false);
+    clearBoardContentRefsAndState();
+    loadedImageRef.current = null;
+    setCustomImageUrl(null);
+    setCustomImageName('Imagen clínica');
+    setBgKind('empty');
+    if (inkColor.toUpperCase() === '#F8FAFC') {
+      setInkColor('#0F172A');
+    }
+    resetView();
+    showStatus('Imagen actual y contenido quitados.', 2600);
   };
 
   // Search filters for background picker
@@ -3654,6 +4820,8 @@ export const WhiteboardView: React.FC = () => {
       sourceKind: 'archive500',
     });
     if (!isEcgBg) setBgKind('ecg_strip');
+    setLiveSimActive(false);
+    setLiveSimRunning(false);
     setBlindMode(true);
     setRevealed(false);
     pinnedCaliperRef.current = null;
@@ -3694,6 +4862,8 @@ export const WhiteboardView: React.FC = () => {
   // Apply a prepared interactive class slide to the whiteboard (preserving prior zoom, pan & ink per slide)
   const applyClassSlide = useCallback(
     (deckId: string, slide: WhiteboardClassSlide, forceBlind: boolean) => {
+      setLiveSimActive(false);
+      setLiveSimRunning(false);
       if (slide.rhythmId && (slide.bgKind === 'ecg_strip' || slide.bgKind === 'ecg_12lead')) {
         const rhythm = getRhythmById(slide.rhythmId);
         if (rhythm) {
@@ -3988,6 +5158,7 @@ export const WhiteboardView: React.FC = () => {
     icon: React.ComponentType<{ className?: string }>;
   }> = [
     { id: 'pen', label: 'Lápiz', icon: PenTool },
+    { id: 'pan', label: 'Mover', icon: Hand },
     { id: 'eraser', label: 'Borrar', icon: Eraser },
     { id: 'laser', label: 'Láser', icon: Radio },
     { id: 'loupe', label: 'Lupa', icon: Search },
@@ -3997,293 +5168,436 @@ export const WhiteboardView: React.FC = () => {
     { id: 'circle', label: 'Círculo', icon: Circle },
     { id: 'caliper', label: 'Regla', icon: Ruler },
     { id: 'text', label: 'Texto', icon: Type },
-    { id: 'pan', label: 'Mover', icon: Hand },
   ];
 
   const isViewMoved =
     Math.abs(zoom - 1) > 0.02 || Math.abs(pan.x) > 4 || Math.abs(pan.y) > 4;
 
   const shellClasses = fullscreen
-    ? 'fixed inset-0 z-50 h-[100dvh] bg-[#101A18] flex flex-col pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)]'
-    : 'space-y-2.5 flex flex-col';
+    ? 'fixed inset-0 z-50 w-full max-w-full h-[100dvh] bg-[#101A18] flex flex-col overflow-x-hidden pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)]'
+    : 'w-full max-w-full min-w-0 space-y-2.5 flex flex-col';
 
   const isLiveFocus = fullscreen && liveFocusMode;
 
+  const isBoardCompletelyEmpty =
+    bgKind === 'empty' &&
+    annotations.length === 0 &&
+    !draftAnn &&
+    pinnedWidgets.length === 0 &&
+    !showQuestion &&
+    !marching.active;
+
   return (
     <div className={shellClasses}>
-      {/* Top Clinical Bar */}
+      {/* Top Clinical Bar (Pizarra) */}
       {!isLiveFocus && (
       <div
-        className={`border border-[#263B35] bg-[#192824] px-3 py-2 flex flex-wrap items-center justify-between gap-2 max-w-full overflow-hidden ${
-          fullscreen ? 'border-x-0 border-t-0 shrink-0' : ''
+        className={`w-full max-w-full min-w-0 border border-[#263B35] bg-[#13201D] overflow-hidden shadow-sm shrink-0 ${
+          fullscreen ? 'rounded-none border-x-0 border-t-0' : 'rounded-xl'
         }`}
       >
-        <div className="flex flex-wrap items-center gap-1.5 min-w-0 max-w-full">
-          <button
-            type="button"
-            onClick={() => setPickerOpen(true)}
-            className="min-h-[36px] px-2.5 sm:px-3 py-1.5 bg-[#20D69A]/15 hover:bg-[#20D69A]/25 border border-[#20D69A] text-[#20D69A] text-xs font-semibold inline-flex items-center gap-1.5 shrink-0 transition-colors"
-          >
-            <Layers className="w-3.5 h-3.5" aria-hidden="true" />
-            Elegir ECG / Fondo
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setClassesModalOpen(true)}
-            aria-pressed={!!activeClassDeck}
-            title="Abrir clases interactivas preparadas y reagrupables para pizarra"
-            className={`min-h-[36px] px-2.5 py-1.5 border text-xs font-semibold inline-flex items-center gap-1.5 shrink-0 transition-colors ${
-              activeClassDeck
-                ? 'bg-[#38BDF8]/20 border-[#38BDF8] text-[#38BDF8]'
-                : 'bg-[#101A18] hover:bg-[#1F322D] border-[#263B35] hover:border-[#38BDF8] text-[#CFE0D9] hover:text-[#38BDF8]'
-            }`}
-          >
-            <GraduationCap className="w-3.5 h-3.5 text-[#38BDF8]" aria-hidden="true" />
-            <span>Clases</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={handleLoadRandomCase}
-            title="Cargar un ECG aleatorio en modo ciego para preguntar"
-            className="min-h-[36px] px-2.5 py-1.5 bg-[#101A18] hover:bg-[#1F322D] border border-[#263B35] hover:border-[#E5B85C] text-[#E5B85C] text-xs font-semibold inline-flex items-center gap-1.5 shrink-0 transition-colors"
-          >
-            <Shuffle className="w-3.5 h-3.5" aria-hidden="true" />
-            <span>Al azar</span>
-          </button>
-
-          <div className="min-w-0 hidden md:block">
-            <div className="text-xs font-semibold text-[#EAF3EF] truncate">
-              {isEcgBg
-                ? blindMode && !revealed
-                  ? 'Caso clínico oculto'
-                  : ecgSource.title
-                : bgKind === 'blank_grid'
-                  ? 'Papel milimetrado en blanco'
-                  : bgKind === 'atlas_electrodes'
-                    ? 'Lámina: Electrodos (12 Deriv.)'
-                    : bgKind === 'atlas_conduction'
-                      ? 'Lámina: Sistema de Conducción'
-                      : bgKind === 'atlas_hexaxial'
-                        ? 'Lámina: Sistema Hexaxial (Bailey)'
-                        : customImageName}
+        {/* Tier 1: Active Case / Canvas Identity + Source & Canvas Actions */}
+        <div className="px-3 py-2 bg-[#162521] border-b border-[#263B35]/85 flex flex-col xl:flex-row xl:items-center xl:justify-between gap-2 min-w-0">
+          {/* Active Canvas Identity & Telemetry */}
+          <div className="flex items-center gap-2.5 min-w-0">
+            <div
+              aria-hidden="true"
+              className="w-8 h-8 rounded-lg bg-[#101A18] border border-[#263B35] flex items-center justify-center shrink-0 text-[#20D69A]"
+            >
+              {isEcgBg ? (
+                <Activity className="w-4 h-4" />
+              ) : bgKind === 'blank_white' ? (
+                <FilePlus2 className="w-4 h-4 text-[#EAF3EF]" />
+              ) : bgKind === 'empty' ? (
+                <ImageOff className="w-4 h-4 text-[#8FA89F]" />
+              ) : bgKind === 'blank_grid' ? (
+                <Grid className="w-4 h-4" />
+              ) : (
+                <ImageIcon className="w-4 h-4" />
+              )}
             </div>
-            <div className="text-[10px] font-mono-tabular text-[#8FA89F] truncate">
-              Pizarra Clínica Interactiva · Pellizca o usa rueda para zoom (
-              <span ref={zoomBadgeHeaderRef}>{Math.round(zoom * 100)}%</span>)
+            <div className="min-w-0 flex-1">
+              <div className="flex items-center gap-2 min-w-0">
+                <span className="text-[13px] font-semibold text-[#EAF3EF] truncate">
+                  {isEcgBg
+                    ? blindMode && !revealed
+                      ? 'Caso clínico oculto'
+                      : ecgSource.title
+                    : bgKind === 'blank_white'
+                      ? 'Lienzo blanco'
+                      : bgKind === 'empty'
+                        ? 'Sin imagen ni lienzo activo'
+                        : bgKind === 'blank_grid'
+                          ? 'Papel milimetrado en blanco'
+                          : bgKind === 'atlas_electrodes'
+                            ? 'Lámina: Electrodos (12 Deriv.)'
+                            : bgKind === 'atlas_conduction'
+                              ? 'Lámina: Sistema de Conducción'
+                              : bgKind === 'atlas_hexaxial'
+                                ? 'Lámina: Sistema Hexaxial (Bailey)'
+                                : customImageName}
+                </span>
+                {isEcgBg && liveSimActive && (
+                  <span
+                    className={`hidden sm:inline-flex items-center px-1.5 py-0.5 rounded border text-[10px] font-mono-tabular font-semibold shrink-0 ${
+                      liveSimRunning
+                        ? 'bg-[#20D69A]/15 border-[#20D69A]/60 text-[#20D69A]'
+                        : 'bg-[#E5B85C]/15 border-[#E5B85C]/60 text-[#E5B85C]'
+                    }`}
+                  >
+                    {liveSimRunning ? 'EN VIVO' : 'PAUSADO'}
+                  </span>
+                )}
+              </div>
+              <div className="text-[10.5px] font-mono-tabular text-[#8FA89F] truncate">
+                Pizarra Clínica · Zoom{' '}
+                <span ref={zoomBadgeHeaderRef} className="text-[#B8F3D9] font-semibold">
+                  {Math.round(zoom * 100)}%
+                </span>
+                {isEcgBg && (
+                  <span className="hidden sm:inline">
+                    {' · '}
+                    {bgKind === 'ecg_12lead' ? '12 Derivaciones' : `Deriv. ${selectedLead} (6 s)`}
+                  </span>
+                )}
+              </div>
+            </div>
+          </div>
+
+          {/* Canvas & Source Action Groups */}
+          <div className="flex flex-wrap items-center gap-1.5 min-w-0 max-w-full">
+            <button
+              type="button"
+              onClick={() => setPickerOpen(true)}
+              className="min-h-[34px] px-3 rounded-lg bg-[#20D69A]/15 hover:bg-[#20D69A]/25 border border-[#20D69A] text-[#20D69A] text-xs font-semibold inline-flex items-center gap-1.5 shrink-0 whitespace-nowrap transition-colors"
+            >
+              <Layers className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+              <span>Elegir ECG / Fondo</span>
+            </button>
+
+            <div className="inline-flex flex-wrap items-center bg-[#101A18] border border-[#263B35] rounded-lg p-0.5 gap-0.5 max-w-full min-w-0">
+              <button
+                type="button"
+                onClick={handleNewBlankCanvas}
+                title="Crear un nuevo lienzo blanco limpio para dibujar"
+                className={`min-h-[30px] px-2.5 rounded-md text-xs font-semibold inline-flex items-center gap-1.5 shrink-0 whitespace-nowrap transition-colors ${
+                  bgKind === 'blank_white'
+                    ? 'bg-[#EAF3EF]/15 text-[#EAF3EF] border border-[#EAF3EF]/50'
+                    : 'text-[#CFE0D9] hover:bg-[#192824] hover:text-[#EAF3EF] border border-transparent'
+                }`}
+              >
+                <FilePlus2 className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                <span>Nuevo lienzo blanco</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={handleLoadFromSimulator}
+                title="Cargar el trazado y derivación actuales del Simulador en movimiento"
+                className={`min-h-[30px] px-2.5 rounded-md text-xs font-semibold inline-flex items-center gap-1.5 shrink-0 whitespace-nowrap transition-colors ${
+                  isEcgBg && ecgSource.sourceKind === 'simulator'
+                    ? 'bg-[#20D69A]/15 text-[#20D69A] border border-[#20D69A]/60'
+                    : 'text-[#CFE0D9] hover:bg-[#192824] hover:text-[#20D69A] border border-transparent'
+                }`}
+              >
+                <Activity className="w-3.5 h-3.5 text-[#20D69A] shrink-0" aria-hidden="true" />
+                <span>Cargar simulador</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={handleRemoveCurrentImage}
+                disabled={isBoardCompletelyEmpty}
+                title="Quitar el lienzo o imagen actual y borrar todo su contenido"
+                className="min-h-[30px] px-2.5 rounded-md border border-transparent hover:border-[#E34F55]/50 hover:bg-[#E34F55]/15 disabled:opacity-40 disabled:pointer-events-none text-xs font-semibold text-[#FCA5A5] inline-flex items-center gap-1.5 shrink-0 whitespace-nowrap transition-colors"
+              >
+                <ImageOff className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                <span>Quitar imagen actual</span>
+              </button>
+            </div>
+
+            <div className="inline-flex flex-wrap items-center bg-[#101A18] border border-[#263B35] rounded-lg p-0.5 gap-0.5 max-w-full min-w-0">
+              <button
+                type="button"
+                onClick={() => setClassesModalOpen(true)}
+                aria-pressed={!!activeClassDeck}
+                title="Abrir clases interactivas preparadas y reagrupables para pizarra"
+                className={`min-h-[30px] px-2.5 rounded-md text-xs font-semibold inline-flex items-center gap-1.5 shrink-0 whitespace-nowrap transition-colors ${
+                  activeClassDeck
+                    ? 'bg-[#38BDF8]/20 text-[#38BDF8] border border-[#38BDF8]/60'
+                    : 'text-[#CFE0D9] hover:bg-[#192824] hover:text-[#38BDF8] border border-transparent'
+                }`}
+              >
+                <GraduationCap className="w-3.5 h-3.5 text-[#38BDF8] shrink-0" aria-hidden="true" />
+                <span>Clases</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={handleLoadRandomCase}
+                title="Cargar un ECG aleatorio en modo ciego para preguntar"
+                className="min-h-[30px] px-2.5 rounded-md border border-transparent hover:bg-[#192824] text-[#E5B85C] text-xs font-semibold inline-flex items-center gap-1.5 shrink-0 whitespace-nowrap transition-colors"
+              >
+                <Shuffle className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                <span>Al azar</span>
+              </button>
             </div>
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-1.5 min-w-0 max-w-full">
-          {/* ECG Layout & Theme Controls */}
-          {isEcgBg && (
-            <>
-              <div className="flex items-center border border-[#263B35] bg-[#101A18] divide-x divide-[#263B35]">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setBgKind('ecg_strip');
-                    resetView();
-                  }}
-                  className={`min-h-[34px] px-2.5 text-[11px] font-medium transition-colors ${
-                    bgKind === 'ecg_strip'
-                      ? 'bg-[#1F322D] text-[#20D69A]'
-                      : 'text-[#8FA89F] hover:text-[#EAF3EF]'
-                  }`}
-                >
-                  Tira 6s
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setBgKind('ecg_12lead');
-                    resetView();
-                  }}
-                  className={`min-h-[34px] px-2.5 text-[11px] font-medium transition-colors ${
-                    bgKind === 'ecg_12lead'
-                      ? 'bg-[#1F322D] text-[#20D69A]'
-                      : 'text-[#8FA89F] hover:text-[#EAF3EF]'
-                  }`}
-                >
-                  12 Deriv.
-                </button>
-              </div>
+        {/* Tier 2: ECG Display / Paper / Motion & Teaching Utilities */}
+        <div className="px-3 py-1.5 bg-[#13201D] flex flex-wrap items-center justify-between gap-2 min-w-0">
+          {/* Left: ECG Layout, Theme, Live Sweep & Blind Reveal */}
+          <div className="flex flex-wrap items-center gap-1.5 min-w-0 max-w-full">
+            {isEcgBg && (
+              <>
+                <div className="inline-flex items-center rounded-lg border border-[#263B35] bg-[#101A18] p-0.5 gap-0.5">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setBgKind('ecg_strip');
+                      resetView();
+                    }}
+                    className={`min-h-[30px] px-2.5 rounded-md text-[11px] font-semibold whitespace-nowrap transition-colors ${
+                      bgKind === 'ecg_strip'
+                        ? 'bg-[#1F322D] text-[#20D69A] border border-[#20D69A]/40'
+                        : 'text-[#8FA89F] hover:text-[#EAF3EF] border border-transparent'
+                    }`}
+                  >
+                    Tira 6s
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setBgKind('ecg_12lead');
+                      resetView();
+                    }}
+                    className={`min-h-[30px] px-2.5 rounded-md text-[11px] font-semibold whitespace-nowrap transition-colors ${
+                      bgKind === 'ecg_12lead'
+                        ? 'bg-[#1F322D] text-[#20D69A] border border-[#20D69A]/40'
+                        : 'text-[#8FA89F] hover:text-[#EAF3EF] border border-transparent'
+                    }`}
+                  >
+                    12 Deriv.
+                  </button>
+                </div>
 
-              {bgKind === 'ecg_strip' && (
-                <ClinicalSelect<LeadName>
-                  value={selectedLead}
-                  onChange={(lead) => setSelectedLead(lead)}
-                  title="Seleccionar derivación (Tira 6 s)"
-                  ariaLabel="Seleccionar derivación"
-                  prefixLabel="Deriv."
-                  layout="grid"
-                  compact
-                  options={ALL_LEADS.map((l) => {
-                    const hintMap: Record<LeadName, string> = {
-                      I: 'Lat. alta',
-                      II: 'Inferior',
-                      III: 'Inferior',
-                      aVR: 'Cavidad',
-                      aVL: 'Lat. alta',
-                      aVF: 'Inferior',
-                      V1: 'Septal',
-                      V2: 'Septal',
-                      V3: 'Anterior',
-                      V4: 'Anterior',
-                      V5: 'Lat. baja',
-                      V6: 'Lat. baja',
-                    };
-                    return { value: l, label: l, hint: hintMap[l] };
-                  })}
-                />
-              )}
-            </>
-          )}
-
-          {(isEcgBg || bgKind === 'blank_grid') && (
-            <button
-              type="button"
-              onClick={() => setBoardTheme((t) => (t === 'paper' ? 'monitor' : 'paper'))}
-              className="min-h-[34px] px-2.5 border border-[#263B35] bg-[#101A18] hover:bg-[#1F322D] text-[11px] font-medium text-[#CFE0D9] transition-colors"
-            >
-              {boardTheme === 'paper' ? 'Papel' : 'OLED'}
-            </button>
-          )}
-
-          {bgKind === 'custom_image' && (
-            <button
-              type="button"
-              onClick={handleRemoveCustomImage}
-              title="Quitar la imagen subida y dejar la pizarra en blanco"
-              className="min-h-[34px] px-2.5 border border-[#E34F55]/60 bg-[#E34F55]/12 hover:bg-[#E34F55]/22 text-[11px] font-medium text-[#FCA5A5] inline-flex items-center gap-1 transition-colors"
-            >
-              <X className="w-3.5 h-3.5" aria-hidden="true" />
-              <span>Quitar imagen</span>
-            </button>
-          )}
-
-          {/* Blind / Reveal Case Mode */}
-          {isEcgBg && (
-            <button
-              type="button"
-              onClick={() => {
-                if (!blindMode) {
-                  setBlindMode(true);
-                  setRevealed(false);
-                } else {
-                  setRevealed((v) => !v);
-                }
-              }}
-              className={`min-h-[34px] px-2.5 border text-[11px] font-medium inline-flex items-center gap-1 transition-colors ${
-                !blindMode || revealed
-                  ? 'bg-[#20D69A]/15 border-[#20D69A] text-[#20D69A]'
-                  : 'bg-[#E5B85C]/15 border-[#E5B85C] text-[#E5B85C]'
-              }`}
-            >
-              {!blindMode || revealed ? (
-                <>
-                  <EyeOff className="w-3.5 h-3.5" aria-hidden="true" />
-                  Ocultar
-                </>
-              ) : (
-                <>
-                  <Eye className="w-3.5 h-3.5" aria-hidden="true" />
-                  Revelar
-                </>
-              )}
-            </button>
-          )}
-
-          {/* Clinical Question Banner Toggle */}
-          <button
-            type="button"
-            onClick={() => setShowQuestion((v) => !v)}
-            className={`min-h-[34px] px-2.5 border text-[11px] font-medium inline-flex items-center gap-1 transition-colors ${
-              showQuestion
-                ? 'bg-[#B8F3D9]/15 border-[#B8F3D9] text-[#B8F3D9]'
-                : 'bg-[#101A18] border-[#263B35] text-[#8FA89F] hover:text-[#EAF3EF]'
-            }`}
-          >
-            <HelpCircle className="w-3.5 h-3.5" aria-hidden="true" />
-            <span className="hidden sm:inline">Pregunta</span>
-          </button>
-
-          {/* Side-by-Side Interactive Reference Panel (Criteria / Hexaxial / Atlas) */}
-          <button
-            type="button"
-            onClick={() => {
-              slideAutoOpenedRefPanelRef.current = false;
-              setRefPanelOpen((v) => !v);
-            }}
-            aria-pressed={refPanelOpen}
-            title="Abrir criterios clínicos y atlas interactivo a la par del trazado"
-            className={`min-h-[34px] px-2.5 border text-[11px] font-medium inline-flex items-center gap-1 transition-colors ${
-              refPanelOpen
-                ? 'bg-[#20D69A]/15 border-[#20D69A] text-[#20D69A]'
-                : 'bg-[#101A18] border-[#263B35] text-[#CFE0D9] hover:border-[#20D69A]'
-            }`}
-          >
-            <PanelRight className="w-3.5 h-3.5 text-[#20D69A]" aria-hidden="true" />
-            <span>Atlas / Criterios</span>
-          </button>
-
-          {/* Quick Normal Measurements Reference */}
-          <button
-            type="button"
-            onClick={() => setMeasuresOpen(true)}
-            className="min-h-[34px] px-2.5 border border-[#263B35] bg-[#101A18] hover:bg-[#1F322D] text-[11px] font-medium text-[#CFE0D9] inline-flex items-center gap-1 transition-colors"
-          >
-            <Ruler className="w-3.5 h-3.5 text-[#20D69A]" aria-hidden="true" />
-            <span className="hidden sm:inline">Medidas</span>
-          </button>
-
-          {/* Export PNG */}
-          <button
-            type="button"
-            onClick={() => void handleExportBoardPng()}
-            aria-label="Guardar pizarra como imagen PNG"
-            className="min-h-[34px] px-2.5 border border-[#263B35] bg-[#101A18] hover:border-[#20D69A] text-[11px] font-medium text-[#EAF3EF] inline-flex items-center gap-1 transition-colors"
-          >
-            <Camera className="w-3.5 h-3.5 text-[#20D69A]" aria-hidden="true" />
-            <span className="hidden sm:inline">PNG</span>
-          </button>
-
-          {/* 1-Tap TikTok / Live Teaching Focus Mode */}
-          <button
-            type="button"
-            onClick={() => {
-              setFullscreen(true);
-              setLiveFocusMode(true);
-            }}
-            title="Modo Enfoque / TikTok Live: pantalla limpia con herramientas flotantes esenciales"
-            aria-label="Activar modo enfoque para clase en vivo o TikTok"
-            className="min-h-[34px] px-2.5 border border-[#263B35] bg-[#101A18] hover:border-[#38BDF8] text-[11px] font-medium text-[#38BDF8] inline-flex items-center gap-1 transition-colors"
-          >
-            <Video className="w-3.5 h-3.5" aria-hidden="true" />
-            <span className="hidden sm:inline">Enfoque Live</span>
-          </button>
-
-          {/* Fullscreen clean presentation */}
-          <button
-            type="button"
-            onClick={() =>
-              setFullscreen((v) => {
-                const next = !v;
-                if (!next) setLiveFocusMode(false);
-                return next;
-              })
-            }
-            aria-label={fullscreen ? 'Salir de pantalla completa' : 'Modo presentación pantalla completa'}
-            className="min-h-[34px] px-2.5 border border-[#263B35] bg-[#101A18] hover:bg-[#1F322D] text-[11px] font-medium text-[#CFE0D9] inline-flex items-center gap-1 transition-colors"
-          >
-            {fullscreen ? (
-              <Minimize2 className="w-3.5 h-3.5" aria-hidden="true" />
-            ) : (
-              <Maximize2 className="w-3.5 h-3.5" aria-hidden="true" />
+                {bgKind === 'ecg_strip' && (
+                  <ClinicalSelect<LeadName>
+                    value={selectedLead}
+                    onChange={(lead) => setSelectedLead(lead)}
+                    title="Seleccionar derivación (Tira 6 s)"
+                    ariaLabel="Seleccionar derivación"
+                    prefixLabel="Deriv."
+                    layout="grid"
+                    compact
+                    options={ALL_LEADS.map((l) => {
+                      const hintMap: Record<LeadName, string> = {
+                        I: 'Lat. alta',
+                        II: 'Inferior',
+                        III: 'Inferior',
+                        aVR: 'Cavidad',
+                        aVL: 'Lat. alta',
+                        aVF: 'Inferior',
+                        V1: 'Septal',
+                        V2: 'Septal',
+                        V3: 'Anterior',
+                        V4: 'Anterior',
+                        V5: 'Lat. baja',
+                        V6: 'Lat. baja',
+                      };
+                      return { value: l, label: l, hint: hintMap[l] };
+                    })}
+                  />
+                )}
+              </>
             )}
-          </button>
+
+            {(isEcgBg || bgKind === 'blank_grid') && (
+              <button
+                type="button"
+                onClick={() => setBoardTheme((t) => (t === 'paper' ? 'monitor' : 'paper'))}
+                title={
+                  boardTheme === 'paper'
+                    ? 'Cambiar a pantalla OLED oscura'
+                    : 'Cambiar a papel milimetrado térmico'
+                }
+                className={`min-h-[34px] px-2.5 rounded-lg border text-[11px] font-semibold inline-flex items-center gap-1.5 whitespace-nowrap transition-colors ${
+                  boardTheme === 'paper'
+                    ? 'bg-[#FDA4AF]/15 border-[#FDA4AF]/60 text-[#FECDD3] hover:bg-[#FDA4AF]/22'
+                    : 'bg-[#101A18] border-[#263B35] text-[#20D69A] hover:border-[#20D69A]'
+                }`}
+              >
+                {boardTheme === 'paper' ? (
+                  <>
+                    <Grid className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                    <span>Papel</span>
+                  </>
+                ) : (
+                  <>
+                    <Monitor className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                    <span>OLED</span>
+                  </>
+                )}
+              </button>
+            )}
+
+            {isEcgBg && (
+              <button
+                type="button"
+                onClick={handleToggleLiveSimMotion}
+                aria-pressed={liveSimActive && liveSimRunning}
+                title={
+                  liveSimActive && liveSimRunning
+                    ? 'Pausar (congelar) el trazo ECG en movimiento para medir o anotar'
+                    : liveSimActive
+                      ? 'Reanudar el movimiento del trazo ECG'
+                      : 'Animar este trazo ECG en movimiento en tiempo real'
+                }
+                className={`min-h-[34px] px-2.5 rounded-lg border text-[11px] font-semibold inline-flex items-center gap-1.5 whitespace-nowrap transition-colors ${
+                  liveSimActive && liveSimRunning
+                    ? 'bg-[#20D69A]/18 border-[#20D69A] text-[#20D69A]'
+                    : liveSimActive
+                      ? 'bg-[#E5B85C]/15 border-[#E5B85C] text-[#E5B85C]'
+                      : 'bg-[#101A18] hover:bg-[#1F322D] border-[#263B35] text-[#CFE0D9] hover:border-[#20D69A] hover:text-[#20D69A]'
+                }`}
+              >
+                {liveSimActive && liveSimRunning ? (
+                  <>
+                    <Pause className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                    <span>Pausar</span>
+                  </>
+                ) : (
+                  <>
+                    <Play className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                    <span>{liveSimActive ? 'Reanudar' : 'En movimiento'}</span>
+                  </>
+                )}
+              </button>
+            )}
+
+            {isEcgBg && (
+              <button
+                type="button"
+                onClick={() => {
+                  if (!blindMode) {
+                    setBlindMode(true);
+                    setRevealed(false);
+                  } else {
+                    setRevealed((v) => !v);
+                  }
+                }}
+                className={`min-h-[34px] px-2.5 rounded-lg border text-[11px] font-semibold inline-flex items-center gap-1.5 whitespace-nowrap transition-colors ${
+                  !blindMode || revealed
+                    ? 'bg-[#20D69A]/15 border-[#20D69A] text-[#20D69A]'
+                    : 'bg-[#E5B85C]/15 border-[#E5B85C] text-[#E5B85C]'
+                }`}
+              >
+                {!blindMode || revealed ? (
+                  <>
+                    <EyeOff className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                    <span>Ocultar</span>
+                  </>
+                ) : (
+                  <>
+                    <Eye className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                    <span>Revelar</span>
+                  </>
+                )}
+              </button>
+            )}
+          </div>
+
+          {/* Right: Classroom Reference Tools & Presentation Modes */}
+          <div className="flex flex-wrap items-center gap-1.5 min-w-0 max-w-full xl:ml-auto">
+            <div className="inline-flex flex-wrap items-center bg-[#101A18] border border-[#263B35] rounded-lg p-0.5 gap-0.5 max-w-full min-w-0">
+              <button
+                type="button"
+                onClick={() => setShowQuestion((v) => !v)}
+                className={`min-h-[30px] px-2.5 rounded-md text-[11px] font-medium inline-flex items-center gap-1 whitespace-nowrap transition-colors ${
+                  showQuestion
+                    ? 'bg-[#B8F3D9]/15 border border-[#B8F3D9]/60 text-[#B8F3D9]'
+                    : 'border border-transparent text-[#8FA89F] hover:bg-[#192824] hover:text-[#EAF3EF]'
+                }`}
+              >
+                <HelpCircle className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                <span className="hidden sm:inline">Pregunta</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  slideAutoOpenedRefPanelRef.current = false;
+                  setRefPanelOpen((v) => !v);
+                }}
+                aria-pressed={refPanelOpen}
+                title="Abrir criterios clínicos y atlas interactivo a la par del trazado"
+                className={`min-h-[30px] px-2.5 rounded-md text-[11px] font-medium inline-flex items-center gap-1 whitespace-nowrap transition-colors ${
+                  refPanelOpen
+                    ? 'bg-[#20D69A]/15 border border-[#20D69A]/60 text-[#20D69A]'
+                    : 'border border-transparent text-[#CFE0D9] hover:bg-[#192824] hover:text-[#20D69A]'
+                }`}
+              >
+                <PanelRight className="w-3.5 h-3.5 text-[#20D69A] shrink-0" aria-hidden="true" />
+                <span>Atlas / Criterios</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setMeasuresOpen(true)}
+                className="min-h-[30px] px-2.5 rounded-md border border-transparent hover:bg-[#192824] text-[11px] font-medium text-[#CFE0D9] inline-flex items-center gap-1 whitespace-nowrap transition-colors"
+              >
+                <Ruler className="w-3.5 h-3.5 text-[#20D69A] shrink-0" aria-hidden="true" />
+                <span className="hidden sm:inline">Medidas</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => void handleExportBoardPng()}
+                aria-label="Guardar pizarra como imagen PNG"
+                className="min-h-[30px] px-2.5 rounded-md border border-transparent hover:bg-[#192824] text-[11px] font-medium text-[#EAF3EF] inline-flex items-center gap-1 whitespace-nowrap transition-colors"
+              >
+                <Camera className="w-3.5 h-3.5 text-[#20D69A] shrink-0" aria-hidden="true" />
+                <span className="hidden sm:inline">PNG</span>
+              </button>
+            </div>
+
+            <div className="inline-flex items-center gap-1.5">
+              <button
+                type="button"
+                onClick={() => {
+                  setFullscreen(true);
+                  setLiveFocusMode(true);
+                }}
+                title="Modo Enfoque / TikTok Live: pantalla limpia con herramientas flotantes esenciales"
+                aria-label="Activar modo enfoque para clase en vivo o TikTok"
+                className="min-h-[34px] px-3 rounded-lg border border-[#38BDF8]/70 bg-[#38BDF8]/12 hover:bg-[#38BDF8]/22 text-[11px] font-semibold text-[#38BDF8] inline-flex items-center gap-1.5 whitespace-nowrap transition-colors"
+              >
+                <Video className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                <span>Enfoque Live</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() =>
+                  setFullscreen((v) => {
+                    const next = !v;
+                    if (!next) setLiveFocusMode(false);
+                    return next;
+                  })
+                }
+                aria-label={fullscreen ? 'Salir de pantalla completa' : 'Modo presentación pantalla completa'}
+                title={fullscreen ? 'Salir de pantalla completa' : 'Pantalla completa'}
+                className="min-h-[34px] w-9 rounded-lg border border-[#263B35] bg-[#101A18] hover:bg-[#1F322D] hover:border-[#20D69A] text-[11px] font-medium text-[#CFE0D9] inline-flex items-center justify-center transition-colors"
+              >
+                {fullscreen ? (
+                  <Minimize2 className="w-3.5 h-3.5" aria-hidden="true" />
+                ) : (
+                  <Maximize2 className="w-3.5 h-3.5" aria-hidden="true" />
+                )}
+              </button>
+            </div>
+          </div>
         </div>
       </div>
       )}
@@ -4292,7 +5606,7 @@ export const WhiteboardView: React.FC = () => {
       {showQuestion && (!isLiveFocus || questionText.trim().length > 0) && (
         <div
           className={`border border-[#263B35] bg-[#13201D] px-3 py-2 flex items-start justify-between gap-2 ${
-            fullscreen ? 'border-x-0 border-t-0 shrink-0' : ''
+            fullscreen ? 'rounded-none border-x-0 border-t-0 shrink-0' : 'rounded-xl'
           }`}
         >
           {editingQuestion ? (
@@ -4317,11 +5631,11 @@ export const WhiteboardView: React.FC = () => {
                   }
                 }}
                 placeholder="Escribe una pregunta clínica para la clase..."
-                className="flex-1 min-w-0 w-full min-h-[46px] max-h-[140px] resize-y px-2.5 py-1.5 bg-[#101A18] border border-[#20D69A] text-xs sm:text-sm leading-snug text-[#EAF3EF] select-text focus:outline-none"
+                className="flex-1 min-w-0 w-full min-h-[46px] max-h-[140px] resize-y px-2.5 py-1.5 rounded-lg bg-[#101A18] border border-[#20D69A] text-xs sm:text-sm leading-snug text-[#EAF3EF] select-text focus:outline-none"
               />
               <button
                 type="submit"
-                className="min-h-[34px] px-3 bg-[#20D69A] text-[#08110F] text-xs font-semibold shrink-0 self-end"
+                className="min-h-[34px] px-3 rounded-lg bg-[#20D69A] text-[#08110F] text-xs font-semibold shrink-0 self-end"
               >
                 Listo
               </button>
@@ -4352,7 +5666,7 @@ export const WhiteboardView: React.FC = () => {
       {isEcgBg && blindMode && revealed && (
         <div
           className={`border border-[#20D69A] bg-[#13201D] px-3.5 py-2 flex flex-wrap items-center justify-between gap-2 text-xs ${
-            fullscreen ? 'border-x-0 border-t-0 shrink-0' : ''
+            fullscreen ? 'rounded-none border-x-0 border-t-0 shrink-0' : 'rounded-xl'
           }`}
         >
           <div>
@@ -4370,267 +5684,310 @@ export const WhiteboardView: React.FC = () => {
         </div>
       )}
 
-      {statusMsg && (
+      {/* Non-layout-shifting Floating Toast Status */}
+      {statusMsg && !isLiveFocus && (
         <div
           role="status"
-          className="border border-[#20D69A]/50 bg-[#192824] px-3 py-1.5 text-xs text-[#B8F3D9]"
+          className="fixed bottom-4 left-1/2 -translate-x-1/2 z-[60] pointer-events-none max-w-[92vw] rounded-xl border border-[#20D69A]/60 bg-[#0C1614]/95 backdrop-blur-md px-3.5 py-2 text-xs text-[#B8F3D9] shadow-xl truncate"
         >
           {statusMsg}
         </div>
       )}
 
-      {/* Drawing Tools + Undo/Redo + Colors + Zoom Bar */}
+      {/* Drawing Tools + Undo/Redo + Ink Style + Zoom Bar */}
       {!isLiveFocus && (
       <div
-        className={`border border-[#263B35] bg-[#13201D] px-2.5 py-1.5 flex items-center gap-2 overflow-x-auto no-scrollbar ${
-          fullscreen ? 'border-x-0 border-t-0 shrink-0' : ''
+        className={`w-full max-w-full min-w-0 border border-[#263B35] bg-[#13201D] px-2.5 py-1.5 flex flex-wrap items-center justify-between gap-2 ${
+          fullscreen ? 'rounded-none border-x-0 border-t-0 shrink-0' : 'rounded-xl'
         }`}
       >
-        {/* Primary Quick Group: Lápiz, Borrar, Deshacer, Rehacer, Limpiar */}
-        <div className="flex items-center gap-1 shrink-0">
-          {toolsMeta.slice(0, 2).map((t) => {
-            const Icon = t.icon;
-            const active = tool === t.id;
-            return (
-              <button
-                key={t.id}
-                type="button"
-                onClick={() => selectTool(t.id)}
-                aria-pressed={active}
-                title={t.label}
-                className={`min-h-[34px] px-2 py-1 border text-[11px] font-medium inline-flex items-center gap-1 whitespace-nowrap transition-colors ${
-                  active
-                    ? 'bg-[#20D69A]/15 border-[#20D69A] text-[#20D69A]'
-                    : 'bg-[#101A18] border-[#263B35] text-[#8FA89F] hover:text-[#EAF3EF]'
-                }`}
+        <div className="flex flex-wrap items-center gap-1.5 min-w-0 max-w-full">
+          {/* Group 1: Lápiz, Mover (Mano), Atrás (Deshacer), Rehacer, Borrar, Limpiar */}
+          <div className="inline-flex flex-wrap items-center bg-[#101A18] border border-[#263B35] rounded-lg p-0.5 gap-0.5 max-w-full min-w-0">
+            {toolsMeta.slice(0, 2).map((t) => {
+              const Icon = t.icon;
+              const active = tool === t.id;
+              const isAiPen = t.id === 'pen' && strokeAssist;
+              return (
+                <button
+                  key={t.id}
+                  type="button"
+                  onClick={() => selectTool(t.id)}
+                  aria-pressed={active}
+                  title={isAiPen ? `${t.label} (Modo IA activo)` : t.label}
+                  className={`min-h-[32px] px-2 rounded-md border text-[11px] font-medium inline-flex items-center gap-1 whitespace-nowrap transition-colors ${
+                    active
+                      ? isAiPen
+                        ? 'bg-[#EF4444]/15 border-[#EF4444] text-[#EF4444]'
+                        : 'bg-[#20D69A]/15 border-[#20D69A] text-[#20D69A]'
+                      : isAiPen
+                        ? 'border-transparent text-[#CFE0D9] hover:border-[#EF4444]/70 hover:text-[#FCA5A5]'
+                        : 'border-transparent text-[#8FA89F] hover:bg-[#192824] hover:text-[#EAF3EF]'
+                  }`}
+                >
+                  <Icon
+                    className={`w-3.5 h-3.5 ${isAiPen ? 'text-[#EF4444]' : ''}`}
+                    aria-hidden="true"
+                  />
+                  <span className="hidden lg:inline">{t.label}</span>
+                </button>
+              );
+            })}
+            <button
+              type="button"
+              onClick={handleUndo}
+              disabled={annotations.length === 0 && undoSnapshots.length === 0}
+              aria-label="Deshacer"
+              title="Deshacer / Atrás (Ctrl+Z)"
+              className="min-h-[32px] px-2 rounded-md border border-transparent text-[#CFE0D9] disabled:opacity-35 hover:bg-[#192824]"
+            >
+              <Undo2 className="w-3.5 h-3.5" aria-hidden="true" />
+            </button>
+            <button
+              type="button"
+              onClick={handleRedo}
+              disabled={redoSnapshots.length === 0}
+              aria-label="Rehacer"
+              title="Rehacer (Ctrl+Y)"
+              className="min-h-[32px] px-2 rounded-md border border-transparent text-[#CFE0D9] disabled:opacity-35 hover:bg-[#192824]"
+            >
+              <Redo2 className="w-3.5 h-3.5" aria-hidden="true" />
+            </button>
+            {toolsMeta.slice(2, 3).map((t) => {
+              const Icon = t.icon;
+              const active = tool === t.id;
+              return (
+                <button
+                  key={t.id}
+                  type="button"
+                  onClick={() => selectTool(t.id)}
+                  aria-pressed={active}
+                  title={t.label}
+                  className={`min-h-[32px] px-2 rounded-md border text-[11px] font-medium inline-flex items-center gap-1 whitespace-nowrap transition-colors ${
+                    active
+                      ? 'bg-[#20D69A]/15 border-[#20D69A] text-[#20D69A]'
+                      : 'border-transparent text-[#8FA89F] hover:bg-[#192824] hover:text-[#EAF3EF]'
+                  }`}
+                >
+                  <Icon className="w-3.5 h-3.5" aria-hidden="true" />
+                  <span className="hidden lg:inline">{t.label}</span>
+                </button>
+              );
+            })}
+            <button
+              type="button"
+              onClick={handleClearAll}
+              disabled={annotations.length === 0 && !draftAnn}
+              aria-label="Limpiar pantalla"
+              title="Limpiar todas las anotaciones"
+              className={`min-h-[32px] px-2 rounded-md border text-[11px] font-semibold inline-flex items-center gap-1 whitespace-nowrap disabled:opacity-35 transition-colors ${
+                confirmClear
+                  ? 'bg-[#E34F55]/20 border-[#E34F55] text-[#E34F55]'
+                  : 'border-transparent text-[#CFE0D9] hover:bg-[#192824] hover:text-[#E34F55]'
+              }`}
+            >
+              <Trash2 className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+              <span>{confirmClear ? '¿Confirmar?' : 'Limpiar'}</span>
+            </button>
+          </div>
+
+          {/* Group 2: Precision, Shapes & Measurement Tools */}
+          <div className="inline-flex flex-wrap items-center bg-[#101A18] border border-[#263B35] rounded-lg p-0.5 gap-0.5 max-w-full min-w-0">
+            {toolsMeta.slice(3).map((t) => {
+              const Icon = t.icon;
+              const active = tool === t.id;
+              return (
+                <button
+                  key={t.id}
+                  type="button"
+                  onClick={() => selectTool(t.id)}
+                  aria-pressed={active}
+                  title={t.label}
+                  className={`min-h-[32px] px-2 rounded-md border text-[11px] font-medium inline-flex items-center gap-1 whitespace-nowrap transition-colors ${
+                    active
+                      ? 'bg-[#20D69A]/15 border-[#20D69A] text-[#20D69A]'
+                      : 'border-transparent text-[#8FA89F] hover:bg-[#192824] hover:text-[#EAF3EF]'
+                  }`}
+                >
+                  <Icon className="w-3.5 h-3.5" aria-hidden="true" />
+                  <span className="hidden xl:inline">{t.label}</span>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-1.5 min-w-0 max-w-full xl:ml-auto">
+          {/* Group 3: Ink Color Swatches + Stroke Width + Auto-trazo IA */}
+          <div className="inline-flex flex-wrap items-center gap-1.5 bg-[#101A18] border border-[#263B35] rounded-lg px-2 py-0.5 max-w-full min-w-0">
+            <div className="flex items-center gap-1 shrink-0">
+              {INK_COLORS.map((c) => {
+                const active = inkColor === c.hex;
+                return (
+                  <button
+                    key={c.id}
+                    type="button"
+                    onClick={() => setInkColor(c.hex)}
+                    aria-label={c.label}
+                    title={c.label}
+                    className={`w-5 h-5 rounded border transition-transform ${
+                      active ? 'border-[#20D69A] scale-110 ring-1 ring-[#20D69A]' : 'border-[#345149]'
+                    }`}
+                    style={{ backgroundColor: c.hex }}
+                  />
+                );
+              })}
+            </div>
+
+            <div className="hidden sm:block w-px h-5 bg-[#263B35] shrink-0" />
+
+            <div className="flex items-center gap-1.5 min-w-0 max-w-full">
+              <span
+                aria-hidden="true"
+                className="inline-flex items-center justify-center w-5 h-5 rounded bg-[#08110F] border border-[#263B35] shrink-0"
               >
-                <Icon className="w-3.5 h-3.5" aria-hidden="true" />
-                <span className="hidden lg:inline">{t.label}</span>
-              </button>
-            );
-          })}
-          <button
-            type="button"
-            onClick={handleUndo}
-            disabled={annotations.length === 0 && undoSnapshots.length === 0}
-            aria-label="Deshacer"
-            title="Deshacer (Ctrl+Z)"
-            className="min-h-[34px] px-2 border border-[#263B35] bg-[#101A18] text-[#CFE0D9] disabled:opacity-40 hover:bg-[#1F322D]"
-          >
-            <Undo2 className="w-3.5 h-3.5" aria-hidden="true" />
-          </button>
-          <button
-            type="button"
-            onClick={handleRedo}
-            disabled={redoSnapshots.length === 0}
-            aria-label="Rehacer"
-            title="Rehacer (Ctrl+Y)"
-            className="min-h-[34px] px-2 border border-[#263B35] bg-[#101A18] text-[#CFE0D9] disabled:opacity-40 hover:bg-[#1F322D]"
-          >
-            <Redo2 className="w-3.5 h-3.5" aria-hidden="true" />
-          </button>
-          <button
-            type="button"
-            onClick={handleClearAll}
-            disabled={annotations.length === 0 && !draftAnn}
-            aria-label="Limpiar pantalla"
-            title="Limpiar todas las anotaciones"
-            className={`min-h-[34px] px-2.5 border text-[11px] font-semibold inline-flex items-center gap-1 whitespace-nowrap disabled:opacity-40 transition-colors ${
-              confirmClear
-                ? 'bg-[#E34F55]/20 border-[#E34F55] text-[#E34F55]'
-                : 'bg-[#101A18] border-[#263B35] text-[#CFE0D9] hover:border-[#E34F55] hover:text-[#E34F55]'
-            }`}
-          >
-            <Trash2 className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-            <span>{confirmClear ? '¿Confirmar?' : 'Limpiar'}</span>
-          </button>
-        </div>
+                <span
+                  className="rounded-full"
+                  style={{
+                    backgroundColor: inkColor,
+                    opacity: tool === 'highlighter' ? 0.5 : 1,
+                    width: `${
+                      tool === 'highlighter'
+                        ? Math.max(6, Math.min(18, highlighterWidth * 0.4))
+                        : Math.max(3, Math.min(17, strokeWidth))
+                    }px`,
+                    height: `${
+                      tool === 'highlighter'
+                        ? Math.max(6, Math.min(18, highlighterWidth * 0.4))
+                        : Math.max(3, Math.min(17, strokeWidth))
+                    }px`,
+                  }}
+                />
+              </span>
+              {tool === 'highlighter' ? (
+                <>
+                  <input
+                    type="range"
+                    min={8}
+                    max={48}
+                    step={1}
+                    value={highlighterWidth}
+                    aria-label="Grosor del marcador"
+                    onChange={(e) => setHighlighterWidth(Number(e.target.value))}
+                    className="w-16 sm:w-20 accent-[#20D69A] cursor-pointer"
+                  />
+                  <span className="text-[10px] font-mono-tabular text-[#B8F3D9] w-8 text-right shrink-0">
+                    {highlighterWidth}px
+                  </span>
+                  <div className="hidden sm:flex items-center gap-0.5 shrink-0">
+                    {HIGHLIGHTER_WIDTHS.map((hw) => (
+                      <button
+                        key={hw.id}
+                        type="button"
+                        onClick={() => setHighlighterWidth(hw.value)}
+                        className={`min-h-[26px] px-1.5 rounded border text-[10px] font-mono-tabular ${
+                          Math.abs(highlighterWidth - hw.value) < 0.5
+                            ? 'bg-[#1F322D] border-[#20D69A] text-[#20D69A]'
+                            : 'bg-[#13201D] border-[#263B35] text-[#8FA89F]'
+                        }`}
+                      >
+                        {hw.label}
+                      </button>
+                    ))}
+                  </div>
+                </>
+              ) : (
+                <>
+                  <input
+                    type="range"
+                    min={1.5}
+                    max={20}
+                    step={0.5}
+                    value={strokeWidth}
+                    aria-label="Grosor del lápiz"
+                    onChange={(e) => setStrokeWidth(Number(e.target.value))}
+                    className="w-16 sm:w-20 accent-[#20D69A] cursor-pointer"
+                  />
+                  <span className="text-[10px] font-mono-tabular text-[#B8F3D9] w-9 text-right shrink-0">
+                    {strokeWidth.toFixed(1)}px
+                  </span>
+                  <div className="hidden sm:flex items-center gap-0.5 shrink-0">
+                    {STROKE_WIDTHS.map((sw) => (
+                      <button
+                        key={sw.id}
+                        type="button"
+                        onClick={() => setStrokeWidth(sw.value)}
+                        className={`min-h-[26px] px-1.5 rounded border text-[10px] font-mono-tabular ${
+                          Math.abs(strokeWidth - sw.value) < 0.25
+                            ? 'bg-[#1F322D] border-[#20D69A] text-[#20D69A]'
+                            : 'bg-[#13201D] border-[#263B35] text-[#8FA89F]'
+                        }`}
+                      >
+                        {sw.id === 'xl' ? 'XL' : sw.label[0]}
+                      </button>
+                    ))}
+                  </div>
+                </>
+              )}
+            </div>
 
-        <div className="w-px h-6 bg-[#263B35] shrink-0" />
+            <div className="hidden sm:block w-px h-5 bg-[#263B35] shrink-0" />
 
-        {/* Secondary Drawing & Measurement Tools */}
-        <div className="flex items-center gap-1 shrink-0">
-          {toolsMeta.slice(2).map((t) => {
-            const Icon = t.icon;
-            const active = tool === t.id;
-            return (
-              <button
-                key={t.id}
-                type="button"
-                onClick={() => selectTool(t.id)}
-                aria-pressed={active}
-                title={t.label}
-                className={`min-h-[34px] px-2 py-1 border text-[11px] font-medium inline-flex items-center gap-1 whitespace-nowrap transition-colors ${
-                  active
-                    ? 'bg-[#20D69A]/15 border-[#20D69A] text-[#20D69A]'
-                    : 'bg-[#101A18] border-[#263B35] text-[#8FA89F] hover:text-[#EAF3EF]'
-                }`}
-              >
-                <Icon className="w-3.5 h-3.5" aria-hidden="true" />
-                <span className="hidden lg:inline">{t.label}</span>
-              </button>
-            );
-          })}
-        </div>
+            <button
+              type="button"
+              onClick={() => setStrokeAssist((v) => !v)}
+              aria-pressed={strokeAssist}
+              title="Asistente de trazos: perfila líneas rectas, redondea círculos/óvalos y detecta escritura a mano con lápiz y marcador"
+              className={`min-h-[30px] px-2 rounded-md border text-[11px] font-semibold inline-flex items-center gap-1 shrink-0 whitespace-nowrap transition-colors ${
+                strokeAssist
+                  ? 'bg-[#20D69A]/15 border-[#20D69A] text-[#20D69A]'
+                  : 'border-transparent text-[#8FA89F] hover:bg-[#192824] hover:text-[#EAF3EF]'
+              }`}
+            >
+              <Wand2 className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+              <span>Auto-trazo</span>
+            </button>
+          </div>
 
-        <div className="w-px h-6 bg-[#263B35] shrink-0" />
-
-        {/* Color Swatches */}
-        <div className="flex items-center gap-1 shrink-0">
-          {INK_COLORS.map((c) => {
-            const active = inkColor === c.hex;
-            return (
-              <button
-                key={c.id}
-                type="button"
-                onClick={() => setInkColor(c.hex)}
-                aria-label={c.label}
-                title={c.label}
-                className={`w-6 h-6 border transition-transform ${
-                  active ? 'border-[#20D69A] scale-110 ring-1 ring-[#20D69A]' : 'border-[#345149]'
-                }`}
-                style={{ backgroundColor: c.hex }}
-              />
-            );
-          })}
-        </div>
-
-        <div className="w-px h-6 bg-[#263B35] shrink-0" />
-
-        {/* Adjustable Pen / Marker Stroke Width */}
-        <div className="flex items-center gap-1.5 shrink-0 border border-[#263B35] bg-[#101A18] px-2 py-1">
-          <span className="text-[10px] text-[#8FA89F] font-medium hidden sm:inline">
-            {tool === 'highlighter' ? 'Marcador:' : 'Grosor:'}
-          </span>
-          <span
-            aria-hidden="true"
-            className="inline-flex items-center justify-center w-5 h-5 bg-[#08110F] border border-[#263B35] shrink-0"
-          >
+          {/* Group 4: Zoom & Center Controls */}
+          <div className="inline-flex flex-wrap items-center bg-[#101A18] border border-[#263B35] rounded-lg p-0.5 gap-0.5 max-w-full min-w-0">
+            <button
+              type="button"
+              onClick={() => adjustZoom(0.8)}
+              aria-label="Alejar zoom"
+              className="min-h-[30px] px-2 rounded-md text-[#CFE0D9] hover:bg-[#192824]"
+            >
+              <ZoomOut className="w-3.5 h-3.5" aria-hidden="true" />
+            </button>
             <span
-              className="rounded-full"
-              style={{
-                backgroundColor: inkColor,
-                opacity: tool === 'highlighter' ? 0.5 : 1,
-                width: `${
-                  tool === 'highlighter'
-                    ? Math.max(6, Math.min(18, highlighterWidth * 0.4))
-                    : Math.max(3, Math.min(17, strokeWidth))
-                }px`,
-                height: `${
-                  tool === 'highlighter'
-                    ? Math.max(6, Math.min(18, highlighterWidth * 0.4))
-                    : Math.max(3, Math.min(17, strokeWidth))
-                }px`,
-              }}
-            />
-          </span>
-          {tool === 'highlighter' ? (
-            <>
-              <input
-                type="range"
-                min={8}
-                max={48}
-                step={1}
-                value={highlighterWidth}
-                aria-label="Grosor del marcador"
-                onChange={(e) => setHighlighterWidth(Number(e.target.value))}
-                className="w-16 sm:w-20 accent-[#20D69A] cursor-pointer"
-              />
-              <span className="text-[10px] font-mono-tabular text-[#B8F3D9] w-8 text-right">
-                {highlighterWidth}px
-              </span>
-              <div className="flex items-center gap-0.5">
-                {HIGHLIGHTER_WIDTHS.map((hw) => (
-                  <button
-                    key={hw.id}
-                    type="button"
-                    onClick={() => setHighlighterWidth(hw.value)}
-                    className={`min-h-[26px] px-1.5 border text-[10px] font-mono-tabular ${
-                      Math.abs(highlighterWidth - hw.value) < 0.5
-                        ? 'bg-[#1F322D] border-[#20D69A] text-[#20D69A]'
-                        : 'bg-[#13201D] border-[#263B35] text-[#8FA89F]'
-                    }`}
-                  >
-                    {hw.label}
-                  </button>
-                ))}
-              </div>
-            </>
-          ) : (
-            <>
-              <input
-                type="range"
-                min={1.5}
-                max={20}
-                step={0.5}
-                value={strokeWidth}
-                aria-label="Grosor del lápiz"
-                onChange={(e) => setStrokeWidth(Number(e.target.value))}
-                className="w-16 sm:w-20 accent-[#20D69A] cursor-pointer"
-              />
-              <span className="text-[10px] font-mono-tabular text-[#B8F3D9] w-9 text-right">
-                {strokeWidth.toFixed(1)}px
-              </span>
-              <div className="flex items-center gap-0.5">
-                {STROKE_WIDTHS.map((sw) => (
-                  <button
-                    key={sw.id}
-                    type="button"
-                    onClick={() => setStrokeWidth(sw.value)}
-                    className={`min-h-[26px] px-1.5 border text-[10px] font-mono-tabular ${
-                      Math.abs(strokeWidth - sw.value) < 0.25
-                        ? 'bg-[#1F322D] border-[#20D69A] text-[#20D69A]'
-                        : 'bg-[#13201D] border-[#263B35] text-[#8FA89F]'
-                    }`}
-                  >
-                    {sw.id === 'xl' ? 'XL' : sw.label[0]}
-                  </button>
-                ))}
-              </div>
-            </>
-          )}
-        </div>
-
-        <div className="w-px h-6 bg-[#263B35] shrink-0 ml-auto" />
-
-        {/* Zoom & Center Controls */}
-        <div className="flex items-center gap-1 shrink-0">
-          <button
-            type="button"
-            onClick={() => adjustZoom(0.8)}
-            aria-label="Alejar zoom"
-            className="min-h-[32px] px-2 border border-[#263B35] bg-[#101A18] text-[#CFE0D9] hover:bg-[#1F322D]"
-          >
-            <ZoomOut className="w-3.5 h-3.5" aria-hidden="true" />
-          </button>
-          <span
-            ref={zoomBadgeToolbarRef}
-            className="text-[11px] font-mono-tabular text-[#B8F3D9] w-11 text-center"
-          >
-            {Math.round(zoom * 100)}%
-          </span>
-          <button
-            type="button"
-            onClick={() => adjustZoom(1.25)}
-            aria-label="Acercar zoom"
-            className="min-h-[32px] px-2 border border-[#263B35] bg-[#101A18] text-[#CFE0D9] hover:bg-[#1F322D]"
-          >
-            <ZoomIn className="w-3.5 h-3.5" aria-hidden="true" />
-          </button>
-          <button
-            type="button"
-            onClick={resetView}
-            aria-label="Centrar pizarra al 100%"
-            title="Centrar pantalla (100%)"
-            className={`min-h-[32px] px-2.5 border text-[11px] font-medium inline-flex items-center gap-1 transition-colors ${
-              isViewMoved
-                ? 'bg-[#20D69A]/15 border-[#20D69A] text-[#20D69A]'
-                : 'bg-[#101A18] border-[#263B35] text-[#8FA89F] hover:text-[#EAF3EF]'
-            }`}
-          >
-            <Crosshair className="w-3.5 h-3.5" aria-hidden="true" />
-            <span>Centrar</span>
-          </button>
+              ref={zoomBadgeToolbarRef}
+              className="text-[11px] font-mono-tabular text-[#B8F3D9] w-11 text-center"
+            >
+              {Math.round(zoom * 100)}%
+            </span>
+            <button
+              type="button"
+              onClick={() => adjustZoom(1.25)}
+              aria-label="Acercar zoom"
+              className="min-h-[30px] px-2 rounded-md text-[#CFE0D9] hover:bg-[#192824]"
+            >
+              <ZoomIn className="w-3.5 h-3.5" aria-hidden="true" />
+            </button>
+            <button
+              type="button"
+              onClick={resetView}
+              aria-label="Centrar pizarra al 100%"
+              title="Centrar pantalla (100%)"
+              className={`min-h-[30px] px-2.5 rounded-md border text-[11px] font-semibold inline-flex items-center gap-1 whitespace-nowrap transition-colors ${
+                isViewMoved
+                  ? 'bg-[#20D69A]/15 border-[#20D69A] text-[#20D69A]'
+                  : 'border-transparent text-[#8FA89F] hover:bg-[#192824] hover:text-[#EAF3EF]'
+              }`}
+            >
+              <Crosshair className="w-3.5 h-3.5" aria-hidden="true" />
+              <span>Centrar</span>
+            </button>
+          </div>
         </div>
       </div>
       )}
@@ -4640,8 +5997,8 @@ export const WhiteboardView: React.FC = () => {
         const currentSlide = activeClassDeck.slides[activeSlideIdx];
         return (
           <div
-            className={`border border-[#38BDF8]/60 bg-[#101A18] shrink-0 ${
-              fullscreen ? 'border-x-0 border-t-0' : ''
+            className={`border border-[#38BDF8]/60 bg-[#13201D] overflow-hidden shrink-0 ${
+              fullscreen ? 'rounded-none border-x-0 border-t-0' : 'rounded-xl'
             }`}
           >
             <div className="px-3 py-1.5 flex flex-wrap items-center justify-between gap-2">
@@ -4666,7 +6023,7 @@ export const WhiteboardView: React.FC = () => {
                   type="button"
                   onClick={() => handleGoToClassSlide(activeSlideIdx - 1)}
                   disabled={activeSlideIdx === 0}
-                  className="min-h-[30px] px-2 border border-[#263B35] bg-[#13201D] hover:border-[#38BDF8] text-[#CFE0D9] text-[11px] font-medium inline-flex items-center gap-0.5 disabled:opacity-35"
+                  className="min-h-[30px] px-2 rounded-md border border-[#263B35] bg-[#101A18] hover:border-[#38BDF8] text-[#CFE0D9] text-[11px] font-medium inline-flex items-center gap-0.5 disabled:opacity-35"
                 >
                   <ChevronLeft className="w-3.5 h-3.5" aria-hidden="true" />
                   <span className="hidden sm:inline">Anterior</span>
@@ -4680,10 +6037,10 @@ export const WhiteboardView: React.FC = () => {
                       type="button"
                       onClick={() => handleGoToClassSlide(idx)}
                       title={`${idx + 1}. ${s.title}`}
-                      className={`min-w-[24px] min-h-[28px] px-1 border text-[10px] font-mono-tabular font-semibold transition-colors ${
+                      className={`min-w-[24px] min-h-[28px] px-1 rounded border text-[10px] font-mono-tabular font-semibold transition-colors ${
                         idx === activeSlideIdx
                           ? 'bg-[#38BDF8] border-[#38BDF8] text-[#08110F]'
-                          : 'bg-[#13201D] border-[#263B35] text-[#8FA89F] hover:text-[#EAF3EF]'
+                          : 'bg-[#101A18] border-[#263B35] text-[#8FA89F] hover:text-[#EAF3EF]'
                       }`}
                     >
                       {idx + 1}
@@ -4695,7 +6052,7 @@ export const WhiteboardView: React.FC = () => {
                   type="button"
                   onClick={() => handleGoToClassSlide(activeSlideIdx + 1)}
                   disabled={activeSlideIdx >= activeClassDeck.slides.length - 1}
-                  className="min-h-[30px] px-2 border border-[#263B35] bg-[#13201D] hover:border-[#38BDF8] text-[#CFE0D9] text-[11px] font-medium inline-flex items-center gap-0.5 disabled:opacity-35"
+                  className="min-h-[30px] px-2 rounded-md border border-[#263B35] bg-[#101A18] hover:border-[#38BDF8] text-[#CFE0D9] text-[11px] font-medium inline-flex items-center gap-0.5 disabled:opacity-35"
                 >
                   <span className="hidden sm:inline">Siguiente</span>
                   <ChevronRight className="w-3.5 h-3.5" aria-hidden="true" />
@@ -4706,10 +6063,10 @@ export const WhiteboardView: React.FC = () => {
                   onClick={() => setShowTeacherNotes((v) => !v)}
                   aria-pressed={showTeacherNotes}
                   title="Mostrar u ocultar puntos clave para el docente"
-                  className={`min-h-[30px] px-2 border text-[11px] font-medium inline-flex items-center gap-1 transition-colors ${
+                  className={`min-h-[30px] px-2 rounded-md border text-[11px] font-medium inline-flex items-center gap-1 transition-colors ${
                     showTeacherNotes
                       ? 'bg-[#20D69A]/15 border-[#20D69A] text-[#20D69A]'
-                      : 'bg-[#13201D] border-[#263B35] text-[#CFE0D9] hover:text-[#EAF3EF]'
+                      : 'bg-[#101A18] border-[#263B35] text-[#CFE0D9] hover:text-[#EAF3EF]'
                   }`}
                 >
                   <FileText className="w-3.5 h-3.5" aria-hidden="true" />
@@ -4719,7 +6076,7 @@ export const WhiteboardView: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => setClassesModalOpen(true)}
-                  className="min-h-[30px] px-2 border border-[#263B35] bg-[#13201D] hover:border-[#38BDF8] text-[10px] text-[#8FA89F] hover:text-[#EAF3EF]"
+                  className="min-h-[30px] px-2 rounded-md border border-[#263B35] bg-[#101A18] hover:border-[#38BDF8] text-[10px] text-[#8FA89F] hover:text-[#EAF3EF]"
                 >
                   Cambiar
                 </button>
@@ -4729,7 +6086,7 @@ export const WhiteboardView: React.FC = () => {
                   onClick={handleExitClass}
                   aria-label="Salir de la clase"
                   title="Salir de la clase"
-                  className="min-h-[30px] px-1.5 border border-[#263B35] bg-[#13201D] text-[#8FA89F] hover:border-[#E34F55] hover:text-[#E34F55]"
+                  className="min-h-[30px] px-1.5 rounded-md border border-[#263B35] bg-[#101A18] text-[#8FA89F] hover:border-[#E34F55] hover:text-[#E34F55]"
                 >
                   <X className="w-3.5 h-3.5" aria-hidden="true" />
                 </button>
@@ -4737,7 +6094,7 @@ export const WhiteboardView: React.FC = () => {
             </div>
 
             {showTeacherNotes && currentSlide && currentSlide.teacherNotes.length > 0 && (
-              <div className="px-3 py-2 border-t border-[#263B35] bg-[#13201D] flex flex-wrap gap-x-5 gap-y-1 text-[11px] text-[#CFE0D9]">
+              <div className="px-3 py-2 border-t border-[#263B35] bg-[#101A18] flex flex-wrap gap-x-5 gap-y-1 text-[11px] text-[#CFE0D9]">
                 {currentSlide.teacherNotes.map((note, i) => (
                   <div key={i} className="flex items-start gap-1.5">
                     <span className="text-[#20D69A] font-mono-tabular font-bold">{i + 1}.</span>
@@ -4756,7 +6113,7 @@ export const WhiteboardView: React.FC = () => {
         className={`relative flex ${
           isPortraitSplit ? 'flex-col' : 'flex-row'
         } min-h-0 w-full overflow-hidden border border-[#263B35] bg-[#101A18] ${
-          fullscreen ? 'flex-1 border-0' : 'h-[60vh] min-h-[360px] max-h-[700px]'
+          fullscreen ? 'flex-1 border-0 rounded-none' : 'rounded-xl h-[60vh] min-h-[360px] max-h-[700px] shadow-sm'
         }`}
       >
         <div
@@ -4808,22 +6165,164 @@ export const WhiteboardView: React.FC = () => {
             }`}
           />
 
-          {/* Minimal Floating Live / TikTok HUD (Top) */}
+          {/* Subtle Empty Stage Hint when current canvas & content are removed */}
+          {bgKind === 'empty' && annotations.length === 0 && !draftAnn && pinnedWidgets.length === 0 && (
+            <div className="pointer-events-none absolute inset-0 z-15 flex items-center justify-center p-6">
+              <div className="border border-dashed border-[#CBD5E1] bg-white/90 px-4 py-3 text-center max-w-sm shadow-sm">
+                <div className="text-xs font-semibold text-[#1E293B]">
+                  Sin imagen ni lienzo activo
+                </div>
+                <p className="text-[11px] text-[#64748B] mt-0.5">
+                  Usa Nuevo lienzo blanco, Cargar simulador o Elegir ECG / Fondo.
+                </p>
+              </div>
+            </div>
+          )}
+
+          {/* Organized Floating Live / TikTok HUD (Top) */}
           {isLiveFocus && (
-            <div className="absolute top-2 inset-x-2 z-30 flex flex-col gap-1 pointer-events-none">
-              <div className="flex items-center justify-between gap-1.5">
-                <div className="pointer-events-auto flex items-center gap-1 bg-[#101A18]/90 backdrop-blur-sm border border-[#263B35] px-1.5 py-1 shadow-lg">
+            <div className="absolute top-2 inset-x-2 z-30 flex flex-col gap-1.5 pointer-events-none">
+              <div className="flex items-start justify-between gap-1.5 min-w-0 w-full">
+                {/* Left / Main Live Control Bar */}
+                <div className="pointer-events-auto flex flex-wrap items-center gap-1 bg-[#0C1614]/92 backdrop-blur-md border border-[#2A423B] rounded-xl px-1.5 py-1 shadow-xl min-w-0 max-w-full">
                   <button
                     type="button"
                     onClick={() => {
                       setLiveFocusMode(false);
                       setLiveStyleOpen(false);
                     }}
-                    className="min-h-[28px] px-2 border border-[#263B35] bg-[#192824] hover:border-[#20D69A] text-[11px] font-semibold text-[#EAF3EF] inline-flex items-center gap-1"
+                    title="Volver a la barra completa de Pizarra"
+                    className="min-h-[30px] px-2.5 rounded-lg border border-[#2A423B] bg-[#162521] hover:border-[#20D69A] text-[11px] font-semibold text-[#EAF3EF] inline-flex items-center gap-1.5 shrink-0 whitespace-nowrap transition-colors"
                   >
-                    <Layers className="w-3 h-3 text-[#20D69A]" aria-hidden="true" />
+                    <Layers className="w-3.5 h-3.5 text-[#20D69A] shrink-0" aria-hidden="true" />
                     <span>Controles</span>
                   </button>
+
+                  <div className="w-px h-5 bg-[#263B35] shrink-0 mx-0.5" />
+
+                  {/* Canvas & Source Group */}
+                  <button
+                    type="button"
+                    onClick={handleNewBlankCanvas}
+                    title="Nuevo lienzo blanco"
+                    className={`min-h-[30px] px-2.5 rounded-lg border text-[11px] font-semibold inline-flex items-center gap-1.5 shrink-0 whitespace-nowrap transition-colors ${
+                      bgKind === 'blank_white'
+                        ? 'bg-[#EAF3EF]/15 border-[#EAF3EF]/70 text-[#EAF3EF]'
+                        : 'border-transparent bg-[#162521] hover:border-[#EAF3EF]/60 text-[#CFE0D9] hover:text-[#EAF3EF]'
+                    }`}
+                  >
+                    <FilePlus2 className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                    <span className="hidden sm:inline">Lienzo blanco</span>
+                    <span className="sm:hidden">Blanco</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={handleLoadFromSimulator}
+                    title="Cargar simulador en movimiento"
+                    className={`min-h-[30px] px-2.5 rounded-lg border text-[11px] font-semibold inline-flex items-center gap-1.5 shrink-0 whitespace-nowrap transition-colors ${
+                      isEcgBg && ecgSource.sourceKind === 'simulator'
+                        ? 'bg-[#20D69A]/15 border-[#20D69A] text-[#20D69A]'
+                        : 'border-transparent bg-[#162521] hover:border-[#20D69A] text-[#20D69A]'
+                    }`}
+                  >
+                    <Activity className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                    <span>Simulador</span>
+                  </button>
+
+                  {!isBoardCompletelyEmpty && (
+                    <button
+                      type="button"
+                      onClick={handleRemoveCurrentImage}
+                      title="Quitar el lienzo o imagen actual y borrar su contenido"
+                      className="min-h-[30px] px-2.5 rounded-lg border border-[#E34F55]/55 bg-[#E34F55]/15 hover:bg-[#E34F55]/25 text-[11px] font-semibold text-[#FCA5A5] inline-flex items-center gap-1.5 shrink-0 whitespace-nowrap transition-colors"
+                    >
+                      <ImageOff className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                      <span className="hidden sm:inline">Quitar imagen actual</span>
+                      <span className="sm:hidden">Quitar</span>
+                    </button>
+                  )}
+
+                  {(isEcgBg || bgKind === 'blank_grid' || bgKind === 'blank_white' || bgKind === 'empty') && (
+                    <div className="w-px h-5 bg-[#263B35] shrink-0 mx-0.5" />
+                  )}
+
+                  {/* Papel / OLED Toggle Button in Live Mode */}
+                  {(isEcgBg || bgKind === 'blank_grid' || bgKind === 'blank_white' || bgKind === 'empty') && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (bgKind === 'blank_white' || bgKind === 'empty') {
+                          setBgKind('blank_grid');
+                          setBoardTheme('paper');
+                        } else {
+                          setBoardTheme((t) => (t === 'paper' ? 'monitor' : 'paper'));
+                        }
+                      }}
+                      aria-pressed={
+                        (isEcgBg || bgKind === 'blank_grid') && boardTheme === 'paper'
+                      }
+                      title={
+                        bgKind === 'blank_white' || bgKind === 'empty'
+                          ? 'Cambiar fondo a papel milimetrado térmico'
+                          : boardTheme === 'paper'
+                            ? 'Cambiar papel a pantalla OLED oscura'
+                            : 'Cambiar a papel milimetrado térmico'
+                      }
+                      className={`min-h-[30px] px-2.5 rounded-lg border text-[11px] font-semibold inline-flex items-center gap-1.5 shrink-0 whitespace-nowrap transition-colors ${
+                        (isEcgBg || bgKind === 'blank_grid') && boardTheme === 'paper'
+                          ? 'bg-[#FDA4AF]/18 border-[#FDA4AF]/70 text-[#FECDD3] hover:bg-[#FDA4AF]/26'
+                          : 'bg-[#162521] border-[#2A423B] text-[#20D69A] hover:border-[#20D69A]'
+                      }`}
+                    >
+                      {(isEcgBg || bgKind === 'blank_grid') && boardTheme === 'monitor' ? (
+                        <>
+                          <Monitor className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                          <span>OLED</span>
+                        </>
+                      ) : (
+                        <>
+                          <Grid className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                          <span>Papel</span>
+                        </>
+                      )}
+                    </button>
+                  )}
+
+                  {isEcgBg && (
+                    <button
+                      type="button"
+                      onClick={handleToggleLiveSimMotion}
+                      aria-pressed={liveSimActive && liveSimRunning}
+                      title={
+                        liveSimActive && liveSimRunning
+                          ? 'Pausar (congelar) trazo en movimiento'
+                          : liveSimActive
+                            ? 'Reanudar movimiento del ECG'
+                            : 'Animar ECG en movimiento'
+                      }
+                      className={`min-h-[30px] px-2.5 rounded-lg border text-[11px] font-semibold inline-flex items-center gap-1.5 shrink-0 whitespace-nowrap transition-colors ${
+                        liveSimActive && liveSimRunning
+                          ? 'bg-[#20D69A]/20 border-[#20D69A] text-[#20D69A]'
+                          : liveSimActive
+                            ? 'bg-[#E5B85C]/20 border-[#E5B85C] text-[#E5B85C]'
+                            : 'bg-[#162521] border-[#2A423B] text-[#CFE0D9] hover:border-[#20D69A]'
+                      }`}
+                    >
+                      {liveSimActive && liveSimRunning ? (
+                        <>
+                          <Pause className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                          <span>Pausar</span>
+                        </>
+                      ) : (
+                        <>
+                          <Play className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                          <span>{liveSimActive ? 'Reanudar' : 'En vivo'}</span>
+                        </>
+                      )}
+                    </button>
+                  )}
+
                   {isEcgBg && (
                     <button
                       type="button"
@@ -4835,7 +6334,7 @@ export const WhiteboardView: React.FC = () => {
                           setRevealed((v) => !v);
                         }
                       }}
-                      className={`min-h-[28px] px-2 border text-[11px] font-semibold inline-flex items-center gap-1 ${
+                      className={`min-h-[30px] px-2.5 rounded-lg border text-[11px] font-semibold inline-flex items-center gap-1.5 shrink-0 whitespace-nowrap transition-colors ${
                         blindMode && revealed
                           ? 'bg-[#20D69A]/20 border-[#20D69A] text-[#20D69A]'
                           : 'bg-[#E5B85C]/20 border-[#E5B85C] text-[#E5B85C]'
@@ -4843,43 +6342,33 @@ export const WhiteboardView: React.FC = () => {
                     >
                       {blindMode && revealed ? (
                         <>
-                          <EyeOff className="w-3 h-3" aria-hidden="true" />
+                          <EyeOff className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                           <span>Ocultar</span>
                         </>
                       ) : (
                         <>
-                          <Eye className="w-3 h-3" aria-hidden="true" />
+                          <Eye className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                           <span>Revelar</span>
                         </>
                       )}
                     </button>
                   )}
-                  {bgKind === 'custom_image' && (
-                    <button
-                      type="button"
-                      onClick={handleRemoveCustomImage}
-                      title="Quitar la imagen subida y dejar la pizarra en blanco"
-                      className="min-h-[28px] px-2 border border-[#E34F55]/70 bg-[#E34F55]/15 hover:bg-[#E34F55]/25 text-[11px] font-semibold text-[#FCA5A5] inline-flex items-center gap-1"
-                    >
-                      <X className="w-3 h-3" aria-hidden="true" />
-                      <span>Quitar imagen</span>
-                    </button>
-                  )}
                 </div>
 
-                <div className="pointer-events-auto flex items-center gap-1 bg-[#101A18]/90 backdrop-blur-sm border border-[#263B35] px-1.5 py-1 shadow-lg">
+                {/* Right: Slide Stepper & Exit Fullscreen */}
+                <div className="pointer-events-auto flex items-center gap-1 bg-[#0C1614]/92 backdrop-blur-md border border-[#2A423B] rounded-xl px-1.5 py-1 shadow-xl shrink-0">
                   {activeClassDeck && (
-                    <div className="flex items-center gap-0.5 mr-0.5">
+                    <div className="flex items-center gap-0.5 pr-1 border-r border-[#263B35]">
                       <button
                         type="button"
                         onClick={() => handleGoToClassSlide(activeSlideIdx - 1)}
                         disabled={activeSlideIdx === 0}
                         aria-label="Diapositiva anterior"
-                        className="min-h-[28px] px-1.5 border border-[#263B35] bg-[#192824] text-[#CFE0D9] disabled:opacity-35"
+                        className="min-h-[30px] px-1.5 rounded-lg border border-transparent bg-[#162521] hover:border-[#38BDF8] text-[#CFE0D9] disabled:opacity-35"
                       >
                         <ChevronLeft className="w-3.5 h-3.5" aria-hidden="true" />
                       </button>
-                      <span className="px-1.5 text-[10px] font-mono-tabular font-semibold text-[#38BDF8]">
+                      <span className="px-1.5 text-[10.5px] font-mono-tabular font-semibold text-[#38BDF8]">
                         {activeSlideIdx + 1}/{activeClassDeck.slides.length}
                       </span>
                       <button
@@ -4887,7 +6376,7 @@ export const WhiteboardView: React.FC = () => {
                         onClick={() => handleGoToClassSlide(activeSlideIdx + 1)}
                         disabled={activeSlideIdx >= activeClassDeck.slides.length - 1}
                         aria-label="Siguiente diapositiva"
-                        className="min-h-[28px] px-1.5 border border-[#263B35] bg-[#192824] text-[#CFE0D9] disabled:opacity-35"
+                        className="min-h-[30px] px-1.5 rounded-lg border border-transparent bg-[#162521] hover:border-[#38BDF8] text-[#CFE0D9] disabled:opacity-35"
                       >
                         <ChevronRight className="w-3.5 h-3.5" aria-hidden="true" />
                       </button>
@@ -4902,17 +6391,17 @@ export const WhiteboardView: React.FC = () => {
                     }}
                     aria-label="Salir de pantalla completa"
                     title="Salir de pantalla completa"
-                    className="min-h-[28px] px-2 border border-[#263B35] bg-[#192824] hover:border-[#E34F55] text-[11px] font-semibold text-[#CFE0D9] hover:text-[#E34F55] inline-flex items-center gap-1"
+                    className="min-h-[30px] px-2.5 rounded-lg border border-transparent bg-[#162521] hover:border-[#E34F55] text-[11px] font-semibold text-[#CFE0D9] hover:text-[#E34F55] inline-flex items-center gap-1.5 whitespace-nowrap transition-colors"
                   >
-                    <Minimize2 className="w-3 h-3" aria-hidden="true" />
+                    <Minimize2 className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                     <span className="hidden sm:inline">Salir</span>
                   </button>
                 </div>
               </div>
 
-              {/* Quick Lead & 12-Lead Switcher Bar in TikTok / Live Mode */}
+              {/* Row 2: Quick Lead & 12-Lead Switcher Bar in Live Mode */}
               {isEcgBg && (
-                <div className="pointer-events-auto self-start max-w-full flex items-center gap-1 bg-[#101A18]/90 backdrop-blur-sm border border-[#263B35] px-1.5 py-1 shadow-lg overflow-x-auto no-scrollbar">
+                <div className="pointer-events-auto self-start max-w-full flex items-center gap-1 bg-[#0C1614]/90 backdrop-blur-md border border-[#2A423B] rounded-xl px-2 py-1 shadow-lg overflow-x-auto no-scrollbar">
                   <button
                     type="button"
                     onClick={() => {
@@ -4922,16 +6411,16 @@ export const WhiteboardView: React.FC = () => {
                       }
                     }}
                     aria-pressed={bgKind === 'ecg_12lead'}
-                    className={`min-h-[26px] px-2 border text-[10.5px] font-mono-tabular font-semibold shrink-0 transition-colors ${
+                    className={`min-h-[26px] px-2.5 rounded-md border text-[10.5px] font-mono-tabular font-semibold shrink-0 whitespace-nowrap transition-colors ${
                       bgKind === 'ecg_12lead'
                         ? 'bg-[#20D69A]/20 border-[#20D69A] text-[#20D69A]'
-                        : 'bg-[#192824] border-[#263B35] text-[#CFE0D9] hover:text-[#EAF3EF]'
+                        : 'bg-[#162521] border-transparent text-[#CFE0D9] hover:text-[#EAF3EF]'
                     }`}
                   >
                     12 Deriv.
                   </button>
 
-                  <div className="w-px h-4 bg-[#263B35] shrink-0" />
+                  <div className="w-px h-4 bg-[#263B35] shrink-0 mx-0.5" />
 
                   {ALL_LEADS.map((lead) => {
                     const active = bgKind === 'ecg_strip' && selectedLead === lead;
@@ -4949,10 +6438,10 @@ export const WhiteboardView: React.FC = () => {
                         }}
                         aria-pressed={active}
                         aria-label={`Derivación ${lead}`}
-                        className={`min-h-[26px] px-2 border text-[10.5px] font-mono-tabular font-semibold shrink-0 transition-colors ${
+                        className={`min-h-[26px] px-2 rounded-md border text-[10.5px] font-mono-tabular font-semibold shrink-0 transition-colors ${
                           active
                             ? 'bg-[#20D69A]/20 border-[#20D69A] text-[#20D69A]'
-                            : 'bg-[#192824] border-[#263B35] text-[#8FA89F] hover:text-[#EAF3EF]'
+                            : 'bg-[#162521] border-transparent text-[#8FA89F] hover:text-[#EAF3EF]'
                         }`}
                       >
                         {lead}
@@ -4971,15 +6460,15 @@ export const WhiteboardView: React.FC = () => {
                 isLiveFocus
                   ? isEcgBg
                     ? loupePinned
-                      ? 'top-31'
-                      : 'top-21'
+                      ? 'top-[168px] sm:top-[136px]'
+                      : 'top-[126px] sm:top-[94px]'
                     : loupePinned
-                      ? 'top-23'
-                      : 'top-13'
+                      ? 'top-[128px] sm:top-[96px]'
+                      : 'top-[86px] sm:top-[54px]'
                   : loupePinned
                     ? 'top-12'
                     : 'top-2'
-              } left-2 z-20 flex items-center gap-1 bg-[#101A18]/95 border border-[#345149] px-2 py-1 shadow-lg text-[11px]`}
+              } left-2 z-20 max-w-[calc(100%-16px)] flex flex-wrap items-center gap-1 rounded-xl bg-[#0C1614]/94 backdrop-blur-md border border-[#345149] px-2.5 py-1 shadow-lg text-[11px]`}
             >
               <Ruler className="w-3.5 h-3.5 text-[#20D69A] shrink-0" aria-hidden="true" />
               <span className="font-mono-tabular text-[#EAF3EF] font-semibold mr-0.5 hidden sm:inline">
@@ -4990,7 +6479,7 @@ export const WhiteboardView: React.FC = () => {
                 onClick={() => setCaliperFineMode((v) => !v)}
                 aria-pressed={caliperFineMode}
                 title="Amortiguación fina al ajustar extremos A y B para evitar saltos"
-                className={`min-h-[26px] px-2 border text-[10px] font-mono-tabular transition-colors ${
+                className={`min-h-[26px] px-2 rounded-md border text-[10px] font-mono-tabular transition-colors ${
                   caliperFineMode
                     ? 'bg-[#20D69A]/20 border-[#20D69A] text-[#20D69A] font-bold'
                     : 'bg-[#192824] border-[#263B35] text-[#CFE0D9] hover:border-[#20D69A]'
@@ -5007,7 +6496,7 @@ export const WhiteboardView: React.FC = () => {
                     setDraftAnn(null);
                     scheduleRedraw();
                   }}
-                  className="min-h-[26px] px-2 border border-[#E5B85C]/70 bg-[#E5B85C]/15 text-[10px] font-semibold text-[#E5B85C]"
+                  className="min-h-[26px] px-2 rounded-md border border-[#E5B85C]/70 bg-[#E5B85C]/15 text-[10px] font-semibold text-[#E5B85C]"
                 >
                   Soltar A
                 </button>
@@ -5019,8 +6508,12 @@ export const WhiteboardView: React.FC = () => {
           {(tool === 'loupe' || loupePinned) && (
             <div
               className={`absolute ${
-                isLiveFocus ? (isEcgBg ? 'top-21' : 'top-13') : 'top-2'
-              } left-2 z-20 flex items-center gap-1 bg-[#101A18]/95 border border-[#20D69A] px-2 py-1 shadow-lg text-[11px]`}
+                isLiveFocus
+                  ? isEcgBg
+                    ? 'top-[126px] sm:top-[94px]'
+                    : 'top-[86px] sm:top-[54px]'
+                  : 'top-2'
+              } left-2 z-20 max-w-[calc(100%-16px)] flex flex-wrap items-center gap-1 rounded-xl bg-[#0C1614]/94 backdrop-blur-md border border-[#20D69A] px-2.5 py-1 shadow-lg text-[11px]`}
             >
               <Search className="w-3.5 h-3.5 text-[#20D69A] shrink-0" aria-hidden="true" />
               <span className="font-mono-tabular text-[#EAF3EF] font-semibold mr-1 hidden sm:inline">
@@ -5031,7 +6524,7 @@ export const WhiteboardView: React.FC = () => {
                   key={lvl}
                   type="button"
                   onClick={() => setLoupeZoom(lvl)}
-                  className={`min-h-[26px] px-1.5 font-mono-tabular border text-[10px] transition-colors ${
+                  className={`min-h-[26px] px-1.5 rounded-md font-mono-tabular border text-[10px] transition-colors ${
                     loupeZoom === lvl
                       ? 'bg-[#20D69A] border-[#20D69A] text-[#08110F] font-bold'
                       : 'bg-[#192824] border-[#263B35] text-[#CFE0D9] hover:border-[#20D69A]'
@@ -5045,7 +6538,7 @@ export const WhiteboardView: React.FC = () => {
                 onClick={() => setLoupePinned((v) => !v)}
                 disabled={!loupePos && !loupePinned}
                 title={loupePinned ? 'Soltar lupa' : 'Fijar lupa en su posición actual'}
-                className={`min-h-[26px] px-1.5 border text-[10px] inline-flex items-center gap-1 disabled:opacity-40 ${
+                className={`min-h-[26px] px-1.5 rounded-md border text-[10px] inline-flex items-center gap-1 disabled:opacity-40 ${
                   loupePinned
                     ? 'bg-[#F59E0B]/20 border-[#F59E0B] text-[#F59E0B]'
                     : 'bg-[#192824] border-[#263B35] text-[#CFE0D9] hover:text-[#EAF3EF]'
@@ -5066,7 +6559,7 @@ export const WhiteboardView: React.FC = () => {
                     if (tool !== 'loupe') setLoupePos(null);
                   }}
                   aria-label="Ocultar lupa fijada"
-                  className="min-h-[26px] px-1.5 border border-[#263B35] bg-[#192824] text-[#8FA89F] hover:text-[#E34F55]"
+                  className="min-h-[26px] px-1.5 rounded-md border border-[#263B35] bg-[#192824] text-[#8FA89F] hover:text-[#E34F55]"
                 >
                   <X className="w-3 h-3" aria-hidden="true" />
                 </button>
@@ -5078,8 +6571,12 @@ export const WhiteboardView: React.FC = () => {
           {marching.active && (
             <div
               className={`absolute ${
-                isLiveFocus ? (isEcgBg ? 'top-21' : 'top-13') : 'top-2'
-              } right-2 z-20 flex flex-wrap items-center justify-end gap-1 max-w-[96%] bg-[#101A18]/95 border border-[#345149] px-2 py-1 shadow-lg text-[11px]`}
+                isLiveFocus
+                  ? isEcgBg
+                    ? 'top-[126px] sm:top-[94px]'
+                    : 'top-[86px] sm:top-[54px]'
+                  : 'top-2'
+              } right-2 z-20 flex flex-wrap items-center justify-end gap-1 max-w-[calc(100%-16px)] rounded-xl bg-[#0C1614]/94 backdrop-blur-md border border-[#345149] px-2.5 py-1 shadow-lg text-[11px]`}
             >
               <button
                 type="button"
@@ -5090,7 +6587,7 @@ export const WhiteboardView: React.FC = () => {
                   }))
                 }
                 title="Alternar entre compás R-R y P-P"
-                className={`min-h-[26px] px-2 font-mono-tabular font-bold border text-[10px] ${
+                className={`min-h-[26px] px-2 rounded-md font-mono-tabular font-bold border text-[10px] ${
                   marching.mode === 'RR'
                     ? 'bg-[#0EA5E9]/20 border-[#0EA5E9] text-[#38BDF8]'
                     : 'bg-[#F59E0B]/20 border-[#F59E0B] text-[#F59E0B]'
@@ -5105,7 +6602,7 @@ export const WhiteboardView: React.FC = () => {
                 type="button"
                 onClick={() => stepMarching(-1)}
                 title="Caminar compás un paso a la izquierda"
-                className="min-h-[26px] px-1.5 border border-[#263B35] bg-[#192824] hover:border-[#20D69A] text-[#CFE0D9] text-[10px] inline-flex items-center"
+                className="min-h-[26px] px-1.5 rounded-md border border-[#263B35] bg-[#192824] hover:border-[#20D69A] text-[#CFE0D9] text-[10px] inline-flex items-center"
               >
                 <ChevronLeft className="w-3.5 h-3.5" aria-hidden="true" />
                 <span className="hidden sm:inline">Paso</span>
@@ -5114,7 +6611,7 @@ export const WhiteboardView: React.FC = () => {
                 type="button"
                 onClick={() => stepMarching(1)}
                 title="Caminar compás un paso a la derecha"
-                className="min-h-[26px] px-1.5 border border-[#263B35] bg-[#192824] hover:border-[#20D69A] text-[#CFE0D9] text-[10px] inline-flex items-center"
+                className="min-h-[26px] px-1.5 rounded-md border border-[#263B35] bg-[#192824] hover:border-[#20D69A] text-[#CFE0D9] text-[10px] inline-flex items-center"
               >
                 <span className="hidden sm:inline">Paso</span>
                 <ChevronRight className="w-3.5 h-3.5" aria-hidden="true" />
@@ -5126,7 +6623,7 @@ export const WhiteboardView: React.FC = () => {
                 }
                 aria-pressed={marching.locked}
                 title={marching.locked ? 'Desbloquear apertura' : 'Bloquear apertura del compás'}
-                className={`min-h-[26px] px-1.5 border text-[10px] inline-flex items-center ${
+                className={`min-h-[26px] px-1.5 rounded-md border text-[10px] inline-flex items-center ${
                   marching.locked
                     ? 'bg-[#20D69A]/20 border-[#20D69A] text-[#20D69A]'
                     : 'bg-[#192824] border-[#263B35] text-[#8FA89F] hover:text-[#EAF3EF]'
@@ -5148,7 +6645,7 @@ export const WhiteboardView: React.FC = () => {
                 }
                 aria-pressed={marching.showGhostSteps}
                 title="Mostrar u ocultar líneas de marcha periódicas"
-                className={`min-h-[26px] px-1.5 border text-[10px] ${
+                className={`min-h-[26px] px-1.5 rounded-md border text-[10px] ${
                   marching.showGhostSteps
                     ? 'bg-[#1F322D] border-[#20D69A] text-[#B8F3D9]'
                     : 'bg-[#192824] border-[#263B35] text-[#8FA89F]'
@@ -5163,7 +6660,7 @@ export const WhiteboardView: React.FC = () => {
                   if (tool === 'march') setTool('pan');
                 }}
                 aria-label="Cerrar compás de marcha"
-                className="min-h-[26px] px-1.5 border border-[#263B35] bg-[#192824] text-[#8FA89F] hover:border-[#E34F55] hover:text-[#E34F55]"
+                className="min-h-[26px] px-1.5 rounded-md border border-[#263B35] bg-[#192824] text-[#8FA89F] hover:border-[#E34F55] hover:text-[#E34F55]"
               >
                 <X className="w-3 h-3" aria-hidden="true" />
               </button>
@@ -5706,9 +7203,7 @@ export const WhiteboardView: React.FC = () => {
                     <g transform={`translate(${ox}, ${oy}) scale(${curScale})`}>
                       {[...annotations, ...(draftAnnRef.current ? [draftAnnRef.current] : [])].map((ann) => {
                         if ((ann.tool === 'pen' || ann.tool === 'highlighter') && ann.points && ann.points.length > 0) {
-                          const d = ann.points
-                            .map((pt, i) => `${i === 0 ? 'M' : 'L'} ${pt.x} ${pt.y}`)
-                            .join(' ');
+                          const d = pointsToSmoothSvgPath(ann.points);
                           return (
                             <path
                               key={`la-${ann.id}`}
@@ -5754,6 +7249,8 @@ export const WhiteboardView: React.FC = () => {
                           const midX = (ann.start.x + ann.end.x) / 2;
                           const midY = (ann.start.y + ann.end.y) / 2;
                           const badgeText = formatDurationBadge(ann.start, ann.end, activePxPerMm);
+                          const lScale = Math.max(0.25, curScale * loupeZoom);
+                          const lUi = 1 / lScale;
                           return (
                             <g key={`la-${ann.id}`}>
                               <line
@@ -5762,15 +7259,15 @@ export const WhiteboardView: React.FC = () => {
                                 x2={ann.end.x}
                                 y2={ann.end.y}
                                 stroke={ann.color}
-                                strokeWidth={ann.width}
+                                strokeWidth={Math.max(1, 2 * lUi)}
                               />
-                              <circle cx={ann.start.x} cy={ann.start.y} r="5" fill={ann.color} />
-                              <circle cx={ann.end.x} cy={ann.end.y} r="5" fill={ann.color} />
+                              <circle cx={ann.start.x} cy={ann.start.y} r={5 * lUi} fill={ann.color} />
+                              <circle cx={ann.end.x} cy={ann.end.y} r={5 * lUi} fill={ann.color} />
                               <text
                                 x={midX}
-                                y={midY - 12}
+                                y={midY - 12 * lUi}
                                 fill={ann.color}
-                                fontSize="22"
+                                fontSize={11 * lUi}
                                 fontWeight="700"
                                 textAnchor="middle"
                               >
@@ -5948,12 +7445,13 @@ export const WhiteboardView: React.FC = () => {
 
           {/* Floating Pen Thickness & Ink Color Popover in TikTok / Live Mode */}
           {isLiveFocus && liveStyleOpen && (
-            <div className="absolute bottom-13 left-1/2 -translate-x-1/2 z-40 w-[min(94vw,360px)] bg-[#101A18]/95 backdrop-blur-md border border-[#20D69A] p-2.5 shadow-2xl space-y-2">
+            <div className="pointer-events-none absolute bottom-28 sm:bottom-16 inset-x-2 z-40 flex justify-center">
+              <div className="pointer-events-auto w-full max-w-[360px] rounded-xl bg-[#0C1614]/96 backdrop-blur-md border border-[#20D69A] p-3 shadow-2xl space-y-2.5">
               <div className="flex items-center justify-between gap-2">
                 <div className="flex items-center gap-2">
                   <span
                     aria-hidden="true"
-                    className="inline-flex items-center justify-center w-6 h-6 bg-[#08110F] border border-[#263B35] shrink-0"
+                    className="inline-flex items-center justify-center w-6 h-6 rounded-md bg-[#08110F] border border-[#263B35] shrink-0"
                   >
                     <span
                       className="rounded-full"
@@ -5984,7 +7482,7 @@ export const WhiteboardView: React.FC = () => {
                   type="button"
                   onClick={() => setLiveStyleOpen(false)}
                   aria-label="Cerrar panel de grosor y color"
-                  className="min-h-[26px] px-2 border border-[#263B35] bg-[#192824] text-[10px] font-semibold text-[#CFE0D9] hover:border-[#20D69A]"
+                  className="min-h-[26px] px-2.5 rounded-md border border-[#263B35] bg-[#192824] text-[10px] font-semibold text-[#CFE0D9] hover:border-[#20D69A]"
                 >
                   Listo
                 </button>
@@ -6008,7 +7506,7 @@ export const WhiteboardView: React.FC = () => {
                         key={hw.id}
                         type="button"
                         onClick={() => setHighlighterWidth(hw.value)}
-                        className={`min-h-[28px] border text-[10px] font-mono-tabular ${
+                        className={`min-h-[28px] rounded-md border text-[10px] font-mono-tabular ${
                           Math.abs(highlighterWidth - hw.value) < 0.5
                             ? 'bg-[#20D69A]/20 border-[#20D69A] text-[#20D69A] font-bold'
                             : 'bg-[#192824] border-[#263B35] text-[#CFE0D9]'
@@ -6037,7 +7535,7 @@ export const WhiteboardView: React.FC = () => {
                         key={sw.id}
                         type="button"
                         onClick={() => setStrokeWidth(sw.value)}
-                        className={`min-h-[28px] border text-[10px] font-medium ${
+                        className={`min-h-[28px] rounded-md border text-[10px] font-medium ${
                           Math.abs(strokeWidth - sw.value) < 0.25
                             ? 'bg-[#20D69A]/20 border-[#20D69A] text-[#20D69A] font-bold'
                             : 'bg-[#192824] border-[#263B35] text-[#CFE0D9]'
@@ -6050,7 +7548,7 @@ export const WhiteboardView: React.FC = () => {
                 </div>
               )}
 
-              <div className="flex items-center justify-between gap-1.5 pt-1 border-t border-[#263B35]">
+              <div className="flex items-center justify-between gap-1.5 pt-1.5 border-t border-[#263B35]">
                 <span className="text-[10px] text-[#8FA89F] shrink-0">Color:</span>
                 <div className="flex items-center gap-1.5">
                   {INK_COLORS.map((c) => {
@@ -6062,7 +7560,7 @@ export const WhiteboardView: React.FC = () => {
                         onClick={() => setInkColor(c.hex)}
                         aria-label={c.label}
                         title={c.label}
-                        className={`w-6 h-6 border transition-transform ${
+                        className={`w-6 h-6 rounded-md border transition-transform ${
                           active ? 'border-[#20D69A] scale-110 ring-1 ring-[#20D69A]' : 'border-[#345149]'
                         }`}
                         style={{ backgroundColor: c.hex }}
@@ -6072,12 +7570,74 @@ export const WhiteboardView: React.FC = () => {
                 </div>
               </div>
             </div>
+          </div>
           )}
 
-          {/* Bottom Floating Live Quick Tool Dock (Thumb-Reachable for TikTok / Live Teaching) */}
+          {/* Bottom Floating Live Quick Tool Dock (Thumb-Reachable, Wrapped Inside Frame) */}
           {isLiveFocus && (
-            <div className="absolute bottom-2.5 left-1/2 -translate-x-1/2 z-30 max-w-[96vw] flex items-center gap-1 px-1.5 py-1 bg-[#101A18]/92 backdrop-blur-sm border border-[#263B35] shadow-xl overflow-x-auto no-scrollbar">
-              {(['pen', 'eraser', 'loupe', 'caliper', 'march', 'laser', 'pan'] as const).map((tid) => {
+            <div className="pointer-events-none absolute bottom-2.5 inset-x-2 z-30 flex justify-center">
+              <div className="pointer-events-auto max-w-full flex flex-wrap items-center justify-center gap-1 px-2 py-1.5 rounded-2xl bg-[#0C1614]/94 backdrop-blur-md border border-[#2A423B] shadow-2xl">
+                {/* Group 1: Lápiz, Mover (Mano), Atrás (Deshacer), Rehacer, Borrar */}
+                <div className="inline-flex items-center gap-1">
+              {(['pen', 'pan'] as const).map((tid) => {
+                const meta = toolsMeta.find((t) => t.id === tid);
+                if (!meta) return null;
+                const Icon = meta.icon;
+                const active = tool === tid;
+                const isAiPen = tid === 'pen' && strokeAssist;
+                return (
+                  <button
+                    key={tid}
+                    type="button"
+                    onClick={() => {
+                      selectTool(tid);
+                      if (tid === 'pan') {
+                        setLiveStyleOpen(false);
+                      }
+                    }}
+                    aria-pressed={active}
+                    aria-label={isAiPen ? `${meta.label} (Modo IA activo)` : meta.label}
+                    title={isAiPen ? `${meta.label} (Modo IA activo)` : meta.label}
+                    className={`w-9 h-9 shrink-0 rounded-lg border flex items-center justify-center transition-colors ${
+                      active
+                        ? isAiPen
+                          ? 'bg-[#EF4444]/20 border-[#EF4444] text-[#EF4444]'
+                          : 'bg-[#20D69A]/20 border-[#20D69A] text-[#20D69A]'
+                        : isAiPen
+                          ? 'bg-[#162521] border-transparent text-[#EF4444] hover:border-[#EF4444]/70'
+                          : 'bg-[#162521] border-transparent text-[#CFE0D9] hover:text-[#EAF3EF]'
+                    }`}
+                  >
+                    <Icon
+                      className={`w-4 h-4 ${isAiPen ? 'text-[#EF4444]' : ''}`}
+                      aria-hidden="true"
+                    />
+                  </button>
+                );
+              })}
+
+              <button
+                type="button"
+                onClick={handleUndo}
+                disabled={annotations.length === 0 && undoSnapshots.length === 0}
+                aria-label="Deshacer"
+                title="Atrás / Deshacer"
+                className="w-9 h-9 shrink-0 rounded-lg border border-transparent bg-[#162521] text-[#CFE0D9] hover:text-[#EAF3EF] disabled:opacity-35 flex items-center justify-center"
+              >
+                <Undo2 className="w-4 h-4" aria-hidden="true" />
+              </button>
+              <button
+                type="button"
+                onClick={handleRedo}
+                disabled={redoSnapshots.length === 0}
+                aria-label="Rehacer"
+                title="Rehacer"
+                className="w-9 h-9 shrink-0 rounded-lg border border-transparent bg-[#162521] text-[#CFE0D9] hover:text-[#EAF3EF] disabled:opacity-35 flex items-center justify-center"
+              >
+                <Redo2 className="w-4 h-4" aria-hidden="true" />
+              </button>
+
+              {(['eraser'] as const).map((tid) => {
                 const meta = toolsMeta.find((t) => t.id === tid);
                 if (!meta) return null;
                 const Icon = meta.icon;
@@ -6088,17 +7648,15 @@ export const WhiteboardView: React.FC = () => {
                     type="button"
                     onClick={() => {
                       selectTool(tid);
-                      if (tid === 'eraser' || tid === 'loupe' || tid === 'pan' || tid === 'caliper' || tid === 'march' || tid === 'laser') {
-                        setLiveStyleOpen(false);
-                      }
+                      setLiveStyleOpen(false);
                     }}
                     aria-pressed={active}
                     aria-label={meta.label}
                     title={meta.label}
-                    className={`w-8 h-8 shrink-0 border flex items-center justify-center transition-colors ${
+                    className={`w-9 h-9 shrink-0 rounded-lg border flex items-center justify-center transition-colors ${
                       active
                         ? 'bg-[#20D69A]/20 border-[#20D69A] text-[#20D69A]'
-                        : 'bg-[#192824] border-[#263B35] text-[#CFE0D9] hover:text-[#EAF3EF]'
+                        : 'bg-[#162521] border-transparent text-[#CFE0D9] hover:text-[#EAF3EF]'
                     }`}
                   >
                     <Icon className="w-4 h-4" aria-hidden="true" />
@@ -6106,19 +7664,83 @@ export const WhiteboardView: React.FC = () => {
                 );
               })}
 
-              <div className="w-px h-5 bg-[#263B35] shrink-0" />
+              </div>
 
-              {/* Pen / Highlighter Stroke Width Toggle */}
+              <div className="hidden md:block w-px h-6 bg-[#263B35] shrink-0 mx-0.5" />
+
+              {/* Group 2: Puntero y Medición (Láser, Lupa, Regla, Compás) */}
+              <div className="inline-flex items-center gap-1">
+              {(['laser', 'loupe', 'caliper', 'march'] as const).map((tid) => {
+                const meta = toolsMeta.find((t) => t.id === tid);
+                if (!meta) return null;
+                const Icon = meta.icon;
+                const active = tool === tid;
+                return (
+                  <button
+                    key={tid}
+                    type="button"
+                    onClick={() => {
+                      selectTool(tid);
+                      setLiveStyleOpen(false);
+                    }}
+                    aria-pressed={active}
+                    aria-label={meta.label}
+                    title={meta.label}
+                    className={`w-9 h-9 shrink-0 rounded-lg border flex items-center justify-center transition-colors ${
+                      active
+                        ? 'bg-[#20D69A]/20 border-[#20D69A] text-[#20D69A]'
+                        : 'bg-[#162521] border-transparent text-[#CFE0D9] hover:text-[#EAF3EF]'
+                    }`}
+                  >
+                    <Icon className="w-4 h-4" aria-hidden="true" />
+                  </button>
+                );
+              })}
+              </div>
+
+              <div className="hidden md:block w-px h-6 bg-[#263B35] shrink-0 mx-0.5" />
+
+              {/* Group 3: Resaltado, Formas y Texto */}
+              <div className="inline-flex items-center gap-1">
+              {(['highlighter', 'arrow', 'circle', 'text'] as const).map((tid) => {
+                const meta = toolsMeta.find((t) => t.id === tid);
+                if (!meta) return null;
+                const Icon = meta.icon;
+                const active = tool === tid;
+                return (
+                  <button
+                    key={tid}
+                    type="button"
+                    onClick={() => selectTool(tid)}
+                    aria-pressed={active}
+                    aria-label={meta.label}
+                    title={meta.label}
+                    className={`w-9 h-9 shrink-0 rounded-lg border flex items-center justify-center transition-colors ${
+                      active
+                        ? 'bg-[#20D69A]/20 border-[#20D69A] text-[#20D69A]'
+                        : 'bg-[#162521] border-transparent text-[#CFE0D9] hover:text-[#EAF3EF]'
+                    }`}
+                  >
+                    <Icon className="w-4 h-4" aria-hidden="true" />
+                  </button>
+                );
+              })}
+              </div>
+
+              <div className="hidden md:block w-px h-6 bg-[#263B35] shrink-0 mx-0.5" />
+
+              {/* Group 4: Estilo (Grosor, Color), Auto-trazo IA, Limpiar */}
+              <div className="inline-flex items-center gap-1">
               <button
                 type="button"
                 onClick={() => setLiveStyleOpen((v) => !v)}
                 aria-pressed={liveStyleOpen}
                 aria-label="Grosor de pluma"
                 title="Grosor de pluma y color"
-                className={`min-w-[44px] h-8 px-1.5 shrink-0 border flex items-center justify-center gap-1 transition-colors ${
+                className={`min-w-[46px] h-9 px-2 shrink-0 rounded-lg border flex items-center justify-center gap-1 transition-colors ${
                   liveStyleOpen
                     ? 'bg-[#20D69A]/20 border-[#20D69A] text-[#20D69A]'
-                    : 'bg-[#192824] border-[#263B35] text-[#CFE0D9] hover:text-[#EAF3EF]'
+                    : 'bg-[#162521] border-transparent text-[#CFE0D9] hover:text-[#EAF3EF]'
                 }`}
               >
                 <span
@@ -6142,12 +7764,11 @@ export const WhiteboardView: React.FC = () => {
                     }}
                   />
                 </span>
-                <span className="text-[9px] font-mono-tabular font-semibold leading-none">
+                <span className="text-[9.5px] font-mono-tabular font-semibold leading-none">
                   {tool === 'highlighter' ? highlighterWidth : strokeWidth.toFixed(1).replace(/\.0$/, '')}
                 </span>
               </button>
 
-              {/* Quick Color Cycle */}
               <button
                 type="button"
                 onClick={() => {
@@ -6157,7 +7778,7 @@ export const WhiteboardView: React.FC = () => {
                 }}
                 aria-label="Cambiar color de tinta"
                 title="Cambiar color de tinta"
-                className="w-8 h-8 shrink-0 border border-[#345149] bg-[#192824] flex items-center justify-center"
+                className="w-9 h-9 shrink-0 rounded-lg border border-[#345149] bg-[#162521] flex items-center justify-center"
               >
                 <span
                   className="w-4 h-4 rounded-full border border-white/40"
@@ -6167,71 +7788,42 @@ export const WhiteboardView: React.FC = () => {
 
               <button
                 type="button"
-                onClick={handleUndo}
-                disabled={annotations.length === 0 && undoSnapshots.length === 0}
-                aria-label="Deshacer"
-                title="Deshacer"
-                className="w-8 h-8 shrink-0 border border-[#263B35] bg-[#192824] text-[#CFE0D9] disabled:opacity-35 flex items-center justify-center"
+                onClick={() => setStrokeAssist((v) => !v)}
+                aria-pressed={strokeAssist}
+                aria-label="Asistente de trazos (rectos, redondos y escritura)"
+                title="Auto-trazo: perfila rectos, redondea círculos y detecta letras"
+                className={`w-9 h-9 shrink-0 rounded-lg border flex items-center justify-center transition-colors ${
+                  strokeAssist
+                    ? 'bg-[#20D69A]/20 border-[#20D69A] text-[#20D69A]'
+                    : 'bg-[#162521] border-transparent text-[#8FA89F] hover:text-[#EAF3EF]'
+                }`}
               >
-                <Undo2 className="w-4 h-4" aria-hidden="true" />
+                <Wand2 className="w-4 h-4" aria-hidden="true" />
               </button>
-              <button
-                type="button"
-                onClick={handleRedo}
-                disabled={redoSnapshots.length === 0}
-                aria-label="Rehacer"
-                title="Rehacer"
-                className="w-8 h-8 shrink-0 border border-[#263B35] bg-[#192824] text-[#CFE0D9] disabled:opacity-35 flex items-center justify-center"
-              >
-                <Redo2 className="w-4 h-4" aria-hidden="true" />
-              </button>
+
               <button
                 type="button"
                 onClick={handleClearAll}
                 disabled={annotations.length === 0 && !draftAnn}
                 aria-label="Limpiar anotaciones"
                 title={confirmClear ? 'Toca otra vez para confirmar' : 'Limpiar anotaciones'}
-                className={`w-8 h-8 shrink-0 border flex items-center justify-center disabled:opacity-35 ${
+                className={`w-9 h-9 shrink-0 rounded-lg border flex items-center justify-center disabled:opacity-35 transition-colors ${
                   confirmClear
                     ? 'bg-[#E34F55]/25 border-[#E34F55] text-[#E34F55]'
-                    : 'border-[#263B35] bg-[#192824] text-[#CFE0D9] hover:text-[#E34F55]'
+                    : 'border-transparent bg-[#162521] text-[#CFE0D9] hover:text-[#E34F55]'
                 }`}
               >
                 <Trash2 className="w-4 h-4" aria-hidden="true" />
               </button>
-
-              <div className="w-px h-5 bg-[#263B35] shrink-0" />
-
-              {(['highlighter', 'arrow', 'circle', 'text'] as const).map((tid) => {
-                const meta = toolsMeta.find((t) => t.id === tid);
-                if (!meta) return null;
-                const Icon = meta.icon;
-                const active = tool === tid;
-                return (
-                  <button
-                    key={tid}
-                    type="button"
-                    onClick={() => selectTool(tid)}
-                    aria-pressed={active}
-                    aria-label={meta.label}
-                    title={meta.label}
-                    className={`w-8 h-8 shrink-0 border flex items-center justify-center transition-colors ${
-                      active
-                        ? 'bg-[#20D69A]/20 border-[#20D69A] text-[#20D69A]'
-                        : 'bg-[#192824] border-[#263B35] text-[#CFE0D9] hover:text-[#EAF3EF]'
-                    }`}
-                  >
-                    <Icon className="w-4 h-4" aria-hidden="true" />
-                  </button>
-                );
-              })}
+              </div>
+              </div>
             </div>
           )}
 
           {/* Interactive Lock + Subtle Active Tool Hint */}
           <div
             className={`absolute ${
-              isLiveFocus ? 'bottom-14' : 'bottom-2'
+              isLiveFocus ? 'bottom-28 sm:bottom-16' : 'bottom-2'
             } left-2 z-20 flex items-center flex-wrap gap-1.5 max-w-[calc(100%-145px)] pointer-events-none`}
           >
 
@@ -6245,10 +7837,10 @@ export const WhiteboardView: React.FC = () => {
                     ? 'Desbloquear tarjetas interactivas'
                     : 'Candado: bloquear tarjetas interactivas para arrastrar la pizarra sin tocarlas por error'
                 }
-                className={`pointer-events-auto shrink-0 min-h-[36px] px-2.5 py-1 border text-[11px] font-semibold inline-flex items-center gap-1.5 shadow-md select-none transition-colors ${
+                className={`pointer-events-auto shrink-0 min-h-[36px] px-2.5 py-1 rounded-lg border text-[11px] font-semibold inline-flex items-center gap-1.5 shadow-md select-none transition-colors ${
                   widgetsLocked
                     ? 'bg-[#E5B85C] border-[#E5B85C] text-[#08110F]'
-                    : 'bg-[#101A18]/92 hover:bg-[#192824] border-[#263B35] text-[#CFE0D9] hover:border-[#20D69A]'
+                    : 'bg-[#0C1614]/92 hover:bg-[#192824] border-[#263B35] text-[#CFE0D9] hover:border-[#20D69A]'
                 }`}
               >
                 {widgetsLocked ? (
@@ -6260,10 +7852,20 @@ export const WhiteboardView: React.FC = () => {
               </button>
             )}
 
+            {strokeAssistFeedback && (
+              <div
+                aria-live="polite"
+                className="px-2.5 py-1 rounded-lg bg-[#0C1614]/92 border border-[#20D69A]/70 text-[10px] font-mono-tabular font-semibold text-[#20D69A] shadow-md pointer-events-none inline-flex items-center gap-1"
+              >
+                <Wand2 className="w-3 h-3 shrink-0" aria-hidden="true" />
+                <span>{strokeAssistFeedback.label}</span>
+              </div>
+            )}
+
             <div
               className={`${
                 fullscreen ? (isLiveFocus || isViewMoved ? 'hidden sm:block' : 'block') : 'hidden md:block'
-              } truncate px-2 py-0.5 bg-[#080E0C]/80 border border-[#263B35] text-[10px] font-mono-tabular text-[#CFE0D9] pointer-events-none`}
+              } truncate px-2.5 py-1 rounded-lg bg-[#080E0C]/82 border border-[#263B35] text-[10px] font-mono-tabular text-[#CFE0D9] pointer-events-none`}
             >
               {tool === 'loupe'
                 ? 'Mantén y desliza para ampliar en alta definición · Usa Fijar para dejar el lente quieto'
@@ -6291,8 +7893,8 @@ export const WhiteboardView: React.FC = () => {
               type="button"
               onClick={resetView}
               className={`absolute ${
-                isLiveFocus ? 'bottom-14' : 'bottom-2'
-              } right-2 z-10 min-h-[32px] px-2.5 py-1 bg-[#101A18]/92 hover:bg-[#192824] border border-[#20D69A] text-[#20D69A] text-[11px] font-semibold inline-flex items-center gap-1.5 shadow-md transition-colors`}
+                isLiveFocus ? 'bottom-28 sm:bottom-16' : 'bottom-2'
+              } right-2 z-10 min-h-[32px] px-2.5 py-1 rounded-lg bg-[#0C1614]/92 hover:bg-[#192824] border border-[#20D69A] text-[#20D69A] text-[11px] font-semibold inline-flex items-center gap-1.5 shadow-md transition-colors`}
             >
               <Crosshair className="w-3.5 h-3.5" aria-hidden="true" />
               <span ref={centrarBtnZoomRef}>Centrar ({Math.round(zoom * 100)}%)</span>
@@ -6576,8 +8178,25 @@ export const WhiteboardView: React.FC = () => {
                   <button
                     type="button"
                     onClick={() => {
+                      handleNewBlankCanvas();
+                      setPickerOpen(false);
+                    }}
+                    className="sm:col-span-2 p-3.5 border border-[#263B35] bg-[#101A18] hover:border-[#20D69A] text-left space-y-1 transition-colors"
+                  >
+                    <div className="text-xs font-semibold text-[#EAF3EF]">
+                      Nuevo Lienzo Blanco Puro (Sin cuadrícula)
+                    </div>
+                    <p className="text-[11px] text-[#8FA89F]">
+                      Hoja blanca limpia para explicaciones libres, esquemas y anotaciones desde cero.
+                    </p>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
                       setBgKind('blank_grid');
                       setBoardTheme('paper');
+                      setLiveSimActive(false);
+                      setLiveSimRunning(false);
                       setPickerOpen(false);
                       resetView();
                     }}
@@ -6595,6 +8214,8 @@ export const WhiteboardView: React.FC = () => {
                     onClick={() => {
                       setBgKind('blank_grid');
                       setBoardTheme('monitor');
+                      setLiveSimActive(false);
+                      setLiveSimRunning(false);
                       setPickerOpen(false);
                       resetView();
                     }}
@@ -6611,6 +8232,8 @@ export const WhiteboardView: React.FC = () => {
                     type="button"
                     onClick={() => {
                       setBgKind('atlas_electrodes');
+                      setLiveSimActive(false);
+                      setLiveSimRunning(false);
                       setPickerOpen(false);
                       resetView();
                     }}
@@ -6637,6 +8260,8 @@ export const WhiteboardView: React.FC = () => {
                     type="button"
                     onClick={() => {
                       setBgKind('atlas_conduction');
+                      setLiveSimActive(false);
+                      setLiveSimRunning(false);
                       setPickerOpen(false);
                       resetView();
                     }}
@@ -6663,6 +8288,8 @@ export const WhiteboardView: React.FC = () => {
                     type="button"
                     onClick={() => {
                       setBgKind('atlas_hexaxial');
+                      setLiveSimActive(false);
+                      setLiveSimRunning(false);
                       setPickerOpen(false);
                       resetView();
                     }}

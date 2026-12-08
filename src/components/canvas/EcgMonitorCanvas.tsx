@@ -415,66 +415,216 @@ export const EcgMonitorCanvas: React.FC<EcgMonitorCanvasProps> = ({
 
       renderTrace(curSettings.activeLead, curParams, palette.tracePrimary, 1.05, true);
 
-      // Monitor channel stamp (top-left, subtle technical monospace)
-      ctx.font = '600 12px "IBM Plex Mono", monospace';
+      // Zoom- & width-adaptive compact typography so numbers stay small and legible at any zoom
+      const zoomNorm = Math.max(0.75, Math.min(1.8, curSettings.zoom));
+      const narrowFactor = cssWidth < 460 ? 0.9 : 1;
+      const zoomCompact =
+        zoomNorm > 1.0
+          ? Math.max(0.84, 1 - (zoomNorm - 1) * 0.16)
+          : Math.max(0.88, 0.92 + (zoomNorm - 0.75) * 0.32);
+      const monoFont = (basePx: number, weight = 600) =>
+        `${weight} ${(basePx * narrowFactor * zoomCompact).toFixed(1)}px "IBM Plex Mono", monospace`;
+
+      // Dynamic calibrated bottom time ruler (0s, 1s, 0.2s, 40ms granularity depending on zoom/speed)
+      if (curSettings.showGrid) {
+        ctx.save();
+        const rulerY = cssHeight - 3;
+        const show40ms = pxPerSec * 0.04 >= 7;
+        const show200ms = pxPerSec * 0.2 >= 22;
+        const show200msLbl = pxPerSec * 0.2 >= 44;
+        const showHalfSec = !show200ms && pxPerSec * 0.5 >= 32;
+
+        if (show40ms) {
+          ctx.strokeStyle = palette.textAccent;
+          ctx.globalAlpha = 0.38;
+          ctx.lineWidth = 0.7;
+          ctx.beginPath();
+          for (let x = traceStartX; x < cssWidth - 6; x += pxPerSec * 0.04) {
+            ctx.moveTo(x, rulerY - 2.5);
+            ctx.lineTo(x, rulerY);
+          }
+          ctx.stroke();
+        }
+
+        if (show200ms || showHalfSec) {
+          const stepSec = show200ms ? 0.2 : 0.5;
+          ctx.strokeStyle = palette.textAccent;
+          ctx.globalAlpha = 0.6;
+          ctx.lineWidth = 0.9;
+          ctx.beginPath();
+          for (let s = stepSec; traceStartX + s * pxPerSec < cssWidth - 8; s += stepSec) {
+            if (Math.abs(s - Math.round(s)) < 1e-4) continue;
+            const x = traceStartX + s * pxPerSec;
+            ctx.moveTo(x, rulerY - 4.5);
+            ctx.lineTo(x, rulerY);
+          }
+          ctx.stroke();
+        }
+
+        ctx.globalAlpha = 0.85;
+        ctx.strokeStyle = palette.textAccent;
+        ctx.lineWidth = 1.1;
+        ctx.beginPath();
+        for (let s = 0; traceStartX + s * pxPerSec < cssWidth - 4; s += 1) {
+          const x = traceStartX + s * pxPerSec;
+          ctx.moveTo(x, rulerY - 7);
+          ctx.lineTo(x, rulerY);
+        }
+        ctx.stroke();
+
+        ctx.font = monoFont(8.2, 600);
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'bottom';
+        const secLabelStep = pxPerSec >= 44 ? 1 : 2;
+        for (let s = 0; traceStartX + s * pxPerSec < cssWidth - 16; s += 0.2) {
+          const secRound = Math.round(s * 10) / 10;
+          const isWhole = Math.abs(secRound - Math.round(secRound)) < 1e-4;
+          if (!isWhole && !show200msLbl) continue;
+          if (isWhole && Math.round(secRound) % secLabelStep !== 0) continue;
+          const x = traceStartX + secRound * pxPerSec;
+          if (x < traceStartX + 12 && !isWhole) continue;
+          const lbl = isWhole ? `${Math.round(secRound)}s` : `${secRound.toFixed(1)}s`;
+          const tw = ctx.measureText(lbl).width + 4;
+          ctx.globalAlpha = 0.72;
+          ctx.fillStyle = palette.stampBg;
+          ctx.fillRect(x - tw / 2, rulerY - 17, tw, 10);
+          ctx.globalAlpha = isWhole ? 0.92 : 0.72;
+          ctx.fillStyle = isWhole ? palette.textAccent : palette.textMuted;
+          ctx.fillText(lbl, x, rulerY - 7.5);
+        }
+        ctx.restore();
+      }
+
+      // Monitor channel stamp (top-left, zoom-adaptive compact monospace, non-overlapping)
+      ctx.font = monoFont(11.5, 700);
+      const leadLabelW = ctx.measureText(curSettings.activeLead).width;
       ctx.fillStyle = palette.tracePrimary;
-      ctx.fillText(curSettings.activeLead, 14, 22);
+      ctx.fillText(curSettings.activeLead, 14, 21);
 
-      ctx.font = '500 11px "IBM Plex Mono", monospace';
-      ctx.fillStyle = palette.textMuted;
-      ctx.fillText(
-        `${curSettings.speedMmPerSec} mm/s · ${curSettings.gainMmPerMv} mm/mV`,
-        48,
-        22
-      );
-
-      // Top-right corner heart rate stamp (hidden when blindMode is active)
+      let hrStampW = 0;
       if (!curSettings.blindMode) {
         const displayedHr = getDisplayedHeartRate(curParams);
         const hrText = displayedHr !== null ? `FC ${displayedHr} lpm` : 'FC —';
-        ctx.font = '700 12px "IBM Plex Mono", monospace';
+        ctx.font = monoFont(11.5, 700);
+        hrStampW = ctx.measureText(hrText).width;
         ctx.fillStyle = displayedHr !== null ? palette.hrColor : palette.alertColor;
         ctx.textAlign = 'right';
-        ctx.fillText(hrText, cssWidth - 12, 22);
+        ctx.fillText(hrText, cssWidth - 12, 21);
         ctx.textAlign = 'left';
       } else {
-        ctx.font = '600 11px "IBM Plex Mono", monospace';
+        const blindText = 'MODO CIEGO';
+        ctx.font = monoFont(10.5, 600);
+        hrStampW = ctx.measureText(blindText).width;
         ctx.fillStyle = palette.textAccent;
         ctx.textAlign = 'right';
-        ctx.fillText('MODO CIEGO', cssWidth - 12, 22);
+        ctx.fillText(blindText, cssWidth - 12, 21);
         ctx.textAlign = 'left';
       }
 
+      const metaX = 14 + leadLabelW + 10;
+      const maxMetaW = Math.max(40, cssWidth - 18 - hrStampW - metaX);
+      ctx.font = monoFont(10.2, 500);
+      ctx.fillStyle = palette.textMuted;
+      ctx.fillText(
+        `${curSettings.speedMmPerSec} mm/s · ${curSettings.gainMmPerMv} mm/mV`,
+        metaX,
+        21,
+        maxMetaW
+      );
+
       if (secParams) {
+        ctx.font = monoFont(10, 600);
         ctx.fillStyle = palette.traceSecondary;
-        ctx.fillText(secondaryLabel, 14, 38);
+        ctx.fillText(secondaryLabel, 14, 36, Math.max(80, cssWidth - 28));
       } else if (curSettings.compareLead && curSettings.compareLead !== curSettings.activeLead) {
+        ctx.font = monoFont(10, 600);
         ctx.fillStyle = palette.traceSecondary;
-        ctx.fillText(`Ref. ${curSettings.compareLead}`, 14, 38);
+        ctx.fillText(`Ref. ${curSettings.compareLead}`, 14, 36);
       }
 
       if (curSettings.caliperActive && caliper) {
-        const x1 = traceStartX + caliper.x1Ratio * traceWidthPx;
-        const x2 = traceStartX + caliper.x2Ratio * traceWidthPx;
+        const rawX1 = traceStartX + caliper.x1Ratio * traceWidthPx;
+        const rawX2 = traceStartX + caliper.x2Ratio * traceWidthPx;
+        const leftX = Math.min(rawX1, rawX2);
+        const rightX = Math.max(rawX1, rawX2);
+        const spanPx = rightX - leftX;
+        const calY = Math.max(46, Math.min(baselineY - 26, cssHeight * 0.28));
 
+        ctx.save();
         ctx.strokeStyle = palette.caliperColor;
-        ctx.lineWidth = 1.2;
+        ctx.lineWidth = 1.15;
         ctx.setLineDash([4, 3]);
         ctx.beginPath();
-        ctx.moveTo(x1, 0);
-        ctx.lineTo(x1, cssHeight);
-        ctx.moveTo(x2, 0);
-        ctx.lineTo(x2, cssHeight);
+        ctx.moveTo(rawX1, 28);
+        ctx.lineTo(rawX1, cssHeight - 16);
+        ctx.moveTo(rawX2, 28);
+        ctx.lineTo(rawX2, cssHeight - 16);
         ctx.stroke();
         ctx.setLineDash([]);
+
+        if (spanPx >= 3) {
+          // Connecting ruler bar with dynamic millimeter subdivisions
+          ctx.lineWidth = 1.5;
+          ctx.beginPath();
+          ctx.moveTo(leftX, calY);
+          ctx.lineTo(rightX, calY);
+          ctx.stroke();
+
+          const spanMm = spanPx / pxPerMm;
+          const minorMmStep = pxPerMm >= 7.2 ? 0.5 : pxPerMm >= 3.8 ? 1 : 5;
+          ctx.font = monoFont(8.0, 600);
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'top';
+          for (let mm = minorMmStep; mm < spanMm - 0.15; mm += minorMmStep) {
+            const tx = leftX + mm * pxPerMm;
+            const nearFive = Math.abs(mm / 5 - Math.round(mm / 5)) < 1e-4;
+            const nearOne = Math.abs(mm - Math.round(mm)) < 1e-4;
+            const tickH = nearFive ? 7 : nearOne ? 4.2 : 2.5;
+            ctx.lineWidth = nearFive ? 1.15 : 0.8;
+            ctx.beginPath();
+            ctx.moveTo(tx, calY - tickH);
+            ctx.lineTo(tx, calY + tickH * 0.65);
+            ctx.stroke();
+            if (nearFive && pxPerMm * 5 >= 22 && tx - leftX >= 14 && rightX - tx >= 14) {
+              ctx.fillStyle = palette.caliperColor;
+              ctx.fillText(String(Math.round(mm)), tx, calY + tickH * 0.75 + 2);
+            }
+          }
+
+          // Compact zoom-adaptive measurement pill above caliper bar
+          const dtMs = Math.round((spanPx / pxPerSec) * 1000);
+          const bpmStr = dtMs >= 160 && dtMs <= 2500 ? ` · ${Math.round(60000 / dtMs)} lpm` : '';
+          const calLabel = `${dtMs} ms · ${spanMm.toFixed(1)} mm${bpmStr}`;
+          ctx.font = monoFont(9.4, 700);
+          const pillW = Math.min(cssWidth - 16, ctx.measureText(calLabel).width + 10);
+          const pillH = 15 * narrowFactor * zoomCompact;
+          const pillX = Math.max(8, Math.min(cssWidth - pillW - 8, (leftX + rightX) / 2 - pillW / 2));
+          const pillY = Math.max(30, calY - pillH - 9);
+          ctx.fillStyle = palette.stampBg;
+          ctx.fillRect(pillX, pillY, pillW, pillH);
+          ctx.strokeStyle = palette.caliperColor;
+          ctx.lineWidth = 1;
+          ctx.strokeRect(pillX, pillY, pillW, pillH);
+          ctx.fillStyle = palette.caliperColor;
+          ctx.textBaseline = 'middle';
+          ctx.fillText(calLabel, pillX + pillW / 2, pillY + pillH / 2 + 0.5, pillW - 6);
+        }
+
+        // Endpoint handles
+        ctx.fillStyle = palette.caliperColor;
+        ctx.beginPath();
+        ctx.arc(rawX1, calY, 3, 0, Math.PI * 2);
+        ctx.arc(rawX2, calY, 3, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
       }
 
       if (curSettings.heightRulerActive) {
-        const railWidth = 42;
+        const railWidth = cssWidth < 420 ? 36 : 42;
         const railX = rulerThumbSide === 'right' ? cssWidth - railWidth : 0;
         const railCenterX = railX + railWidth / 2;
         const railTop = 32;
-        const railBottom = cssHeight - 6;
+        const railBottom = cssHeight - 12;
 
         // Isoelectric 0.00 mV baseline reference across the trace
         ctx.save();
@@ -487,11 +637,11 @@ export const EcgMonitorCanvas: React.FC<EcgMonitorCanvasProps> = ({
         ctx.stroke();
         ctx.setLineDash([]);
 
-        ctx.font = '500 9px "IBM Plex Mono", monospace';
-        ctx.fillStyle = 'rgba(245, 158, 11, 0.8)';
+        ctx.font = monoFont(8.5, 500);
+        ctx.fillStyle = 'rgba(245, 158, 11, 0.85)';
         const zeroLabelX =
           rulerThumbSide === 'right'
-            ? Math.max(traceStartX + 4, railX - 46)
+            ? Math.max(traceStartX + 4, railX - 48)
             : Math.min(cssWidth - 48, railWidth + 6);
         ctx.fillText('0.00 mV', zeroLabelX, baselineY - 4);
 
@@ -522,35 +672,41 @@ export const EcgMonitorCanvas: React.FC<EcgMonitorCanvasProps> = ({
 
         // Offset vertical ruler spine anchored at baselineY (leaves the ECG point uncovered)
         ctx.strokeStyle = '#E5B85C';
-        ctx.lineWidth = 1.6;
+        ctx.lineWidth = 1.5;
         ctx.beginPath();
         ctx.moveTo(spineX, baselineY);
         ctx.lineTo(spineX, targetY);
         ctx.stroke();
 
-        // Graduated 1 mm & 5 mm ticks extending outward from the ruler spine
-        const totalMm = Math.floor(distPx / pxPerMm);
-        ctx.lineWidth = 1;
-        ctx.font = '500 9px "IBM Plex Mono", monospace';
-        ctx.fillStyle = 'rgba(245, 158, 11, 0.92)';
+        // Dynamic graduated ticks: 0.5 mm (high zoom), 1 mm, 5 mm, and 10 mm cadence when zoomed out
+        const stepMm = pxPerMm >= 6.8 ? 0.5 : pxPerMm >= 3.0 ? 1 : 5;
+        const maxMm = distPx / pxPerMm;
+        const labelStepMm = pxPerMm * 5 >= 17 ? 5 : 10;
+        const showMvUnit = pxPerMm * 5 >= 30;
+        ctx.font = monoFont(8.4, 600);
+        ctx.fillStyle = 'rgba(245, 158, 11, 0.94)';
         ctx.textAlign = sideDir > 0 ? 'left' : 'right';
-        for (let mm = 1; mm <= totalMm; mm++) {
+        for (let mm = stepMm; mm <= maxMm + 1e-4; mm += stepMm) {
           const tickY = baselineY + dir * mm * pxPerMm;
-          const isMajor = mm % 5 === 0;
-          const tickLen = isMajor ? 9 : 4.5;
+          const isMajor = Math.abs(mm / 5 - Math.round(mm / 5)) < 1e-4;
+          const isWholeMm = Math.abs(mm - Math.round(mm)) < 1e-4;
+          const tickLen = isMajor ? 8.5 : isWholeMm ? 4.2 : 2.4;
+          ctx.lineWidth = isMajor ? 1.1 : 0.8;
           ctx.beginPath();
           ctx.moveTo(spineX, tickY);
           ctx.lineTo(spineX + sideDir * tickLen, tickY);
           ctx.stroke();
-          if (isMajor && pxPerMm * 5 >= 15) {
-            ctx.fillText(String(mm), spineX + sideDir * (tickLen + 3), tickY + 3);
+          if (isMajor && Math.round(mm) % labelStepMm === 0) {
+            const mmInt = Math.round(mm);
+            const mvTag = showMvUnit && mmInt % 10 === 0 ? ` (${(mmInt / curSettings.gainMmPerMv).toFixed(1)}mV)` : '';
+            ctx.fillText(`${mmInt}${mvTag}`, spineX + sideDir * (tickLen + 3), tickY + 3);
           }
         }
         ctx.textAlign = 'left';
 
         // Baseline anchor edge (0 mm) stopping short of the point
         ctx.strokeStyle = '#E5B85C';
-        ctx.lineWidth = 1.6;
+        ctx.lineWidth = 1.5;
         ctx.beginPath();
         ctx.moveTo(rulerX + sideDir * pointGap, baselineY);
         ctx.lineTo(spineX + sideDir * 8, baselineY);
@@ -558,7 +714,7 @@ export const EcgMonitorCanvas: React.FC<EcgMonitorCanvasProps> = ({
 
         // Target alignment hairlines leaving open space around (rulerX, targetY)
         ctx.strokeStyle = 'rgba(245, 158, 11, 0.92)';
-        ctx.lineWidth = 1.3;
+        ctx.lineWidth = 1.25;
         ctx.beginPath();
         ctx.moveTo(spineX + sideDir * 8, targetY);
         ctx.lineTo(rulerX + sideDir * pointGap, targetY);
@@ -596,6 +752,33 @@ export const EcgMonitorCanvas: React.FC<EcgMonitorCanvasProps> = ({
         ctx.arc(rulerX, targetY, 5.5, 0, Math.PI * 2);
         ctx.stroke();
 
+        // Compact floating height/voltage pill near the reticle
+        const signedMm = (baselineY - targetY) / pxPerMm;
+        const signedMv = (baselineY - targetY) / pxPerMv;
+        const signCh = signedMm > 0.05 ? '+' : signedMm < -0.05 ? '-' : '';
+        const hText = `${signCh}${Math.abs(signedMm).toFixed(1)} mm · ${signCh}${Math.abs(signedMv).toFixed(2)} mV`;
+        ctx.font = monoFont(8.8, 700);
+        const hpW = ctx.measureText(hText).width + 8;
+        const hpH = 14 * narrowFactor * zoomCompact;
+        const minAreaX = rulerThumbSide === 'left' ? railWidth + 4 : traceStartX + 4;
+        const maxAreaX = rulerThumbSide === 'right' ? railX - 4 : cssWidth - 4;
+        const hpX = Math.max(
+          minAreaX,
+          Math.min(maxAreaX - hpW, sideDir < 0 ? rulerX + 12 : rulerX - hpW - 12)
+        );
+        const hpY = Math.max(30, Math.min(cssHeight - hpH - 18, targetY - hpH - 6));
+        ctx.fillStyle = palette.stampBg;
+        ctx.fillRect(hpX, hpY, hpW, hpH);
+        ctx.strokeStyle = '#E5B85C';
+        ctx.lineWidth = 0.9;
+        ctx.strokeRect(hpX, hpY, hpW, hpH);
+        ctx.fillStyle = '#E5B85C';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(hText, hpX + hpW / 2, hpY + hpH / 2 + 0.5, hpW - 4);
+        ctx.textAlign = 'left';
+        ctx.textBaseline = 'alphabetic';
+
         // Lateral thumb control rail on the chosen edge so dragging height never obscures the vertical ruler
         ctx.fillStyle = 'rgba(7, 14, 20, 0.62)';
         ctx.fillRect(railX, railTop, railWidth, railBottom - railTop);
@@ -622,15 +805,15 @@ export const EcgMonitorCanvas: React.FC<EcgMonitorCanvasProps> = ({
         ctx.lineTo(railCenterX + 8, baselineY);
         ctx.stroke();
 
-        ctx.font = '600 8px "IBM Plex Mono", monospace';
+        ctx.font = monoFont(7.6, 600);
         ctx.fillStyle = 'rgba(245, 158, 11, 0.78)';
         ctx.textAlign = 'center';
         ctx.fillText('ALTURA', railCenterX, railTop + 11);
         ctx.textAlign = 'left';
 
         // Movable tactile grip handle on the lateral rail aligned to targetY
-        const handleW = 30;
-        const handleH = 24;
+        const handleW = railWidth - 10;
+        const handleH = 22;
         const handleY = Math.max(railTop + 18 + handleH / 2, Math.min(railBottom - 4 - handleH / 2, targetY));
         ctx.fillStyle = 'rgba(245, 158, 11, 0.18)';
         ctx.strokeStyle = '#E5B85C';
@@ -640,12 +823,12 @@ export const EcgMonitorCanvas: React.FC<EcgMonitorCanvasProps> = ({
 
         // Grip lines inside thumb handle
         ctx.beginPath();
-        ctx.moveTo(railCenterX - 7, handleY - 3);
-        ctx.lineTo(railCenterX + 7, handleY - 3);
-        ctx.moveTo(railCenterX - 7, handleY);
-        ctx.lineTo(railCenterX + 7, handleY);
-        ctx.moveTo(railCenterX - 7, handleY + 3);
-        ctx.lineTo(railCenterX + 7, handleY + 3);
+        ctx.moveTo(railCenterX - 6, handleY - 3);
+        ctx.lineTo(railCenterX + 6, handleY - 3);
+        ctx.moveTo(railCenterX - 6, handleY);
+        ctx.lineTo(railCenterX + 6, handleY);
+        ctx.moveTo(railCenterX - 6, handleY + 3);
+        ctx.lineTo(railCenterX + 6, handleY + 3);
         ctx.stroke();
 
         ctx.restore();

@@ -19,6 +19,15 @@ export function hashNoise(seed: number): number {
   return (x / 0xffffffff) * 2 - 1;
 }
 
+export function hashStringSeed(str: string): number {
+  let h = 2166136261 >>> 0;
+  for (let i = 0; i < str.length; i++) {
+    h ^= str.charCodeAt(i);
+    h = Math.imul(h, 16777619) >>> 0;
+  }
+  return h;
+}
+
 /**
  * Band-limited C^1 chaotic spline wave.
  * Produces smooth non-periodic undulations of varying width and amplitude.
@@ -57,6 +66,7 @@ export interface BeatVariabilityProfile {
   beatPJitter: number;
   beatWidthJitter: number;
   beatTShift: number;
+  beatStMicroMv: number;
   axisBeatShiftDeg: number;
   fillingMod: number;
   alternansMod: number;
@@ -73,6 +83,7 @@ export function computeBeatVariability(
   params: EcgParameters
 ): BeatVariabilityProfile {
   const rId = params.rhythmId;
+  const rhythmSeed = rId === 'nsr' ? 0 : hashStringSeed(rId) & 0x3ff;
   const respPhase = 2 * Math.PI * 0.23 * beatStartTimeSec;
   const varScale = params.variability;
 
@@ -81,14 +92,21 @@ export function computeBeatVariability(
     (0.055 + varScale * 0.25) * Math.sin(respPhase) +
     0.018 * Math.cos(respPhase * 2.1);
 
-  const beatAmpJitter = 1 + 0.042 * hashNoise(beatIndex * 13 + 5);
-  const beatTJitter = 1 + 0.068 * hashNoise(beatIndex * 29 + 7);
-  const beatPJitter = 1 + 0.095 * hashNoise(beatIndex * 43 + 11);
-  const beatWidthJitter = 1 + 0.035 * hashNoise(beatIndex * 61 + 19);
-  const beatTShift = 0.007 * hashNoise(beatIndex * 83 + 23);
+  const beatSeed = beatIndex === 0 ? 0 : rhythmSeed;
+  const beatAmpJitter = 1 + 0.042 * hashNoise(beatIndex * 13 + 5 + beatSeed);
+  const beatTJitter = 1 + 0.068 * hashNoise(beatIndex * 29 + 7 + beatSeed);
+  const beatPJitter = 1 + 0.095 * hashNoise(beatIndex * 43 + 11 + beatSeed);
+  const beatWidthJitter = 1 + 0.032 * hashNoise(beatIndex * 61 + 19 + beatSeed);
+  const beatTShift = 0.007 * hashNoise(beatIndex * 83 + 23 + beatSeed);
+  const beatStMicroMv =
+    varScale > 0 && beatIndex > 0
+      ? (0.005 * Math.sin(respPhase + 0.7) + 0.003 * hashNoise(beatIndex * 71 + 31 + rhythmSeed)) *
+        Math.min(1.4, 0.7 + varScale * 2)
+      : 0;
 
   let axisBeatShiftDeg =
-    (5.0 + varScale * 18) * Math.sin(respPhase + 0.4) + 2.5 * hashNoise(beatIndex * 37 + 17);
+    (5.0 + varScale * 18) * Math.sin(respPhase + 0.4) +
+    2.5 * hashNoise(beatIndex * 37 + 17 + beatSeed);
 
   if (rId === 'bidirectional_vt') {
     axisBeatShiftDeg = beatIndex % 2 === 0 ? -58 : 68;
@@ -121,6 +139,7 @@ export function computeBeatVariability(
     beatPJitter,
     beatWidthJitter,
     beatTShift,
+    beatStMicroMv,
     axisBeatShiftDeg,
     fillingMod,
     alternansMod,

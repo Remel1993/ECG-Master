@@ -27,7 +27,7 @@ export const ISCHEMIA_AND_SYNDROME_RHYTHMS: RhythmDefinition[] = [
       clinicalRelevance:
         'Asociada a clínica anginosa, la tríada descenso difuso del ST + ascenso en aVR orienta fuertemente a tronco coronario izquierdo o enfermedad trivaso.',
       guidelineReference: 'ESC 2023 ACS Guidelines · Castellano · Vélez',
-      defaultParams: makeParams({ rhythmId: 'subendocardial_ischemia', heartRate: 96, stDeviationMv: -0.22, tWaveMv: 0.14 }),
+      defaultParams: makeParams({ rhythmId: 'subendocardial_ischemia', heartRate: 96, amplitudeMv: 0.92, pWaveMv: 0.13, prIntervalMs: 168, qrsDurationMs: 92, stDeviationMv: -0.22, tWaveMv: 0.14, qtIntervalMs: 350, axisDegrees: 32 }),
       exercise: {
         question: 'En un paciente con dolor torácico, ¿qué sugiere la combinación de descenso difuso del ST en ≥ 6 derivaciones junto con elevación del ST en aVR?',
         options: [
@@ -90,7 +90,7 @@ export const ISCHEMIA_AND_SYNDROME_RHYTHMS: RhythmDefinition[] = [
       clinicalRelevance:
         'Patrón de oclusión coronaria aguda que demanda reperfusión urgente (angioplastia primaria o fibrinólisis según ventana).',
       guidelineReference: 'ESC 2023 ACS Guidelines · Castellano · Vélez',
-      defaultParams: makeParams({ rhythmId: 'stemi_anterior', heartRate: 92, stDeviationMv: 0.28, tWaveMv: 0.42 }),
+      defaultParams: makeParams({ rhythmId: 'stemi_anterior', heartRate: 92, amplitudeMv: 0.92, pWaveMv: 0.14, qrsDurationMs: 90, stDeviationMv: 0.28, tWaveMv: 0.42, qtIntervalMs: 360, axisDegrees: 44 }),
       exercise: {
         question: 'En una lesión transmural anterior (descendente anterior), ¿dónde se esperan encontrar los cambios recíprocos ("en espejo")?',
         options: [
@@ -217,7 +217,7 @@ export const ISCHEMIA_AND_SYNDROME_RHYTHMS: RhythmDefinition[] = [
       clinicalRelevance:
         'Obliga a descartar extensión al ventrículo derecho (V3R–V4R) y cara posterior (V7–V9) antes de administrar nitratos.',
       guidelineReference: 'ESC 2023 ACS · Castellano · Vélez',
-      defaultParams: makeParams({ rhythmId: 'stemi_inferior', heartRate: 64, stDeviationMv: 0.28, axisDegrees: 70 }),
+      defaultParams: makeParams({ rhythmId: 'stemi_inferior', heartRate: 64, amplitudeMv: 0.94, pWaveMv: 0.13, prIntervalMs: 174, stDeviationMv: 0.28, tWaveMv: 0.32, qtIntervalMs: 395, axisDegrees: 70 }),
       exercise: {
         question: 'En un infarto agudo con elevación del ST en II, III y aVF, ¿en qué derivaciones aparece el descenso recíproco "en espejo" más precoz?',
         options: ['I y aVL', 'V5 y V6 exclusivamente', 'Únicamente en V1', 'No existen cambios recíprocos en el IAMCEST inferior'],
@@ -275,7 +275,7 @@ export const ISCHEMIA_AND_SYNDROME_RHYTHMS: RhythmDefinition[] = [
       clinicalRelevance:
         'La cara lateral alta (I, aVL) puede tener elevaciones sutiles ("infarto silencioso en 12 derivaciones"); buscar siempre depresión recíproca en III/aVF.',
       guidelineReference: 'ESC 2023 ACS Guidelines · Castellano',
-      defaultParams: makeParams({ rhythmId: 'stemi_lateral', heartRate: 84, stDeviationMv: 0.24, axisDegrees: 15 }),
+      defaultParams: makeParams({ rhythmId: 'stemi_lateral', heartRate: 84, amplitudeMv: 0.96, pWaveMv: 0.13, prIntervalMs: 166, stDeviationMv: 0.24, tWaveMv: 0.28, qtIntervalMs: 365, axisDegrees: 15 }),
       exercise: {
         question: '¿Qué derivaciones reflejan un infarto agudo lateral alto (p. ej. oclusión de 1.ª diagonal o circunfleja)?',
         options: [
@@ -466,7 +466,7 @@ export const ISCHEMIA_AND_SYNDROME_RHYTHMS: RhythmDefinition[] = [
       clinicalRelevance:
         'La magnitud del infradesnivel del ST (> 1–2 mm) y el número de derivaciones afectadas se correlacionan directamente con la mortalidad.',
       guidelineReference: 'ESC 2023 ACS Guidelines · Castellano',
-      defaultParams: makeParams({ rhythmId: 'nstemi', heartRate: 88, stDeviationMv: -0.18, tWaveMv: -0.22 }),
+      defaultParams: makeParams({ rhythmId: 'nstemi', heartRate: 88, amplitudeMv: 0.88, pWaveMv: 0.12, prIntervalMs: 172, qrsDurationMs: 92, stDeviationMv: -0.18, tWaveMv: -0.22, qtIntervalMs: 365, axisDegrees: 34 }),
       exercise: {
         question: '¿Qué hallazgo electrocardiográfico territorial es típico en un SCASEST (NSTEMI)?',
         options: [
@@ -529,7 +529,7 @@ export const ISCHEMIA_AND_SYNDROME_RHYTHMS: RhythmDefinition[] = [
       clinicalRelevance:
         'Indica cicatriz miocárdica previa con potencial sustrato de disfunción sistólica o reentrada ventricular (TV monomórfica).',
       guidelineReference: 'Vélez · Dubin · Castellano · ESC 2023 ACS',
-      defaultParams: makeParams({ rhythmId: 'old_q_infarct', heartRate: 68, stDeviationMv: 0, tWaveMv: -0.22 }),
+      defaultParams: makeParams({ rhythmId: 'old_q_infarct', heartRate: 68, amplitudeMv: 0.88, pWaveMv: 0.13, qrsDurationMs: 94, stDeviationMv: 0, tWaveMv: -0.22, axisDegrees: 24 }),
       exercise: {
         question: '¿Qué características definen una onda Q patológica de necrosis frente a una onda q septal fisiológica?',
         options: [
@@ -592,7 +592,7 @@ export const ISCHEMIA_AND_SYNDROME_RHYTHMS: RhythmDefinition[] = [
       clinicalRelevance:
         'Alto riesgo de infarto anterior extenso inminente; la prueba de esfuerzo está CONTRAINDICADA (puede precipitar IAM masivo o paro).',
       guidelineReference: 'ESC 2023 ACS Guidelines · Castellano',
-      defaultParams: makeParams({ rhythmId: 'wellens_type_a', heartRate: 72, stDeviationMv: 0.02, tWaveMv: 0.16 }),
+      defaultParams: makeParams({ rhythmId: 'wellens_type_a', heartRate: 72, amplitudeMv: 0.96, pWaveMv: 0.13, qrsDurationMs: 88, stDeviationMv: 0.02, tWaveMv: 0.16, axisDegrees: 44 }),
       exercise: {
         question: 'Ante un paciente con historia reciente de angina (actualmente sin dolor) y ondas T bifásicas (+/-) en V2–V3 sin ondas Q (Patrón de Wellens Tipo A), ¿qué prueba está CONTRAINDICADA?',
         options: [
@@ -913,7 +913,7 @@ export const ISCHEMIA_AND_SYNDROME_RHYTHMS: RhythmDefinition[] = [
       clinicalRelevance:
         'Predice infarto anterior extenso inminente en días o semanas si se realiza prueba de esfuerzo (CONTRAINDICADA) en lugar de coronariografía precoz.',
       guidelineReference: 'ESC 2023 ACS Guidelines · Castellano',
-      defaultParams: makeParams({ rhythmId: 'wellens_type_b', heartRate: 70, stDeviationMv: 0.02, tWaveMv: -0.58 }),
+      defaultParams: makeParams({ rhythmId: 'wellens_type_b', heartRate: 70, amplitudeMv: 0.94, pWaveMv: 0.13, qrsDurationMs: 90, stDeviationMv: 0.02, tWaveMv: -0.58, axisDegrees: 38 }),
       exercise: {
         question: '¿Qué diferencia al patrón de Wellens Tipo B del Tipo A y qué prueba está CONTRAINDICADA en ambos?',
         options: [
@@ -1360,7 +1360,7 @@ export const ISCHEMIA_AND_SYNDROME_RHYTHMS: RhythmDefinition[] = [
       clinicalRelevance:
         'Distinguirla del infarto agudo mediante morfología cóncava difusa, descenso del PR y ausencia de cambios recíprocos evita fibrinólisis innecesaria.',
       guidelineReference: 'Castellano · Vélez · ESC Pericardial Diseases',
-      defaultParams: makeParams({ rhythmId: 'pericarditis', heartRate: 104, stDeviationMv: 0.2, tWaveMv: 0.36 }),
+      defaultParams: makeParams({ rhythmId: 'pericarditis', heartRate: 104, amplitudeMv: 0.98, pWaveMv: 0.15, qrsDurationMs: 84, stDeviationMv: 0.2, tWaveMv: 0.36, qtIntervalMs: 325, axisDegrees: 54 }),
       exercise: {
         question: '¿Qué hallazgo ayuda clásicamente a diferenciar la pericarditis aguda (Estadio I) de un síndrome coronario con elevación del ST?',
         options: [
@@ -1489,7 +1489,7 @@ export const ISCHEMIA_AND_SYNDROME_RHYTHMS: RhythmDefinition[] = [
       clinicalRelevance:
         'Identificar un QTc > 500 ms permite suspender fármacos prolongadores del QT y corregir K+/Mg2+ antes de que ocurra Torsades de Pointes.',
       guidelineReference: 'ESC 2022 Ventricular Arrhythmias · Dubin · Vélez',
-      defaultParams: makeParams({ rhythmId: 'long_qt', heartRate: 64, qtIntervalMs: 540, tWaveMv: 0.34, qrsDurationMs: 86 }),
+      defaultParams: makeParams({ rhythmId: 'long_qt', heartRate: 64, amplitudeMv: 0.94, pWaveMv: 0.13, qtIntervalMs: 540, tWaveMv: 0.34, qrsDurationMs: 86, axisDegrees: 52 }),
       exercise: {
         question: '¿Cuál es la regla práctica rápida (Dubin / Vélez) para sospechar un intervalo QT prolongado en la tira de ritmo a simple vista?',
         options: [
@@ -1556,7 +1556,7 @@ export const ISCHEMIA_AND_SYNDROME_RHYTHMS: RhythmDefinition[] = [
       clinicalRelevance:
         'Canalopatía rara pero asociada a FA paroxística en jóvenes y alto riesgo de fibrilación ventricular y muerte súbita.',
       guidelineReference: 'ESC 2022 Ventricular Arrhythmias',
-      defaultParams: makeParams({ rhythmId: 'short_qt', heartRate: 74, qtIntervalMs: 265, tWaveMv: 0.48, qrsDurationMs: 82 }),
+      defaultParams: makeParams({ rhythmId: 'short_qt', heartRate: 74, amplitudeMv: 1.12, pWaveMv: 0.14, qtIntervalMs: 265, tWaveMv: 0.48, qrsDurationMs: 82, axisDegrees: 66 }),
       exercise: {
         question: '¿Qué umbral de QTc y hallazgo morfológico sugieren Síndrome de QT Corto en ausencia de hipercalcemia o digoxina?',
         options: [
@@ -1618,7 +1618,7 @@ export const ISCHEMIA_AND_SYNDROME_RHYTHMS: RhythmDefinition[] = [
       clinicalRelevance:
         'Hallazgo habitualmente benigno en atletas y jóvenes; solo un subtipo infrecuente inferolateral con ST horizontal/descendente y síncope inexplicado se asocia a síndrome de repolarización precoz maligna.',
       guidelineReference: 'Castellano · ESC 2022 Ventricular Arrhythmias · AHA/ACCF/HRS',
-      defaultParams: makeParams({ rhythmId: 'early_repolarization', heartRate: 58, stDeviationMv: 0.14, tWaveMv: 0.45 }),
+      defaultParams: makeParams({ rhythmId: 'early_repolarization', heartRate: 58, amplitudeMv: 1.12, pWaveMv: 0.14, prIntervalMs: 148, qrsDurationMs: 88, stDeviationMv: 0.14, tWaveMv: 0.45, qtIntervalMs: 410, axisDegrees: 72 }),
       exercise: {
         question: '¿Qué rasgo ayuda a distinguir la repolarización precoz benigna en V4–V6 de una pericarditis aguda?',
         options: [
@@ -1682,7 +1682,7 @@ export const ISCHEMIA_AND_SYNDROME_RHYTHMS: RhythmDefinition[] = [
       clinicalRelevance:
         'Indistinguible inicialmente del IAMCEST sin coronariografía urgente; la marcada prolongación del QTc en fase subaguda conlleva riesgo de Torsades de Pointes.',
       guidelineReference: 'ESC 2023 ACS Guidelines · Castellano',
-      defaultParams: makeParams({ rhythmId: 'takotsubo', heartRate: 92, qtIntervalMs: 520, tWaveMv: -0.45, stDeviationMv: 0.04 }),
+      defaultParams: makeParams({ rhythmId: 'takotsubo', heartRate: 92, amplitudeMv: 0.86, pWaveMv: 0.13, qrsDurationMs: 90, qtIntervalMs: 520, tWaveMv: -0.45, stDeviationMv: 0.04, axisDegrees: 42 }),
       exercise: {
         question: '¿Qué evolución electrocardiográfica subaguda caracteriza clásicamente a la miocardiopatía de Takotsubo tras la fase inicial?',
         options: [
@@ -2065,7 +2065,7 @@ export const ISCHEMIA_AND_SYNDROME_RHYTHMS: RhythmDefinition[] = [
       clinicalRelevance:
         'Frecuente en hipertensión arterial, estenosis/insuficiencia mitral y disfunción diastólica; fuerte predictor de desarrollo futuro de fibrilación auricular.',
       guidelineReference: 'Dubin · Castellano · Vélez',
-      defaultParams: makeParams({ rhythmId: 'lae', heartRate: 72, pWaveMv: 0.16 }),
+      defaultParams: makeParams({ rhythmId: 'lae', heartRate: 72, amplitudeMv: 0.94, pWaveMv: 0.16, prIntervalMs: 174, qrsDurationMs: 92, tWaveMv: 0.24, axisDegrees: 28 }),
       exercise: {
         question: '¿Qué describe clásicamente el signo electrocardiográfico de crecimiento auricular izquierdo en II y V1?',
         options: [
@@ -2128,7 +2128,7 @@ export const ISCHEMIA_AND_SYNDROME_RHYTHMS: RhythmDefinition[] = [
       clinicalRelevance:
         'Marcador clásico de hipertensión pulmonar, EPOC grave ("cor pulmonale"), valvulopatía tricuspídea o cardiopatías congénitas.',
       guidelineReference: 'Dubin · Castellano · Vélez',
-      defaultParams: makeParams({ rhythmId: 'rae', heartRate: 84, pWaveMv: 0.28, axisDegrees: 82 }),
+      defaultParams: makeParams({ rhythmId: 'rae', heartRate: 84, amplitudeMv: 0.92, pWaveMv: 0.28, prIntervalMs: 152, qrsDurationMs: 86, tWaveMv: 0.24, qtIntervalMs: 360, axisDegrees: 82 }),
       exercise: {
         question: '¿Qué aspecto tiene la onda P característica del Crecimiento Auricular Derecho ("P pulmonale")?',
         options: [

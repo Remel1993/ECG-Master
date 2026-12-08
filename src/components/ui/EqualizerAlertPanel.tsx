@@ -103,7 +103,7 @@ export const EqualizerAlertPanel: React.FC<EqualizerAlertPanelProps> = ({
       case 'altered':
         return `${prefix}Parámetros ajustados en rango fisiológico`;
       default:
-        return `${prefix}Fisiología coherente · QTc ${report.coherence.qtcBazettMs || '—'} ms · R-R ${report.coherence.rrIntervalMs} ms`;
+        return `${prefix}Fisiología coherente · QTcB ${report.coherence.qtcBazettMs || '—'} / QTcF ${report.coherence.qtcFridericiaMs || '—'} ms · R-R ${report.coherence.rrIntervalMs} ms`;
     }
   })();
 
@@ -254,7 +254,7 @@ export const EqualizerStatusStrip: React.FC<EqualizerStatusStripProps> = ({
   const prefix = signalLabel ? `${signalLabel} · ` : '';
   const summaryText = topAlert
     ? `${prefix}${topAlert.title}`
-    : `${prefix}Fisiología coherente · QTc ${report.coherence.qtcBazettMs || '—'} ms · R-R ${report.coherence.rrIntervalMs} ms`;
+    : `${prefix}Fisiología coherente · QTcB ${report.coherence.qtcBazettMs || '—'} / QTcF ${report.coherence.qtcFridericiaMs || '—'} ms`;
 
   return (
     <div

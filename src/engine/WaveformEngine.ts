@@ -172,7 +172,11 @@ function accumulateBeatContribution(
     acc
   );
 
-  acc.stTVal += stSeg + tWave;
+  const stWindow =
+    localT >= jPoint - 0.01 && localT <= tPeakCenter + 0.04
+      ? Math.exp(-Math.pow((localT - (jPoint + tPeakCenter) * 0.5) / 0.075, 2))
+      : 0;
+  acc.stTVal += stSeg + tWave + varProfile.beatStMicroMv * stWindow;
 }
 
 function emptyDipoleSample(precordialNoise: [number, number, number, number, number, number]): DipoleSample {
@@ -219,6 +223,7 @@ function emptyDipoleSample(precordialNoise: [number, number, number, number, num
     epsilonNotchMv: 0,
     wanderNoise: 0,
     precordialNoise,
+    precordialRotationBias: 0,
     isChaoticOrFlat: true,
     isConcordantVentricular: false,
     isLbbbPrecordial: false,
@@ -573,6 +578,7 @@ export function sampleDipoleAtTime(
     epsilonNotchMv: acc.epsilonNotchMv,
     wanderNoise: noise.wanderNoise,
     precordialNoise: noise.precordialNoise,
+    precordialRotationBias: Math.max(-0.14, Math.min(0.14, (60 - params.axisDegrees) / 360)),
     isChaoticOrFlat: false,
     isConcordantVentricular:
       acc.isVentricularBeat &&

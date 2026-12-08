@@ -36,8 +36,11 @@ import {
 import { SimulatorClinicalPanel } from '../components/ui/SimulatorClinicalPanel';
 import { RHYTHM_CATALOG, getRhythmById } from '../data/rhythms';
 import {
+  CLINICAL_CONSTITUTION_PROFILES,
+  ClinicalConstitutionId,
   EqualizerSeverity,
   analyzeEqualizerParameters,
+  applyClinicalConstitutionProfile,
   getDisplayedHeartRate,
   validateEcgCoherence,
 } from '../engine/ecgMath';
@@ -105,6 +108,28 @@ export const SimulatorView: React.FC = () => {
     () => analyzeEqualizerParameters(ecgParams, simBaselineParams),
     [ecgParams, simBaselineParams]
   );
+
+  const activeConstitution: ClinicalConstitutionId | 'custom' = useMemo(() => {
+    if (!equalizerReport.hasAlterations) return 'standard';
+    for (const prof of CLINICAL_CONSTITUTION_PROFILES) {
+      if (prof.id === 'standard') continue;
+      const candidate = applyClinicalConstitutionProfile(simBaselineParams, prof.id);
+      if (
+        Math.abs(candidate.amplitudeMv - ecgParams.amplitudeMv) < 1e-4 &&
+        Math.abs(candidate.axisDegrees - ecgParams.axisDegrees) < 1e-4 &&
+        Math.abs(candidate.pWaveMv - ecgParams.pWaveMv) < 1e-4 &&
+        Math.abs(candidate.tWaveMv - ecgParams.tWaveMv) < 1e-4 &&
+        Math.abs(candidate.heartRate - ecgParams.heartRate) < 1e-4 &&
+        Math.abs(candidate.prIntervalMs - ecgParams.prIntervalMs) < 1e-4 &&
+        Math.abs(candidate.qrsDurationMs - ecgParams.qrsDurationMs) < 1e-4
+      ) {
+        return prof.id;
+      }
+    }
+    return 'custom';
+  }, [ecgParams, simBaselineParams, equalizerReport.hasAlterations]);
+
+  const isConstitutionMatched = (id: ClinicalConstitutionId) => activeConstitution === id;
 
   const effectiveHr = getDisplayedHeartRate(ecgParams);
   const displayedHr = blindMode || effectiveHr === null ? '—' : String(effectiveHr);
@@ -637,26 +662,36 @@ export const SimulatorView: React.FC = () => {
                   ))}
                 </div>
 
-                <button
-                  type="button"
-                  onClick={() =>
-                    updateMonitorSettings({ zoom: Math.max(0.75, Number((monitorSettings.zoom - 0.15).toFixed(2))) })
-                  }
-                  aria-label="Reducir zoom del trazado"
-                  className="p-1.5 bg-[#101A18] border border-[#263B35] text-[#EAF3EF] hover:border-[#B8F3D9]"
-                >
-                  <Minimize2 className="w-3.5 h-3.5" />
-                </button>
-                <button
-                  type="button"
-                  onClick={() =>
-                    updateMonitorSettings({ zoom: Math.min(1.8, Number((monitorSettings.zoom + 0.15).toFixed(2))) })
-                  }
-                  aria-label="Ampliar zoom del trazado"
-                  className="p-1.5 bg-[#101A18] border border-[#263B35] text-[#EAF3EF] hover:border-[#B8F3D9]"
-                >
-                  <Maximize2 className="w-3.5 h-3.5" />
-                </button>
+                <div className="flex items-center border border-[#263B35] bg-[#101A18] divide-x divide-[#263B35] text-xs">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      updateMonitorSettings({ zoom: Math.max(0.75, Number((monitorSettings.zoom - 0.15).toFixed(2))) })
+                    }
+                    aria-label="Reducir zoom del trazado"
+                    className="p-1.5 text-[#EAF3EF] hover:text-[#B8F3D9]"
+                  >
+                    <Minimize2 className="w-3.5 h-3.5" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => updateMonitorSettings({ zoom: 1.0 })}
+                    title="Restablecer zoom a 100%"
+                    className="px-1.5 py-1 text-[11px] font-mono-tabular text-[#CFE0D9] hover:text-[#20D69A] whitespace-nowrap"
+                  >
+                    {Math.round(monitorSettings.zoom * 100)}%
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      updateMonitorSettings({ zoom: Math.min(1.8, Number((monitorSettings.zoom + 0.15).toFixed(2))) })
+                    }
+                    aria-label="Ampliar zoom del trazado"
+                    className="p-1.5 text-[#EAF3EF] hover:text-[#B8F3D9]"
+                  >
+                    <Maximize2 className="w-3.5 h-3.5" />
+                  </button>
+                </div>
                 <button
                   type="button"
                   onClick={() => updateMonitorSettings({ showGrid: !monitorSettings.showGrid })}
@@ -746,6 +781,36 @@ export const SimulatorView: React.FC = () => {
                       {g} mm/mV
                     </button>
                   ))}
+                </div>
+
+                <div className="flex items-center border border-[#263B35] bg-[#101A18] divide-x divide-[#263B35]">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      updateMonitorSettings({ zoom: Math.max(0.75, Number((monitorSettings.zoom - 0.15).toFixed(2))) })
+                    }
+                    aria-label="Reducir zoom"
+                    className="px-2 py-1.5 text-[#EAF3EF]"
+                  >
+                    <Minimize2 className="w-3.5 h-3.5" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => updateMonitorSettings({ zoom: 1.0 })}
+                    className="px-2 py-1.5 font-mono-tabular text-[#CFE0D9]"
+                  >
+                    {Math.round(monitorSettings.zoom * 100)}%
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      updateMonitorSettings({ zoom: Math.min(1.8, Number((monitorSettings.zoom + 0.15).toFixed(2))) })
+                    }
+                    aria-label="Ampliar zoom"
+                    className="px-2 py-1.5 text-[#EAF3EF]"
+                  >
+                    <Maximize2 className="w-3.5 h-3.5" />
+                  </button>
                 </div>
 
                 <button
@@ -849,6 +914,11 @@ export const SimulatorView: React.FC = () => {
                           : `${ecgParams.qtIntervalMs} / ${coherence.qtcBazettMs || '—'}`}{' '}
                         <span className="text-[11px] text-[#8FA89F] font-normal">ms</span>
                       </div>
+                      {!blindMode && coherence.qtcFridericiaMs > 0 && (
+                        <div className="text-[10px] font-mono-tabular text-[#8FA89F]">
+                          Fridericia: {coherence.qtcFridericiaMs} ms
+                        </div>
+                      )}
                     </div>
                   </div>
 
@@ -914,7 +984,8 @@ export const SimulatorView: React.FC = () => {
                 <div className="hidden md:flex flex-wrap items-center justify-end gap-3 px-1 text-xs font-mono-tabular text-[#8FA89F]">
                   <span>PR: <strong className="text-[#EAF3EF]">{ecgParams.pWaveMv <= 0.01 ? '—' : `${ecgParams.prIntervalMs} ms`}</strong></span>
                   <span>QRS: <strong className="text-[#EAF3EF]">{ecgParams.qrsDurationMs} ms</strong></span>
-                  <span>QTc: <strong className="text-[#B8F3D9]">{coherence.qtcBazettMs || '—'} ms</strong></span>
+                  <span>QTcB: <strong className="text-[#B8F3D9]">{coherence.qtcBazettMs || '—'} ms</strong></span>
+                  <span>QTcF: <strong className="text-[#EAF3EF]">{coherence.qtcFridericiaMs || '—'} ms</strong></span>
                   <span>Eje: <strong className="text-[#EAF3EF]">{ecgParams.axisDegrees}°</strong></span>
                 </div>
               )}
@@ -936,7 +1007,8 @@ export const SimulatorView: React.FC = () => {
                 <div className="hidden md:flex flex-wrap items-center justify-end gap-3 px-1 text-xs font-mono-tabular text-[#8FA89F]">
                   <span>PR: <strong className="text-[#EAF3EF]">{ecgParams.pWaveMv <= 0.01 ? '—' : `${ecgParams.prIntervalMs} ms`}</strong></span>
                   <span>QRS: <strong className="text-[#EAF3EF]">{ecgParams.qrsDurationMs} ms</strong></span>
-                  <span>QTc: <strong className="text-[#B8F3D9]">{coherence.qtcBazettMs || '—'} ms</strong></span>
+                  <span>QTcB: <strong className="text-[#B8F3D9]">{coherence.qtcBazettMs || '—'} ms</strong></span>
+                  <span>QTcF: <strong className="text-[#EAF3EF]">{coherence.qtcFridericiaMs || '—'} ms</strong></span>
                   <span>Eje: <strong className="text-[#EAF3EF]">{ecgParams.axisDegrees}°</strong></span>
                 </div>
               )}
@@ -1044,6 +1116,48 @@ export const SimulatorView: React.FC = () => {
                     {activeRhythm.characteristics[0]}
                   </p>
                 </div>
+
+                {/* Constitutional Patient Variability Presets (real clinical dispersion without losing diagnosis) */}
+                {ecgParams.rhythmId !== 'asystole' && ecgParams.rhythmId !== 'vfib' && (
+                  <div className="space-y-1">
+                    <div className="flex items-center justify-between gap-2 text-[10px] text-[#8FA89F]">
+                      <span>Variación clínica normal (Biotipo / Edad)</span>
+                      <span className="font-mono-tabular text-[#B8F3D9]">
+                        {CLINICAL_CONSTITUTION_PROFILES.find((p) =>
+                          isConstitutionMatched(p.id)
+                        )?.shortLabel ?? 'Personalizado'}
+                      </span>
+                    </div>
+                    <div className="grid grid-cols-5 border border-[#263B35] bg-[#101A18] divide-x divide-[#263B35]">
+                      {CLINICAL_CONSTITUTION_PROFILES.map((prof) => {
+                        const selected = isConstitutionMatched(prof.id);
+                        return (
+                          <button
+                            key={prof.id}
+                            type="button"
+                            title={prof.description}
+                            onClick={() => {
+                              if (prof.id === 'standard') {
+                                restoreSimulatorBaseline();
+                              } else {
+                                updateEcgParams(
+                                  applyClinicalConstitutionProfile(simBaselineParams, prof.id)
+                                );
+                              }
+                            }}
+                            className={`py-1.5 px-1 text-[10px] font-medium transition-colors truncate ${
+                              selected
+                                ? 'bg-[#20D69A]/15 text-[#20D69A] font-semibold'
+                                : 'text-[#8FA89F] hover:text-[#EAF3EF]'
+                            }`}
+                          >
+                            {prof.shortLabel}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
 
                 {/* Fixed-height status strip (never shifts sliders when altering values) */}
                 <EqualizerStatusStrip report={equalizerReport} />
