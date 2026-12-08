@@ -98,6 +98,96 @@ const WORLD_W = 1600;
 const WORLD_H = 960;
 const BG_SCALE = 2; // 3200x1920 native high-definition ECG & Atlas buffer for crisp zoom
 
+function MarqueeScrollText({
+  children,
+  className = '',
+  resetKey,
+}: {
+  children: React.ReactNode;
+  className?: string;
+  resetKey?: string | number | boolean;
+}) {
+  const containerRef = useRef<HTMLDivElement>(null);
+  const pausedUntilRef = useRef<number>(0);
+  const hoverRef = useRef<boolean>(false);
+
+  useEffect(() => {
+    const el = containerRef.current;
+    if (!el) return;
+    el.scrollLeft = 0;
+    pausedUntilRef.current = performance.now() + 900;
+
+    let rafId = 0;
+    let lastTs = performance.now();
+    let dir: 1 | -1 = 1;
+    let holdUntil = performance.now() + 1100;
+    let pos = 0;
+
+    const prefersReduced =
+      typeof window !== 'undefined' &&
+      window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+
+    const tick = (now: number) => {
+      const dt = Math.min(0.06, Math.max(0, (now - lastTs) / 1000));
+      lastTs = now;
+
+      const maxScroll = el.scrollWidth - el.clientWidth;
+      if (!prefersReduced && maxScroll > 3 && !hoverRef.current && now >= pausedUntilRef.current) {
+        if (now >= holdUntil) {
+          if (Math.abs(el.scrollLeft - pos) > 2) {
+            pos = el.scrollLeft;
+          }
+          pos += dir * 34 * dt;
+          if (pos >= maxScroll) {
+            pos = maxScroll;
+            dir = -1;
+            holdUntil = now + 1300;
+          } else if (pos <= 0) {
+            pos = 0;
+            dir = 1;
+            holdUntil = now + 1300;
+          }
+          el.scrollLeft = pos;
+        }
+      } else {
+        pos = el.scrollLeft;
+      }
+
+      rafId = window.requestAnimationFrame(tick);
+    };
+
+    rafId = window.requestAnimationFrame(tick);
+    return () => window.cancelAnimationFrame(rafId);
+  }, [resetKey]);
+
+  const pauseBriefly = () => {
+    pausedUntilRef.current = performance.now() + 2200;
+  };
+
+  return (
+    <div
+      ref={containerRef}
+      onMouseEnter={() => {
+        hoverRef.current = true;
+      }}
+      onMouseLeave={() => {
+        hoverRef.current = false;
+        pauseBriefly();
+      }}
+      onPointerDown={pauseBriefly}
+      onTouchStart={pauseBriefly}
+      onTouchMove={pauseBriefly}
+      onTouchEnd={pauseBriefly}
+      onWheel={pauseBriefly}
+      className={`overflow-x-auto no-scrollbar touch-pan-x whitespace-nowrap ${className}`}
+    >
+      <div className="inline-flex items-center whitespace-nowrap w-max pr-3">
+        {children}
+      </div>
+    </div>
+  );
+}
+
 type DrawTool =
   | 'pen'
   | 'laser'
@@ -4801,11 +4891,16 @@ export const WhiteboardView: React.FC = () => {
 
   const isEcgBg = bgKind === 'ecg_strip' || bgKind === 'ecg_12lead';
 
-  const handleLoadRandomCase = () => {
-    if (ECG_500_CATALOG.length === 0) return;
-    let pick = ECG_500_CATALOG[Math.floor(Math.random() * ECG_500_CATALOG.length)];
+  const basicEcgPool = useMemo(
+    () => ECG_500_CATALOG.filter((r) => r.level === 'Básico'),
+    []
+  );
+
+  const loadRandomFromPool = (pool: typeof ECG_500_CATALOG, statusText: string) => {
+    if (pool.length === 0) return;
+    let pick = pool[Math.floor(Math.random() * pool.length)];
     for (let tries = 0; tries < 6 && pick.diagnosisName === ecgSource.title; tries++) {
-      pick = ECG_500_CATALOG[Math.floor(Math.random() * ECG_500_CATALOG.length)];
+      pick = pool[Math.floor(Math.random() * pool.length)];
     }
     setEcgSource({
       title: pick.diagnosisName,
@@ -4838,7 +4933,21 @@ export const WhiteboardView: React.FC = () => {
     setRedoSnapshots([]);
     setConfirmClear(false);
     resetView();
-    showStatus('Caso aleatorio cargado en modo ciego. Toca "Revelar" para mostrar el diagnóstico.');
+    showStatus(statusText);
+  };
+
+  const handleLoadRandomCase = () => {
+    loadRandomFromPool(
+      ECG_500_CATALOG,
+      'Caso aleatorio cargado en modo ciego. Toca "Revelar" para mostrar el diagnóstico.'
+    );
+  };
+
+  const handleLoadRandomBasicCase = () => {
+    loadRandomFromPool(
+      basicEcgPool.length > 0 ? basicEcgPool : ECG_500_CATALOG,
+      'Ritmo básico aleatorio cargado en modo ciego. Toca "Revelar" para mostrar el diagnóstico.'
+    );
   };
 
   const saveCurrentSlideToMemory = useCallback(
@@ -5218,7 +5327,10 @@ export const WhiteboardView: React.FC = () => {
             </div>
             <div className="min-w-0 flex-1">
               <div className="flex items-center gap-2 min-w-0">
-                <span className="text-[13px] font-semibold text-[#EAF3EF] truncate">
+                <MarqueeScrollText
+                  resetKey={`${bgKind}:${ecgSource.title}:${blindMode}:${revealed}:${customImageName}`}
+                  className="flex-1 min-w-0 text-[13px] font-semibold text-[#EAF3EF]"
+                >
                   {isEcgBg
                     ? blindMode && !revealed
                       ? 'Caso clínico oculto'
@@ -5236,7 +5348,7 @@ export const WhiteboardView: React.FC = () => {
                               : bgKind === 'atlas_hexaxial'
                                 ? 'Lámina: Sistema Hexaxial (Bailey)'
                                 : customImageName}
-                </span>
+                </MarqueeScrollText>
                 {isEcgBg && liveSimActive && (
                   <span
                     className={`hidden sm:inline-flex items-center px-1.5 py-0.5 rounded border text-[10px] font-mono-tabular font-semibold shrink-0 ${
@@ -5264,23 +5376,23 @@ export const WhiteboardView: React.FC = () => {
             </div>
           </div>
 
-          {/* Canvas & Source Action Groups */}
-          <div className="flex flex-wrap items-center gap-1.5 min-w-0 max-w-full">
+          {/* Canvas & Source Action Groups (Horizontally Scrollable Strip) */}
+          <div className="flex items-center gap-1.5 flex-nowrap overflow-x-auto no-scrollbar touch-pan-x min-w-0 max-w-full">
             <button
               type="button"
               onClick={() => setPickerOpen(true)}
-              className="min-h-[34px] px-3 rounded-lg bg-[#20D69A]/15 hover:bg-[#20D69A]/25 border border-[#20D69A] text-[#20D69A] text-xs font-semibold inline-flex items-center gap-1.5 shrink-0 whitespace-nowrap transition-colors"
+              className="min-h-[32px] px-2.5 rounded-lg bg-[#20D69A]/15 hover:bg-[#20D69A]/25 border border-[#20D69A] text-[#20D69A] text-xs font-semibold inline-flex items-center gap-1.5 shrink-0 whitespace-nowrap transition-colors"
             >
               <Layers className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
               <span>Elegir ECG / Fondo</span>
             </button>
 
-            <div className="inline-flex flex-wrap items-center bg-[#101A18] border border-[#263B35] rounded-lg p-0.5 gap-0.5 max-w-full min-w-0">
+            <div className="inline-flex items-center flex-nowrap bg-[#101A18] border border-[#263B35] rounded-lg p-0.5 gap-0.5 shrink-0">
               <button
                 type="button"
                 onClick={handleNewBlankCanvas}
                 title="Crear un nuevo lienzo blanco limpio para dibujar"
-                className={`min-h-[30px] px-2.5 rounded-md text-xs font-semibold inline-flex items-center gap-1.5 shrink-0 whitespace-nowrap transition-colors ${
+                className={`min-h-[28px] px-2.5 rounded-md text-xs font-semibold inline-flex items-center gap-1.5 shrink-0 whitespace-nowrap transition-colors ${
                   bgKind === 'blank_white'
                     ? 'bg-[#EAF3EF]/15 text-[#EAF3EF] border border-[#EAF3EF]/50'
                     : 'text-[#CFE0D9] hover:bg-[#192824] hover:text-[#EAF3EF] border border-transparent'
@@ -5294,7 +5406,7 @@ export const WhiteboardView: React.FC = () => {
                 type="button"
                 onClick={handleLoadFromSimulator}
                 title="Cargar el trazado y derivación actuales del Simulador en movimiento"
-                className={`min-h-[30px] px-2.5 rounded-md text-xs font-semibold inline-flex items-center gap-1.5 shrink-0 whitespace-nowrap transition-colors ${
+                className={`min-h-[28px] px-2.5 rounded-md text-xs font-semibold inline-flex items-center gap-1.5 shrink-0 whitespace-nowrap transition-colors ${
                   isEcgBg && ecgSource.sourceKind === 'simulator'
                     ? 'bg-[#20D69A]/15 text-[#20D69A] border border-[#20D69A]/60'
                     : 'text-[#CFE0D9] hover:bg-[#192824] hover:text-[#20D69A] border border-transparent'
@@ -5309,20 +5421,20 @@ export const WhiteboardView: React.FC = () => {
                 onClick={handleRemoveCurrentImage}
                 disabled={isBoardCompletelyEmpty}
                 title="Quitar el lienzo o imagen actual y borrar todo su contenido"
-                className="min-h-[30px] px-2.5 rounded-md border border-transparent hover:border-[#E34F55]/50 hover:bg-[#E34F55]/15 disabled:opacity-40 disabled:pointer-events-none text-xs font-semibold text-[#FCA5A5] inline-flex items-center gap-1.5 shrink-0 whitespace-nowrap transition-colors"
+                className="min-h-[28px] px-2.5 rounded-md border border-transparent hover:border-[#E34F55]/50 hover:bg-[#E34F55]/15 disabled:opacity-40 disabled:pointer-events-none text-xs font-semibold text-[#FCA5A5] inline-flex items-center gap-1.5 shrink-0 whitespace-nowrap transition-colors"
               >
                 <ImageOff className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                 <span>Quitar imagen actual</span>
               </button>
             </div>
 
-            <div className="inline-flex flex-wrap items-center bg-[#101A18] border border-[#263B35] rounded-lg p-0.5 gap-0.5 max-w-full min-w-0">
+            <div className="inline-flex items-center flex-nowrap bg-[#101A18] border border-[#263B35] rounded-lg p-0.5 gap-0.5 shrink-0">
               <button
                 type="button"
                 onClick={() => setClassesModalOpen(true)}
                 aria-pressed={!!activeClassDeck}
                 title="Abrir clases interactivas preparadas y reagrupables para pizarra"
-                className={`min-h-[30px] px-2.5 rounded-md text-xs font-semibold inline-flex items-center gap-1.5 shrink-0 whitespace-nowrap transition-colors ${
+                className={`min-h-[28px] px-2.5 rounded-md text-xs font-semibold inline-flex items-center gap-1.5 shrink-0 whitespace-nowrap transition-colors ${
                   activeClassDeck
                     ? 'bg-[#38BDF8]/20 text-[#38BDF8] border border-[#38BDF8]/60'
                     : 'text-[#CFE0D9] hover:bg-[#192824] hover:text-[#38BDF8] border border-transparent'
@@ -5336,7 +5448,7 @@ export const WhiteboardView: React.FC = () => {
                 type="button"
                 onClick={handleLoadRandomCase}
                 title="Cargar un ECG aleatorio en modo ciego para preguntar"
-                className="min-h-[30px] px-2.5 rounded-md border border-transparent hover:bg-[#192824] text-[#E5B85C] text-xs font-semibold inline-flex items-center gap-1.5 shrink-0 whitespace-nowrap transition-colors"
+                className="min-h-[28px] px-2.5 rounded-md border border-transparent hover:bg-[#192824] text-[#E5B85C] text-xs font-semibold inline-flex items-center gap-1.5 shrink-0 whitespace-nowrap transition-colors"
               >
                 <Shuffle className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                 <span>Al azar</span>
@@ -5345,13 +5457,13 @@ export const WhiteboardView: React.FC = () => {
           </div>
         </div>
 
-        {/* Tier 2: ECG Display / Paper / Motion & Teaching Utilities */}
-        <div className="px-3 py-1.5 bg-[#13201D] flex flex-wrap items-center justify-between gap-2 min-w-0">
-          {/* Left: ECG Layout, Theme, Live Sweep & Blind Reveal */}
-          <div className="flex flex-wrap items-center gap-1.5 min-w-0 max-w-full">
+        {/* Tier 2: ECG Display / Paper / Motion & Teaching Utilities (Sliding Strip + Pinned Live/Fullscreen) */}
+        <div className="px-2.5 py-1 bg-[#13201D] flex items-center justify-between gap-1.5 min-w-0">
+          {/* Left Sliding Strip: ECG Layout, Theme, Live Sweep, Blind Reveal & Classroom Reference */}
+          <div className="flex-1 min-w-0 flex items-center gap-1.5 flex-nowrap overflow-x-auto no-scrollbar touch-pan-x pr-1">
             {isEcgBg && (
               <>
-                <div className="inline-flex items-center rounded-lg border border-[#263B35] bg-[#101A18] p-0.5 gap-0.5">
+                <div className="inline-flex items-center rounded-lg border border-[#263B35] bg-[#101A18] p-0.5 gap-0.5 shrink-0">
                   <button
                     type="button"
                     onClick={() => {
@@ -5391,6 +5503,7 @@ export const WhiteboardView: React.FC = () => {
                     prefixLabel="Deriv."
                     layout="grid"
                     compact
+                    className="shrink-0 whitespace-nowrap"
                     options={ALL_LEADS.map((l) => {
                       const hintMap: Record<LeadName, string> = {
                         I: 'Lat. alta',
@@ -5506,15 +5619,13 @@ export const WhiteboardView: React.FC = () => {
                 )}
               </button>
             )}
-          </div>
+            <div className="w-px h-5 bg-[#263B35] shrink-0 mx-0.5" />
 
-          {/* Right: Classroom Reference Tools & Presentation Modes */}
-          <div className="flex flex-wrap items-center gap-1.5 min-w-0 max-w-full xl:ml-auto">
-            <div className="inline-flex flex-wrap items-center bg-[#101A18] border border-[#263B35] rounded-lg p-0.5 gap-0.5 max-w-full min-w-0">
+            <div className="inline-flex items-center flex-nowrap bg-[#101A18] border border-[#263B35] rounded-lg p-0.5 gap-0.5 shrink-0">
               <button
                 type="button"
                 onClick={() => setShowQuestion((v) => !v)}
-                className={`min-h-[30px] px-2.5 rounded-md text-[11px] font-medium inline-flex items-center gap-1 whitespace-nowrap transition-colors ${
+                className={`min-h-[30px] px-2.5 rounded-md text-[11px] font-medium inline-flex items-center gap-1 shrink-0 whitespace-nowrap transition-colors ${
                   showQuestion
                     ? 'bg-[#B8F3D9]/15 border border-[#B8F3D9]/60 text-[#B8F3D9]'
                     : 'border border-transparent text-[#8FA89F] hover:bg-[#192824] hover:text-[#EAF3EF]'
@@ -5532,7 +5643,7 @@ export const WhiteboardView: React.FC = () => {
                 }}
                 aria-pressed={refPanelOpen}
                 title="Abrir criterios clínicos y atlas interactivo a la par del trazado"
-                className={`min-h-[30px] px-2.5 rounded-md text-[11px] font-medium inline-flex items-center gap-1 whitespace-nowrap transition-colors ${
+                className={`min-h-[30px] px-2.5 rounded-md text-[11px] font-medium inline-flex items-center gap-1 shrink-0 whitespace-nowrap transition-colors ${
                   refPanelOpen
                     ? 'bg-[#20D69A]/15 border border-[#20D69A]/60 text-[#20D69A]'
                     : 'border border-transparent text-[#CFE0D9] hover:bg-[#192824] hover:text-[#20D69A]'
@@ -5545,7 +5656,7 @@ export const WhiteboardView: React.FC = () => {
               <button
                 type="button"
                 onClick={() => setMeasuresOpen(true)}
-                className="min-h-[30px] px-2.5 rounded-md border border-transparent hover:bg-[#192824] text-[11px] font-medium text-[#CFE0D9] inline-flex items-center gap-1 whitespace-nowrap transition-colors"
+                className="min-h-[30px] px-2.5 rounded-md border border-transparent hover:bg-[#192824] text-[11px] font-medium text-[#CFE0D9] inline-flex items-center gap-1 shrink-0 whitespace-nowrap transition-colors"
               >
                 <Ruler className="w-3.5 h-3.5 text-[#20D69A] shrink-0" aria-hidden="true" />
                 <span className="hidden sm:inline">Medidas</span>
@@ -5555,48 +5666,49 @@ export const WhiteboardView: React.FC = () => {
                 type="button"
                 onClick={() => void handleExportBoardPng()}
                 aria-label="Guardar pizarra como imagen PNG"
-                className="min-h-[30px] px-2.5 rounded-md border border-transparent hover:bg-[#192824] text-[11px] font-medium text-[#EAF3EF] inline-flex items-center gap-1 whitespace-nowrap transition-colors"
+                className="min-h-[30px] px-2.5 rounded-md border border-transparent hover:bg-[#192824] text-[11px] font-medium text-[#EAF3EF] inline-flex items-center gap-1 shrink-0 whitespace-nowrap transition-colors"
               >
                 <Camera className="w-3.5 h-3.5 text-[#20D69A] shrink-0" aria-hidden="true" />
                 <span className="hidden sm:inline">PNG</span>
               </button>
             </div>
+          </div>
 
-            <div className="inline-flex items-center gap-1.5">
-              <button
-                type="button"
-                onClick={() => {
-                  setFullscreen(true);
-                  setLiveFocusMode(true);
-                }}
-                title="Modo Enfoque / TikTok Live: pantalla limpia con herramientas flotantes esenciales"
-                aria-label="Activar modo enfoque para clase en vivo o TikTok"
-                className="min-h-[34px] px-3 rounded-lg border border-[#38BDF8]/70 bg-[#38BDF8]/12 hover:bg-[#38BDF8]/22 text-[11px] font-semibold text-[#38BDF8] inline-flex items-center gap-1.5 whitespace-nowrap transition-colors"
-              >
-                <Video className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-                <span>Enfoque Live</span>
-              </button>
+          {/* Right Pinned: Presentation & Live Modes */}
+          <div className="shrink-0 flex items-center gap-1.5 pl-1.5 border-l border-[#263B35]">
+            <button
+              type="button"
+              onClick={() => {
+                setFullscreen(true);
+                setLiveFocusMode(true);
+              }}
+              title="Modo Enfoque / TikTok Live: pantalla limpia con herramientas flotantes esenciales"
+              aria-label="Activar modo enfoque para clase en vivo o TikTok"
+              className="min-h-[32px] px-2.5 rounded-lg border border-[#38BDF8]/70 bg-[#38BDF8]/12 hover:bg-[#38BDF8]/22 text-[11px] font-semibold text-[#38BDF8] inline-flex items-center gap-1.5 whitespace-nowrap transition-colors"
+            >
+              <Video className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+              <span>Enfoque Live</span>
+            </button>
 
-              <button
-                type="button"
-                onClick={() =>
-                  setFullscreen((v) => {
-                    const next = !v;
-                    if (!next) setLiveFocusMode(false);
-                    return next;
-                  })
-                }
-                aria-label={fullscreen ? 'Salir de pantalla completa' : 'Modo presentación pantalla completa'}
-                title={fullscreen ? 'Salir de pantalla completa' : 'Pantalla completa'}
-                className="min-h-[34px] w-9 rounded-lg border border-[#263B35] bg-[#101A18] hover:bg-[#1F322D] hover:border-[#20D69A] text-[11px] font-medium text-[#CFE0D9] inline-flex items-center justify-center transition-colors"
-              >
-                {fullscreen ? (
-                  <Minimize2 className="w-3.5 h-3.5" aria-hidden="true" />
-                ) : (
-                  <Maximize2 className="w-3.5 h-3.5" aria-hidden="true" />
-                )}
-              </button>
-            </div>
+            <button
+              type="button"
+              onClick={() =>
+                setFullscreen((v) => {
+                  const next = !v;
+                  if (!next) setLiveFocusMode(false);
+                  return next;
+                })
+              }
+              aria-label={fullscreen ? 'Salir de pantalla completa' : 'Modo presentación pantalla completa'}
+              title={fullscreen ? 'Salir de pantalla completa' : 'Pantalla completa'}
+              className="min-h-[32px] w-8 rounded-lg border border-[#263B35] bg-[#101A18] hover:bg-[#1F322D] hover:border-[#20D69A] text-[11px] font-medium text-[#CFE0D9] inline-flex items-center justify-center transition-colors"
+            >
+              {fullscreen ? (
+                <Minimize2 className="w-3.5 h-3.5" aria-hidden="true" />
+              ) : (
+                <Maximize2 className="w-3.5 h-3.5" aria-hidden="true" />
+              )}
+            </button>
           </div>
         </div>
       </div>
@@ -5662,28 +5774,6 @@ export const WhiteboardView: React.FC = () => {
         </div>
       )}
 
-      {/* Revealed Diagnosis Strip (when using Blind Mode) */}
-      {isEcgBg && blindMode && revealed && (
-        <div
-          className={`border border-[#20D69A] bg-[#13201D] px-3.5 py-2 flex flex-wrap items-center justify-between gap-2 text-xs ${
-            fullscreen ? 'rounded-none border-x-0 border-t-0 shrink-0' : 'rounded-xl'
-          }`}
-        >
-          <div>
-            <span className="font-mono-tabular text-[10px] text-[#20D69A] mr-2">DIAGNÓSTICO:</span>
-            <strong className="text-[#EAF3EF]">{ecgSource.title}</strong>
-            <span className="text-[#8FA89F] ml-2">
-              (PR {ecgSource.prLabel} · QRS {ecgSource.qrsLabel} · QTc {ecgSource.qtcLabel})
-            </span>
-          </div>
-          {ecgSource.findings[0] && (
-            <span className="text-[11px] text-[#B8F3D9] truncate max-w-xl">
-              {ecgSource.findings[0]}
-            </span>
-          )}
-        </div>
-      )}
-
       {/* Non-layout-shifting Floating Toast Status */}
       {statusMsg && !isLiveFocus && (
         <div
@@ -5694,16 +5784,16 @@ export const WhiteboardView: React.FC = () => {
         </div>
       )}
 
-      {/* Drawing Tools + Undo/Redo + Ink Style + Zoom Bar */}
+      {/* Drawing Tools + Undo/Redo + Ink Style + Zoom Sliding Bar */}
       {!isLiveFocus && (
       <div
-        className={`w-full max-w-full min-w-0 border border-[#263B35] bg-[#13201D] px-2.5 py-1.5 flex flex-wrap items-center justify-between gap-2 ${
+        className={`w-full max-w-full min-w-0 border border-[#263B35] bg-[#13201D] px-2 py-1 flex items-center gap-1.5 flex-nowrap overflow-x-auto no-scrollbar touch-pan-x ${
           fullscreen ? 'rounded-none border-x-0 border-t-0 shrink-0' : 'rounded-xl'
         }`}
       >
-        <div className="flex flex-wrap items-center gap-1.5 min-w-0 max-w-full">
+        <div className="inline-flex items-center gap-1.5 flex-nowrap shrink-0">
           {/* Group 1: Lápiz, Mover (Mano), Atrás (Deshacer), Rehacer, Borrar, Limpiar */}
-          <div className="inline-flex flex-wrap items-center bg-[#101A18] border border-[#263B35] rounded-lg p-0.5 gap-0.5 max-w-full min-w-0">
+          <div className="inline-flex items-center flex-nowrap bg-[#101A18] border border-[#263B35] rounded-lg p-0.5 gap-0.5 shrink-0">
             {toolsMeta.slice(0, 2).map((t) => {
               const Icon = t.icon;
               const active = tool === t.id;
@@ -5715,7 +5805,7 @@ export const WhiteboardView: React.FC = () => {
                   onClick={() => selectTool(t.id)}
                   aria-pressed={active}
                   title={isAiPen ? `${t.label} (Modo IA activo)` : t.label}
-                  className={`min-h-[32px] px-2 rounded-md border text-[11px] font-medium inline-flex items-center gap-1 whitespace-nowrap transition-colors ${
+                  className={`min-h-[30px] px-2 rounded-md border text-[11px] font-medium inline-flex items-center gap-1 shrink-0 whitespace-nowrap transition-colors ${
                     active
                       ? isAiPen
                         ? 'bg-[#EF4444]/15 border-[#EF4444] text-[#EF4444]'
@@ -5739,7 +5829,7 @@ export const WhiteboardView: React.FC = () => {
               disabled={annotations.length === 0 && undoSnapshots.length === 0}
               aria-label="Deshacer"
               title="Deshacer / Atrás (Ctrl+Z)"
-              className="min-h-[32px] px-2 rounded-md border border-transparent text-[#CFE0D9] disabled:opacity-35 hover:bg-[#192824]"
+              className="min-h-[30px] px-2 rounded-md border border-transparent text-[#CFE0D9] disabled:opacity-35 hover:bg-[#192824] shrink-0"
             >
               <Undo2 className="w-3.5 h-3.5" aria-hidden="true" />
             </button>
@@ -5749,7 +5839,7 @@ export const WhiteboardView: React.FC = () => {
               disabled={redoSnapshots.length === 0}
               aria-label="Rehacer"
               title="Rehacer (Ctrl+Y)"
-              className="min-h-[32px] px-2 rounded-md border border-transparent text-[#CFE0D9] disabled:opacity-35 hover:bg-[#192824]"
+              className="min-h-[30px] px-2 rounded-md border border-transparent text-[#CFE0D9] disabled:opacity-35 hover:bg-[#192824] shrink-0"
             >
               <Redo2 className="w-3.5 h-3.5" aria-hidden="true" />
             </button>
@@ -5763,7 +5853,7 @@ export const WhiteboardView: React.FC = () => {
                   onClick={() => selectTool(t.id)}
                   aria-pressed={active}
                   title={t.label}
-                  className={`min-h-[32px] px-2 rounded-md border text-[11px] font-medium inline-flex items-center gap-1 whitespace-nowrap transition-colors ${
+                  className={`min-h-[30px] px-2 rounded-md border text-[11px] font-medium inline-flex items-center gap-1 shrink-0 whitespace-nowrap transition-colors ${
                     active
                       ? 'bg-[#20D69A]/15 border-[#20D69A] text-[#20D69A]'
                       : 'border-transparent text-[#8FA89F] hover:bg-[#192824] hover:text-[#EAF3EF]'
@@ -5780,7 +5870,7 @@ export const WhiteboardView: React.FC = () => {
               disabled={annotations.length === 0 && !draftAnn}
               aria-label="Limpiar pantalla"
               title="Limpiar todas las anotaciones"
-              className={`min-h-[32px] px-2 rounded-md border text-[11px] font-semibold inline-flex items-center gap-1 whitespace-nowrap disabled:opacity-35 transition-colors ${
+              className={`min-h-[30px] px-2 rounded-md border text-[11px] font-semibold inline-flex items-center gap-1 shrink-0 whitespace-nowrap disabled:opacity-35 transition-colors ${
                 confirmClear
                   ? 'bg-[#E34F55]/20 border-[#E34F55] text-[#E34F55]'
                   : 'border-transparent text-[#CFE0D9] hover:bg-[#192824] hover:text-[#E34F55]'
@@ -5792,7 +5882,7 @@ export const WhiteboardView: React.FC = () => {
           </div>
 
           {/* Group 2: Precision, Shapes & Measurement Tools */}
-          <div className="inline-flex flex-wrap items-center bg-[#101A18] border border-[#263B35] rounded-lg p-0.5 gap-0.5 max-w-full min-w-0">
+          <div className="inline-flex items-center flex-nowrap bg-[#101A18] border border-[#263B35] rounded-lg p-0.5 gap-0.5 shrink-0">
             {toolsMeta.slice(3).map((t) => {
               const Icon = t.icon;
               const active = tool === t.id;
@@ -5803,7 +5893,7 @@ export const WhiteboardView: React.FC = () => {
                   onClick={() => selectTool(t.id)}
                   aria-pressed={active}
                   title={t.label}
-                  className={`min-h-[32px] px-2 rounded-md border text-[11px] font-medium inline-flex items-center gap-1 whitespace-nowrap transition-colors ${
+                  className={`min-h-[30px] px-2 rounded-md border text-[11px] font-medium inline-flex items-center gap-1 shrink-0 whitespace-nowrap transition-colors ${
                     active
                       ? 'bg-[#20D69A]/15 border-[#20D69A] text-[#20D69A]'
                       : 'border-transparent text-[#8FA89F] hover:bg-[#192824] hover:text-[#EAF3EF]'
@@ -5817,9 +5907,9 @@ export const WhiteboardView: React.FC = () => {
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-1.5 min-w-0 max-w-full xl:ml-auto">
+        <div className="inline-flex items-center gap-1.5 flex-nowrap shrink-0 xl:ml-auto">
           {/* Group 3: Ink Color Swatches + Stroke Width + Auto-trazo IA */}
-          <div className="inline-flex flex-wrap items-center gap-1.5 bg-[#101A18] border border-[#263B35] rounded-lg px-2 py-0.5 max-w-full min-w-0">
+          <div className="inline-flex items-center flex-nowrap gap-1.5 bg-[#101A18] border border-[#263B35] rounded-lg px-2 py-0.5 shrink-0">
             <div className="flex items-center gap-1 shrink-0">
               {INK_COLORS.map((c) => {
                 const active = inkColor === c.hex;
@@ -5830,7 +5920,7 @@ export const WhiteboardView: React.FC = () => {
                     onClick={() => setInkColor(c.hex)}
                     aria-label={c.label}
                     title={c.label}
-                    className={`w-5 h-5 rounded border transition-transform ${
+                    className={`w-5 h-5 rounded border shrink-0 transition-transform ${
                       active ? 'border-[#20D69A] scale-110 ring-1 ring-[#20D69A]' : 'border-[#345149]'
                     }`}
                     style={{ backgroundColor: c.hex }}
@@ -5839,9 +5929,9 @@ export const WhiteboardView: React.FC = () => {
               })}
             </div>
 
-            <div className="hidden sm:block w-px h-5 bg-[#263B35] shrink-0" />
+            <div className="w-px h-5 bg-[#263B35] shrink-0" />
 
-            <div className="flex items-center gap-1.5 min-w-0 max-w-full">
+            <div className="flex items-center gap-1.5 shrink-0">
               <span
                 aria-hidden="true"
                 className="inline-flex items-center justify-center w-5 h-5 rounded bg-[#08110F] border border-[#263B35] shrink-0"
@@ -5874,18 +5964,18 @@ export const WhiteboardView: React.FC = () => {
                     value={highlighterWidth}
                     aria-label="Grosor del marcador"
                     onChange={(e) => setHighlighterWidth(Number(e.target.value))}
-                    className="w-16 sm:w-20 accent-[#20D69A] cursor-pointer"
+                    className="w-16 sm:w-20 accent-[#20D69A] cursor-pointer touch-none"
                   />
                   <span className="text-[10px] font-mono-tabular text-[#B8F3D9] w-8 text-right shrink-0">
                     {highlighterWidth}px
                   </span>
-                  <div className="hidden sm:flex items-center gap-0.5 shrink-0">
+                  <div className="flex items-center gap-0.5 shrink-0">
                     {HIGHLIGHTER_WIDTHS.map((hw) => (
                       <button
                         key={hw.id}
                         type="button"
                         onClick={() => setHighlighterWidth(hw.value)}
-                        className={`min-h-[26px] px-1.5 rounded border text-[10px] font-mono-tabular ${
+                        className={`min-h-[26px] px-1.5 rounded border text-[10px] font-mono-tabular shrink-0 ${
                           Math.abs(highlighterWidth - hw.value) < 0.5
                             ? 'bg-[#1F322D] border-[#20D69A] text-[#20D69A]'
                             : 'bg-[#13201D] border-[#263B35] text-[#8FA89F]'
@@ -5906,18 +5996,18 @@ export const WhiteboardView: React.FC = () => {
                     value={strokeWidth}
                     aria-label="Grosor del lápiz"
                     onChange={(e) => setStrokeWidth(Number(e.target.value))}
-                    className="w-16 sm:w-20 accent-[#20D69A] cursor-pointer"
+                    className="w-16 sm:w-20 accent-[#20D69A] cursor-pointer touch-none"
                   />
                   <span className="text-[10px] font-mono-tabular text-[#B8F3D9] w-9 text-right shrink-0">
                     {strokeWidth.toFixed(1)}px
                   </span>
-                  <div className="hidden sm:flex items-center gap-0.5 shrink-0">
+                  <div className="flex items-center gap-0.5 shrink-0">
                     {STROKE_WIDTHS.map((sw) => (
                       <button
                         key={sw.id}
                         type="button"
                         onClick={() => setStrokeWidth(sw.value)}
-                        className={`min-h-[26px] px-1.5 rounded border text-[10px] font-mono-tabular ${
+                        className={`min-h-[26px] px-1.5 rounded border text-[10px] font-mono-tabular shrink-0 ${
                           Math.abs(strokeWidth - sw.value) < 0.25
                             ? 'bg-[#1F322D] border-[#20D69A] text-[#20D69A]'
                             : 'bg-[#13201D] border-[#263B35] text-[#8FA89F]'
@@ -5931,14 +6021,14 @@ export const WhiteboardView: React.FC = () => {
               )}
             </div>
 
-            <div className="hidden sm:block w-px h-5 bg-[#263B35] shrink-0" />
+            <div className="w-px h-5 bg-[#263B35] shrink-0" />
 
             <button
               type="button"
               onClick={() => setStrokeAssist((v) => !v)}
               aria-pressed={strokeAssist}
               title="Asistente de trazos: perfila líneas rectas, redondea círculos/óvalos y detecta escritura a mano con lápiz y marcador"
-              className={`min-h-[30px] px-2 rounded-md border text-[11px] font-semibold inline-flex items-center gap-1 shrink-0 whitespace-nowrap transition-colors ${
+              className={`min-h-[28px] px-2 rounded-md border text-[11px] font-semibold inline-flex items-center gap-1 shrink-0 whitespace-nowrap transition-colors ${
                 strokeAssist
                   ? 'bg-[#20D69A]/15 border-[#20D69A] text-[#20D69A]'
                   : 'border-transparent text-[#8FA89F] hover:bg-[#192824] hover:text-[#EAF3EF]'
@@ -5950,18 +6040,18 @@ export const WhiteboardView: React.FC = () => {
           </div>
 
           {/* Group 4: Zoom & Center Controls */}
-          <div className="inline-flex flex-wrap items-center bg-[#101A18] border border-[#263B35] rounded-lg p-0.5 gap-0.5 max-w-full min-w-0">
+          <div className="inline-flex items-center flex-nowrap bg-[#101A18] border border-[#263B35] rounded-lg p-0.5 gap-0.5 shrink-0">
             <button
               type="button"
               onClick={() => adjustZoom(0.8)}
               aria-label="Alejar zoom"
-              className="min-h-[30px] px-2 rounded-md text-[#CFE0D9] hover:bg-[#192824]"
+              className="min-h-[28px] px-2 rounded-md text-[#CFE0D9] hover:bg-[#192824] shrink-0"
             >
               <ZoomOut className="w-3.5 h-3.5" aria-hidden="true" />
             </button>
             <span
               ref={zoomBadgeToolbarRef}
-              className="text-[11px] font-mono-tabular text-[#B8F3D9] w-11 text-center"
+              className="text-[11px] font-mono-tabular text-[#B8F3D9] w-11 text-center shrink-0"
             >
               {Math.round(zoom * 100)}%
             </span>
@@ -5969,7 +6059,7 @@ export const WhiteboardView: React.FC = () => {
               type="button"
               onClick={() => adjustZoom(1.25)}
               aria-label="Acercar zoom"
-              className="min-h-[30px] px-2 rounded-md text-[#CFE0D9] hover:bg-[#192824]"
+              className="min-h-[28px] px-2 rounded-md text-[#CFE0D9] hover:bg-[#192824] shrink-0"
             >
               <ZoomIn className="w-3.5 h-3.5" aria-hidden="true" />
             </button>
@@ -5978,7 +6068,7 @@ export const WhiteboardView: React.FC = () => {
               onClick={resetView}
               aria-label="Centrar pizarra al 100%"
               title="Centrar pantalla (100%)"
-              className={`min-h-[30px] px-2.5 rounded-md border text-[11px] font-semibold inline-flex items-center gap-1 whitespace-nowrap transition-colors ${
+              className={`min-h-[28px] px-2.5 rounded-md border text-[11px] font-semibold inline-flex items-center gap-1 shrink-0 whitespace-nowrap transition-colors ${
                 isViewMoved
                   ? 'bg-[#20D69A]/15 border-[#20D69A] text-[#20D69A]'
                   : 'border-transparent text-[#8FA89F] hover:bg-[#192824] hover:text-[#EAF3EF]'
@@ -6001,7 +6091,7 @@ export const WhiteboardView: React.FC = () => {
               fullscreen ? 'rounded-none border-x-0 border-t-0' : 'rounded-xl'
             }`}
           >
-            <div className="px-3 py-1.5 flex flex-wrap items-center justify-between gap-2">
+            <div className="px-3 py-1.5 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-1.5">
               <div className="flex items-center gap-2 min-w-0">
                 <GraduationCap className="w-4 h-4 text-[#38BDF8] shrink-0" aria-hidden="true" />
                 <div className="min-w-0">
@@ -6018,26 +6108,26 @@ export const WhiteboardView: React.FC = () => {
                 </div>
               </div>
 
-              <div className="flex items-center gap-1 flex-wrap">
+              <div className="flex items-center gap-1 flex-nowrap overflow-x-auto no-scrollbar touch-pan-x min-w-0 max-w-full">
                 <button
                   type="button"
                   onClick={() => handleGoToClassSlide(activeSlideIdx - 1)}
                   disabled={activeSlideIdx === 0}
-                  className="min-h-[30px] px-2 rounded-md border border-[#263B35] bg-[#101A18] hover:border-[#38BDF8] text-[#CFE0D9] text-[11px] font-medium inline-flex items-center gap-0.5 disabled:opacity-35"
+                  className="min-h-[28px] px-2 rounded-md border border-[#263B35] bg-[#101A18] hover:border-[#38BDF8] text-[#CFE0D9] text-[11px] font-medium inline-flex items-center gap-0.5 disabled:opacity-35 shrink-0 whitespace-nowrap"
                 >
                   <ChevronLeft className="w-3.5 h-3.5" aria-hidden="true" />
                   <span className="hidden sm:inline">Anterior</span>
                 </button>
 
                 {/* Quick slide step buttons */}
-                <div className="flex flex-wrap items-center gap-0.5 px-0.5 max-w-full">
+                <div className="flex items-center flex-nowrap gap-0.5 px-0.5 shrink-0">
                   {activeClassDeck.slides.map((s, idx) => (
                     <button
                       key={`${s.id}_${idx}`}
                       type="button"
                       onClick={() => handleGoToClassSlide(idx)}
                       title={`${idx + 1}. ${s.title}`}
-                      className={`min-w-[24px] min-h-[28px] px-1 rounded border text-[10px] font-mono-tabular font-semibold transition-colors ${
+                      className={`min-w-[24px] min-h-[28px] px-1 rounded border text-[10px] font-mono-tabular font-semibold shrink-0 transition-colors ${
                         idx === activeSlideIdx
                           ? 'bg-[#38BDF8] border-[#38BDF8] text-[#08110F]'
                           : 'bg-[#101A18] border-[#263B35] text-[#8FA89F] hover:text-[#EAF3EF]'
@@ -6052,7 +6142,7 @@ export const WhiteboardView: React.FC = () => {
                   type="button"
                   onClick={() => handleGoToClassSlide(activeSlideIdx + 1)}
                   disabled={activeSlideIdx >= activeClassDeck.slides.length - 1}
-                  className="min-h-[30px] px-2 rounded-md border border-[#263B35] bg-[#101A18] hover:border-[#38BDF8] text-[#CFE0D9] text-[11px] font-medium inline-flex items-center gap-0.5 disabled:opacity-35"
+                  className="min-h-[28px] px-2 rounded-md border border-[#263B35] bg-[#101A18] hover:border-[#38BDF8] text-[#CFE0D9] text-[11px] font-medium inline-flex items-center gap-0.5 disabled:opacity-35 shrink-0 whitespace-nowrap"
                 >
                   <span className="hidden sm:inline">Siguiente</span>
                   <ChevronRight className="w-3.5 h-3.5" aria-hidden="true" />
@@ -6063,7 +6153,7 @@ export const WhiteboardView: React.FC = () => {
                   onClick={() => setShowTeacherNotes((v) => !v)}
                   aria-pressed={showTeacherNotes}
                   title="Mostrar u ocultar puntos clave para el docente"
-                  className={`min-h-[30px] px-2 rounded-md border text-[11px] font-medium inline-flex items-center gap-1 transition-colors ${
+                  className={`min-h-[28px] px-2 rounded-md border text-[11px] font-medium inline-flex items-center gap-1 shrink-0 whitespace-nowrap transition-colors ${
                     showTeacherNotes
                       ? 'bg-[#20D69A]/15 border-[#20D69A] text-[#20D69A]'
                       : 'bg-[#101A18] border-[#263B35] text-[#CFE0D9] hover:text-[#EAF3EF]'
@@ -6076,7 +6166,7 @@ export const WhiteboardView: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => setClassesModalOpen(true)}
-                  className="min-h-[30px] px-2 rounded-md border border-[#263B35] bg-[#101A18] hover:border-[#38BDF8] text-[10px] text-[#8FA89F] hover:text-[#EAF3EF]"
+                  className="min-h-[28px] px-2 rounded-md border border-[#263B35] bg-[#101A18] hover:border-[#38BDF8] text-[10px] text-[#8FA89F] hover:text-[#EAF3EF] shrink-0 whitespace-nowrap"
                 >
                   Cambiar
                 </button>
@@ -6086,7 +6176,7 @@ export const WhiteboardView: React.FC = () => {
                   onClick={handleExitClass}
                   aria-label="Salir de la clase"
                   title="Salir de la clase"
-                  className="min-h-[30px] px-1.5 rounded-md border border-[#263B35] bg-[#101A18] text-[#8FA89F] hover:border-[#E34F55] hover:text-[#E34F55]"
+                  className="min-h-[28px] px-1.5 rounded-md border border-[#263B35] bg-[#101A18] text-[#8FA89F] hover:border-[#E34F55] hover:text-[#E34F55] shrink-0"
                 >
                   <X className="w-3.5 h-3.5" aria-hidden="true" />
                 </button>
@@ -6179,12 +6269,12 @@ export const WhiteboardView: React.FC = () => {
             </div>
           )}
 
-          {/* Organized Floating Live / TikTok HUD (Top) */}
+          {/* Organized Thin Sliding Live / TikTok HUD (Two Attached Top Strips) */}
           {isLiveFocus && (
-            <div className="absolute top-2 inset-x-2 z-30 flex flex-col gap-1.5 pointer-events-none">
-              <div className="flex items-start justify-between gap-1.5 min-w-0 w-full">
-                {/* Left / Main Live Control Bar */}
-                <div className="pointer-events-auto flex flex-wrap items-center gap-1 bg-[#0C1614]/92 backdrop-blur-md border border-[#2A423B] rounded-xl px-1.5 py-1 shadow-xl min-w-0 max-w-full">
+            <div className="absolute top-0 inset-x-0 z-30 flex flex-col pointer-events-none">
+              {/* Top Strip 1: Main Live Controls (horizontally scrollable) + Pinned Slide Stepper & Exit */}
+              <div className="pointer-events-auto w-full h-8 px-1.5 bg-[#0C1614]/92 backdrop-blur-md border-b border-[#2A423B] flex items-center justify-between gap-1 min-w-0">
+                <div className="flex-1 min-w-0 flex items-center gap-1 flex-nowrap overflow-x-auto no-scrollbar touch-pan-x pr-1">
                   <button
                     type="button"
                     onClick={() => {
@@ -6192,26 +6282,25 @@ export const WhiteboardView: React.FC = () => {
                       setLiveStyleOpen(false);
                     }}
                     title="Volver a la barra completa de Pizarra"
-                    className="min-h-[30px] px-2.5 rounded-lg border border-[#2A423B] bg-[#162521] hover:border-[#20D69A] text-[11px] font-semibold text-[#EAF3EF] inline-flex items-center gap-1.5 shrink-0 whitespace-nowrap transition-colors"
+                    className="h-6 px-2 rounded-md border border-[#2A423B] bg-[#162521] hover:border-[#20D69A] text-[10.5px] font-semibold text-[#EAF3EF] inline-flex items-center gap-1 shrink-0 whitespace-nowrap transition-colors"
                   >
-                    <Layers className="w-3.5 h-3.5 text-[#20D69A] shrink-0" aria-hidden="true" />
+                    <Layers className="w-3 h-3 text-[#20D69A] shrink-0" aria-hidden="true" />
                     <span>Controles</span>
                   </button>
 
-                  <div className="w-px h-5 bg-[#263B35] shrink-0 mx-0.5" />
+                  <div className="w-px h-4 bg-[#263B35] shrink-0 mx-0.5" />
 
-                  {/* Canvas & Source Group */}
                   <button
                     type="button"
                     onClick={handleNewBlankCanvas}
                     title="Nuevo lienzo blanco"
-                    className={`min-h-[30px] px-2.5 rounded-lg border text-[11px] font-semibold inline-flex items-center gap-1.5 shrink-0 whitespace-nowrap transition-colors ${
+                    className={`h-6 px-2 rounded-md border text-[10.5px] font-semibold inline-flex items-center gap-1 shrink-0 whitespace-nowrap transition-colors ${
                       bgKind === 'blank_white'
                         ? 'bg-[#EAF3EF]/15 border-[#EAF3EF]/70 text-[#EAF3EF]'
                         : 'border-transparent bg-[#162521] hover:border-[#EAF3EF]/60 text-[#CFE0D9] hover:text-[#EAF3EF]'
                     }`}
                   >
-                    <FilePlus2 className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                    <FilePlus2 className="w-3 h-3 shrink-0" aria-hidden="true" />
                     <span className="hidden sm:inline">Lienzo blanco</span>
                     <span className="sm:hidden">Blanco</span>
                   </button>
@@ -6220,14 +6309,24 @@ export const WhiteboardView: React.FC = () => {
                     type="button"
                     onClick={handleLoadFromSimulator}
                     title="Cargar simulador en movimiento"
-                    className={`min-h-[30px] px-2.5 rounded-lg border text-[11px] font-semibold inline-flex items-center gap-1.5 shrink-0 whitespace-nowrap transition-colors ${
+                    className={`h-6 px-2 rounded-md border text-[10.5px] font-semibold inline-flex items-center gap-1 shrink-0 whitespace-nowrap transition-colors ${
                       isEcgBg && ecgSource.sourceKind === 'simulator'
                         ? 'bg-[#20D69A]/15 border-[#20D69A] text-[#20D69A]'
                         : 'border-transparent bg-[#162521] hover:border-[#20D69A] text-[#20D69A]'
                     }`}
                   >
-                    <Activity className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                    <Activity className="w-3 h-3 shrink-0" aria-hidden="true" />
                     <span>Simulador</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={handleLoadRandomBasicCase}
+                    title="Cargar un ritmo básico aleatorio en modo ciego para preguntar en vivo"
+                    className="h-6 px-2 rounded-md border border-[#E5B85C]/50 bg-[#162521] hover:border-[#E5B85C] text-[#E5B85C] text-[10.5px] font-semibold inline-flex items-center gap-1 shrink-0 whitespace-nowrap transition-colors"
+                  >
+                    <Shuffle className="w-3 h-3 shrink-0" aria-hidden="true" />
+                    <span>Azar Básico</span>
                   </button>
 
                   {!isBoardCompletelyEmpty && (
@@ -6235,19 +6334,18 @@ export const WhiteboardView: React.FC = () => {
                       type="button"
                       onClick={handleRemoveCurrentImage}
                       title="Quitar el lienzo o imagen actual y borrar su contenido"
-                      className="min-h-[30px] px-2.5 rounded-lg border border-[#E34F55]/55 bg-[#E34F55]/15 hover:bg-[#E34F55]/25 text-[11px] font-semibold text-[#FCA5A5] inline-flex items-center gap-1.5 shrink-0 whitespace-nowrap transition-colors"
+                      className="h-6 px-2 rounded-md border border-[#E34F55]/55 bg-[#E34F55]/15 hover:bg-[#E34F55]/25 text-[10.5px] font-semibold text-[#FCA5A5] inline-flex items-center gap-1 shrink-0 whitespace-nowrap transition-colors"
                     >
-                      <ImageOff className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                      <ImageOff className="w-3 h-3 shrink-0" aria-hidden="true" />
                       <span className="hidden sm:inline">Quitar imagen actual</span>
                       <span className="sm:hidden">Quitar</span>
                     </button>
                   )}
 
                   {(isEcgBg || bgKind === 'blank_grid' || bgKind === 'blank_white' || bgKind === 'empty') && (
-                    <div className="w-px h-5 bg-[#263B35] shrink-0 mx-0.5" />
+                    <div className="w-px h-4 bg-[#263B35] shrink-0 mx-0.5" />
                   )}
 
-                  {/* Papel / OLED Toggle Button in Live Mode */}
                   {(isEcgBg || bgKind === 'blank_grid' || bgKind === 'blank_white' || bgKind === 'empty') && (
                     <button
                       type="button"
@@ -6269,7 +6367,7 @@ export const WhiteboardView: React.FC = () => {
                             ? 'Cambiar papel a pantalla OLED oscura'
                             : 'Cambiar a papel milimetrado térmico'
                       }
-                      className={`min-h-[30px] px-2.5 rounded-lg border text-[11px] font-semibold inline-flex items-center gap-1.5 shrink-0 whitespace-nowrap transition-colors ${
+                      className={`h-6 px-2 rounded-md border text-[10.5px] font-semibold inline-flex items-center gap-1 shrink-0 whitespace-nowrap transition-colors ${
                         (isEcgBg || bgKind === 'blank_grid') && boardTheme === 'paper'
                           ? 'bg-[#FDA4AF]/18 border-[#FDA4AF]/70 text-[#FECDD3] hover:bg-[#FDA4AF]/26'
                           : 'bg-[#162521] border-[#2A423B] text-[#20D69A] hover:border-[#20D69A]'
@@ -6277,12 +6375,12 @@ export const WhiteboardView: React.FC = () => {
                     >
                       {(isEcgBg || bgKind === 'blank_grid') && boardTheme === 'monitor' ? (
                         <>
-                          <Monitor className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                          <Monitor className="w-3 h-3 shrink-0" aria-hidden="true" />
                           <span>OLED</span>
                         </>
                       ) : (
                         <>
-                          <Grid className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                          <Grid className="w-3 h-3 shrink-0" aria-hidden="true" />
                           <span>Papel</span>
                         </>
                       )}
@@ -6301,7 +6399,7 @@ export const WhiteboardView: React.FC = () => {
                             ? 'Reanudar movimiento del ECG'
                             : 'Animar ECG en movimiento'
                       }
-                      className={`min-h-[30px] px-2.5 rounded-lg border text-[11px] font-semibold inline-flex items-center gap-1.5 shrink-0 whitespace-nowrap transition-colors ${
+                      className={`h-6 px-2 rounded-md border text-[10.5px] font-semibold inline-flex items-center gap-1 shrink-0 whitespace-nowrap transition-colors ${
                         liveSimActive && liveSimRunning
                           ? 'bg-[#20D69A]/20 border-[#20D69A] text-[#20D69A]'
                           : liveSimActive
@@ -6311,12 +6409,12 @@ export const WhiteboardView: React.FC = () => {
                     >
                       {liveSimActive && liveSimRunning ? (
                         <>
-                          <Pause className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                          <Pause className="w-3 h-3 shrink-0" aria-hidden="true" />
                           <span>Pausar</span>
                         </>
                       ) : (
                         <>
-                          <Play className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                          <Play className="w-3 h-3 shrink-0" aria-hidden="true" />
                           <span>{liveSimActive ? 'Reanudar' : 'En vivo'}</span>
                         </>
                       )}
@@ -6334,7 +6432,7 @@ export const WhiteboardView: React.FC = () => {
                           setRevealed((v) => !v);
                         }
                       }}
-                      className={`min-h-[30px] px-2.5 rounded-lg border text-[11px] font-semibold inline-flex items-center gap-1.5 shrink-0 whitespace-nowrap transition-colors ${
+                      className={`h-6 px-2 rounded-md border text-[10.5px] font-semibold inline-flex items-center gap-1 shrink-0 whitespace-nowrap transition-colors ${
                         blindMode && revealed
                           ? 'bg-[#20D69A]/20 border-[#20D69A] text-[#20D69A]'
                           : 'bg-[#E5B85C]/20 border-[#E5B85C] text-[#E5B85C]'
@@ -6342,12 +6440,12 @@ export const WhiteboardView: React.FC = () => {
                     >
                       {blindMode && revealed ? (
                         <>
-                          <EyeOff className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                          <EyeOff className="w-3 h-3 shrink-0" aria-hidden="true" />
                           <span>Ocultar</span>
                         </>
                       ) : (
                         <>
-                          <Eye className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                          <Eye className="w-3 h-3 shrink-0" aria-hidden="true" />
                           <span>Revelar</span>
                         </>
                       )}
@@ -6355,8 +6453,8 @@ export const WhiteboardView: React.FC = () => {
                   )}
                 </div>
 
-                {/* Right: Slide Stepper & Exit Fullscreen */}
-                <div className="pointer-events-auto flex items-center gap-1 bg-[#0C1614]/92 backdrop-blur-md border border-[#2A423B] rounded-xl px-1.5 py-1 shadow-xl shrink-0">
+                {/* Right Pinned: Slide Stepper & Exit Fullscreen */}
+                <div className="shrink-0 flex items-center gap-1 pl-1 border-l border-[#263B35]">
                   {activeClassDeck && (
                     <div className="flex items-center gap-0.5 pr-1 border-r border-[#263B35]">
                       <button
@@ -6364,11 +6462,11 @@ export const WhiteboardView: React.FC = () => {
                         onClick={() => handleGoToClassSlide(activeSlideIdx - 1)}
                         disabled={activeSlideIdx === 0}
                         aria-label="Diapositiva anterior"
-                        className="min-h-[30px] px-1.5 rounded-lg border border-transparent bg-[#162521] hover:border-[#38BDF8] text-[#CFE0D9] disabled:opacity-35"
+                        className="h-6 px-1 rounded-md border border-transparent bg-[#162521] hover:border-[#38BDF8] text-[#CFE0D9] disabled:opacity-35 inline-flex items-center justify-center"
                       >
-                        <ChevronLeft className="w-3.5 h-3.5" aria-hidden="true" />
+                        <ChevronLeft className="w-3 h-3" aria-hidden="true" />
                       </button>
-                      <span className="px-1.5 text-[10.5px] font-mono-tabular font-semibold text-[#38BDF8]">
+                      <span className="px-1 text-[10px] font-mono-tabular font-semibold text-[#38BDF8]">
                         {activeSlideIdx + 1}/{activeClassDeck.slides.length}
                       </span>
                       <button
@@ -6376,9 +6474,9 @@ export const WhiteboardView: React.FC = () => {
                         onClick={() => handleGoToClassSlide(activeSlideIdx + 1)}
                         disabled={activeSlideIdx >= activeClassDeck.slides.length - 1}
                         aria-label="Siguiente diapositiva"
-                        className="min-h-[30px] px-1.5 rounded-lg border border-transparent bg-[#162521] hover:border-[#38BDF8] text-[#CFE0D9] disabled:opacity-35"
+                        className="h-6 px-1 rounded-md border border-transparent bg-[#162521] hover:border-[#38BDF8] text-[#CFE0D9] disabled:opacity-35 inline-flex items-center justify-center"
                       >
-                        <ChevronRight className="w-3.5 h-3.5" aria-hidden="true" />
+                        <ChevronRight className="w-3 h-3" aria-hidden="true" />
                       </button>
                     </div>
                   )}
@@ -6391,17 +6489,17 @@ export const WhiteboardView: React.FC = () => {
                     }}
                     aria-label="Salir de pantalla completa"
                     title="Salir de pantalla completa"
-                    className="min-h-[30px] px-2.5 rounded-lg border border-transparent bg-[#162521] hover:border-[#E34F55] text-[11px] font-semibold text-[#CFE0D9] hover:text-[#E34F55] inline-flex items-center gap-1.5 whitespace-nowrap transition-colors"
+                    className="h-6 px-2 rounded-md border border-transparent bg-[#162521] hover:border-[#E34F55] text-[10.5px] font-semibold text-[#CFE0D9] hover:text-[#E34F55] inline-flex items-center gap-1 whitespace-nowrap transition-colors"
                   >
-                    <Minimize2 className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                    <Minimize2 className="w-3 h-3 shrink-0" aria-hidden="true" />
                     <span className="hidden sm:inline">Salir</span>
                   </button>
                 </div>
               </div>
 
-              {/* Row 2: Quick Lead & 12-Lead Switcher Bar in Live Mode */}
+              {/* Top Strip 2: Attached Thin Sliding Lead & 12-Lead Switcher */}
               {isEcgBg && (
-                <div className="pointer-events-auto self-start max-w-full flex items-center gap-1 bg-[#0C1614]/90 backdrop-blur-md border border-[#2A423B] rounded-xl px-2 py-1 shadow-lg overflow-x-auto no-scrollbar">
+                <div className="pointer-events-auto w-full h-7 px-1.5 bg-[#0C1614]/88 backdrop-blur-md border-b border-[#2A423B] flex items-center gap-1 flex-nowrap overflow-x-auto no-scrollbar touch-pan-x">
                   <button
                     type="button"
                     onClick={() => {
@@ -6411,7 +6509,7 @@ export const WhiteboardView: React.FC = () => {
                       }
                     }}
                     aria-pressed={bgKind === 'ecg_12lead'}
-                    className={`min-h-[26px] px-2.5 rounded-md border text-[10.5px] font-mono-tabular font-semibold shrink-0 whitespace-nowrap transition-colors ${
+                    className={`h-5 px-2 rounded border text-[10px] font-mono-tabular font-semibold shrink-0 whitespace-nowrap transition-colors ${
                       bgKind === 'ecg_12lead'
                         ? 'bg-[#20D69A]/20 border-[#20D69A] text-[#20D69A]'
                         : 'bg-[#162521] border-transparent text-[#CFE0D9] hover:text-[#EAF3EF]'
@@ -6420,7 +6518,7 @@ export const WhiteboardView: React.FC = () => {
                     12 Deriv.
                   </button>
 
-                  <div className="w-px h-4 bg-[#263B35] shrink-0 mx-0.5" />
+                  <div className="w-px h-3.5 bg-[#263B35] shrink-0 mx-0.5" />
 
                   {ALL_LEADS.map((lead) => {
                     const active = bgKind === 'ecg_strip' && selectedLead === lead;
@@ -6438,7 +6536,7 @@ export const WhiteboardView: React.FC = () => {
                         }}
                         aria-pressed={active}
                         aria-label={`Derivación ${lead}`}
-                        className={`min-h-[26px] px-2 rounded-md border text-[10.5px] font-mono-tabular font-semibold shrink-0 transition-colors ${
+                        className={`h-5 px-2 rounded border text-[10px] font-mono-tabular font-semibold shrink-0 transition-colors ${
                           active
                             ? 'bg-[#20D69A]/20 border-[#20D69A] text-[#20D69A]'
                             : 'bg-[#162521] border-transparent text-[#8FA89F] hover:text-[#EAF3EF]'
@@ -6460,11 +6558,11 @@ export const WhiteboardView: React.FC = () => {
                 isLiveFocus
                   ? isEcgBg
                     ? loupePinned
-                      ? 'top-[168px] sm:top-[136px]'
-                      : 'top-[126px] sm:top-[94px]'
+                      ? 'top-[108px]'
+                      : 'top-[66px]'
                     : loupePinned
-                      ? 'top-[128px] sm:top-[96px]'
-                      : 'top-[86px] sm:top-[54px]'
+                      ? 'top-[80px]'
+                      : 'top-[38px]'
                   : loupePinned
                     ? 'top-12'
                     : 'top-2'
@@ -6510,8 +6608,8 @@ export const WhiteboardView: React.FC = () => {
               className={`absolute ${
                 isLiveFocus
                   ? isEcgBg
-                    ? 'top-[126px] sm:top-[94px]'
-                    : 'top-[86px] sm:top-[54px]'
+                    ? 'top-[66px]'
+                    : 'top-[38px]'
                   : 'top-2'
               } left-2 z-20 max-w-[calc(100%-16px)] flex flex-wrap items-center gap-1 rounded-xl bg-[#0C1614]/94 backdrop-blur-md border border-[#20D69A] px-2.5 py-1 shadow-lg text-[11px]`}
             >
@@ -6573,8 +6671,8 @@ export const WhiteboardView: React.FC = () => {
               className={`absolute ${
                 isLiveFocus
                   ? isEcgBg
-                    ? 'top-[126px] sm:top-[94px]'
-                    : 'top-[86px] sm:top-[54px]'
+                    ? 'top-[66px]'
+                    : 'top-[38px]'
                   : 'top-2'
               } right-2 z-20 flex flex-wrap items-center justify-end gap-1 max-w-[calc(100%-16px)] rounded-xl bg-[#0C1614]/94 backdrop-blur-md border border-[#345149] px-2.5 py-1 shadow-lg text-[11px]`}
             >
@@ -6664,6 +6762,46 @@ export const WhiteboardView: React.FC = () => {
               >
                 <X className="w-3 h-3" aria-hidden="true" />
               </button>
+            </div>
+          )}
+
+          {/* Non-layout-shifting Revealed Diagnosis Overlay (auto-gliding & manually scrollable, zero truncation) */}
+          {isEcgBg && blindMode && revealed && (
+            <div
+              className={`pointer-events-none absolute ${
+                isLiveFocus ? 'top-[64px]' : 'top-2'
+              } inset-x-2 z-[25] flex justify-center`}
+            >
+              <div className="pointer-events-auto w-full max-w-3xl rounded-xl border border-[#20D69A] bg-[#0C1614]/92 backdrop-blur-md px-3 py-1.5 shadow-xl flex items-center gap-2 text-xs min-w-0">
+                <span className="font-mono-tabular text-[10px] text-[#20D69A] font-semibold shrink-0">
+                  DIAGNÓSTICO:
+                </span>
+                <MarqueeScrollText
+                  resetKey={`${ecgSource.title}:${ecgSource.prLabel}:${ecgSource.qrsLabel}:${ecgSource.qtcLabel}:${revealed}`}
+                  className="flex-1 min-w-0"
+                >
+                  <span className="inline-flex items-center gap-2 whitespace-nowrap">
+                    <strong className="text-[#EAF3EF] font-semibold">{ecgSource.title}</strong>
+                    <span className="text-[11px] font-mono-tabular text-[#8FA89F]">
+                      (PR {ecgSource.prLabel} · QRS {ecgSource.qrsLabel} · QTc {ecgSource.qtcLabel})
+                    </span>
+                    {ecgSource.findings[0] && (
+                      <span className="text-[11px] text-[#B8F3D9]">
+                        · {ecgSource.findings[0]}
+                      </span>
+                    )}
+                  </span>
+                </MarqueeScrollText>
+                <button
+                  type="button"
+                  onClick={() => setRevealed(false)}
+                  aria-label="Ocultar diagnóstico"
+                  title="Ocultar diagnóstico"
+                  className="w-6 h-6 shrink-0 rounded-md border border-[#263B35] bg-[#162521] text-[#8FA89F] hover:border-[#20D69A] hover:text-[#EAF3EF] inline-flex items-center justify-center"
+                >
+                  <X className="w-3.5 h-3.5" aria-hidden="true" />
+                </button>
+              </div>
             </div>
           )}
 
@@ -7445,7 +7583,7 @@ export const WhiteboardView: React.FC = () => {
 
           {/* Floating Pen Thickness & Ink Color Popover in TikTok / Live Mode */}
           {isLiveFocus && liveStyleOpen && (
-            <div className="pointer-events-none absolute bottom-28 sm:bottom-16 inset-x-2 z-40 flex justify-center">
+            <div className="pointer-events-none absolute bottom-12 inset-x-2 z-40 flex justify-center">
               <div className="pointer-events-auto w-full max-w-[360px] rounded-xl bg-[#0C1614]/96 backdrop-blur-md border border-[#20D69A] p-3 shadow-2xl space-y-2.5">
               <div className="flex items-center justify-between gap-2">
                 <div className="flex items-center gap-2">
@@ -7573,249 +7711,250 @@ export const WhiteboardView: React.FC = () => {
           </div>
           )}
 
-          {/* Bottom Floating Live Quick Tool Dock (Thumb-Reachable, Wrapped Inside Frame) */}
+          {/* Bottom Sliding Live Quick Tool Strip (Single-Row Scrollable, Edge-Anchored) */}
           {isLiveFocus && (
-            <div className="pointer-events-none absolute bottom-2.5 inset-x-2 z-30 flex justify-center">
-              <div className="pointer-events-auto max-w-full flex flex-wrap items-center justify-center gap-1 px-2 py-1.5 rounded-2xl bg-[#0C1614]/94 backdrop-blur-md border border-[#2A423B] shadow-2xl">
-                {/* Group 1: Lápiz, Mover (Mano), Atrás (Deshacer), Rehacer, Borrar */}
-                <div className="inline-flex items-center gap-1">
-              {(['pen', 'pan'] as const).map((tid) => {
-                const meta = toolsMeta.find((t) => t.id === tid);
-                if (!meta) return null;
-                const Icon = meta.icon;
-                const active = tool === tid;
-                const isAiPen = tid === 'pen' && strokeAssist;
-                return (
-                  <button
-                    key={tid}
-                    type="button"
-                    onClick={() => {
-                      selectTool(tid);
-                      if (tid === 'pan') {
-                        setLiveStyleOpen(false);
-                      }
-                    }}
-                    aria-pressed={active}
-                    aria-label={isAiPen ? `${meta.label} (Modo IA activo)` : meta.label}
-                    title={isAiPen ? `${meta.label} (Modo IA activo)` : meta.label}
-                    className={`w-9 h-9 shrink-0 rounded-lg border flex items-center justify-center transition-colors ${
-                      active
-                        ? isAiPen
-                          ? 'bg-[#EF4444]/20 border-[#EF4444] text-[#EF4444]'
-                          : 'bg-[#20D69A]/20 border-[#20D69A] text-[#20D69A]'
-                        : isAiPen
-                          ? 'bg-[#162521] border-transparent text-[#EF4444] hover:border-[#EF4444]/70'
+            <div className="pointer-events-none absolute bottom-0 inset-x-0 z-30">
+              <div className="pointer-events-auto w-full overflow-x-auto no-scrollbar touch-pan-x bg-[#0C1614]/94 backdrop-blur-md border-t border-[#2A423B] px-1.5 py-1 flex">
+                <div className="inline-flex items-center gap-1 flex-nowrap mx-auto shrink-0">
+                  {/* Group 1: Lápiz, Mover (Mano), Atrás (Deshacer), Rehacer, Borrar */}
+                  <div className="inline-flex items-center gap-1 shrink-0">
+                    {(['pen', 'pan'] as const).map((tid) => {
+                      const meta = toolsMeta.find((t) => t.id === tid);
+                      if (!meta) return null;
+                      const Icon = meta.icon;
+                      const active = tool === tid;
+                      const isAiPen = tid === 'pen' && strokeAssist;
+                      return (
+                        <button
+                          key={tid}
+                          type="button"
+                          onClick={() => {
+                            selectTool(tid);
+                            if (tid === 'pan') {
+                              setLiveStyleOpen(false);
+                            }
+                          }}
+                          aria-pressed={active}
+                          aria-label={isAiPen ? `${meta.label} (Modo IA activo)` : meta.label}
+                          title={isAiPen ? `${meta.label} (Modo IA activo)` : meta.label}
+                          className={`w-8 h-8 shrink-0 rounded-lg border flex items-center justify-center transition-colors ${
+                            active
+                              ? isAiPen
+                                ? 'bg-[#EF4444]/20 border-[#EF4444] text-[#EF4444]'
+                                : 'bg-[#20D69A]/20 border-[#20D69A] text-[#20D69A]'
+                              : isAiPen
+                                ? 'bg-[#162521] border-transparent text-[#EF4444] hover:border-[#EF4444]/70'
+                                : 'bg-[#162521] border-transparent text-[#CFE0D9] hover:text-[#EAF3EF]'
+                          }`}
+                        >
+                          <Icon
+                            className={`w-4 h-4 ${isAiPen ? 'text-[#EF4444]' : ''}`}
+                            aria-hidden="true"
+                          />
+                        </button>
+                      );
+                    })}
+
+                    <button
+                      type="button"
+                      onClick={handleUndo}
+                      disabled={annotations.length === 0 && undoSnapshots.length === 0}
+                      aria-label="Deshacer"
+                      title="Atrás / Deshacer"
+                      className="w-8 h-8 shrink-0 rounded-lg border border-transparent bg-[#162521] text-[#CFE0D9] hover:text-[#EAF3EF] disabled:opacity-35 flex items-center justify-center"
+                    >
+                      <Undo2 className="w-4 h-4" aria-hidden="true" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={handleRedo}
+                      disabled={redoSnapshots.length === 0}
+                      aria-label="Rehacer"
+                      title="Rehacer"
+                      className="w-8 h-8 shrink-0 rounded-lg border border-transparent bg-[#162521] text-[#CFE0D9] hover:text-[#EAF3EF] disabled:opacity-35 flex items-center justify-center"
+                    >
+                      <Redo2 className="w-4 h-4" aria-hidden="true" />
+                    </button>
+
+                    {(['eraser'] as const).map((tid) => {
+                      const meta = toolsMeta.find((t) => t.id === tid);
+                      if (!meta) return null;
+                      const Icon = meta.icon;
+                      const active = tool === tid;
+                      return (
+                        <button
+                          key={tid}
+                          type="button"
+                          onClick={() => {
+                            selectTool(tid);
+                            setLiveStyleOpen(false);
+                          }}
+                          aria-pressed={active}
+                          aria-label={meta.label}
+                          title={meta.label}
+                          className={`w-8 h-8 shrink-0 rounded-lg border flex items-center justify-center transition-colors ${
+                            active
+                              ? 'bg-[#20D69A]/20 border-[#20D69A] text-[#20D69A]'
+                              : 'bg-[#162521] border-transparent text-[#CFE0D9] hover:text-[#EAF3EF]'
+                          }`}
+                        >
+                          <Icon className="w-4 h-4" aria-hidden="true" />
+                        </button>
+                      );
+                    })}
+                  </div>
+
+                  <div className="w-px h-5 bg-[#263B35] shrink-0 mx-0.5" />
+
+                  {/* Group 2: Puntero y Medición (Láser, Lupa, Regla, Compás) */}
+                  <div className="inline-flex items-center gap-1 shrink-0">
+                    {(['laser', 'loupe', 'caliper', 'march'] as const).map((tid) => {
+                      const meta = toolsMeta.find((t) => t.id === tid);
+                      if (!meta) return null;
+                      const Icon = meta.icon;
+                      const active = tool === tid;
+                      return (
+                        <button
+                          key={tid}
+                          type="button"
+                          onClick={() => {
+                            selectTool(tid);
+                            setLiveStyleOpen(false);
+                          }}
+                          aria-pressed={active}
+                          aria-label={meta.label}
+                          title={meta.label}
+                          className={`w-8 h-8 shrink-0 rounded-lg border flex items-center justify-center transition-colors ${
+                            active
+                              ? 'bg-[#20D69A]/20 border-[#20D69A] text-[#20D69A]'
+                              : 'bg-[#162521] border-transparent text-[#CFE0D9] hover:text-[#EAF3EF]'
+                          }`}
+                        >
+                          <Icon className="w-4 h-4" aria-hidden="true" />
+                        </button>
+                      );
+                    })}
+                  </div>
+
+                  <div className="w-px h-5 bg-[#263B35] shrink-0 mx-0.5" />
+
+                  {/* Group 3: Resaltado, Formas y Texto */}
+                  <div className="inline-flex items-center gap-1 shrink-0">
+                    {(['highlighter', 'arrow', 'circle', 'text'] as const).map((tid) => {
+                      const meta = toolsMeta.find((t) => t.id === tid);
+                      if (!meta) return null;
+                      const Icon = meta.icon;
+                      const active = tool === tid;
+                      return (
+                        <button
+                          key={tid}
+                          type="button"
+                          onClick={() => selectTool(tid)}
+                          aria-pressed={active}
+                          aria-label={meta.label}
+                          title={meta.label}
+                          className={`w-8 h-8 shrink-0 rounded-lg border flex items-center justify-center transition-colors ${
+                            active
+                              ? 'bg-[#20D69A]/20 border-[#20D69A] text-[#20D69A]'
+                              : 'bg-[#162521] border-transparent text-[#CFE0D9] hover:text-[#EAF3EF]'
+                          }`}
+                        >
+                          <Icon className="w-4 h-4" aria-hidden="true" />
+                        </button>
+                      );
+                    })}
+                  </div>
+
+                  <div className="w-px h-5 bg-[#263B35] shrink-0 mx-0.5" />
+
+                  {/* Group 4: Estilo (Grosor, Color), Auto-trazo IA, Limpiar */}
+                  <div className="inline-flex items-center gap-1 shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => setLiveStyleOpen((v) => !v)}
+                      aria-pressed={liveStyleOpen}
+                      aria-label="Grosor de pluma"
+                      title="Grosor de pluma y color"
+                      className={`min-w-[42px] h-8 px-1.5 shrink-0 rounded-lg border flex items-center justify-center gap-1 transition-colors ${
+                        liveStyleOpen
+                          ? 'bg-[#20D69A]/20 border-[#20D69A] text-[#20D69A]'
                           : 'bg-[#162521] border-transparent text-[#CFE0D9] hover:text-[#EAF3EF]'
-                    }`}
-                  >
-                    <Icon
-                      className={`w-4 h-4 ${isAiPen ? 'text-[#EF4444]' : ''}`}
-                      aria-hidden="true"
-                    />
-                  </button>
-                );
-              })}
+                      }`}
+                    >
+                      <span
+                        aria-hidden="true"
+                        className="inline-flex items-center justify-center w-3.5 h-3.5"
+                      >
+                        <span
+                          className="rounded-full"
+                          style={{
+                            backgroundColor: inkColor,
+                            width: `${
+                              tool === 'highlighter'
+                                ? Math.max(6, Math.min(13, highlighterWidth * 0.34))
+                                : Math.max(3, Math.min(12, strokeWidth * 0.78))
+                            }px`,
+                            height: `${
+                              tool === 'highlighter'
+                                ? Math.max(6, Math.min(13, highlighterWidth * 0.34))
+                                : Math.max(3, Math.min(12, strokeWidth * 0.78))
+                            }px`,
+                          }}
+                        />
+                      </span>
+                      <span className="text-[9.5px] font-mono-tabular font-semibold leading-none">
+                        {tool === 'highlighter' ? highlighterWidth : strokeWidth.toFixed(1).replace(/\.0$/, '')}
+                      </span>
+                    </button>
 
-              <button
-                type="button"
-                onClick={handleUndo}
-                disabled={annotations.length === 0 && undoSnapshots.length === 0}
-                aria-label="Deshacer"
-                title="Atrás / Deshacer"
-                className="w-9 h-9 shrink-0 rounded-lg border border-transparent bg-[#162521] text-[#CFE0D9] hover:text-[#EAF3EF] disabled:opacity-35 flex items-center justify-center"
-              >
-                <Undo2 className="w-4 h-4" aria-hidden="true" />
-              </button>
-              <button
-                type="button"
-                onClick={handleRedo}
-                disabled={redoSnapshots.length === 0}
-                aria-label="Rehacer"
-                title="Rehacer"
-                className="w-9 h-9 shrink-0 rounded-lg border border-transparent bg-[#162521] text-[#CFE0D9] hover:text-[#EAF3EF] disabled:opacity-35 flex items-center justify-center"
-              >
-                <Redo2 className="w-4 h-4" aria-hidden="true" />
-              </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const idx = INK_COLORS.findIndex((c) => c.hex === inkColor);
+                        const next = INK_COLORS[(idx + 1) % INK_COLORS.length];
+                        setInkColor(next.hex);
+                      }}
+                      aria-label="Cambiar color de tinta"
+                      title="Cambiar color de tinta"
+                      className="w-8 h-8 shrink-0 rounded-lg border border-[#345149] bg-[#162521] flex items-center justify-center"
+                    >
+                      <span
+                        className="w-4 h-4 rounded-full border border-white/40"
+                        style={{ backgroundColor: inkColor }}
+                      />
+                    </button>
 
-              {(['eraser'] as const).map((tid) => {
-                const meta = toolsMeta.find((t) => t.id === tid);
-                if (!meta) return null;
-                const Icon = meta.icon;
-                const active = tool === tid;
-                return (
-                  <button
-                    key={tid}
-                    type="button"
-                    onClick={() => {
-                      selectTool(tid);
-                      setLiveStyleOpen(false);
-                    }}
-                    aria-pressed={active}
-                    aria-label={meta.label}
-                    title={meta.label}
-                    className={`w-9 h-9 shrink-0 rounded-lg border flex items-center justify-center transition-colors ${
-                      active
-                        ? 'bg-[#20D69A]/20 border-[#20D69A] text-[#20D69A]'
-                        : 'bg-[#162521] border-transparent text-[#CFE0D9] hover:text-[#EAF3EF]'
-                    }`}
-                  >
-                    <Icon className="w-4 h-4" aria-hidden="true" />
-                  </button>
-                );
-              })}
+                    <button
+                      type="button"
+                      onClick={() => setStrokeAssist((v) => !v)}
+                      aria-pressed={strokeAssist}
+                      aria-label="Asistente de trazos (rectos, redondos y escritura)"
+                      title="Auto-trazo: perfila rectos, redondea círculos y detecta letras"
+                      className={`w-8 h-8 shrink-0 rounded-lg border flex items-center justify-center transition-colors ${
+                        strokeAssist
+                          ? 'bg-[#20D69A]/20 border-[#20D69A] text-[#20D69A]'
+                          : 'bg-[#162521] border-transparent text-[#8FA89F] hover:text-[#EAF3EF]'
+                      }`}
+                    >
+                      <Wand2 className="w-4 h-4" aria-hidden="true" />
+                    </button>
 
-              </div>
-
-              <div className="hidden md:block w-px h-6 bg-[#263B35] shrink-0 mx-0.5" />
-
-              {/* Group 2: Puntero y Medición (Láser, Lupa, Regla, Compás) */}
-              <div className="inline-flex items-center gap-1">
-              {(['laser', 'loupe', 'caliper', 'march'] as const).map((tid) => {
-                const meta = toolsMeta.find((t) => t.id === tid);
-                if (!meta) return null;
-                const Icon = meta.icon;
-                const active = tool === tid;
-                return (
-                  <button
-                    key={tid}
-                    type="button"
-                    onClick={() => {
-                      selectTool(tid);
-                      setLiveStyleOpen(false);
-                    }}
-                    aria-pressed={active}
-                    aria-label={meta.label}
-                    title={meta.label}
-                    className={`w-9 h-9 shrink-0 rounded-lg border flex items-center justify-center transition-colors ${
-                      active
-                        ? 'bg-[#20D69A]/20 border-[#20D69A] text-[#20D69A]'
-                        : 'bg-[#162521] border-transparent text-[#CFE0D9] hover:text-[#EAF3EF]'
-                    }`}
-                  >
-                    <Icon className="w-4 h-4" aria-hidden="true" />
-                  </button>
-                );
-              })}
-              </div>
-
-              <div className="hidden md:block w-px h-6 bg-[#263B35] shrink-0 mx-0.5" />
-
-              {/* Group 3: Resaltado, Formas y Texto */}
-              <div className="inline-flex items-center gap-1">
-              {(['highlighter', 'arrow', 'circle', 'text'] as const).map((tid) => {
-                const meta = toolsMeta.find((t) => t.id === tid);
-                if (!meta) return null;
-                const Icon = meta.icon;
-                const active = tool === tid;
-                return (
-                  <button
-                    key={tid}
-                    type="button"
-                    onClick={() => selectTool(tid)}
-                    aria-pressed={active}
-                    aria-label={meta.label}
-                    title={meta.label}
-                    className={`w-9 h-9 shrink-0 rounded-lg border flex items-center justify-center transition-colors ${
-                      active
-                        ? 'bg-[#20D69A]/20 border-[#20D69A] text-[#20D69A]'
-                        : 'bg-[#162521] border-transparent text-[#CFE0D9] hover:text-[#EAF3EF]'
-                    }`}
-                  >
-                    <Icon className="w-4 h-4" aria-hidden="true" />
-                  </button>
-                );
-              })}
-              </div>
-
-              <div className="hidden md:block w-px h-6 bg-[#263B35] shrink-0 mx-0.5" />
-
-              {/* Group 4: Estilo (Grosor, Color), Auto-trazo IA, Limpiar */}
-              <div className="inline-flex items-center gap-1">
-              <button
-                type="button"
-                onClick={() => setLiveStyleOpen((v) => !v)}
-                aria-pressed={liveStyleOpen}
-                aria-label="Grosor de pluma"
-                title="Grosor de pluma y color"
-                className={`min-w-[46px] h-9 px-2 shrink-0 rounded-lg border flex items-center justify-center gap-1 transition-colors ${
-                  liveStyleOpen
-                    ? 'bg-[#20D69A]/20 border-[#20D69A] text-[#20D69A]'
-                    : 'bg-[#162521] border-transparent text-[#CFE0D9] hover:text-[#EAF3EF]'
-                }`}
-              >
-                <span
-                  aria-hidden="true"
-                  className="inline-flex items-center justify-center w-4 h-4"
-                >
-                  <span
-                    className="rounded-full"
-                    style={{
-                      backgroundColor: inkColor,
-                      width: `${
-                        tool === 'highlighter'
-                          ? Math.max(6, Math.min(14, highlighterWidth * 0.34))
-                          : Math.max(3, Math.min(13, strokeWidth * 0.78))
-                      }px`,
-                      height: `${
-                        tool === 'highlighter'
-                          ? Math.max(6, Math.min(14, highlighterWidth * 0.34))
-                          : Math.max(3, Math.min(13, strokeWidth * 0.78))
-                      }px`,
-                    }}
-                  />
-                </span>
-                <span className="text-[9.5px] font-mono-tabular font-semibold leading-none">
-                  {tool === 'highlighter' ? highlighterWidth : strokeWidth.toFixed(1).replace(/\.0$/, '')}
-                </span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => {
-                  const idx = INK_COLORS.findIndex((c) => c.hex === inkColor);
-                  const next = INK_COLORS[(idx + 1) % INK_COLORS.length];
-                  setInkColor(next.hex);
-                }}
-                aria-label="Cambiar color de tinta"
-                title="Cambiar color de tinta"
-                className="w-9 h-9 shrink-0 rounded-lg border border-[#345149] bg-[#162521] flex items-center justify-center"
-              >
-                <span
-                  className="w-4 h-4 rounded-full border border-white/40"
-                  style={{ backgroundColor: inkColor }}
-                />
-              </button>
-
-              <button
-                type="button"
-                onClick={() => setStrokeAssist((v) => !v)}
-                aria-pressed={strokeAssist}
-                aria-label="Asistente de trazos (rectos, redondos y escritura)"
-                title="Auto-trazo: perfila rectos, redondea círculos y detecta letras"
-                className={`w-9 h-9 shrink-0 rounded-lg border flex items-center justify-center transition-colors ${
-                  strokeAssist
-                    ? 'bg-[#20D69A]/20 border-[#20D69A] text-[#20D69A]'
-                    : 'bg-[#162521] border-transparent text-[#8FA89F] hover:text-[#EAF3EF]'
-                }`}
-              >
-                <Wand2 className="w-4 h-4" aria-hidden="true" />
-              </button>
-
-              <button
-                type="button"
-                onClick={handleClearAll}
-                disabled={annotations.length === 0 && !draftAnn}
-                aria-label="Limpiar anotaciones"
-                title={confirmClear ? 'Toca otra vez para confirmar' : 'Limpiar anotaciones'}
-                className={`w-9 h-9 shrink-0 rounded-lg border flex items-center justify-center disabled:opacity-35 transition-colors ${
-                  confirmClear
-                    ? 'bg-[#E34F55]/25 border-[#E34F55] text-[#E34F55]'
-                    : 'border-transparent bg-[#162521] text-[#CFE0D9] hover:text-[#E34F55]'
-                }`}
-              >
-                <Trash2 className="w-4 h-4" aria-hidden="true" />
-              </button>
-              </div>
+                    <button
+                      type="button"
+                      onClick={handleClearAll}
+                      disabled={annotations.length === 0 && !draftAnn}
+                      aria-label="Limpiar anotaciones"
+                      title={confirmClear ? 'Toca otra vez para confirmar' : 'Limpiar anotaciones'}
+                      className={`w-8 h-8 shrink-0 rounded-lg border flex items-center justify-center disabled:opacity-35 transition-colors ${
+                        confirmClear
+                          ? 'bg-[#E34F55]/25 border-[#E34F55] text-[#E34F55]'
+                          : 'border-transparent bg-[#162521] text-[#CFE0D9] hover:text-[#E34F55]'
+                      }`}
+                    >
+                      <Trash2 className="w-4 h-4" aria-hidden="true" />
+                    </button>
+                  </div>
+                </div>
               </div>
             </div>
           )}
@@ -7823,7 +7962,7 @@ export const WhiteboardView: React.FC = () => {
           {/* Interactive Lock + Subtle Active Tool Hint */}
           <div
             className={`absolute ${
-              isLiveFocus ? 'bottom-28 sm:bottom-16' : 'bottom-2'
+              isLiveFocus ? 'bottom-12' : 'bottom-2'
             } left-2 z-20 flex items-center flex-wrap gap-1.5 max-w-[calc(100%-145px)] pointer-events-none`}
           >
 
@@ -7893,7 +8032,7 @@ export const WhiteboardView: React.FC = () => {
               type="button"
               onClick={resetView}
               className={`absolute ${
-                isLiveFocus ? 'bottom-28 sm:bottom-16' : 'bottom-2'
+                isLiveFocus ? 'bottom-12' : 'bottom-2'
               } right-2 z-10 min-h-[32px] px-2.5 py-1 rounded-lg bg-[#0C1614]/92 hover:bg-[#192824] border border-[#20D69A] text-[#20D69A] text-[11px] font-semibold inline-flex items-center gap-1.5 shadow-md transition-colors`}
             >
               <Crosshair className="w-3.5 h-3.5" aria-hidden="true" />
