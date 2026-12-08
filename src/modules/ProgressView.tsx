@@ -1,11 +1,13 @@
 import React, { useMemo } from 'react';
-import { Award, BarChart3, BookOpen, Clock, Target, Trophy } from 'lucide-react';
+import { Award, BarChart3, BookOpen, Clock, Play, Target, Trophy } from 'lucide-react';
 import { useAppStore } from '../store/useAppStore';
 import { computeUserAnalytics } from '../utils/analytics';
+import { resolveTopicSimulation } from '../utils/topicSimulator';
 
 export const ProgressView: React.FC = () => {
   const persisted = useAppStore((s) => s.persisted);
   const setActiveModule = useAppStore((s) => s.setActiveModule);
+  const loadEcgParamsInSimulator = useAppStore((s) => s.loadEcgParamsInSimulator);
   const analytics = useMemo(() => computeUserAnalytics(persisted), [persisted]);
   const savedModeScores = useMemo(
     () =>
@@ -134,17 +136,35 @@ export const ProgressView: React.FC = () => {
             </div>
           ) : (
             <div className="border border-[#263B35] divide-y divide-[#263B35] max-h-52 overflow-y-auto overscroll-contain">
-              {analytics.recurringErrors.map((err) => (
-                <div
-                  key={err.topic}
-                  className="bg-[#101A18] px-3 py-2.5 flex items-center justify-between gap-2 text-xs"
-                >
-                  <span className="text-[#EAF3EF]">{err.topic}</span>
-                  <span className="font-mono-tabular text-[#E34F55] font-semibold shrink-0">
-                    {err.count} {err.count === 1 ? 'fallo' : 'fallos'}
-                  </span>
-                </div>
-              ))}
+              {analytics.recurringErrors.map((err) => {
+                const handleSimulateFailedPattern = () => {
+                  const target = resolveTopicSimulation(err.topic);
+                  loadEcgParamsInSimulator(target.params, target.label, true);
+                };
+                return (
+                  <div
+                    key={err.topic}
+                    className="bg-[#101A18] px-3 py-2.5 flex items-center justify-between gap-2.5 text-xs"
+                  >
+                    <span className="text-[#EAF3EF] leading-snug min-w-0">{err.topic}</span>
+                    <div className="flex flex-col sm:flex-row items-end sm:items-center gap-1.5 sm:gap-2.5 shrink-0">
+                      <span className="font-mono-tabular text-[#E34F55] font-semibold">
+                        {err.count} {err.count === 1 ? 'fallo' : 'fallos'}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={handleSimulateFailedPattern}
+                        title={`Simular el patrón que se falló: ${err.topic}`}
+                        aria-label={`Simular patrón fallado: ${err.topic}`}
+                        className="min-h-[28px] px-2.5 py-1 bg-[#1F322D] border border-[#263B35] hover:border-[#20D69A] text-[11px] font-medium text-[#20D69A] inline-flex items-center gap-1 rounded-sm transition-colors whitespace-nowrap"
+                      >
+                        <Play className="w-3 h-3 fill-current shrink-0" aria-hidden="true" />
+                        <span>Simular patrón</span>
+                      </button>
+                    </div>
+                  </div>
+                );
+              })}
             </div>
           )}
         </section>

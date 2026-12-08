@@ -19,6 +19,7 @@ import { Ecg500TrainingPane } from './Ecg500TrainingPane';
 export const EvaluationsView: React.FC = () => {
   const isMobile = useIsMobile(768);
   const recordExamResult = useAppStore((s) => s.recordExamResult);
+  const loadEcgParamsInSimulator = useAppStore((s) => s.loadEcgParamsInSimulator);
   const examHistory = useAppStore((s) => s.persisted.examHistory);
   const modeScores = useAppStore((s) => s.persisted.modeScores);
   const noisePreset = useAppStore((s) => s.persisted.settings.noisePreset);
@@ -401,11 +402,28 @@ export const EvaluationsView: React.FC = () => {
                   <div className="font-semibold text-[#EAF3EF]">
                     {idx + 1}. {q.prompt}
                   </div>
-                  {ok ? (
-                    <CheckCircle2 className="w-4 h-4 text-[#20D69A] shrink-0" />
-                  ) : (
-                    <XCircle className="w-4 h-4 text-[#E34F55] shrink-0" />
-                  )}
+                  <div className="flex items-center gap-2 shrink-0">
+                    {q.ecgParams && (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          loadEcgParamsInSimulator(
+                            { ...DEFAULT_ECG_PARAMS, ...q.ecgParams },
+                            q.studyTopic,
+                            true
+                          )
+                        }
+                        className="px-2 py-1 bg-[#1F322D] border border-[#263B35] hover:border-[#20D69A] text-[#20D69A] text-[11px] font-medium rounded-sm"
+                      >
+                        Simular patrón
+                      </button>
+                    )}
+                    {ok ? (
+                      <CheckCircle2 className="w-4 h-4 text-[#20D69A] shrink-0" />
+                    ) : (
+                      <XCircle className="w-4 h-4 text-[#E34F55] shrink-0" />
+                    )}
+                  </div>
                 </div>
                 <div className="text-[#8FA89F]">
                   Tu respuesta:{' '}
