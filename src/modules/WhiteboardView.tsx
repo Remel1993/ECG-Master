@@ -19,11 +19,13 @@ import {
   Grid,
   GripVertical,
   Hand,
+  HeartPulse,
   HelpCircle,
   Highlighter,
   Image as ImageIcon,
   ImageOff,
   Layers,
+  ListChecks,
   Lock,
   Maximize2,
   Minimize2,
@@ -63,6 +65,7 @@ import { ClinicalAnatomyAtlas } from '../components/ui/ClinicalAnatomyAtlas';
 import { ClinicalSelect } from '../components/ui/ClinicalSelect';
 import { EcgWaveMeasurementsCard } from '../components/ui/EcgWaveMeasurementsCard';
 import { HexaxialAxisCard } from '../components/ui/HexaxialAxisCard';
+import { RhythmReadingCard } from '../components/ui/RhythmReadingCard';
 import { VisualAtlasStage } from '../components/ui/VisualAtlasStage';
 import { WhiteboardClassesModal } from '../components/ui/WhiteboardClassesModal';
 import {
@@ -288,6 +291,13 @@ const HIGHLIGHTER_WIDTHS = [
   { id: 'md', value: 20, label: '20' },
   { id: 'lg', value: 30, label: '30' },
   { id: 'xl', value: 42, label: '42' },
+];
+
+const ERASER_SIZES = [
+  { id: 'sm', value: 16, label: '16' },
+  { id: 'md', value: 28, label: '28' },
+  { id: 'lg', value: 48, label: '48' },
+  { id: 'xl', value: 76, label: '76' },
 ];
 
 const TWELVE_LEAD_GRID: LeadName[][] = [
@@ -651,37 +661,130 @@ function pointToSegmentDist(p: Point, start: Point, end: Point): number {
   return Math.hypot(p.x - projX, p.y - projY);
 }
 
-function hitTestAnnotation(ann: Annotation, p: Point, threshold = 22): boolean {
+function segmentsIntersect(a1: Point, a2: Point, b1: Point, b2: Point): boolean {
+  const ccw = (p1: Point, p2: Point, p3: Point) =>
+    (p3.y - p1.y) * (p2.x - p1.x) - (p2.y - p1.y) * (p3.x - p1.x);
+  const d1 = ccw(b1, b2, a1);
+  const d2 = ccw(b1, b2, a2);
+  const d3 = ccw(a1, a2, b1);
+  const d4 = ccw(a1, a2, b2);
+  if (((d1 > 0 && d2 < 0) || (d1 < 0 && d2 > 0)) && ((d3 > 0 && d4 < 0) || (d3 < 0 && d4 > 0))) {
+    return true;
+  }
+  const onSeg = (p: Point, q: Point, r: Point) =>
+    q.x <= Math.max(p.x, r.x) + 1e-6 &&
+    q.x >= Math.min(p.x, r.x) - 1e-6 &&
+    q.y <= Math.max(p.y, r.y) + 1e-6 &&
+    q.y >= Math.min(p.y, r.y) - 1e-6;
+  if (Math.abs(d1) < 1e-6 && onSeg(b1, a1, b2)) return true;
+  if (Math.abs(d2) < 1e-6 && onSeg(b1, a2, b2)) return true;
+  if (Math.abs(d3) < 1e-6 && onSeg(a1, b1, a2)) return true;
+  if (Math.abs(d4) < 1e-6 && onSeg(a1, b2, a2)) return true;
+  return false;
+}
+
+function segmentToSegmentDist(a1: Point, a2: Point, b1: Point, b2: Point): number {
+  if (segmentsIntersect(a1, a2, b1, b2)) return 0;
+  return Math.min(
+    pointToSegmentDist(a1, b1, b2),
+    pointToSegmentDist(a2, b1, b2),
+    pointToSegmentDist(b1, a1, a2),
+    pointToSegmentDist(b2, a1, a2)
+  );
+}
+
+function hitTestAnnotationSegment(
+  ann: Annotation,
+  segStart: Point,
+  segEnd: Point,
+  threshold = 24
+): boolean {
+  const minSegX = Math.min(segStart.x, segEnd.x);
+  const maxSegX = Math.max(segStart.x, segEnd.x);
+  const minSegY = Math.min(segStart.y, segEnd.y);
+  const maxSegY = Math.max(segStart.y, segEnd.y);
+
   if (ann.tool === 'pen' || ann.tool === 'highlighter') {
     const pts = ann.points ?? [];
-    for (let i = 0; i < pts.length; i++) {
-      if (Math.hypot(pts[i].x - p.x, pts[i].y - p.y) <= threshold + ann.width) {
+    if (pts.length === 0) return false;
+    const hitRadius = threshold + (ann.width ?? 4) * 0.5;
+    if (pts.length === 1) {
+      return pointToSegmentDist(pts[0], segStart, segEnd) <= hitRadius;
+    }
+    for (let i = 0; i < pts.length - 1; i++) {
+      const p0 = pts[i];
+      const p1 = pts[i + 1];
+      if (
+        Math.max(p0.x, p1.x) + hitRadius < minSegX ||
+        Math.min(p0.x, p1.x) - hitRadius > maxSegX ||
+        Math.max(p0.y, p1.y) + hitRadius < minSegY ||
+        Math.min(p0.y, p1.y) - hitRadius > maxSegY
+      ) {
+        continue;
+      }
+      if (segmentToSegmentDist(p0, p1, segStart, segEnd) <= hitRadius) {
         return true;
       }
     }
     return false;
   }
+
   if ((ann.tool === 'arrow' || ann.tool === 'caliper') && ann.start && ann.end) {
-    return pointToSegmentDist(p, ann.start, ann.end) <= threshold;
+    const hitRadius = threshold + (ann.width ?? 2) * 0.5;
+    return segmentToSegmentDist(ann.start, ann.end, segStart, segEnd) <= hitRadius;
   }
+
   if (ann.tool === 'circle' && ann.start && ann.end) {
     const cx = (ann.start.x + ann.end.x) / 2;
     const cy = (ann.start.y + ann.end.y) / 2;
     const rx = Math.max(8, Math.abs(ann.end.x - ann.start.x) / 2);
     const ry = Math.max(8, Math.abs(ann.end.y - ann.start.y) / 2);
-    const norm = ((p.x - cx) / rx) ** 2 + ((p.y - cy) / ry) ** 2;
-    return norm >= 0.45 && norm <= 1.55;
+    const hitRadius = threshold + (ann.width ?? 2) * 0.5;
+    if (
+      cx + rx + hitRadius < minSegX ||
+      cx - rx - hitRadius > maxSegX ||
+      cy + ry + hitRadius < minSegY ||
+      cy - ry - hitRadius > maxSegY
+    ) {
+      return false;
+    }
+    const SEG_COUNT = 20;
+    let prevPt: Point = { x: cx + rx, y: cy };
+    for (let i = 1; i <= SEG_COUNT; i++) {
+      const theta = (i / SEG_COUNT) * Math.PI * 2;
+      const nextPt: Point = {
+        x: cx + rx * Math.cos(theta),
+        y: cy + ry * Math.sin(theta),
+      };
+      if (segmentToSegmentDist(prevPt, nextPt, segStart, segEnd) <= hitRadius) {
+        return true;
+      }
+      prevPt = nextPt;
+    }
+    return false;
   }
+
   if (ann.tool === 'text' && ann.start && ann.text) {
     const approxW = Math.max(60, ann.text.length * 16 + 24);
     const approxH = 44;
+    const x0 = ann.start.x - 8 - threshold;
+    const x1 = ann.start.x + approxW + 8 + threshold;
+    const y0 = ann.start.y - approxH / 2 - 8 - threshold;
+    const y1 = ann.start.y + approxH / 2 + 8 + threshold;
+    const inside = (pt: Point) => pt.x >= x0 && pt.x <= x1 && pt.y >= y0 && pt.y <= y1;
+    if (inside(segStart) || inside(segEnd)) return true;
+    const tl = { x: x0, y: y0 };
+    const tr = { x: x1, y: y0 };
+    const br = { x: x1, y: y1 };
+    const bl = { x: x0, y: y1 };
     return (
-      p.x >= ann.start.x - 8 &&
-      p.x <= ann.start.x + approxW + 8 &&
-      p.y >= ann.start.y - approxH / 2 - 8 &&
-      p.y <= ann.start.y + approxH / 2 + 8
+      segmentsIntersect(segStart, segEnd, tl, tr) ||
+      segmentsIntersect(segStart, segEnd, tr, br) ||
+      segmentsIntersect(segStart, segEnd, br, bl) ||
+      segmentsIntersect(segStart, segEnd, bl, tl)
     );
   }
+
   return false;
 }
 
@@ -731,6 +834,7 @@ interface WhiteboardSessionSnapshot {
   inkColor: string;
   strokeWidth: number;
   highlighterWidth: number;
+  eraserSize?: number;
   strokeAssist?: boolean;
   marching: MarchingCaliperState;
   refPanelOpen: boolean;
@@ -2014,6 +2118,11 @@ export const WhiteboardView: React.FC = () => {
   const [highlighterWidth, setHighlighterWidth] = useState<number>(
     () => restored?.highlighterWidth ?? 20
   );
+  const [eraserSize, setEraserSize] = useState<number>(() => restored?.eraserSize ?? 28);
+  const eraserSizeRef = useRef<number>(eraserSize);
+  eraserSizeRef.current = eraserSize;
+  const lastEraserWorldRef = useRef<Point | null>(null);
+  const eraserCursorRef = useRef<Point | null>(null);
   const [strokeAssist, setStrokeAssist] = useState<boolean>(
     () => restored?.strokeAssist ?? true
   );
@@ -2291,15 +2400,19 @@ export const WhiteboardView: React.FC = () => {
     const innerW =
       req.kind === 'fundamental_atlas'
         ? 460
-        : req.kind === 'criteria_card'
-        ? 360
-        : 440;
+        : req.kind === 'rhythm_guide'
+          ? 410
+          : req.kind === 'criteria_card'
+            ? 360
+            : 440;
     const maxInnerH =
       req.kind === 'fundamental_atlas'
         ? 420
-        : req.kind === 'criteria_card'
-        ? 320
-        : 360;
+        : req.kind === 'rhythm_guide'
+          ? 430
+          : req.kind === 'criteria_card'
+            ? 320
+            : 360;
 
     setPinnedWidgets((prev) => {
       const idx = prev.length;
@@ -2307,7 +2420,20 @@ export const WhiteboardView: React.FC = () => {
       let x: number;
       let y: number;
 
-      if (isPortrait) {
+      if (zoomRef.current > 1.25 && stage) {
+        const baseScale = Math.min(cw / WORLD_W, ch / WORLD_H);
+        const curScale = Math.max(0.05, baseScale * zoomRef.current);
+        const ox = (cw - WORLD_W * curScale) / 2 + panRef.current.x;
+        const oy = (ch - WORLD_H * curScale) / 2 + panRef.current.y;
+        const visCx = (cw / 2 - ox) / curScale;
+        const visLowerY = (ch * 0.52 - oy) / curScale;
+        worldW = Math.min(
+          isPortrait ? Math.round(WORLD_W * 0.86) : 780,
+          Math.max(460, Math.round((cw * 0.88) / curScale))
+        );
+        x = Math.round(visCx - worldW / 2) + (idx % 2) * 28;
+        y = Math.round(visLowerY) + (idx % 3) * 32;
+      } else if (isPortrait) {
         worldW = Math.round(WORLD_W * 0.86);
         x = Math.round((WORLD_W - worldW) / 2) + (idx % 2 === 1 ? 32 : 0);
         // Place cleanly below the ECG plate in visible white space so full unclipped cards never cover the trace
@@ -2317,9 +2443,11 @@ export const WhiteboardView: React.FC = () => {
         worldW =
           req.kind === 'criteria_card'
             ? 680
-            : req.kind === 'fundamental_atlas'
-            ? 880
-            : 820;
+            : req.kind === 'rhythm_guide'
+              ? 760
+              : req.kind === 'fundamental_atlas'
+                ? 880
+                : 820;
         if (idx % 3 === 0) {
           x = WORLD_W + 45;
           y = 30;
@@ -2355,6 +2483,27 @@ export const WhiteboardView: React.FC = () => {
     setTool('pan');
     showStatus(`"${req.title}" colocado. Arrastra el cuadro para mover la pantalla o usa Candado para bloquearlo.`);
   }, [showStatus]);
+
+  const hasRhythmGuideWidget = useMemo(
+    () => pinnedWidgets.some((w) => w.kind === 'rhythm_guide'),
+    [pinnedWidgets]
+  );
+
+  const handleToggleRhythmGuideWidget = useCallback(() => {
+    const existing = pinnedWidgetsRef.current.find((w) => w.kind === 'rhythm_guide');
+    if (existing) {
+      setPinnedWidgets((prev) => {
+        const next = prev.filter((w) => w.kind !== 'rhythm_guide');
+        if (next.length === 0) setWidgetsLocked(false);
+        return next;
+      });
+      return;
+    }
+    handlePinWidgetToBoard({
+      kind: 'rhythm_guide',
+      title: 'Laminilla · Lectura del Ritmo',
+    });
+  }, [handlePinWidgetToBoard]);
 
   // Automatically pin any atlas opened directly from Fundamentos Visuales
   useEffect(() => {
@@ -2630,6 +2779,7 @@ export const WhiteboardView: React.FC = () => {
     inkColor,
     strokeWidth,
     highlighterWidth,
+    eraserSize,
     strokeAssist,
     refPanelOpen,
     refPanelTab,
@@ -2658,6 +2808,7 @@ export const WhiteboardView: React.FC = () => {
     inkColor,
     strokeWidth,
     highlighterWidth,
+    eraserSize,
     strokeAssist,
     refPanelOpen,
     refPanelTab,
@@ -2721,6 +2872,7 @@ export const WhiteboardView: React.FC = () => {
         inkColor: cur.inkColor,
         strokeWidth: cur.strokeWidth,
         highlighterWidth: cur.highlighterWidth,
+        eraserSize: cur.eraserSize,
         strokeAssist: cur.strokeAssist,
         marching: { ...marchingRef.current },
         refPanelOpen: cur.refPanelOpen,
@@ -2980,13 +3132,15 @@ export const WhiteboardView: React.FC = () => {
     const mc = marchingRef.current;
     const lp = loupePosRef.current;
     const hasLoupe = Boolean(lp && (tool === 'loupe' || loupePinned));
+    const hasEraserRing = Boolean(tool === 'eraser' && eraserCursorRef.current);
 
     const hasAnything =
       activeAnns.length > 0 ||
       Boolean(curDraft) ||
       trail.length > 0 ||
       mc.active ||
-      hasLoupe;
+      hasLoupe ||
+      hasEraserRing;
 
     if (!hasAnything) {
       committedOverlayCacheRef.current = null;
@@ -3294,6 +3448,23 @@ export const WhiteboardView: React.FC = () => {
       ctx.textBaseline = 'middle';
       ctx.fillText(badgeLabel, midX, boxY + boxH / 2 + 0.5 * uiS);
 
+      ctx.restore();
+    }
+
+    if (tool === 'eraser' && eraserCursorRef.current) {
+      const ep = eraserCursorRef.current;
+      const eRadius = eraserSizeRef.current / Math.max(1, zoomRef.current * 0.6);
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(ep.x, ep.y, eRadius, 0, Math.PI * 2);
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.22)';
+      ctx.fill();
+      ctx.lineWidth = Math.max(1.2, 2 / Math.max(0.08, scale));
+      ctx.strokeStyle = 'rgba(12, 22, 20, 0.72)';
+      ctx.stroke();
+      ctx.lineWidth = Math.max(0.8, 1.3 / Math.max(0.08, scale));
+      ctx.strokeStyle = '#E34F55';
+      ctx.stroke();
       ctx.restore();
     }
 
@@ -4417,12 +4588,14 @@ export const WhiteboardView: React.FC = () => {
       activeDrawPointerIdRef.current = e.pointerId;
       const pre = annotationsRef.current;
       erasePreSnapshotRef.current = pre;
-      const radius = 24 / Math.max(1, zoomRef.current * 0.6);
-      const next = pre.filter((a) => !hitTestAnnotation(a, wp, radius));
+      lastEraserWorldRef.current = wp;
+      eraserCursorRef.current = wp;
+      const radius = eraserSizeRef.current / Math.max(1, zoomRef.current * 0.6);
+      const next = pre.filter((a) => !hitTestAnnotationSegment(a, wp, wp, radius));
       if (next.length !== pre.length) {
         annotationsRef.current = next;
-        scheduleOverlayRedraw();
       }
+      scheduleOverlayRedraw();
       return;
     }
 
@@ -4571,6 +4744,16 @@ export const WhiteboardView: React.FC = () => {
       scheduleOverlayRedraw();
     }
 
+    if (
+      tool === 'eraser' &&
+      !isDrawingRef.current &&
+      e.pointerType !== 'touch' &&
+      activePointersRef.current.size === 0
+    ) {
+      eraserCursorRef.current = clientToWorld(e.clientX, e.clientY);
+      scheduleOverlayRedraw();
+    }
+
     // Allow live hover preview from a pinned caliper Point A (mouse/stylus)
     if (
       !activePointersRef.current.has(e.pointerId) &&
@@ -4716,13 +4899,43 @@ export const WhiteboardView: React.FC = () => {
     }
 
     if (tool === 'eraser') {
-      const curr = annotationsRef.current;
-      const radius = 24 / Math.max(1, zoomRef.current * 0.6);
-      const next = curr.filter((a) => !hitTestAnnotation(a, wp, radius));
-      if (next.length !== curr.length) {
-        annotationsRef.current = next;
-        scheduleOverlayRedraw();
+      const nativeEvt = e.nativeEvent as PointerEvent & {
+        getCoalescedEvents?: () => PointerEvent[];
+      };
+      const coalesced =
+        typeof nativeEvt.getCoalescedEvents === 'function'
+          ? nativeEvt.getCoalescedEvents()
+          : null;
+      const radius = eraserSizeRef.current / Math.max(1, zoomRef.current * 0.6);
+      let curr = annotationsRef.current;
+      let prevPt = lastEraserWorldRef.current ?? wp;
+      let changed = false;
+
+      if (coalesced && coalesced.length > 1 && curr.length > 0) {
+        for (let ci = 0; ci < coalesced.length; ci++) {
+          const ce = coalesced[ci];
+          const subWp = clientToWorld(ce.clientX, ce.clientY);
+          const next = curr.filter((a) => !hitTestAnnotationSegment(a, prevPt, subWp, radius));
+          if (next.length !== curr.length) {
+            curr = next;
+            changed = true;
+          }
+          prevPt = subWp;
+        }
       }
+      if (curr.length > 0) {
+        const next = curr.filter((a) => !hitTestAnnotationSegment(a, prevPt, wp, radius));
+        if (next.length !== curr.length) {
+          curr = next;
+          changed = true;
+        }
+      }
+      lastEraserWorldRef.current = wp;
+      eraserCursorRef.current = wp;
+      if (changed) {
+        annotationsRef.current = curr;
+      }
+      scheduleOverlayRedraw();
       return;
     }
 
@@ -4835,8 +5048,14 @@ export const WhiteboardView: React.FC = () => {
     if (erasePreSnapshotRef.current) {
       const pre = erasePreSnapshotRef.current;
       erasePreSnapshotRef.current = null;
+      lastEraserWorldRef.current = null;
+      if (e.pointerType === 'touch' || e.type === 'pointercancel') {
+        eraserCursorRef.current = null;
+      }
       if (annotationsRef.current.length !== pre.length) {
         commitAnnotationsWithUndo(annotationsRef.current, pre);
+      } else {
+        scheduleOverlayRedraw();
       }
       isDrawingRef.current = false;
       activeDrawPointerIdRef.current = null;
@@ -5601,6 +5820,11 @@ export const WhiteboardView: React.FC = () => {
         draftAnnRef.current = null;
         setDraftAnn(null);
       }
+      if (next === 'eraser') {
+        eraserCursorRef.current = null;
+        lastEraserWorldRef.current = null;
+        scheduleOverlayRedraw();
+      }
       setTool('pan');
       return;
     }
@@ -5625,7 +5849,28 @@ export const WhiteboardView: React.FC = () => {
       draftAnnRef.current = null;
       setDraftAnn(null);
     }
+    if (next !== 'eraser') {
+      eraserCursorRef.current = null;
+      lastEraserWorldRef.current = null;
+      scheduleOverlayRedraw();
+    }
   };
+
+  const handleSelectBoardBgFromPanel = useCallback(
+    (kind: 'atlas_electrodes' | 'atlas_conduction' | 'atlas_hexaxial' | 'upload') => {
+      if (kind === 'upload') {
+        fileInputRef.current?.click();
+        return;
+      }
+      setBgKind(kind);
+      setLiveSimActive(false);
+      setLiveSimRunning(false);
+      setRefPanelOpen(false);
+      slideAutoOpenedRefPanelRef.current = false;
+      resetView();
+    },
+    [resetView]
+  );
 
   const stepMarching = (direction: -1 | 1) => {
     setMarching((prev) => {
@@ -6325,22 +6570,58 @@ export const WhiteboardView: React.FC = () => {
                 <span
                   className="rounded-full ring-1 ring-black/25"
                   style={{
-                    backgroundColor: inkColor,
-                    opacity: tool === 'highlighter' ? 0.5 : 1,
+                    backgroundColor: tool === 'eraser' ? '#E34F55' : inkColor,
+                    opacity: tool === 'highlighter' ? 0.5 : tool === 'eraser' ? 0.85 : 1,
                     width: `${
-                      tool === 'highlighter'
-                        ? Math.max(6, Math.min(18, highlighterWidth * 0.4))
-                        : Math.max(3, Math.min(17, strokeWidth))
+                      tool === 'eraser'
+                        ? Math.max(5, Math.min(17, eraserSize * 0.22))
+                        : tool === 'highlighter'
+                          ? Math.max(6, Math.min(18, highlighterWidth * 0.4))
+                          : Math.max(3, Math.min(17, strokeWidth))
                     }px`,
                     height: `${
-                      tool === 'highlighter'
-                        ? Math.max(6, Math.min(18, highlighterWidth * 0.4))
-                        : Math.max(3, Math.min(17, strokeWidth))
+                      tool === 'eraser'
+                        ? Math.max(5, Math.min(17, eraserSize * 0.22))
+                        : tool === 'highlighter'
+                          ? Math.max(6, Math.min(18, highlighterWidth * 0.4))
+                          : Math.max(3, Math.min(17, strokeWidth))
                     }px`,
                   }}
                 />
               </span>
-              {tool === 'highlighter' ? (
+              {tool === 'eraser' ? (
+                <>
+                  <input
+                    type="range"
+                    min={12}
+                    max={96}
+                    step={2}
+                    value={eraserSize}
+                    aria-label="Tamaño del borrador"
+                    onChange={(e) => setEraserSize(Number(e.target.value))}
+                    className="w-16 sm:w-20 accent-[#E34F55] cursor-pointer touch-none"
+                  />
+                  <span className="text-[10px] font-mono-tabular text-[#FCA5A5] w-8 text-right shrink-0">
+                    {eraserSize}px
+                  </span>
+                  <div className="flex items-center gap-0.5 shrink-0">
+                    {ERASER_SIZES.map((es) => (
+                      <button
+                        key={es.id}
+                        type="button"
+                        onClick={() => setEraserSize(es.value)}
+                        className={`min-h-[26px] px-1.5 rounded border text-[10px] font-mono-tabular shrink-0 ${
+                          Math.abs(eraserSize - es.value) <= 2
+                            ? 'bg-[#E34F55]/20 border-[#E34F55] text-[#FCA5A5]'
+                            : 'bg-[#13201D] border-[#263B35] text-[#8FA89F]'
+                        }`}
+                      >
+                        {es.label}
+                      </button>
+                    ))}
+                  </div>
+                </>
+              ) : tool === 'highlighter' ? (
                 <>
                   <input
                     type="range"
@@ -6626,6 +6907,10 @@ export const WhiteboardView: React.FC = () => {
                 setLoupePos(null);
                 scheduleOverlayRedraw();
               }
+              if (tool === 'eraser' && eraserCursorRef.current) {
+                eraserCursorRef.current = null;
+                scheduleOverlayRedraw();
+              }
             }}
             style={{ zIndex: 10 }}
             className={`absolute inset-0 block w-full h-full touch-none ${
@@ -6715,6 +7000,48 @@ export const WhiteboardView: React.FC = () => {
                   >
                     <Shuffle className="w-3 h-3 shrink-0" aria-hidden="true" />
                     <span>Azar Básico</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      slideAutoOpenedRefPanelRef.current = false;
+                      if (refPanelOpen && refPanelTab === 'atlas') {
+                        setRefPanelOpen(false);
+                      } else {
+                        setRefPanelTab('atlas');
+                        setRefPanelOpen(true);
+                      }
+                    }}
+                    aria-pressed={refPanelOpen && refPanelTab === 'atlas'}
+                    title="Introducir Atlas anatómicos, Hexaxial o los 20 Atlas visuales al modo Live"
+                    className={`h-6 px-2 rounded-md border text-[10.5px] font-semibold inline-flex items-center gap-1 shrink-0 whitespace-nowrap transition-colors ${
+                      refPanelOpen && refPanelTab === 'atlas'
+                        ? 'bg-[#20D69A]/20 border-[#20D69A] text-[#20D69A]'
+                        : 'border-[#2A423B] bg-[#162521] hover:border-[#20D69A] text-[#CFE0D9] hover:text-[#20D69A]'
+                    }`}
+                  >
+                    <HeartPulse className="w-3 h-3 text-[#20D69A] shrink-0" aria-hidden="true" />
+                    <span>Atlas</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={handleToggleRhythmGuideWidget}
+                    aria-pressed={hasRhythmGuideWidget}
+                    title={
+                      hasRhythmGuideWidget
+                        ? 'Quitar laminilla interactiva de lectura del ritmo'
+                        : 'Sacar laminilla interactiva para lectura didáctica del ritmo'
+                    }
+                    className={`h-6 px-2 rounded-md border text-[10.5px] font-semibold inline-flex items-center gap-1 shrink-0 whitespace-nowrap transition-colors ${
+                      hasRhythmGuideWidget
+                        ? 'bg-[#38BDF8]/20 border-[#38BDF8] text-[#38BDF8]'
+                        : 'border-[#38BDF8]/50 bg-[#162521] hover:border-[#38BDF8] text-[#38BDF8]'
+                    }`}
+                  >
+                    <ListChecks className="w-3 h-3 shrink-0" aria-hidden="true" />
+                    <span>Guía Ritmo</span>
                   </button>
 
                   {!isBoardCompletelyEmpty && (
@@ -6987,6 +7314,57 @@ export const WhiteboardView: React.FC = () => {
                   Soltar A
                 </button>
               )}
+            </div>
+          )}
+
+          {/* Floating Eraser Size Quick Controls (Pizarra + Live) */}
+          {tool === 'eraser' && (
+            <div
+              className={`absolute ${
+                isLiveFocus
+                  ? isEcgBg
+                    ? loupePinned
+                      ? 'top-[108px]'
+                      : 'top-[66px]'
+                    : loupePinned
+                      ? 'top-[80px]'
+                      : 'top-[38px]'
+                  : loupePinned
+                    ? 'top-12'
+                    : 'top-2'
+              } left-2 z-20 max-w-[calc(100%-16px)] flex flex-wrap items-center gap-1 rounded-xl bg-[#0C1614]/96 border border-[#E34F55]/75 px-2.5 py-1 shadow-lg text-[11px]`}
+            >
+              <Eraser className="w-3.5 h-3.5 text-[#FCA5A5] shrink-0" aria-hidden="true" />
+              <span className="font-mono-tabular text-[#EAF3EF] font-semibold mr-0.5 hidden sm:inline">
+                Borrador
+              </span>
+              {ERASER_SIZES.map((es) => (
+                <button
+                  key={es.id}
+                  type="button"
+                  onClick={() => setEraserSize(es.value)}
+                  className={`min-h-[26px] px-1.5 rounded-md font-mono-tabular border text-[10px] transition-colors ${
+                    Math.abs(eraserSize - es.value) <= 2
+                      ? 'bg-[#E34F55] border-[#E34F55] text-white font-bold'
+                      : 'bg-[#192824] border-[#263B35] text-[#CFE0D9] hover:border-[#E34F55]'
+                  }`}
+                >
+                  {es.label}
+                </button>
+              ))}
+              <input
+                type="range"
+                min={12}
+                max={96}
+                step={2}
+                value={eraserSize}
+                aria-label="Tamaño del borrador"
+                onChange={(e) => setEraserSize(Number(e.target.value))}
+                className="w-16 sm:w-20 accent-[#E34F55] cursor-pointer touch-none"
+              />
+              <span className="font-mono-tabular text-[10px] text-[#FCA5A5] font-semibold">
+                {eraserSize}px
+              </span>
             </div>
           )}
 
@@ -7583,6 +7961,7 @@ export const WhiteboardView: React.FC = () => {
                             <ClinicalAnatomyAtlas initialTab="conduction" compact />
                           )}
                           {w.kind === 'measures' && <EcgWaveMeasurementsCard compact />}
+                          {w.kind === 'rhythm_guide' && <RhythmReadingCard compact />}
                           {w.kind === 'criteria_card' && w.criteriaId && (
                             <PinnedCriteriaWidget criteriaId={w.criteriaId} />
                           )}
@@ -8000,26 +8379,42 @@ export const WhiteboardView: React.FC = () => {
                     <span
                       className="rounded-full ring-1 ring-black/25"
                       style={{
-                        backgroundColor: inkColor,
-                        opacity: tool === 'highlighter' ? 0.5 : 1,
+                        backgroundColor: tool === 'eraser' ? '#E34F55' : inkColor,
+                        opacity: tool === 'highlighter' ? 0.5 : tool === 'eraser' ? 0.85 : 1,
                         width: `${
-                          tool === 'highlighter'
-                            ? Math.max(6, Math.min(18, highlighterWidth * 0.4))
-                            : Math.max(3, Math.min(17, strokeWidth))
+                          tool === 'eraser'
+                            ? Math.max(6, Math.min(18, eraserSize * 0.22))
+                            : tool === 'highlighter'
+                              ? Math.max(6, Math.min(18, highlighterWidth * 0.4))
+                              : Math.max(3, Math.min(17, strokeWidth))
                         }px`,
                         height: `${
-                          tool === 'highlighter'
-                            ? Math.max(6, Math.min(18, highlighterWidth * 0.4))
-                            : Math.max(3, Math.min(17, strokeWidth))
+                          tool === 'eraser'
+                            ? Math.max(6, Math.min(18, eraserSize * 0.22))
+                            : tool === 'highlighter'
+                              ? Math.max(6, Math.min(18, highlighterWidth * 0.4))
+                              : Math.max(3, Math.min(17, strokeWidth))
                         }px`,
                       }}
                     />
                   </span>
                   <span className="text-[11px] font-semibold text-[#EAF3EF]">
-                    {tool === 'highlighter' ? 'Grosor del marcador' : 'Grosor de pluma'}
+                    {tool === 'eraser'
+                      ? 'Tamaño del borrador'
+                      : tool === 'highlighter'
+                        ? 'Grosor del marcador'
+                        : 'Grosor de pluma'}
                   </span>
-                  <span className="text-[11px] font-mono-tabular text-[#20D69A] font-bold">
-                    {tool === 'highlighter' ? `${highlighterWidth}px` : `${strokeWidth.toFixed(1)}px`}
+                  <span
+                    className={`text-[11px] font-mono-tabular font-bold ${
+                      tool === 'eraser' ? 'text-[#FCA5A5]' : 'text-[#20D69A]'
+                    }`}
+                  >
+                    {tool === 'eraser'
+                      ? `${eraserSize}px`
+                      : tool === 'highlighter'
+                        ? `${highlighterWidth}px`
+                        : `${strokeWidth.toFixed(1)}px`}
                   </span>
                 </div>
                 <button
@@ -8032,7 +8427,36 @@ export const WhiteboardView: React.FC = () => {
                 </button>
               </div>
 
-              {tool === 'highlighter' ? (
+              {tool === 'eraser' ? (
+                <div className="space-y-1.5">
+                  <input
+                    type="range"
+                    min={12}
+                    max={96}
+                    step={2}
+                    value={eraserSize}
+                    aria-label="Tamaño del borrador"
+                    onChange={(e) => setEraserSize(Number(e.target.value))}
+                    className="w-full accent-[#E34F55] cursor-pointer"
+                  />
+                  <div className="grid grid-cols-4 gap-1">
+                    {ERASER_SIZES.map((es) => (
+                      <button
+                        key={es.id}
+                        type="button"
+                        onClick={() => setEraserSize(es.value)}
+                        className={`min-h-[28px] rounded-md border text-[10px] font-mono-tabular ${
+                          Math.abs(eraserSize - es.value) <= 2
+                            ? 'bg-[#E34F55]/25 border-[#E34F55] text-[#FCA5A5] font-bold'
+                            : 'bg-[#192824] border-[#263B35] text-[#CFE0D9]'
+                        }`}
+                      >
+                        {es.label} px
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              ) : tool === 'highlighter' ? (
                 <div className="space-y-1.5">
                   <input
                     type="range"
@@ -8092,6 +8516,7 @@ export const WhiteboardView: React.FC = () => {
                 </div>
               )}
 
+              {tool !== 'eraser' && (
               <div className="flex items-center justify-between gap-1.5 pt-1.5 border-t border-[#263B35]">
                 <span className="text-[10px] text-[#8FA89F] shrink-0">Color:</span>
                 <div className="flex items-center gap-1.5">
@@ -8113,6 +8538,7 @@ export const WhiteboardView: React.FC = () => {
                   })}
                 </div>
               </div>
+              )}
             </div>
           </div>
           )}
@@ -8279,8 +8705,8 @@ export const WhiteboardView: React.FC = () => {
                       type="button"
                       onClick={() => setLiveStyleOpen((v) => !v)}
                       aria-pressed={liveStyleOpen}
-                      aria-label="Grosor de pluma"
-                      title="Grosor de pluma y color"
+                      aria-label={tool === 'eraser' ? 'Tamaño del borrador' : 'Grosor de pluma'}
+                      title={tool === 'eraser' ? 'Tamaño del borrador' : 'Grosor de pluma y color'}
                       className={`min-w-[42px] h-8 px-1.5 shrink-0 rounded-lg border flex items-center justify-center gap-1 transition-colors ${
                         liveStyleOpen
                           ? 'bg-[#20D69A]/20 border-[#20D69A] text-[#20D69A]'
@@ -8294,22 +8720,30 @@ export const WhiteboardView: React.FC = () => {
                         <span
                           className="rounded-full"
                           style={{
-                            backgroundColor: inkColor,
+                            backgroundColor: tool === 'eraser' ? '#E34F55' : inkColor,
                             width: `${
-                              tool === 'highlighter'
-                                ? Math.max(6, Math.min(13, highlighterWidth * 0.34))
-                                : Math.max(3, Math.min(12, strokeWidth * 0.78))
+                              tool === 'eraser'
+                                ? Math.max(5, Math.min(13, eraserSize * 0.16))
+                                : tool === 'highlighter'
+                                  ? Math.max(6, Math.min(13, highlighterWidth * 0.34))
+                                  : Math.max(3, Math.min(12, strokeWidth * 0.78))
                             }px`,
                             height: `${
-                              tool === 'highlighter'
-                                ? Math.max(6, Math.min(13, highlighterWidth * 0.34))
-                                : Math.max(3, Math.min(12, strokeWidth * 0.78))
+                              tool === 'eraser'
+                                ? Math.max(5, Math.min(13, eraserSize * 0.16))
+                                : tool === 'highlighter'
+                                  ? Math.max(6, Math.min(13, highlighterWidth * 0.34))
+                                  : Math.max(3, Math.min(12, strokeWidth * 0.78))
                             }px`,
                           }}
                         />
                       </span>
                       <span className="text-[9.5px] font-mono-tabular font-semibold leading-none">
-                        {tool === 'highlighter' ? highlighterWidth : strokeWidth.toFixed(1).replace(/\.0$/, '')}
+                        {tool === 'eraser'
+                          ? eraserSize
+                          : tool === 'highlighter'
+                            ? highlighterWidth
+                            : strokeWidth.toFixed(1).replace(/\.0$/, '')}
                       </span>
                     </button>
 
@@ -8548,6 +8982,7 @@ export const WhiteboardView: React.FC = () => {
               splitPercent={refPanelPercent}
               onSetSplitPercent={setRefPanelPercent}
               onPinToBoard={handlePinWidgetToBoard}
+              onSelectBoardBg={handleSelectBoardBgFromPanel}
               onClose={() => {
                 slideAutoOpenedRefPanelRef.current = false;
                 setRefPanelOpen(false);
@@ -8573,7 +9008,7 @@ export const WhiteboardView: React.FC = () => {
           role="dialog"
           aria-modal="true"
           aria-label="Seleccionar trazo ECG congelado o fondo"
-          className="fixed inset-0 z-50 bg-[#080E0C]/85 p-3 sm:p-6 flex items-center justify-center"
+          className="fixed inset-0 z-[60] bg-[#080E0C]/85 p-3 sm:p-6 flex items-center justify-center"
           onClick={() => setPickerOpen(false)}
         >
           <div
@@ -8874,7 +9309,7 @@ export const WhiteboardView: React.FC = () => {
           role="dialog"
           aria-modal="true"
           aria-label="Cuadro rápido de medidas normales del ECG"
-          className="fixed inset-0 z-50 bg-[#080E0C]/85 p-3 sm:p-6 flex items-center justify-center"
+          className="fixed inset-0 z-[60] bg-[#080E0C]/85 p-3 sm:p-6 flex items-center justify-center"
           onClick={() => setMeasuresOpen(false)}
         >
           <div

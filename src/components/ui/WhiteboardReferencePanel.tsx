@@ -6,6 +6,7 @@ import {
   ChevronRight,
   Compass,
   HeartPulse,
+  ListChecks,
   Maximize2,
   Minimize2,
   Pin,
@@ -13,6 +14,7 @@ import {
   Ruler,
   Search,
   Square,
+  Upload,
   X,
 } from 'lucide-react';
 import { ClinicalAnatomyAtlas } from './ClinicalAnatomyAtlas';
@@ -32,7 +34,8 @@ export type BoardWidgetKind =
   | 'conduction'
   | 'measures'
   | 'criteria_card'
-  | 'fundamental_atlas';
+  | 'fundamental_atlas'
+  | 'rhythm_guide';
 
 export interface BoardWidgetRequest {
   kind: BoardWidgetKind;
@@ -716,6 +719,7 @@ interface WhiteboardReferencePanelProps {
   splitPercent: number;
   onSetSplitPercent: (pct: number) => void;
   onPinToBoard?: (req: BoardWidgetRequest) => void;
+  onSelectBoardBg?: (kind: 'atlas_electrodes' | 'atlas_conduction' | 'atlas_hexaxial' | 'upload') => void;
   onClose: () => void;
   fullscreen?: boolean;
 }
@@ -727,6 +731,7 @@ export const WhiteboardReferencePanel: React.FC<WhiteboardReferencePanelProps> =
   splitPercent,
   onSetSplitPercent,
   onPinToBoard,
+  onSelectBoardBg,
   onClose,
 }) => {
   const [category, setCategory] = useState<CriteriaCategory>(initialCategory ?? 'all');
@@ -884,6 +889,28 @@ export const WhiteboardReferencePanel: React.FC<WhiteboardReferencePanelProps> =
       <div className="flex-1 overflow-y-auto p-2.5 space-y-2.5">
         {activeTab === 'criteria' && (
           <>
+            {onPinToBoard && (
+              <button
+                type="button"
+                onClick={() =>
+                  onPinToBoard({
+                    kind: 'rhythm_guide',
+                    title: 'Laminilla · Lectura del Ritmo',
+                  })
+                }
+                className="w-full min-h-[34px] px-2.5 border border-[#38BDF8]/70 bg-[#38BDF8]/12 hover:bg-[#38BDF8]/22 text-[#38BDF8] text-[11px] font-semibold inline-flex items-center justify-between gap-2 transition-colors"
+              >
+                <span className="inline-flex items-center gap-1.5 truncate">
+                  <ListChecks className="w-3.5 h-3.5 text-[#38BDF8] shrink-0" aria-hidden="true" />
+                  <span className="truncate">Laminilla · Lectura del Ritmo (7 pasos)</span>
+                </span>
+                <span className="inline-flex items-center gap-1 text-[10px] text-[#38BDF8] shrink-0">
+                  <Pin className="w-3 h-3" aria-hidden="true" />
+                  Sacar
+                </span>
+              </button>
+            )}
+
             {/* Search input */}
             <div className="relative">
               <Search
@@ -1068,20 +1095,33 @@ export const WhiteboardReferencePanel: React.FC<WhiteboardReferencePanelProps> =
 
         {activeTab === 'hexaxial' && (
           <div className="space-y-2">
-            {onPinToBoard && (
-              <button
-                type="button"
-                onClick={() =>
-                  onPinToBoard({
-                    kind: 'hexaxial',
-                    title: 'Sistema Hexaxial (Bailey)',
-                  })
-                }
-                className="w-full min-h-[34px] px-3 bg-[#20D69A] hover:bg-[#19BD87] text-[#08110F] text-xs font-semibold inline-flex items-center justify-center gap-1.5 shadow-sm transition-colors"
-              >
-                <Pin className="w-3.5 h-3.5" aria-hidden="true" />
-                <span>Sacar Hexaxial a la pizarra</span>
-              </button>
+            {(onPinToBoard || onSelectBoardBg) && (
+              <div className="flex items-center gap-1.5">
+                {onPinToBoard && (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      onPinToBoard({
+                        kind: 'hexaxial',
+                        title: 'Sistema Hexaxial (Bailey)',
+                      })
+                    }
+                    className="flex-1 min-h-[34px] px-2.5 bg-[#20D69A] hover:bg-[#19BD87] text-[#08110F] text-xs font-semibold inline-flex items-center justify-center gap-1.5 shadow-sm transition-colors"
+                  >
+                    <Pin className="w-3.5 h-3.5" aria-hidden="true" />
+                    <span className="truncate">Sacar Hexaxial</span>
+                  </button>
+                )}
+                {onSelectBoardBg && (
+                  <button
+                    type="button"
+                    onClick={() => onSelectBoardBg('atlas_hexaxial')}
+                    className="min-h-[34px] px-2.5 border border-[#20D69A]/70 bg-[#20D69A]/12 hover:bg-[#20D69A]/22 text-[#20D69A] text-[11px] font-semibold inline-flex items-center justify-center gap-1 shrink-0 transition-colors"
+                  >
+                    <span>Fondo completo</span>
+                  </button>
+                )}
+              </div>
             )}
             <HexaxialAxisCard />
           </div>
@@ -1117,6 +1157,45 @@ export const WhiteboardReferencePanel: React.FC<WhiteboardReferencePanelProps> =
                   <Pin className="w-3 h-3 shrink-0" aria-hidden="true" />
                   <span className="truncate">Sacar Conducción</span>
                 </button>
+              </div>
+            )}
+
+            {onSelectBoardBg && (
+              <div className="border border-[#263B35] bg-[#101A18] p-2 space-y-1.5">
+                <div className="text-[10px] font-semibold text-[#8FA89F]">
+                  O usar lámina como fondo completo de la pizarra:
+                </div>
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-1">
+                  <button
+                    type="button"
+                    onClick={() => onSelectBoardBg('atlas_electrodes')}
+                    className="min-h-[28px] px-2 border border-[#263B35] bg-[#192824] hover:border-[#20D69A] text-[10px] font-medium text-[#CFE0D9] hover:text-[#20D69A] truncate"
+                  >
+                    Electrodos
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => onSelectBoardBg('atlas_conduction')}
+                    className="min-h-[28px] px-2 border border-[#263B35] bg-[#192824] hover:border-[#20D69A] text-[10px] font-medium text-[#CFE0D9] hover:text-[#20D69A] truncate"
+                  >
+                    Conducción
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => onSelectBoardBg('atlas_hexaxial')}
+                    className="min-h-[28px] px-2 border border-[#263B35] bg-[#192824] hover:border-[#20D69A] text-[10px] font-medium text-[#CFE0D9] hover:text-[#20D69A] truncate"
+                  >
+                    Hexaxial 360°
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => onSelectBoardBg('upload')}
+                    className="min-h-[28px] px-2 border border-[#263B35] bg-[#192824] hover:border-[#20D69A] text-[10px] font-medium text-[#B8F3D9] inline-flex items-center justify-center gap-1 truncate"
+                  >
+                    <Upload className="w-3 h-3 shrink-0" aria-hidden="true" />
+                    <span>Subir img</span>
+                  </button>
+                </div>
               </div>
             )}
 
@@ -1249,19 +1328,34 @@ export const WhiteboardReferencePanel: React.FC<WhiteboardReferencePanelProps> =
         {activeTab === 'measures' && (
           <div className="space-y-2">
             {onPinToBoard && (
-              <button
-                type="button"
-                onClick={() =>
-                  onPinToBoard({
-                    kind: 'measures',
-                    title: 'Medidas P–QRS–T',
-                  })
-                }
-                className="w-full min-h-[34px] px-3 bg-[#20D69A] hover:bg-[#19BD87] text-[#08110F] text-xs font-semibold inline-flex items-center justify-center gap-1.5 shadow-sm transition-colors"
-              >
-                <Pin className="w-3.5 h-3.5" aria-hidden="true" />
-                <span>Sacar Medidas a la pizarra</span>
-              </button>
+              <div className="grid grid-cols-1 gap-1.5">
+                <button
+                  type="button"
+                  onClick={() =>
+                    onPinToBoard({
+                      kind: 'rhythm_guide',
+                      title: 'Laminilla · Lectura del Ritmo',
+                    })
+                  }
+                  className="w-full min-h-[34px] px-3 border border-[#38BDF8] bg-[#38BDF8]/15 hover:bg-[#38BDF8]/25 text-[#38BDF8] text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition-colors"
+                >
+                  <ListChecks className="w-3.5 h-3.5 text-[#38BDF8]" aria-hidden="true" />
+                  <span>Sacar Laminilla · Lectura del Ritmo</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() =>
+                    onPinToBoard({
+                      kind: 'measures',
+                      title: 'Medidas P–QRS–T',
+                    })
+                  }
+                  className="w-full min-h-[34px] px-3 bg-[#20D69A] hover:bg-[#19BD87] text-[#08110F] text-xs font-semibold inline-flex items-center justify-center gap-1.5 shadow-sm transition-colors"
+                >
+                  <Pin className="w-3.5 h-3.5" aria-hidden="true" />
+                  <span>Sacar Medidas a la pizarra</span>
+                </button>
+              </div>
             )}
             <EcgWaveMeasurementsCard />
           </div>
