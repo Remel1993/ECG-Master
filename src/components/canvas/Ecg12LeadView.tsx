@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { ArrowLeft } from 'lucide-react';
 import {
   generateTwelveLeadChunk,
   getDisplayedHeartRate,
@@ -8,6 +9,7 @@ import { EcgParameters, LeadName, MonitorSettings } from '../../types/ecg';
 import { EcgCanvasPalette, getEcgPalette } from '../../utils/ecgCanvasTheme';
 import { processMonitorAudioSweep } from '../../utils/monitorAudio';
 import { ClinicalLeadSelector } from '../ui/ClinicalLeadSelector';
+import { EcgMonitorCanvas } from './EcgMonitorCanvas';
 
 interface Ecg12LeadViewProps {
   params: EcgParameters;
@@ -193,6 +195,7 @@ export const Ecg12LeadView: React.FC<Ecg12LeadViewProps> = ({
   const bgCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const bgKeyRef = useRef<string>('');
   const [compareLeads, setCompareLeads] = useState<[LeadName, LeadName]>(['II', 'V1']);
+  const [isolatedLead, setIsolatedLead] = useState<LeadName | null>(null);
   const [resizeTick, setResizeTick] = useState(0);
 
   const paramsRef = useRef(params);
@@ -232,6 +235,7 @@ export const Ecg12LeadView: React.FC<Ecg12LeadViewProps> = ({
   const coherence = useMemo(() => validateEcgCoherence(params), [params]);
 
   useEffect(() => {
+    setIsolatedLead(null);
     if (resetToken === 0) return;
     simTimeRef.current = 0;
     lastBeepSimTimeRef.current = -10;
@@ -264,6 +268,7 @@ export const Ecg12LeadView: React.FC<Ecg12LeadViewProps> = ({
   }, []);
 
   useEffect(() => {
+    if (isolatedLead !== null) return undefined;
     let rafId = 0;
     let lastPerf = performance.now();
 
@@ -848,7 +853,7 @@ export const Ecg12LeadView: React.FC<Ecg12LeadViewProps> = ({
 
     rafId = requestAnimationFrame(drawFrame);
     return () => cancelAnimationFrame(rafId);
-  }, [params, settings, running, resetToken, sweepEffect, resizeTick]);
+  }, [params, settings, running, resetToken, sweepEffect, resizeTick, isolatedLead]);
 
   // Comparison overlay canvas (strictly calibrated to 1 mm / 5 mm squares)
   const compareCanvasRef = useRef<HTMLCanvasElement>(null);
@@ -922,9 +927,17 @@ export const Ecg12LeadView: React.FC<Ecg12LeadViewProps> = ({
     resizeTick,
   ]);
 
+  const selectOrIsolateLead = (lead: LeadName) => {
+    if (onSelectLeadRef.current) {
+      onSelectLeadRef.current(lead);
+      return;
+    }
+    setIsolatedLead((prev) => (prev === lead ? null : lead));
+  };
+
   const handleCanvasClick = (e: React.MouseEvent<HTMLCanvasElement>) => {
     const canvas = canvasRef.current;
-    if (!canvas || !onSelectLeadRef.current) return;
+    if (!canvas) return;
     const rect = canvas.getBoundingClientRect();
     const x = e.clientX - rect.left;
     const y = e.clientY - rect.top;
@@ -932,9 +945,11 @@ export const Ecg12LeadView: React.FC<Ecg12LeadViewProps> = ({
       (box) => x >= box.x && x <= box.x + box.w && y >= box.y && y <= box.y + box.h
     );
     if (hit) {
-      onSelectLeadRef.current(hit.lead);
+      selectOrIsolateLead(hit.lead);
     }
   };
+
+  const highlightedLead = onSelectLead ? settings.activeLead : isolatedLead;
 
   return (
     <div className="space-y-3">
@@ -969,20 +984,59 @@ export const Ecg12LeadView: React.FC<Ecg12LeadViewProps> = ({
         </div>
       )}
 
-      <div
-        ref={containerRef}
-        data-testid="ecg-12lead-container"
-        className="w-full overflow-hidden border border-[#263B35] bg-[#0C1412]"
-      >
-        <canvas
-          ref={canvasRef}
-          onClick={handleCanvasClick}
-          data-ecg-export="true"
-          data-sim-running={running ? 'true' : 'false'}
-          style={{ height: '412px' }}
-          className={`block w-full touch-pan-y ${onSelectLead ? 'cursor-pointer' : 'cursor-default'}`}
-        />
-      </div>
+      {isolatedLead ? (
+        <div
+          data-testid="ecg-isolated-lead-container"
+          className="w-full overflow-hidden border border-[#263B35] bg-[#0C1412]"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 border-b border-[#263B35] bg-[#192824]">
+            <div className="flex items-center gap-2 min-w-0">
+              <span className="text-xs font-mono-tabular font-semibold text-[#20D69A]">
+                Monitor continuo · Derivación {isolatedLead}
+              </span>
+              <span className="hidden sm:inline text-[11px] font-mono-tabular text-[#8FA89F]">
+                {settings.speedMmPerSec} mm/s · {settings.gainMmPerMv} mm/mV
+              </span>
+            </div>
+            <button
+              type="button"
+              onClick={() => setIsolatedLead(null)}
+              className="min-h-[30px] px-2.5 py-1 border border-[#20D69A]/60 bg-[#20D69A]/15 hover:bg-[#20D69A]/25 text-[#20D69A] text-xs font-medium inline-flex items-center gap-1.5 rounded-sm transition-colors"
+            >
+              <ArrowLeft className="w-3.5 h-3.5" aria-hidden="true" />
+              <span>Volver a 12 derivaciones</span>
+            </button>
+          </div>
+          <EcgMonitorCanvas
+            params={params}
+            settings={{
+              ...settings,
+              activeLead: isolatedLead,
+              viewMode: 'single',
+            }}
+            running={running}
+            resetToken={resetToken}
+            sweepEffect={sweepEffect}
+            height={230}
+            audioEnabled={audioEnabled}
+          />
+        </div>
+      ) : (
+        <div
+          ref={containerRef}
+          data-testid="ecg-12lead-container"
+          className="w-full overflow-hidden border border-[#263B35] bg-[#0C1412]"
+        >
+          <canvas
+            ref={canvasRef}
+            onClick={handleCanvasClick}
+            data-ecg-export="true"
+            data-sim-running={running ? 'true' : 'false'}
+            style={{ height: '412px' }}
+            className="block w-full touch-pan-y cursor-pointer"
+          />
+        </div>
+      )}
 
       {/* Hairline-divided clinical lead inspection & overlay comparator */}
       <div className="grid grid-cols-1 lg:grid-cols-2 border border-[#263B35] bg-[#192824] divide-y lg:divide-y-0 lg:divide-x divide-[#263B35]">
@@ -991,19 +1045,30 @@ export const Ecg12LeadView: React.FC<Ecg12LeadViewProps> = ({
             <h4 className="text-xs font-semibold text-[#EAF3EF]">
               Aislar derivación en monitor continuo
             </h4>
-            <span className="text-[11px] text-[#8FA89F] font-mono-tabular whitespace-nowrap shrink-0">
-              Einthoven: II = I + III
-            </span>
+            {isolatedLead ? (
+              <button
+                type="button"
+                onClick={() => setIsolatedLead(null)}
+                className="text-[11px] font-mono-tabular font-semibold text-[#20D69A] hover:underline whitespace-nowrap shrink-0"
+              >
+                ← Ver las 12
+              </button>
+            ) : (
+              <span className="text-[11px] text-[#8FA89F] font-mono-tabular whitespace-nowrap shrink-0">
+                Einthoven: II = I + III
+              </span>
+            )}
           </div>
           <div className="grid grid-cols-4 sm:grid-cols-6 gap-1">
             {LEAD_COLUMNS.flat().map((lead) => (
               <button
                 key={lead}
                 type="button"
-                onClick={() => onSelectLead?.(lead)}
+                onClick={() => selectOrIsolateLead(lead)}
+                aria-pressed={highlightedLead === lead}
                 className={`px-2 py-1.5 text-xs font-mono-tabular font-medium border transition-colors ${
-                  settings.activeLead === lead
-                    ? 'bg-[#20D69A]/15 border-[#20D69A] text-[#20D69A]'
+                  highlightedLead === lead
+                    ? 'bg-[#20D69A]/15 border-[#20D69A] text-[#20D69A] font-semibold'
                     : 'bg-[#1F322D] border-[#263B35] text-[#EAF3EF] hover:border-[#B8F3D9]'
                 }`}
               >

@@ -326,7 +326,10 @@ export const Ecg500ArchivePane: React.FC<Ecg500ArchivePaneProps> = ({ subMode })
               <Ecg12LeadView
                 params={applyNoisePreset(activeStageRecord.params, noisePreset)}
                 hideSummaryCards
-                onSelectLead={(l) => setEvoLead(l)}
+                onSelectLead={(l) => {
+                  setEvoLead(l);
+                  setEvoLeadMode('single');
+                }}
                 settings={{
                   speedMmPerSec: 25,
                   gainMmPerMv: 10,
@@ -747,7 +750,10 @@ export const Ecg500ArchivePane: React.FC<Ecg500ArchivePaneProps> = ({ subMode })
               <Ecg12LeadView
                 params={applyNoisePreset(selectedRecord.params, noisePreset)}
                 hideSummaryCards
-                onSelectLead={(l) => setStripLead(l)}
+                onSelectLead={(l) => {
+                  setStripLead(l);
+                  setLeadMode('single');
+                }}
                 settings={{
                   speedMmPerSec: 25,
                   gainMmPerMv: 10,

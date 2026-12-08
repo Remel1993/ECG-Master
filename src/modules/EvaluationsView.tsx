@@ -22,6 +22,7 @@ export const EvaluationsView: React.FC = () => {
   const examHistory = useAppStore((s) => s.persisted.examHistory);
   const modeScores = useAppStore((s) => s.persisted.modeScores);
   const noisePreset = useAppStore((s) => s.persisted.settings.noisePreset);
+  const displayTheme = useAppStore((s) => s.monitorSettings.displayTheme ?? 'monitor');
   const pendingTraining500Mode = useAppStore((s) => s.pendingTraining500Mode);
   const viewMemory = useAppStore((s) => s.viewMemory);
   const updateViewMemory = useAppStore((s) => s.updateViewMemory);
@@ -478,6 +479,7 @@ export const EvaluationsView: React.FC = () => {
             <div className="p-3 sm:p-4 bg-[#101A18]">
               {currentQ.twelveLead ? (
                 <Ecg12LeadView
+                  key={currentQ.id}
                   params={applyNoisePreset({ ...DEFAULT_ECG_PARAMS, ...currentQ.ecgParams }, noisePreset)}
                   hideSummaryCards
                   settings={{
@@ -491,6 +493,8 @@ export const EvaluationsView: React.FC = () => {
                     showGrid: true,
                     showCalibration: true,
                     caliperActive: false,
+                    blindMode: Boolean(currentQ.hideHeartRate),
+                    displayTheme,
                   }}
                 />
               ) : (

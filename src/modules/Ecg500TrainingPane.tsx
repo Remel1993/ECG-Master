@@ -615,6 +615,7 @@ export const Ecg500TrainingPane: React.FC = () => {
         <div className="p-3 sm:p-4 bg-[#101A18]">
           {view12Leads ? (
             <Ecg12LeadView
+              key={currentQ.id}
               params={applyNoisePreset(rec.params, noisePreset)}
               hideSummaryCards={!isAnswered}
               settings={{
