@@ -108,9 +108,17 @@ export const ProgressView: React.FC = () => {
         </section>
 
         <section className="lg:col-span-5 p-5 space-y-3">
-          <h3 className="text-xs font-semibold uppercase tracking-wider text-[#8FA89F]">
-            Errores recurrentes
-          </h3>
+          <div className="flex items-center justify-between gap-2">
+            <h3 className="text-xs font-semibold uppercase tracking-wider text-[#8FA89F]">
+              Errores recurrentes
+            </h3>
+            {analytics.recurringErrors.length > 0 && (
+              <span className="text-xs font-mono-tabular text-[#8FA89F]">
+                {analytics.recurringErrors.length}{' '}
+                {analytics.recurringErrors.length === 1 ? 'tema' : 'temas'}
+              </span>
+            )}
+          </div>
           {analytics.recurringErrors.length === 0 ? (
             <div className="text-xs text-[#8FA89F] space-y-3 py-2">
               <p>
@@ -125,7 +133,7 @@ export const ProgressView: React.FC = () => {
               </button>
             </div>
           ) : (
-            <div className="border border-[#263B35] divide-y divide-[#263B35]">
+            <div className="border border-[#263B35] divide-y divide-[#263B35] max-h-52 overflow-y-auto overscroll-contain">
               {analytics.recurringErrors.map((err) => (
                 <div
                   key={err.topic}
@@ -158,7 +166,7 @@ export const ProgressView: React.FC = () => {
             Aún no tienes puntuaciones guardadas. Completa cualquier modo de Entrenamiento 500, Evaluaciones Clásicas o Emergencias para registrar tu mejor marca.
           </p>
         ) : (
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2 max-h-56 overflow-y-auto overscroll-contain pr-0.5">
             {savedModeScores.map((ms) => {
               const groupLabel =
                 ms.group === 'ecg500'
@@ -200,7 +208,7 @@ export const ProgressView: React.FC = () => {
           {persisted.examHistory.length === 0 ? (
             <p className="text-xs text-[#8FA89F]">Aún no has finalizado ninguna evaluación.</p>
           ) : (
-            <div className="border border-[#263B35] divide-y divide-[#263B35] max-h-64 overflow-y-auto">
+            <div className="border border-[#263B35] divide-y divide-[#263B35] max-h-64 overflow-y-auto overscroll-contain">
               {persisted.examHistory.map((ex) => (
                 <div
                   key={ex.id}
@@ -226,7 +234,7 @@ export const ProgressView: React.FC = () => {
           {persisted.scenarioHistory.length === 0 ? (
             <p className="text-xs text-[#8FA89F]">Aún no has completado escenarios de emergencias.</p>
           ) : (
-            <div className="border border-[#263B35] divide-y divide-[#263B35] max-h-64 overflow-y-auto">
+            <div className="border border-[#263B35] divide-y divide-[#263B35] max-h-64 overflow-y-auto overscroll-contain">
               {persisted.scenarioHistory.map((sc) => (
                 <div
                   key={sc.id}

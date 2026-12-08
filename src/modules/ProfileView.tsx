@@ -306,7 +306,7 @@ export const ProfileView: React.FC = () => {
                 </div>
               </div>
             ) : (
-              <div className="border border-[#263B35] divide-y divide-[#263B35] bg-[#101A18]">
+              <div className="border border-[#263B35] divide-y divide-[#263B35] bg-[#101A18] max-h-56 overflow-y-auto overscroll-contain">
                 {topScores.map((ms) => {
                   const groupLabel =
                     ms.group === 'ecg500'

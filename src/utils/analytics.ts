@@ -117,7 +117,7 @@ export function computeUserAnalytics(data: PersistedUserData): UserAnalyticsSumm
   const recurringErrors = Object.entries(errorCounts)
     .map(([topic, count]) => ({ topic, count }))
     .sort((a, b) => b.count - a.count)
-    .slice(0, 6);
+    .slice(0, 20);
 
   // Rhythms pending mastery
   const pendingRhythms = RHYTHM_CATALOG.filter((r) => {
