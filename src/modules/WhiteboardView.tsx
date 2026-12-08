@@ -804,6 +804,38 @@ function getRasterSrcForBgKind(
   return null;
 }
 
+function isRasterPlateKind(bgKind: BoardBgKind): boolean {
+  return (
+    bgKind === 'custom_image' ||
+    bgKind === 'atlas_electrodes' ||
+    bgKind === 'atlas_conduction'
+  );
+}
+
+function getRasterPlateLayout(img: HTMLImageElement): {
+  dx: number;
+  dy: number;
+  dw: number;
+  dh: number;
+} {
+  const scale = Math.min(WORLD_W / img.naturalWidth, WORLD_H / img.naturalHeight);
+  const dw = img.naturalWidth * scale;
+  const dh = img.naturalHeight * scale;
+  const dx = (WORLD_W - dw) / 2;
+  const dy = (WORLD_H - dh) / 2;
+  return { dx, dy, dw, dh };
+}
+
+function getRasterPlateCaption(spec: Pick<BgRenderSpec, 'bgKind' | 'customImageName'>): string {
+  if (spec.bgKind === 'atlas_electrodes') {
+    return 'LÁMINA ANATÓMICA · COLOCACIÓN DE ELECTRODOS (12 DERIV.)';
+  }
+  if (spec.bgKind === 'atlas_conduction') {
+    return 'LÁMINA ANATÓMICA · SISTEMA DE CONDUCCIÓN CARDÍACO';
+  }
+  return `IMAGEN CLÍNICA · ${spec.customImageName.toUpperCase()}`;
+}
+
 function buildBgCacheKey(spec: BgRenderSpec): string {
   const { bgKind, boardTheme, selectedLead, noisePreset, ecgSource, hideDiagnosis, customImageUrl, customImageName } = spec;
   if (bgKind === 'blank_grid') {
@@ -1012,30 +1044,16 @@ function drawBackgroundSpecToCanvas(
     return;
   }
 
-  if (
-    bgKind === 'atlas_electrodes' ||
-    bgKind === 'atlas_conduction' ||
-    bgKind === 'custom_image'
-  ) {
+  if (isRasterPlateKind(bgKind)) {
     ctx.fillStyle = '#0B1412';
     ctx.fillRect(0, 0, WORLD_W, WORLD_H);
     if (rasterImg && rasterImg.naturalWidth > 0) {
-      const scale = Math.min(WORLD_W / rasterImg.naturalWidth, WORLD_H / rasterImg.naturalHeight);
-      const dw = rasterImg.naturalWidth * scale;
-      const dh = rasterImg.naturalHeight * scale;
-      const dx = (WORLD_W - dw) / 2;
-      const dy = (WORLD_H - dh) / 2;
+      const { dx, dy, dw, dh } = getRasterPlateLayout(rasterImg);
       ctx.drawImage(rasterImg, dx, dy, dw, dh);
     }
     ctx.font = '600 16px "IBM Plex Mono", monospace';
     ctx.fillStyle = 'rgba(207, 224, 217, 0.78)';
-    const caption =
-      bgKind === 'atlas_electrodes'
-        ? 'LÁMINA ANATÓMICA · COLOCACIÓN DE ELECTRODOS (12 DERIV.)'
-        : bgKind === 'atlas_conduction'
-          ? 'LÁMINA ANATÓMICA · SISTEMA DE CONDUCCIÓN CARDÍACO'
-          : `IMAGEN CLÍNICA · ${customImageName.toUpperCase()}`;
-    ctx.fillText(caption, 24, 34);
+    ctx.fillText(getRasterPlateCaption({ bgKind, customImageName }), 24, 34);
     return;
   }
 
@@ -2570,6 +2588,14 @@ export const WhiteboardView: React.FC = () => {
     const img = new Image();
     const markReady = () => {
       if (!cancelled && img.naturalWidth > 0) {
+        if (loadedRasterCache.size >= 10) {
+          for (const key of loadedRasterCache.keys()) {
+            if (key.startsWith('data:')) {
+              loadedRasterCache.delete(key);
+              break;
+            }
+          }
+        }
         loadedRasterCache.set(src, img);
         loadedImageRef.current = img;
         setImageReadyVersion((v) => v + 1);
@@ -2827,25 +2853,67 @@ export const WhiteboardView: React.FC = () => {
       bgCtx.fillStyle = 'rgba(15, 23, 42, 0.10)';
       bgCtx.fillRect(0, 4, WORLD_W, WORLD_H);
 
-      // Crop offscreen HD bitmap blit to visible world rect for fast mobile pinch/zoom
+      // Crop offscreen HD bitmap blit to visible world rect for fast mobile pinch/zoom,
+      // and sample native raster image pixels at rest so uploaded images never lose resolution.
       const vx0 = Math.max(0, viewMinX);
       const vy0 = Math.max(0, viewMinY);
       const vx1 = Math.min(WORLD_W, viewMaxX);
       const vy1 = Math.min(WORLD_H, viewMaxY);
       if (vx1 > vx0 && vy1 > vy0) {
-        const sx = bg.width / WORLD_W;
-        const sy = bg.height / WORLD_H;
-        bgCtx.drawImage(
-          bg,
-          vx0 * sx,
-          vy0 * sy,
-          (vx1 - vx0) * sx,
-          (vy1 - vy0) * sy,
-          vx0,
-          vy0,
-          vx1 - vx0,
-          vy1 - vy0
-        );
+        const nativeRasterImg =
+          !isGesture &&
+          spec &&
+          isRasterPlateKind(spec.bgKind) &&
+          loadedImageRef.current &&
+          loadedImageRef.current.naturalWidth > 0
+            ? loadedImageRef.current
+            : null;
+        if (nativeRasterImg && spec) {
+          bgCtx.imageSmoothingQuality = 'high';
+          bgCtx.fillStyle = '#0B1412';
+          bgCtx.fillRect(vx0, vy0, vx1 - vx0, vy1 - vy0);
+          const { dx, dy, dw, dh } = getRasterPlateLayout(nativeRasterImg);
+          const ix0 = Math.max(vx0, dx);
+          const iy0 = Math.max(vy0, dy);
+          const ix1 = Math.min(vx1, dx + dw);
+          const iy1 = Math.min(vy1, dy + dh);
+          if (ix1 > ix0 && iy1 > iy0 && dw > 0 && dh > 0) {
+            const srcX = ((ix0 - dx) / dw) * nativeRasterImg.naturalWidth;
+            const srcY = ((iy0 - dy) / dh) * nativeRasterImg.naturalHeight;
+            const srcW = ((ix1 - ix0) / dw) * nativeRasterImg.naturalWidth;
+            const srcH = ((iy1 - iy0) / dh) * nativeRasterImg.naturalHeight;
+            bgCtx.drawImage(
+              nativeRasterImg,
+              srcX,
+              srcY,
+              srcW,
+              srcH,
+              ix0,
+              iy0,
+              ix1 - ix0,
+              iy1 - iy0
+            );
+          }
+          if (vx0 < 950 && vy0 < 60) {
+            bgCtx.font = '600 16px "IBM Plex Mono", monospace';
+            bgCtx.fillStyle = 'rgba(207, 224, 217, 0.78)';
+            bgCtx.fillText(getRasterPlateCaption(spec), 24, 34);
+          }
+        } else {
+          const sx = bg.width / WORLD_W;
+          const sy = bg.height / WORLD_H;
+          bgCtx.drawImage(
+            bg,
+            vx0 * sx,
+            vy0 * sy,
+            (vx1 - vx0) * sx,
+            (vy1 - vy0) * sy,
+            vx0,
+            vy0,
+            vx1 - vx0,
+            vy1 - vy0
+          );
+        }
       }
 
       if (
@@ -3279,8 +3347,55 @@ export const WhiteboardView: React.FC = () => {
       ctx.scale(magScale, magScale);
       ctx.translate(-lp.worldX, -lp.worldY);
       ctx.imageSmoothingEnabled = true;
-      ctx.imageSmoothingQuality = 'medium';
-      ctx.drawImage(bg, 0, 0, WORLD_W, WORLD_H);
+      ctx.imageSmoothingQuality = 'high';
+      const loupeSpec = currentBgSpecRef.current;
+      const loupeRaster =
+        loupeSpec &&
+        isRasterPlateKind(loupeSpec.bgKind) &&
+        loadedImageRef.current &&
+        loadedImageRef.current.naturalWidth > 0
+          ? loadedImageRef.current
+          : null;
+      if (loupeRaster && loupeSpec) {
+        const halfWorld = radius / magScale;
+        const lx0 = Math.max(0, lp.worldX - halfWorld);
+        const ly0 = Math.max(0, lp.worldY - halfWorld);
+        const lx1 = Math.min(WORLD_W, lp.worldX + halfWorld);
+        const ly1 = Math.min(WORLD_H, lp.worldY + halfWorld);
+        if (lx1 > lx0 && ly1 > ly0) {
+          ctx.fillStyle = '#0B1412';
+          ctx.fillRect(lx0, ly0, lx1 - lx0, ly1 - ly0);
+          const { dx, dy, dw, dh } = getRasterPlateLayout(loupeRaster);
+          const ix0 = Math.max(lx0, dx);
+          const iy0 = Math.max(ly0, dy);
+          const ix1 = Math.min(lx1, dx + dw);
+          const iy1 = Math.min(ly1, dy + dh);
+          if (ix1 > ix0 && iy1 > iy0 && dw > 0 && dh > 0) {
+            const srcX = ((ix0 - dx) / dw) * loupeRaster.naturalWidth;
+            const srcY = ((iy0 - dy) / dh) * loupeRaster.naturalHeight;
+            const srcW = ((ix1 - ix0) / dw) * loupeRaster.naturalWidth;
+            const srcH = ((iy1 - iy0) / dh) * loupeRaster.naturalHeight;
+            ctx.drawImage(
+              loupeRaster,
+              srcX,
+              srcY,
+              srcW,
+              srcH,
+              ix0,
+              iy0,
+              ix1 - ix0,
+              iy1 - iy0
+            );
+          }
+          if (lx0 < 950 && ly0 < 60) {
+            ctx.font = '600 16px "IBM Plex Mono", monospace';
+            ctx.fillStyle = 'rgba(207, 224, 217, 0.78)';
+            ctx.fillText(getRasterPlateCaption(loupeSpec), 24, 34);
+          }
+        }
+      } else {
+        ctx.drawImage(bg, 0, 0, WORLD_W, WORLD_H);
+      }
       if (
         liveSimActiveRef.current &&
         currentBgSpecRef.current &&
@@ -4898,10 +5013,25 @@ export const WhiteboardView: React.FC = () => {
       maxY += questionBarH + 4;
     }
 
-    // Export at 2x HD sharpness (capped at 3840px max side for safe mobile memory)
+    // Export at 2x HD sharpness, or up to native raster image density (capped at 4096px for safe mobile memory)
     const rawH = Math.ceil(maxY - minY);
-    const maxDim = 3840;
-    const scaleOut = Math.min(BG_SCALE, maxDim / Math.max(rawW, rawH));
+    const exportSpec = currentBgSpecRef.current;
+    const exportRasterImg =
+      exportSpec &&
+      isRasterPlateKind(exportSpec.bgKind) &&
+      loadedImageRef.current &&
+      loadedImageRef.current.naturalWidth > 0
+        ? loadedImageRef.current
+        : null;
+    let desiredScale = BG_SCALE;
+    if (exportRasterImg) {
+      const { dw } = getRasterPlateLayout(exportRasterImg);
+      if (dw > 0) {
+        desiredScale = Math.max(BG_SCALE, exportRasterImg.naturalWidth / dw);
+      }
+    }
+    const maxDim = exportRasterImg ? 4096 : 3840;
+    const scaleOut = Math.min(desiredScale, maxDim / Math.max(rawW, rawH));
 
     const exportCanvas = document.createElement('canvas');
     exportCanvas.width = Math.max(1, Math.round(rawW * scaleOut));
@@ -4917,7 +5047,17 @@ export const WhiteboardView: React.FC = () => {
     ctx.save();
     ctx.scale(scaleOut, scaleOut);
     ctx.translate(-minX, -minY);
-    ctx.drawImage(bg, 0, 0, WORLD_W, WORLD_H);
+    if (exportRasterImg && exportSpec) {
+      ctx.fillStyle = '#0B1412';
+      ctx.fillRect(0, 0, WORLD_W, WORLD_H);
+      const { dx, dy, dw, dh } = getRasterPlateLayout(exportRasterImg);
+      ctx.drawImage(exportRasterImg, dx, dy, dw, dh);
+      ctx.font = '600 16px "IBM Plex Mono", monospace';
+      ctx.fillStyle = 'rgba(207, 224, 217, 0.78)';
+      ctx.fillText(getRasterPlateCaption(exportSpec), 24, 34);
+    } else {
+      ctx.drawImage(bg, 0, 0, WORLD_W, WORLD_H);
+    }
     if (
       liveSimActiveRef.current &&
       currentBgSpecRef.current &&
