@@ -263,7 +263,7 @@ export const AcademyView: React.FC = () => {
                 <div className="min-w-0 space-y-1">
                   <div className="flex items-center gap-2">
                     <span className="text-[11px] font-mono-tabular text-[#B8F3D9]">
-                      {lesson.durationMin} min · {lesson.questions.length} preg.
+                      {lesson.durationMin} min · {lesson.questions.length} preguntas
                     </span>
                     {done && (
                       <span className="inline-flex items-center gap-1 text-[11px] font-mono-tabular text-[#20D69A]">
@@ -358,9 +358,9 @@ export const AcademyView: React.FC = () => {
               animate
               height={isMobile ? 115 : 140}
               durationSec={4.0}
-              label={`EJEMPLO SINTÉTICO · DERIVACIÓN ${displayedLead}${activeExample?.sourceRef ? ` · ${activeExample.sourceRef}` : ''}`}
+              label={`Trazado de ejemplo · Derivación ${displayedLead}${activeExample?.sourceRef ? ` · ${activeExample.sourceRef}` : ''}`}
             />
-            <p className="text-xs text-[#B8F3D9]">{displayedTip}</p>
+            <p className="text-xs text-[#B8F3D9] leading-relaxed">{displayedTip}</p>
           </div>
 
           <div className="p-4 sm:p-5 space-y-3 text-xs sm:text-sm leading-relaxed">
@@ -369,20 +369,20 @@ export const AcademyView: React.FC = () => {
                 {p}
               </p>
             ))}
-            <div className="text-[11px] font-mono-tabular text-[#8FA89F] pt-1">
-              Referencia: {activeLesson.reference}
+            <div className="text-[11px] text-[#8FA89F] pt-1">
+              Referencia bibliográfica: {activeLesson.reference}
             </div>
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 divide-y md:divide-y-0 md:divide-x divide-[#263B35] text-xs">
-            <div className="p-4 space-y-1">
-              <div className="font-semibold text-[#20D69A]">Criterio / Fórmula clave</div>
-              <p className="font-mono-tabular text-[#EAF3EF] leading-relaxed">
+            <div className="p-4 space-y-1.5">
+              <div className="font-semibold text-[#20D69A]">Idea clave para recordar</div>
+              <p className="text-[#EAF3EF] leading-relaxed">
                 {activeLesson.keyFormulaOrCriteria}
               </p>
             </div>
-            <div className="p-4 space-y-1">
-              <div className="font-semibold text-[#B8F3D9]">Ejemplo clínico educativo</div>
+            <div className="p-4 space-y-1.5">
+              <div className="font-semibold text-[#B8F3D9]">Aplicación clínica práctica</div>
               <p className="text-[#8FA89F] leading-relaxed">{activeLesson.clinicalExample}</p>
             </div>
           </div>
@@ -417,7 +417,7 @@ export const AcademyView: React.FC = () => {
                       alignFirstRToGrid={Boolean(q.alignFirstRToGrid)}
                       sixSecondMode={Boolean(q.sixSecondMode)}
                       height={isMobile ? 118 : 144}
-                      label={`DERIVACIÓN ${q.lead ?? 'II'} · 25 mm/s · 10 mm/mV${q.staticStrip ? ' · ESTÁTICO' : ''}`}
+                      label={`Derivación ${q.lead ?? 'II'} (25 mm/s, 10 mm/mV)${q.staticStrip ? ' · Tira fija' : ''}`}
                     />
                   )}
                   <div className="border border-[#263B35] divide-y divide-[#263B35]">
