@@ -122,6 +122,7 @@ function MarqueeScrollText({
     let dir: 1 | -1 = 1;
     let holdUntil = performance.now() + 1100;
     let pos = 0;
+    let maxScroll = Math.max(0, el.scrollWidth - el.clientWidth);
 
     const prefersReduced =
       typeof window !== 'undefined' &&
@@ -131,12 +132,8 @@ function MarqueeScrollText({
       const dt = Math.min(0.06, Math.max(0, (now - lastTs) / 1000));
       lastTs = now;
 
-      const maxScroll = el.scrollWidth - el.clientWidth;
-      if (!prefersReduced && maxScroll > 3 && !hoverRef.current && now >= pausedUntilRef.current) {
-        if (now >= holdUntil) {
-          if (Math.abs(el.scrollLeft - pos) > 2) {
-            pos = el.scrollLeft;
-          }
+      if (!prefersReduced && maxScroll > 3) {
+        if (!hoverRef.current && now >= pausedUntilRef.current && now >= holdUntil) {
           pos += dir * 34 * dt;
           if (pos >= maxScroll) {
             pos = maxScroll;
@@ -149,15 +146,28 @@ function MarqueeScrollText({
           }
           el.scrollLeft = pos;
         }
+        rafId = window.requestAnimationFrame(tick);
       } else {
-        pos = el.scrollLeft;
+        rafId = 0;
       }
-
-      rafId = window.requestAnimationFrame(tick);
     };
 
-    rafId = window.requestAnimationFrame(tick);
-    return () => window.cancelAnimationFrame(rafId);
+    const updateMeasureAndStart = () => {
+      maxScroll = Math.max(0, el.scrollWidth - el.clientWidth);
+      if (!prefersReduced && maxScroll > 3 && !rafId) {
+        lastTs = performance.now();
+        rafId = window.requestAnimationFrame(tick);
+      }
+    };
+
+    updateMeasureAndStart();
+    const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(updateMeasureAndStart) : null;
+    ro?.observe(el);
+
+    return () => {
+      ro?.disconnect();
+      if (rafId) window.cancelAnimationFrame(rafId);
+    };
   }, [resetKey]);
 
   const pauseBriefly = () => {
@@ -1439,7 +1449,8 @@ function renderBoardTracingOverlay(
   spec: BgRenderSpec,
   viewScale: number,
   viewBounds?: { minX: number; minY: number; maxX: number; maxY: number },
-  isExport = false
+  isExport = false,
+  isGesture = false
 ) {
   const { bgKind, boardTheme, selectedLead, noisePreset, ecgSource, hideDiagnosis } = spec;
   if (bgKind !== 'blank_grid' && bgKind !== 'ecg_strip' && bgKind !== 'ecg_12lead') {
@@ -1483,7 +1494,7 @@ function renderBoardTracingOverlay(
     const endX = WORLD_W - 50;
     const screenPxPerMm = pxPerMm * effScale;
     const majorStepMm = screenPxPerMm * 5 >= 22 ? 5 : 10;
-    const minorStepMm = screenPxPerMm >= 6 ? 1 : majorStepMm;
+    const minorStepMm = !isGesture && screenPxPerMm >= 6 ? 1 : majorStepMm;
     const tickFont = adaptiveFont(12, 9.2, 16);
 
     ctx.strokeStyle = palette.textAccent;
@@ -1595,8 +1606,8 @@ function renderBoardTracingOverlay(
     ctx.lineTo(traceStartX + traceW, yRuler);
     ctx.stroke();
 
-    // Fine 40 ms (1 mm) ticks at high zoom
-    if (screenPxPerSec * 0.04 >= 7) {
+    // Fine 40 ms (1 mm) ticks at high zoom (skipped during active pinch/pan for 60fps, restored on lift)
+    if (!isGesture && screenPxPerSec * 0.04 >= 7) {
       ctx.strokeStyle = palette.textAccent;
       ctx.globalAlpha = 0.52;
       ctx.lineWidth = Math.max(0.6, 0.85 * uiS);
@@ -1613,8 +1624,8 @@ function renderBoardTracingOverlay(
     }
 
     // 200 ms (5 mm / 1 large square) subdivisions when zoomed in enough
-    const show200msTicks = screenPxPerSec * 0.2 >= 18;
-    const show200msLabels = screenPxPerSec * 0.2 >= 56;
+    const show200msTicks = !isGesture && screenPxPerSec * 0.2 >= 18;
+    const show200msLabels = !isGesture && screenPxPerSec * 0.2 >= 56;
     if (show200msTicks) {
       ctx.strokeStyle = palette.textAccent;
       ctx.lineWidth = Math.max(0.75, 1.15 * uiS);
@@ -1762,7 +1773,7 @@ function renderBoardTracingOverlay(
     ctx.lineTo(leftPad + sheetW, rRulerY);
     ctx.stroke();
 
-    const showSub = screenPxPerSec * 0.2 >= 20;
+    const showSub = !isGesture && screenPxPerSec * 0.2 >= 20;
     if (showSub) {
       ctx.beginPath();
       for (let q = 1; q < 50; q++) {
@@ -2008,7 +2019,6 @@ export const WhiteboardView: React.FC = () => {
   }, []);
   const [annotations, setAnnotations] = useState<Annotation[]>(() => restored?.annotations ?? []);
   const annotationsRef = useRef<Annotation[]>(annotations);
-  annotationsRef.current = annotations;
   const [undoSnapshots, setUndoSnapshots] = useState<Annotation[][]>(
     () => restored?.undoSnapshots ?? []
   );
@@ -2045,6 +2055,32 @@ export const WhiteboardView: React.FC = () => {
   const centrarBtnZoomRef = useRef<HTMLSpanElement>(null);
   const widgetElemRefs = useRef<Map<string, HTMLDivElement>>(new Map());
   const redrawRafRef = useRef<number>(0);
+  const dirtyBgRef = useRef<boolean>(false);
+  const dirtyOverlayRef = useRef<boolean>(false);
+  const isGestureActiveRef = useRef<boolean>(false);
+  const overlayHasDrawnRef = useRef<boolean>(false);
+  const committedOverlayCacheRef = useRef<{
+    canvas: HTMLCanvasElement;
+    annotations: Annotation[];
+    targetW: number;
+    targetH: number;
+    dpr: number;
+    scale: number;
+    ox: number;
+    oy: number;
+    pxPerMm: number | null;
+  } | null>(null);
+  const annotationsBoundsRef = useRef<{
+    minWx: number;
+    maxWx: number;
+    minWy: number;
+    maxWy: number;
+  }>({
+    minWx: 0,
+    maxWx: WORLD_W,
+    minWy: 0,
+    maxWy: WORLD_H,
+  });
   const viewportCommitTimerRef = useRef<number | null>(null);
 
   // Active pointers for pinch-to-zoom & smooth touch handling
@@ -2081,12 +2117,47 @@ export const WhiteboardView: React.FC = () => {
   const activeDrawPointerIdRef = useRef<number | null>(null);
   const [imageReadyVersion, setImageReadyVersion] = useState(0);
 
+  useEffect(() => {
+    annotationsRef.current = annotations;
+    let minWx = 0;
+    let maxWx = WORLD_W;
+    let minWy = 0;
+    let maxWy = WORLD_H;
+    for (let i = 0; i < annotations.length; i++) {
+      const a = annotations[i];
+      if (a.start) {
+        if (a.start.x < minWx) minWx = a.start.x;
+        if (a.start.x > maxWx) maxWx = a.start.x;
+        if (a.start.y < minWy) minWy = a.start.y;
+        if (a.start.y > maxWy) maxWy = a.start.y;
+      }
+      if (a.end) {
+        if (a.end.x < minWx) minWx = a.end.x;
+        if (a.end.x > maxWx) maxWx = a.end.x;
+        if (a.end.y < minWy) minWy = a.end.y;
+        if (a.end.y > maxWy) maxWy = a.end.y;
+      }
+      if (a.points) {
+        for (let j = 0; j < a.points.length; j++) {
+          const p = a.points[j];
+          if (p.x < minWx) minWx = p.x;
+          if (p.x > maxWx) maxWx = p.x;
+          if (p.y < minWy) minWy = p.y;
+          if (p.y > maxWy) maxWy = p.y;
+        }
+      }
+    }
+    annotationsBoundsRef.current = { minWx, maxWx, minWy, maxWy };
+  }, [annotations]);
+
   // Floating Magnifier Loupe (optical temporary overlay, never saved to PNG)
   const [loupeZoom, setLoupeZoom] = useState<number>(2.5);
   const [loupePinned, setLoupePinned] = useState<boolean>(false);
   const [loupePos, setLoupePos] = useState<LoupeState | null>(null);
   const loupePosRef = useRef<LoupeState | null>(null);
-  loupePosRef.current = loupePos;
+  useEffect(() => {
+    loupePosRef.current = loupePos;
+  }, [loupePos]);
 
   // Marching Calipers (R-R / P-P walking divider overlay, persists while switching to pen/laser!)
   const [marching, setMarching] = useState<MarchingCaliperState>(
@@ -2709,7 +2780,7 @@ export const WhiteboardView: React.FC = () => {
     const bg = bgCanvasRef.current;
     if (!bgDisplay || !stage || !bg) return;
 
-    const dpr = Math.min(window.devicePixelRatio || 1, 3);
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
     const cw = Math.max(200, stage.clientWidth);
     const ch = Math.max(200, stage.clientHeight);
     const targetW = Math.floor(cw * dpr);
@@ -2722,10 +2793,11 @@ export const WhiteboardView: React.FC = () => {
     const bgCtx = bgDisplay.getContext('2d');
     if (!bgCtx) return;
 
+    const isGesture = isGestureActiveRef.current;
     bgCtx.save();
     bgCtx.scale(dpr, dpr);
     bgCtx.imageSmoothingEnabled = true;
-    bgCtx.imageSmoothingQuality = 'high';
+    bgCtx.imageSmoothingQuality = isGesture ? 'low' : 'medium';
     bgCtx.fillStyle = '#FFFFFF';
     bgCtx.fillRect(0, 0, cw, ch);
 
@@ -2735,14 +2807,14 @@ export const WhiteboardView: React.FC = () => {
 
     const spec = currentBgSpecRef.current;
     const isEmptyStage = spec?.bgKind === 'empty';
+    const viewMinX = -bOx / bScale;
+    const viewMinY = -bOy / bScale;
+    const viewMaxX = (cw - bOx) / bScale;
+    const viewMaxY = (ch - bOy) / bScale;
 
-    if (!isEmptyStage && bScale > 0.18) {
+    if (!isEmptyStage && !isGesture && bScale > 0.18) {
       const pattern = bgCtx.createPattern(getDotPatternTile(), 'repeat');
       if (pattern) {
-        const viewMinX = -bOx / bScale;
-        const viewMinY = -bOy / bScale;
-        const viewMaxX = (cw - bOx) / bScale;
-        const viewMaxY = (ch - bOy) / bScale;
         bgCtx.fillStyle = pattern;
         bgCtx.fillRect(viewMinX, viewMinY, viewMaxX - viewMinX, viewMaxY - viewMinY);
       }
@@ -2754,7 +2826,27 @@ export const WhiteboardView: React.FC = () => {
       bgCtx.fillRect(-3, 2, WORLD_W + 6, WORLD_H + 8);
       bgCtx.fillStyle = 'rgba(15, 23, 42, 0.10)';
       bgCtx.fillRect(0, 4, WORLD_W, WORLD_H);
-      bgCtx.drawImage(bg, 0, 0, WORLD_W, WORLD_H);
+
+      // Crop offscreen HD bitmap blit to visible world rect for fast mobile pinch/zoom
+      const vx0 = Math.max(0, viewMinX);
+      const vy0 = Math.max(0, viewMinY);
+      const vx1 = Math.min(WORLD_W, viewMaxX);
+      const vy1 = Math.min(WORLD_H, viewMaxY);
+      if (vx1 > vx0 && vy1 > vy0) {
+        const sx = bg.width / WORLD_W;
+        const sy = bg.height / WORLD_H;
+        bgCtx.drawImage(
+          bg,
+          vx0 * sx,
+          vy0 * sy,
+          (vx1 - vx0) * sx,
+          (vy1 - vy0) * sy,
+          vx0,
+          vy0,
+          vx1 - vx0,
+          vy1 - vy0
+        );
+      }
 
       if (
         liveSimActiveRef.current &&
@@ -2771,12 +2863,19 @@ export const WhiteboardView: React.FC = () => {
       }
 
       if (spec) {
-        renderBoardTracingOverlay(bgCtx, spec, bScale, {
-          minX: -bOx / bScale,
-          minY: -bOy / bScale,
-          maxX: (cw - bOx) / bScale,
-          maxY: (ch - bOy) / bScale,
-        });
+        renderBoardTracingOverlay(
+          bgCtx,
+          spec,
+          bScale,
+          {
+            minX: viewMinX,
+            minY: viewMinY,
+            maxX: viewMaxX,
+            maxY: viewMaxY,
+          },
+          false,
+          isGesture
+        );
       }
 
       bgCtx.strokeStyle = '#94A3B8';
@@ -2786,36 +2885,117 @@ export const WhiteboardView: React.FC = () => {
     bgCtx.restore();
   }, [evalLiveSample, getViewTransform]);
 
-  // Composite background canvas (z-1) + foreground interactive ink/loupe/caliper overlay canvas (z-10, above pinned widgets!)
-  const redrawDisplay = useCallback(() => {
+  // Foreground interactive ink, laser, calipers & loupe overlay canvas (decoupled from background redraws)
+  const redrawOverlayDisplay = useCallback(() => {
     const canvas = displayCanvasRef.current;
     const stage = stageRef.current;
     const bg = bgCanvasRef.current;
     if (!canvas || !stage || !bg) return;
 
-    renderBgDisplayCanvas();
-
-    const dpr = Math.min(window.devicePixelRatio || 1, 3);
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
     const cw = Math.max(200, stage.clientWidth);
     const ch = Math.max(200, stage.clientHeight);
     const targetW = Math.floor(cw * dpr);
     const targetH = Math.floor(ch * dpr);
 
+    let resized = false;
     if (canvas.width !== targetW || canvas.height !== targetH) {
       canvas.width = targetW;
       canvas.height = targetH;
+      resized = true;
+      overlayHasDrawnRef.current = false;
     }
+
+    const activeAnns = annotationsRef.current;
+    const curDraft = draftAnnRef.current ?? pinnedCaliperRef.current;
+    const trail = laserTrailRef.current;
+    const mc = marchingRef.current;
+    const lp = loupePosRef.current;
+    const hasLoupe = Boolean(lp && (tool === 'loupe' || loupePinned));
+
+    const hasAnything =
+      activeAnns.length > 0 ||
+      Boolean(curDraft) ||
+      trail.length > 0 ||
+      mc.active ||
+      hasLoupe;
+
+    if (!hasAnything) {
+      committedOverlayCacheRef.current = null;
+      if (overlayHasDrawnRef.current && !resized) {
+        const clearCtx = canvas.getContext('2d');
+        clearCtx?.clearRect(0, 0, canvas.width, canvas.height);
+      }
+      overlayHasDrawnRef.current = false;
+      return;
+    }
+
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
 
     ctx.clearRect(0, 0, canvas.width, canvas.height);
+    overlayHasDrawnRef.current = true;
+
+    const { scale, ox, oy } = getViewTransform();
+
+    // Cache committed annotations bitmap while actively drawing a stroke so 60-120Hz moves only draw the live stroke
+    const canUseCommittedCache =
+      isDrawingRef.current && Boolean(curDraft) && activeAnns.length > 0;
+    if (canUseCommittedCache) {
+      let cache = committedOverlayCacheRef.current;
+      const cacheValid =
+        cache &&
+        cache.annotations === activeAnns &&
+        cache.targetW === targetW &&
+        cache.targetH === targetH &&
+        cache.dpr === dpr &&
+        cache.scale === scale &&
+        cache.ox === ox &&
+        cache.oy === oy &&
+        cache.pxPerMm === activePxPerMm;
+      if (!cacheValid) {
+        const cCanvas = cache?.canvas ?? document.createElement('canvas');
+        if (cCanvas.width !== targetW || cCanvas.height !== targetH) {
+          cCanvas.width = targetW;
+          cCanvas.height = targetH;
+        }
+        const cCtx = cCanvas.getContext('2d');
+        if (cCtx) {
+          cCtx.clearRect(0, 0, targetW, targetH);
+          cCtx.save();
+          cCtx.scale(dpr, dpr);
+          cCtx.translate(ox, oy);
+          cCtx.scale(scale, scale);
+          for (let i = 0; i < activeAnns.length; i++) {
+            renderAnnotationToCtx(cCtx, activeAnns[i], activePxPerMm, scale);
+          }
+          cCtx.restore();
+        }
+        cache = {
+          canvas: cCanvas,
+          annotations: activeAnns,
+          targetW,
+          targetH,
+          dpr,
+          scale,
+          ox,
+          oy,
+          pxPerMm: activePxPerMm,
+        };
+        committedOverlayCacheRef.current = cache;
+      }
+      if (cache) {
+        ctx.drawImage(cache.canvas, 0, 0);
+      }
+    } else if (!isDrawingRef.current) {
+      committedOverlayCacheRef.current = null;
+    }
 
     ctx.save();
     ctx.scale(dpr, dpr);
     ctx.imageSmoothingEnabled = true;
-    ctx.imageSmoothingQuality = 'high';
+    ctx.imageSmoothingQuality = isGestureActiveRef.current ? 'low' : 'medium';
 
-    const { scale, ox, oy } = getViewTransform();
     const viewMinX = -ox / scale;
     const viewMinY = -oy / scale;
     const viewMaxX = (cw - ox) / scale;
@@ -2823,19 +3003,18 @@ export const WhiteboardView: React.FC = () => {
     ctx.translate(ox, oy);
     ctx.scale(scale, scale);
 
-    // Draw saved annotations ON TOP of background AND pinned atlas/diagram widgets
-    const activeAnns = annotationsRef.current;
-    for (let i = 0; i < activeAnns.length; i++) {
-      renderAnnotationToCtx(ctx, activeAnns[i], activePxPerMm, scale);
+    // Draw saved annotations (or just active draft if committed layer was blitted from cache)
+    if (!canUseCommittedCache) {
+      for (let i = 0; i < activeAnns.length; i++) {
+        renderAnnotationToCtx(ctx, activeAnns[i], activePxPerMm, scale);
+      }
     }
-    const curDraft = draftAnnRef.current ?? pinnedCaliperRef.current;
     if (curDraft) {
       renderAnnotationToCtx(ctx, curDraft, activePxPerMm, scale);
     }
 
     // Draw temporary fading laser pointer trail (never saved to annotations or PNG)
     const now = performance.now();
-    const trail = laserTrailRef.current;
     const LASER_TTL_MS = 1100;
     while (trail.length > 0 && now - trail[0].t > LASER_TTL_MS) {
       trail.shift();
@@ -2901,7 +3080,6 @@ export const WhiteboardView: React.FC = () => {
     }
 
     // Draw interactive Marching Calipers (R-R / P-P walking divider, optical overlay)
-    const mc = marchingRef.current;
     if (mc.active) {
       const leftX = Math.min(mc.x1, mc.x2);
       const rightX = Math.max(mc.x1, mc.x2);
@@ -3054,7 +3232,6 @@ export const WhiteboardView: React.FC = () => {
     ctx.restore();
 
     // Draw Floating Magnifier Loupe in screen-space using native HD bgCanvas + crisp vector annotations
-    const lp = loupePosRef.current;
     if (lp && (tool === 'loupe' || loupePinned)) {
       const radius = cw < 520 ? 68 : 88;
       // Offset upward on touch so the user's finger never hides the magnified wave
@@ -3083,16 +3260,11 @@ export const WhiteboardView: React.FC = () => {
         ctx.stroke();
       }
 
-      // Drop shadow behind circular lens
-      ctx.save();
-      ctx.shadowColor = 'rgba(8, 14, 12, 0.45)';
-      ctx.shadowBlur = 20;
-      ctx.shadowOffsetY = 6;
+      // Fast crisp elevation ring behind circular lens (avoid heavy per-frame shadowBlur)
       ctx.beginPath();
-      ctx.arc(lensX, lensY, radius, 0, Math.PI * 2);
-      ctx.fillStyle = '#FFFFFF';
+      ctx.arc(lensX, lensY + 4, radius + 3, 0, Math.PI * 2);
+      ctx.fillStyle = 'rgba(8, 14, 12, 0.28)';
       ctx.fill();
-      ctx.restore();
 
       // Clip interior of lens and render HD zoomed view
       ctx.save();
@@ -3107,7 +3279,7 @@ export const WhiteboardView: React.FC = () => {
       ctx.scale(magScale, magScale);
       ctx.translate(-lp.worldX, -lp.worldY);
       ctx.imageSmoothingEnabled = true;
-      ctx.imageSmoothingQuality = 'high';
+      ctx.imageSmoothingQuality = 'medium';
       ctx.drawImage(bg, 0, 0, WORLD_W, WORLD_H);
       if (
         liveSimActiveRef.current &&
@@ -3178,7 +3350,12 @@ export const WhiteboardView: React.FC = () => {
 
       ctx.restore();
     }
-  }, [annotations, activePxPerMm, evalLiveSample, getViewTransform, loupePinned, loupeZoom, renderBgDisplayCanvas, tool]);
+  }, [activePxPerMm, evalLiveSample, getViewTransform, loupePinned, loupeZoom, tool]);
+
+  const redrawDisplay = useCallback(() => {
+    renderBgDisplayCanvas();
+    redrawOverlayDisplay();
+  }, [renderBgDisplayCanvas, redrawOverlayDisplay]);
 
   const laserTrailRef = useRef<Array<{ x: number; y: number; t: number; strokeId: number }>>([]);
   const laserStrokeIdRef = useRef(0);
@@ -3188,14 +3365,32 @@ export const WhiteboardView: React.FC = () => {
   redrawRef.current = redrawDisplay;
   const renderBgOnlyRef = useRef(renderBgDisplayCanvas);
   renderBgOnlyRef.current = renderBgDisplayCanvas;
+  const redrawOverlayRef = useRef(redrawOverlayDisplay);
+  redrawOverlayRef.current = redrawOverlayDisplay;
 
-  const scheduleRedraw = useCallback(() => {
+  const flushScheduledRedraw = useCallback(() => {
     if (redrawRafRef.current) return;
     redrawRafRef.current = requestAnimationFrame(() => {
       redrawRafRef.current = 0;
-      redrawRef.current();
+      const needBg = dirtyBgRef.current;
+      const needOv = dirtyOverlayRef.current;
+      dirtyBgRef.current = false;
+      dirtyOverlayRef.current = false;
+      if (needBg) renderBgOnlyRef.current();
+      if (needOv) redrawOverlayRef.current();
     });
   }, []);
+
+  const scheduleRedraw = useCallback(() => {
+    dirtyBgRef.current = true;
+    dirtyOverlayRef.current = true;
+    flushScheduledRedraw();
+  }, [flushScheduledRedraw]);
+
+  const scheduleOverlayRedraw = useCallback(() => {
+    dirtyOverlayRef.current = true;
+    flushScheduledRedraw();
+  }, [flushScheduledRedraw]);
 
   const syncInteractiveDomFromRefs = useCallback(() => {
     const pct = `${Math.round(zoomRef.current * 100)}%`;
@@ -3517,7 +3712,7 @@ export const WhiteboardView: React.FC = () => {
   const scheduleLaserFadeLoop = useCallback(() => {
     if (laserRafRef.current) return;
     const tick = () => {
-      redrawRef.current();
+      redrawOverlayRef.current();
       if (laserTrailRef.current.length > 0) {
         laserRafRef.current = requestAnimationFrame(tick);
       } else {
@@ -3555,7 +3750,11 @@ export const WhiteboardView: React.FC = () => {
 
   useEffect(() => {
     scheduleRedraw();
-  }, [scheduleRedraw, redrawDisplay, fullscreen, liveFocusMode, marching, loupePos, refPanelOpen, refPanelPercent, isPortraitSplit]);
+  }, [scheduleRedraw, renderBgDisplayCanvas, fullscreen, liveFocusMode, refPanelOpen, refPanelPercent, isPortraitSplit]);
+
+  useEffect(() => {
+    scheduleOverlayRedraw();
+  }, [scheduleOverlayRedraw, redrawOverlayDisplay, annotations, marching, loupePos]);
 
   const flashZoomFocusAtScreen = useCallback((sx: number, sy: number) => {
     setZoomFocusUi({ x: sx, y: sy, key: performance.now() });
@@ -3593,18 +3792,31 @@ export const WhiteboardView: React.FC = () => {
         activeDrawPointerIdRef.current = null;
       }
       if (activePointersRef.current.size === 0) {
+        const wasGesture = isGestureActiveRef.current;
+        isGestureActiveRef.current = false;
         wasPinchGestureRef.current = false;
         panDragStartRef.current = null;
         draggingMarchRef.current = null;
         draggingCaliperHandleRef.current = null;
         caliperPreSnapshotRef.current = null;
         activeDrawPointerIdRef.current = null;
-        erasePreSnapshotRef.current = null;
+        if (erasePreSnapshotRef.current) {
+          const pre = erasePreSnapshotRef.current;
+          erasePreSnapshotRef.current = null;
+          if (annotationsRef.current.length !== pre.length) {
+            commitAnnotationsWithUndo(annotationsRef.current, pre);
+          }
+        }
+        if (wasGesture) {
+          scheduleRedraw();
+        }
         flushViewportCommit();
       }
     };
     const onWinPointerUp = (e: PointerEvent) => cleanupPointer(e.pointerId);
     const onWinBlur = () => {
+      const wasGesture = isGestureActiveRef.current;
+      isGestureActiveRef.current = false;
       activePointersRef.current.clear();
       pinchStartRef.current = null;
       wasPinchGestureRef.current = false;
@@ -3615,8 +3827,17 @@ export const WhiteboardView: React.FC = () => {
       draggingCaliperHandleRef.current = null;
       caliperPreSnapshotRef.current = null;
       activeDrawPointerIdRef.current = null;
-      erasePreSnapshotRef.current = null;
+      if (erasePreSnapshotRef.current) {
+        const pre = erasePreSnapshotRef.current;
+        erasePreSnapshotRef.current = null;
+        if (annotationsRef.current.length !== pre.length) {
+          commitAnnotationsWithUndo(annotationsRef.current, pre);
+        }
+      }
       isDrawingRef.current = false;
+      if (wasGesture) {
+        scheduleRedraw();
+      }
       flushViewportCommit();
     };
     window.addEventListener('pointerup', onWinPointerUp);
@@ -3630,7 +3851,7 @@ export const WhiteboardView: React.FC = () => {
         window.clearTimeout(zoomFocusTimerRef.current);
       }
     };
-  }, [flushViewportCommit]);
+  }, [commitAnnotationsWithUndo, flushViewportCommit, scheduleRedraw]);
 
   const clampPanForView = useCallback((targetZoom: number, rawPan: Point): Point => {
     const stage = stageRef.current;
@@ -3641,37 +3862,14 @@ export const WhiteboardView: React.FC = () => {
     const ox0 = (cw - WORLD_W * scale) / 2;
     const oy0 = (ch - WORLD_H * scale) / 2;
 
-    let minWx = 0;
-    let maxWx = WORLD_W;
-    let minWy = 0;
-    let maxWy = WORLD_H;
-    for (const w of pinnedWidgetsRef.current) {
-      minWx = Math.min(minWx, w.x);
-      maxWx = Math.max(maxWx, w.x + w.w);
-      minWy = Math.min(minWy, w.y);
-      maxWy = Math.max(maxWy, w.y + w.w * 1.25);
-    }
-    for (const a of annotationsRef.current) {
-      if (a.start) {
-        minWx = Math.min(minWx, a.start.x);
-        maxWx = Math.max(maxWx, a.start.x);
-        minWy = Math.min(minWy, a.start.y);
-        maxWy = Math.max(maxWy, a.start.y);
-      }
-      if (a.end) {
-        minWx = Math.min(minWx, a.end.x);
-        maxWx = Math.max(maxWx, a.end.x);
-        minWy = Math.min(minWy, a.end.y);
-        maxWy = Math.max(maxWy, a.end.y);
-      }
-      if (a.points) {
-        for (const p of a.points) {
-          minWx = Math.min(minWx, p.x);
-          maxWx = Math.max(maxWx, p.x);
-          minWy = Math.min(minWy, p.y);
-          maxWy = Math.max(maxWy, p.y);
-        }
-      }
+    let { minWx, maxWx, minWy, maxWy } = annotationsBoundsRef.current;
+    const widgets = pinnedWidgetsRef.current;
+    for (let i = 0; i < widgets.length; i++) {
+      const w = widgets[i];
+      if (w.x < minWx) minWx = w.x;
+      if (w.x + w.w > maxWx) maxWx = w.x + w.w;
+      if (w.y < minWy) minWy = w.y;
+      if (w.y + w.w * 1.25 > maxWy) maxWy = w.y + w.w * 1.25;
     }
 
     // Generous open whiteboard margins so any corner, side, or pulled-out widget can be centered & zoomed freely
@@ -3842,11 +4040,14 @@ export const WhiteboardView: React.FC = () => {
   );
 
   const startPinchFromActivePointers = useCallback(() => {
-    const pts = Array.from(activePointersRef.current.values());
-    if (pts.length < 2) return;
+    const iter = activePointersRef.current.values();
+    const p0 = iter.next().value;
+    const p1 = iter.next().value;
+    if (!p0 || !p1) return;
     wasPinchGestureRef.current = true;
-    const midX = (pts[0].x + pts[1].x) / 2;
-    const midY = (pts[0].y + pts[1].y) / 2;
+    isGestureActiveRef.current = true;
+    const midX = (p0.x + p1.x) / 2;
+    const midY = (p0.y + p1.y) / 2;
     const stageEl = displayCanvasRef.current ?? stageRef.current;
     const rect = stageEl?.getBoundingClientRect();
     const sx = rect ? midX - rect.left : midX;
@@ -3856,7 +4057,7 @@ export const WhiteboardView: React.FC = () => {
     const anchorWorldY = (sy - oy) / scale;
     lastFocusWorldRef.current = { x: anchorWorldX, y: anchorWorldY };
     pinchStartRef.current = {
-      dist: Math.max(40, Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y)),
+      dist: Math.max(40, Math.hypot(p1.x - p0.x, p1.y - p0.y)),
       zoom: zoomRef.current,
       anchorWorldX,
       anchorWorldY,
@@ -3866,10 +4067,14 @@ export const WhiteboardView: React.FC = () => {
   const updatePinchFromActivePointers = useCallback(() => {
     const pinch = pinchStartRef.current;
     if (!pinch || activePointersRef.current.size < 2) return;
-    const pts = Array.from(activePointersRef.current.values());
-    const dist = Math.max(40, Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y));
-    const midX = (pts[0].x + pts[1].x) / 2;
-    const midY = (pts[0].y + pts[1].y) / 2;
+    const iter = activePointersRef.current.values();
+    const p0 = iter.next().value;
+    const p1 = iter.next().value;
+    if (!p0 || !p1) return;
+    isGestureActiveRef.current = true;
+    const dist = Math.max(40, Math.hypot(p1.x - p0.x, p1.y - p0.y));
+    const midX = (p0.x + p1.x) / 2;
+    const midY = (p0.y + p1.y) / 2;
     const ratio = dist / pinch.dist;
     const nextZoom = Math.max(0.25, Math.min(10, pinch.zoom * ratio));
 
@@ -3967,13 +4172,16 @@ export const WhiteboardView: React.FC = () => {
     // Floating Magnifier Loupe interaction
     if (tool === 'loupe') {
       const rect = e.currentTarget.getBoundingClientRect();
-      setLoupePos({
+      const nextLoupe: LoupeState = {
         screenX: e.clientX - rect.left,
         screenY: e.clientY - rect.top,
         worldX: wp.x,
         worldY: wp.y,
         isTouch: e.pointerType === 'touch',
-      });
+      };
+      loupePosRef.current = nextLoupe;
+      setLoupePos(nextLoupe);
+      scheduleOverlayRedraw();
       return;
     }
 
@@ -4098,7 +4306,7 @@ export const WhiteboardView: React.FC = () => {
       const next = pre.filter((a) => !hitTestAnnotation(a, wp, radius));
       if (next.length !== pre.length) {
         annotationsRef.current = next;
-        setAnnotations(next);
+        scheduleOverlayRedraw();
       }
       return;
     }
@@ -4114,8 +4322,10 @@ export const WhiteboardView: React.FC = () => {
         };
         pinnedCaliperRef.current = null;
         draftAnnRef.current = updated;
-        setDraftAnn(updated);
-        scheduleRedraw();
+        if (bgKind === 'empty' && annotationsRef.current.length === 0) {
+          setDraftAnn(updated);
+        }
+        scheduleOverlayRedraw();
         return;
       }
 
@@ -4182,8 +4392,10 @@ export const WhiteboardView: React.FC = () => {
         end: wp,
       };
       draftAnnRef.current = initCal;
-      setDraftAnn(initCal);
-      scheduleRedraw();
+      if (bgKind === 'empty' && annotationsRef.current.length === 0) {
+        setDraftAnn(initCal);
+      }
+      scheduleOverlayRedraw();
       return;
     }
 
@@ -4199,7 +4411,9 @@ export const WhiteboardView: React.FC = () => {
         points: [wp],
       };
       draftAnnRef.current = initStroke;
-      setDraftAnn(initStroke);
+      if (bgKind === 'empty' && annotationsRef.current.length === 0) {
+        setDraftAnn(initStroke);
+      }
     } else {
       const initShape: Annotation = {
         id,
@@ -4210,9 +4424,11 @@ export const WhiteboardView: React.FC = () => {
         end: wp,
       };
       draftAnnRef.current = initShape;
-      setDraftAnn(initShape);
+      if (bgKind === 'empty' && annotationsRef.current.length === 0) {
+        setDraftAnn(initShape);
+      }
     }
-    scheduleRedraw();
+    scheduleOverlayRedraw();
   };
 
   const handlePointerMove = (e: React.PointerEvent<HTMLCanvasElement>) => {
@@ -4225,13 +4441,19 @@ export const WhiteboardView: React.FC = () => {
     ) {
       const rect = e.currentTarget.getBoundingClientRect();
       const wp = clientToWorld(e.clientX, e.clientY);
-      setLoupePos({
+      const nextLoupe: LoupeState = {
         screenX: e.clientX - rect.left,
         screenY: e.clientY - rect.top,
         worldX: wp.x,
         worldY: wp.y,
         isTouch: false,
-      });
+      };
+      const hadLoupe = Boolean(loupePosRef.current);
+      loupePosRef.current = nextLoupe;
+      if (pinnedWidgetsRef.current.length > 0 || !hadLoupe) {
+        setLoupePos(nextLoupe);
+      }
+      scheduleOverlayRedraw();
     }
 
     // Allow live hover preview from a pinned caliper Point A (mouse/stylus)
@@ -4246,7 +4468,7 @@ export const WhiteboardView: React.FC = () => {
         ...pinnedCaliperRef.current,
         end: wp,
       };
-      scheduleRedraw();
+      scheduleOverlayRedraw();
       return;
     }
 
@@ -4262,7 +4484,11 @@ export const WhiteboardView: React.FC = () => {
     if (tool === 'pan' && panDragStartRef.current) {
       const dx = e.clientX - panDragStartRef.current.clientX;
       const dy = e.clientY - panDragStartRef.current.clientY;
-      if (panStartClientRef.current && Math.hypot(dx, dy) >= 6) {
+      const dist = Math.hypot(dx, dy);
+      if (dist >= 4) {
+        isGestureActiveRef.current = true;
+      }
+      if (panStartClientRef.current && dist >= 6) {
         panStartClientRef.current.moved = true;
         lastFocusWorldRef.current = null;
       }
@@ -4279,13 +4505,18 @@ export const WhiteboardView: React.FC = () => {
     if (tool === 'loupe' && activePointersRef.current.size === 1 && !wasPinchGestureRef.current) {
       const rect = e.currentTarget.getBoundingClientRect();
       const wp = clientToWorld(e.clientX, e.clientY);
-      setLoupePos({
+      const nextLoupe: LoupeState = {
         screenX: e.clientX - rect.left,
         screenY: e.clientY - rect.top,
         worldX: wp.x,
         worldY: wp.y,
         isTouch: e.pointerType === 'touch',
-      });
+      };
+      loupePosRef.current = nextLoupe;
+      if (pinnedWidgetsRef.current.length > 0) {
+        setLoupePos(nextLoupe);
+      }
+      scheduleOverlayRedraw();
       return;
     }
 
@@ -4340,7 +4571,7 @@ export const WhiteboardView: React.FC = () => {
           [drag.mode]: { x: base.x + dx, y: base.y + dy },
         };
       });
-      scheduleRedraw();
+      scheduleOverlayRedraw();
       return;
     }
 
@@ -4375,7 +4606,7 @@ export const WhiteboardView: React.FC = () => {
       const next = curr.filter((a) => !hitTestAnnotation(a, wp, radius));
       if (next.length !== curr.length) {
         annotationsRef.current = next;
-        setAnnotations(next);
+        scheduleOverlayRedraw();
       }
       return;
     }
@@ -4388,10 +4619,10 @@ export const WhiteboardView: React.FC = () => {
       if (last && Math.hypot(wp.x - last.x, wp.y - last.y) < 1.8) return;
       pts.push(wp);
       curr.points = pts;
-      scheduleRedraw();
+      scheduleOverlayRedraw();
     } else {
       curr.end = wp;
-      scheduleRedraw();
+      scheduleOverlayRedraw();
     }
   };
 
@@ -4403,27 +4634,34 @@ export const WhiteboardView: React.FC = () => {
       pinchStartRef.current = null;
     }
     if (tool === 'pan' && wasPinchingNow && activePointersRef.current.size === 1) {
-      const remainingEntry = Array.from(activePointersRef.current.entries())[0];
-      panDragStartRef.current = {
-        clientX: remainingEntry[1].x,
-        clientY: remainingEntry[1].y,
-        panX: panRef.current.x,
-        panY: panRef.current.y,
-      };
-      widgetPanDragRef.current = {
-        pointerId: remainingEntry[0],
-        startClientX: remainingEntry[1].x,
-        startClientY: remainingEntry[1].y,
-        origPanX: panRef.current.x,
-        origPanY: panRef.current.y,
-        didDrag: true,
-      };
+      const remainingEntry = activePointersRef.current.entries().next().value;
+      if (remainingEntry) {
+        panDragStartRef.current = {
+          clientX: remainingEntry[1].x,
+          clientY: remainingEntry[1].y,
+          panX: panRef.current.x,
+          panY: panRef.current.y,
+        };
+        widgetPanDragRef.current = {
+          pointerId: remainingEntry[0],
+          startClientX: remainingEntry[1].x,
+          startClientY: remainingEntry[1].y,
+          origPanX: panRef.current.x,
+          origPanY: panRef.current.y,
+          didDrag: true,
+        };
+      }
       return;
     }
     if (activePointersRef.current.size === 0) {
+      const wasGesture = isGestureActiveRef.current;
+      isGestureActiveRef.current = false;
       wasPinchGestureRef.current = false;
       if (panDragStartRef.current) {
         panDragStartRef.current = null;
+      }
+      if (wasGesture) {
+        scheduleRedraw();
       }
     }
     // Double-tap / double-click focal zoom in Pan mode right at tapped spot
@@ -4459,8 +4697,13 @@ export const WhiteboardView: React.FC = () => {
       return;
     }
     if (tool === 'loupe' && e.pointerType === 'touch' && !loupePinned) {
+      loupePosRef.current = null;
       setLoupePos(null);
+      scheduleOverlayRedraw();
       return;
+    }
+    if (tool === 'loupe' && loupePosRef.current) {
+      setLoupePos(loupePosRef.current);
     }
     if (draggingCaliperHandleRef.current && e.pointerId === draggingCaliperHandleRef.current.pointerId) {
       const drag = draggingCaliperHandleRef.current;
@@ -4470,7 +4713,7 @@ export const WhiteboardView: React.FC = () => {
       if (pre && drag.moved) {
         commitAnnotationsWithUndo(annotationsRef.current, pre);
       } else {
-        scheduleRedraw();
+        scheduleOverlayRedraw();
       }
       return;
     }
@@ -4501,7 +4744,7 @@ export const WhiteboardView: React.FC = () => {
         pinnedCaliperRef.current = anchor;
         draftAnnRef.current = anchor;
         setDraftAnn(anchor);
-        scheduleRedraw();
+        scheduleOverlayRedraw();
         isDrawingRef.current = false;
         activeDrawPointerIdRef.current = null;
         return;
@@ -4537,7 +4780,7 @@ export const WhiteboardView: React.FC = () => {
       }
 
       draftAnnRef.current = null;
-      setDraftAnn(null);
+      setDraftAnn((prev) => (prev === null ? prev : null));
       commitAnnotationsWithUndo([...annotationsRef.current, finished]);
     }
     if (e.pointerId === laserPointerIdRef.current || activePointersRef.current.size === 0) {
@@ -4768,6 +5011,7 @@ export const WhiteboardView: React.FC = () => {
     setConfirmClear(false);
     setMarching((prev) => (prev.active ? { ...prev, active: false } : prev));
     setLoupePinned(false);
+    loupePosRef.current = null;
     setLoupePos(null);
     pinnedWidgetsRef.current = [];
     setPinnedWidgets([]);
@@ -5206,6 +5450,7 @@ export const WhiteboardView: React.FC = () => {
     if (next !== 'pan' && tool === next) {
       if (next === 'loupe') {
         setLoupePinned(false);
+        loupePosRef.current = null;
         setLoupePos(null);
       }
       if (next === 'march') {
@@ -5232,6 +5477,7 @@ export const WhiteboardView: React.FC = () => {
       }));
     }
     if (next !== 'loupe' && !loupePinned) {
+      loupePosRef.current = null;
       setLoupePos(null);
     }
     if (next !== 'caliper' && pinnedCaliperRef.current) {
@@ -5778,7 +6024,7 @@ export const WhiteboardView: React.FC = () => {
       {statusMsg && !isLiveFocus && (
         <div
           role="status"
-          className="fixed bottom-4 left-1/2 -translate-x-1/2 z-[60] pointer-events-none max-w-[92vw] rounded-xl border border-[#20D69A]/60 bg-[#0C1614]/95 backdrop-blur-md px-3.5 py-2 text-xs text-[#B8F3D9] shadow-xl truncate"
+          className="fixed bottom-4 left-1/2 -translate-x-1/2 z-[60] pointer-events-none max-w-[92vw] rounded-xl border border-[#20D69A]/60 bg-[#0C1614]/96 px-3.5 py-2 text-xs text-[#B8F3D9] shadow-xl truncate"
         >
           {statusMsg}
         </div>
@@ -6236,7 +6482,9 @@ export const WhiteboardView: React.FC = () => {
             onPointerCancel={handlePointerUpOrCancel}
             onPointerLeave={() => {
               if (tool === 'loupe' && !loupePinned) {
+                loupePosRef.current = null;
                 setLoupePos(null);
+                scheduleOverlayRedraw();
               }
             }}
             style={{ zIndex: 10 }}
@@ -6273,7 +6521,7 @@ export const WhiteboardView: React.FC = () => {
           {isLiveFocus && (
             <div className="absolute top-0 inset-x-0 z-30 flex flex-col pointer-events-none">
               {/* Top Strip 1: Main Live Controls (horizontally scrollable) + Pinned Slide Stepper & Exit */}
-              <div className="pointer-events-auto w-full h-8 px-1.5 bg-[#0C1614]/92 backdrop-blur-md border-b border-[#2A423B] flex items-center justify-between gap-1 min-w-0">
+              <div className="pointer-events-auto w-full h-8 px-1.5 bg-[#0C1614]/96 border-b border-[#2A423B] flex items-center justify-between gap-1 min-w-0">
                 <div className="flex-1 min-w-0 flex items-center gap-1 flex-nowrap overflow-x-auto no-scrollbar touch-pan-x pr-1">
                   <button
                     type="button"
@@ -6499,7 +6747,7 @@ export const WhiteboardView: React.FC = () => {
 
               {/* Top Strip 2: Attached Thin Sliding Lead & 12-Lead Switcher */}
               {isEcgBg && (
-                <div className="pointer-events-auto w-full h-7 px-1.5 bg-[#0C1614]/88 backdrop-blur-md border-b border-[#2A423B] flex items-center gap-1 flex-nowrap overflow-x-auto no-scrollbar touch-pan-x">
+                <div className="pointer-events-auto w-full h-7 px-1.5 bg-[#0C1614]/95 border-b border-[#2A423B] flex items-center gap-1 flex-nowrap overflow-x-auto no-scrollbar touch-pan-x">
                   <button
                     type="button"
                     onClick={() => {
@@ -6566,7 +6814,7 @@ export const WhiteboardView: React.FC = () => {
                   : loupePinned
                     ? 'top-12'
                     : 'top-2'
-              } left-2 z-20 max-w-[calc(100%-16px)] flex flex-wrap items-center gap-1 rounded-xl bg-[#0C1614]/94 backdrop-blur-md border border-[#345149] px-2.5 py-1 shadow-lg text-[11px]`}
+              } left-2 z-20 max-w-[calc(100%-16px)] flex flex-wrap items-center gap-1 rounded-xl bg-[#0C1614]/96 border border-[#345149] px-2.5 py-1 shadow-lg text-[11px]`}
             >
               <Ruler className="w-3.5 h-3.5 text-[#20D69A] shrink-0" aria-hidden="true" />
               <span className="font-mono-tabular text-[#EAF3EF] font-semibold mr-0.5 hidden sm:inline">
@@ -6592,7 +6840,7 @@ export const WhiteboardView: React.FC = () => {
                     pinnedCaliperRef.current = null;
                     draftAnnRef.current = null;
                     setDraftAnn(null);
-                    scheduleRedraw();
+                    scheduleOverlayRedraw();
                   }}
                   className="min-h-[26px] px-2 rounded-md border border-[#E5B85C]/70 bg-[#E5B85C]/15 text-[10px] font-semibold text-[#E5B85C]"
                 >
@@ -6611,7 +6859,7 @@ export const WhiteboardView: React.FC = () => {
                     ? 'top-[66px]'
                     : 'top-[38px]'
                   : 'top-2'
-              } left-2 z-20 max-w-[calc(100%-16px)] flex flex-wrap items-center gap-1 rounded-xl bg-[#0C1614]/94 backdrop-blur-md border border-[#20D69A] px-2.5 py-1 shadow-lg text-[11px]`}
+              } left-2 z-20 max-w-[calc(100%-16px)] flex flex-wrap items-center gap-1 rounded-xl bg-[#0C1614]/96 border border-[#20D69A] px-2.5 py-1 shadow-lg text-[11px]`}
             >
               <Search className="w-3.5 h-3.5 text-[#20D69A] shrink-0" aria-hidden="true" />
               <span className="font-mono-tabular text-[#EAF3EF] font-semibold mr-1 hidden sm:inline">
@@ -6654,7 +6902,10 @@ export const WhiteboardView: React.FC = () => {
                   type="button"
                   onClick={() => {
                     setLoupePinned(false);
-                    if (tool !== 'loupe') setLoupePos(null);
+                    if (tool !== 'loupe') {
+                      loupePosRef.current = null;
+                      setLoupePos(null);
+                    }
                   }}
                   aria-label="Ocultar lupa fijada"
                   className="min-h-[26px] px-1.5 rounded-md border border-[#263B35] bg-[#192824] text-[#8FA89F] hover:text-[#E34F55]"
@@ -6674,7 +6925,7 @@ export const WhiteboardView: React.FC = () => {
                     ? 'top-[66px]'
                     : 'top-[38px]'
                   : 'top-2'
-              } right-2 z-20 flex flex-wrap items-center justify-end gap-1 max-w-[calc(100%-16px)] rounded-xl bg-[#0C1614]/94 backdrop-blur-md border border-[#345149] px-2.5 py-1 shadow-lg text-[11px]`}
+              } right-2 z-20 flex flex-wrap items-center justify-end gap-1 max-w-[calc(100%-16px)] rounded-xl bg-[#0C1614]/96 border border-[#345149] px-2.5 py-1 shadow-lg text-[11px]`}
             >
               <button
                 type="button"
@@ -6772,7 +7023,7 @@ export const WhiteboardView: React.FC = () => {
                 isLiveFocus ? 'top-[64px]' : 'top-2'
               } inset-x-2 z-[25] flex justify-center`}
             >
-              <div className="pointer-events-auto w-full max-w-3xl rounded-xl border border-[#20D69A] bg-[#0C1614]/92 backdrop-blur-md px-3 py-1.5 shadow-xl flex items-center gap-2 text-xs min-w-0">
+              <div className="pointer-events-auto w-full max-w-3xl rounded-xl border border-[#20D69A] bg-[#0C1614]/96 px-3 py-1.5 shadow-xl flex items-center gap-2 text-xs min-w-0">
                 <span className="font-mono-tabular text-[10px] text-[#20D69A] font-semibold shrink-0">
                   DIAGNÓSTICO:
                 </span>
@@ -6941,6 +7192,7 @@ export const WhiteboardView: React.FC = () => {
                           }
                         }
                         if (drag.didDrag) {
+                          isGestureActiveRef.current = true;
                           applyPanOnly(
                             {
                               x: drag.origPanX + dx,
@@ -6957,21 +7209,23 @@ export const WhiteboardView: React.FC = () => {
                           pinchStartRef.current = null;
                         }
                         if (wasPinching && activePointersRef.current.size === 1) {
-                          const remainingEntry = Array.from(activePointersRef.current.entries())[0];
-                          widgetPanDragRef.current = {
-                            pointerId: remainingEntry[0],
-                            startClientX: remainingEntry[1].x,
-                            startClientY: remainingEntry[1].y,
-                            origPanX: panRef.current.x,
-                            origPanY: panRef.current.y,
-                            didDrag: true,
-                          };
-                          panDragStartRef.current = {
-                            clientX: remainingEntry[1].x,
-                            clientY: remainingEntry[1].y,
-                            panX: panRef.current.x,
-                            panY: panRef.current.y,
-                          };
+                          const remainingEntry = activePointersRef.current.entries().next().value;
+                          if (remainingEntry) {
+                            widgetPanDragRef.current = {
+                              pointerId: remainingEntry[0],
+                              startClientX: remainingEntry[1].x,
+                              startClientY: remainingEntry[1].y,
+                              origPanX: panRef.current.x,
+                              origPanY: panRef.current.y,
+                              didDrag: true,
+                            };
+                            panDragStartRef.current = {
+                              clientX: remainingEntry[1].x,
+                              clientY: remainingEntry[1].y,
+                              panX: panRef.current.x,
+                              panY: panRef.current.y,
+                            };
+                          }
                           return;
                         }
                         const drag = widgetPanDragRef.current;
@@ -7007,8 +7261,15 @@ export const WhiteboardView: React.FC = () => {
                             }
                           }
                         }
-                        if (!didDoubleTapZoom && activePointersRef.current.size === 0) {
-                          flushViewportCommit();
+                        if (activePointersRef.current.size === 0) {
+                          const wasGesture = isGestureActiveRef.current;
+                          isGestureActiveRef.current = false;
+                          if (wasGesture) {
+                            scheduleRedraw();
+                          }
+                          if (!didDoubleTapZoom) {
+                            flushViewportCommit();
+                          }
                         }
                       }}
                       onPointerCancel={(e) => {
@@ -7020,6 +7281,11 @@ export const WhiteboardView: React.FC = () => {
                           widgetPanDragRef.current = null;
                         }
                         if (activePointersRef.current.size === 0) {
+                          const wasGesture = isGestureActiveRef.current;
+                          isGestureActiveRef.current = false;
+                          if (wasGesture) {
+                            scheduleRedraw();
+                          }
                           flushViewportCommit();
                         }
                       }}
@@ -7473,7 +7739,7 @@ export const WhiteboardView: React.FC = () => {
             <div
               data-no-board-pan="true"
               onPointerDown={(e) => e.stopPropagation()}
-              className="absolute left-1 top-1/2 -translate-y-1/2 z-30 flex flex-col items-center bg-[#13201D]/85 backdrop-blur-sm border border-[#263B35] hover:border-[#20D69A]/70 rounded shadow-sm overflow-hidden select-none transition-colors"
+              className="absolute left-1 top-1/2 -translate-y-1/2 z-30 flex flex-col items-center bg-[#13201D]/95 border border-[#263B35] hover:border-[#20D69A]/70 rounded shadow-sm overflow-hidden select-none transition-colors"
             >
               <button
                 type="button"
@@ -7584,7 +7850,7 @@ export const WhiteboardView: React.FC = () => {
           {/* Floating Pen Thickness & Ink Color Popover in TikTok / Live Mode */}
           {isLiveFocus && liveStyleOpen && (
             <div className="pointer-events-none absolute bottom-12 inset-x-2 z-40 flex justify-center">
-              <div className="pointer-events-auto w-full max-w-[360px] rounded-xl bg-[#0C1614]/96 backdrop-blur-md border border-[#20D69A] p-3 shadow-2xl space-y-2.5">
+              <div className="pointer-events-auto w-full max-w-[360px] rounded-xl bg-[#0C1614]/96 border border-[#20D69A] p-3 shadow-2xl space-y-2.5">
               <div className="flex items-center justify-between gap-2">
                 <div className="flex items-center gap-2">
                   <span
@@ -7714,7 +7980,7 @@ export const WhiteboardView: React.FC = () => {
           {/* Bottom Sliding Live Quick Tool Strip (Single-Row Scrollable, Edge-Anchored) */}
           {isLiveFocus && (
             <div className="pointer-events-none absolute bottom-0 inset-x-0 z-30">
-              <div className="pointer-events-auto w-full overflow-x-auto no-scrollbar touch-pan-x bg-[#0C1614]/94 backdrop-blur-md border-t border-[#2A423B] px-1.5 py-1 flex">
+              <div className="pointer-events-auto w-full overflow-x-auto no-scrollbar touch-pan-x bg-[#0C1614]/96 border-t border-[#2A423B] px-1.5 py-1 flex">
                 <div className="inline-flex items-center gap-1 flex-nowrap mx-auto shrink-0">
                   {/* Group 1: Lápiz, Mover (Mano), Atrás (Deshacer), Rehacer, Borrar */}
                   <div className="inline-flex items-center gap-1 shrink-0">
