@@ -48,6 +48,13 @@ export interface EqualizerAlertItem {
   isConsciouslyAltered: boolean;
 }
 
+export interface CoherentAlternativeSuggestion {
+  conflictSummary: string;
+  explanation: string;
+  alternativeLabel: string;
+  alternativeParams: EcgParameters;
+}
+
 export interface EqualizerAnalysisReport {
   overallSeverity: EqualizerSeverity;
   hasAlterations: boolean;
@@ -56,6 +63,7 @@ export interface EqualizerAnalysisReport {
   parameterStatus: Partial<Record<EqualizerParamKey, EqualizerSeverity>>;
   alerts: EqualizerAlertItem[];
   coherence: CoherenceAssessment;
+  suggestedAlternative?: CoherentAlternativeSuggestion | null;
 }
 
 export type ClinicalValidationRuleId =
@@ -115,9 +123,13 @@ export function validateEcgCoherence(params: EcgParameters): CoherenceAssessment
     if (params.qtIntervalMs >= rrMs && params.heartRate > 35) {
       warnings.push('Intervalo QT ≥ ciclo R-R: repolarización solapada (fenómeno R-sobre-T extremo).');
     }
-    if (qtcBazettMs > 520) {
+    if (qtcFridericiaMs >= 500) {
       warnings.push(
-        `QTc (Bazett) muy prolongado (${qtcBazettMs} ms): alto riesgo teórico de Torsades de Pointes.`
+        `QTc Fridericia muy prolongado (${qtcFridericiaMs} ms · QT / RR^(1/3)): alto riesgo de Torsades de Pointes (Bazett: ${qtcBazettMs} ms).`
+      );
+    } else if (params.heartRate <= 100 && qtcBazettMs > 520) {
+      warnings.push(
+        `QTc prolongado (Fridericia ${qtcFridericiaMs} ms · Bazett ${qtcBazettMs} ms).`
       );
     }
     if (params.qrsDurationMs < 50) {
@@ -357,8 +369,7 @@ export function analyzeEqualizerParameters(
   const rId = params.rhythmId;
   const isArrest = rId === 'asystole' || rId === 'vfib';
   const rrMs = coherence.rrIntervalMs;
-  const isExtremeRate = params.heartRate > 100 || params.heartRate < 60;
-  const clinicalQtcMs = isExtremeRate ? coherence.qtcFridericiaMs : coherence.qtcBazettMs;
+  const primaryQtcMs = coherence.qtcFridericiaMs;
 
   if (!isArrest) {
     // 1. Heart rate incompatibilities & clinical alerts (AHA/ESC)
@@ -553,53 +564,54 @@ export function analyzeEqualizerParameters(
         'qtc-bazett-overcorrection',
         'qtIntervalMs',
         'Intervalo QT / QTc',
-        alteredSet.has('qtIntervalMs') ? 'altered' : 'normal' as Exclude<EqualizerSeverity, 'normal'>,
-        `QTc Bazett (${coherence.qtcBazettMs} ms) sobreestima · Fridericia normal (${coherence.qtcFridericiaMs} ms)`,
-        `A ${params.heartRate} lpm la fórmula de Bazett sobrecorrige artificialmente el QT; AHA/ESC recomiendan Fridericia (${coherence.qtcFridericiaMs} ms) en FC > 100 lpm.${wideQrsNote}`
+        alteredSet.has('qtIntervalMs') ? 'altered' : ('normal' as Exclude<EqualizerSeverity, 'normal'>),
+        `QTcF Fridericia normal (${coherence.qtcFridericiaMs} ms) · Bazett sobrecorrige (${coherence.qtcBazettMs} ms)`,
+        `A ${params.heartRate} lpm Bazett (QT/√RR) sobrecorrige artificialmente el QT; la métrica principal es Fridericia (QT / RR^(1/3) = ${coherence.qtcFridericiaMs} ms).${wideQrsNote}`
       );
       if (!alteredSet.has('qtIntervalMs')) {
         // Keep parameterStatus normal when it's strictly a physiological tachycardia rate effect
         alerts.pop();
         delete parameterStatus.qtIntervalMs;
       }
-    } else if (
-      clinicalQtcMs >= 500 ||
-      (params.heartRate >= 60 && params.heartRate <= 100 && coherence.qtcBazettMs >= 500)
-    ) {
+    } else if (primaryQtcMs >= 500) {
       pushAlert(
         'qtc-critical-long',
         'qtIntervalMs',
         'Intervalo QT / QTc',
         'critical',
-        `Alerta médica · QTc crítico (Bazett ${coherence.qtcBazettMs} / Fridericia ${coherence.qtcFridericiaMs} ms)`,
-        `QTc ≥ 500 ms conlleva alto riesgo de Torsades de Pointes (ESC 2022); revisar K⁺, Mg²⁺ y fármacos prolongadores del QT.${wideQrsNote}`
+        `Alerta médica · QTcF crítico ${coherence.qtcFridericiaMs} ms (Fridericia)`,
+        `QTcF (QT / RR^(1/3)) ≥ 500 ms conlleva alto riesgo de Torsades de Pointes (ESC 2022; QTcB Bazett: ${coherence.qtcBazettMs} ms). Revisar K⁺, Mg²⁺ y fármacos.${wideQrsNote}`
       );
-    } else if (clinicalQtcMs >= 470) {
+    } else if (primaryQtcMs >= 470) {
       pushAlert(
         'qtc-path-long',
         'qtIntervalMs',
         'Intervalo QT / QTc',
         'pathological',
-        `QTc prolongado (Bazett ${coherence.qtcBazettMs} / Fridericia ${coherence.qtcFridericiaMs} ms)`,
-        `Retraso en la repolarización ventricular (≥ 470 ms): hipokalemia, hipocalcemia, hipomagnesemia, fármacos o SQTL.${wideQrsNote}`
+        `QTcF prolongado ${coherence.qtcFridericiaMs} ms (Fridericia)`,
+        `Retraso en la repolarización ventricular (QTcF = QT / RR^(1/3) ≥ 470 ms; QTcB Bazett: ${coherence.qtcBazettMs} ms): hipokalemia, hipocalcemia, fármacos o SQTL.${wideQrsNote}`
       );
-    } else if (clinicalQtcMs >= 450 && params.qrsDurationMs < 120) {
+    } else if (
+      (primaryQtcMs >= 450 ||
+        (params.heartRate >= 60 && params.heartRate <= 100 && coherence.qtcBazettMs >= 450)) &&
+      params.qrsDurationMs < 120
+    ) {
       pushAlert(
         'qtc-borderline-long',
         'qtIntervalMs',
         'Intervalo QT / QTc',
         'altered',
-        `QTc limítrofe (${clinicalQtcMs} ms · AHA 450–469 ms)`,
-        'El límite superior normal AHA/HRS es 450 ms en varones y 460 ms en mujeres; vigilar si se asocia a síntomas o fármacos.'
+        `QTc limítrofe (QTcF ${coherence.qtcFridericiaMs} ms · QTcB ${coherence.qtcBazettMs} ms)`,
+        'El límite superior normal es 450 ms en varones y 460 ms en mujeres (fórmula principal: Fridericia = QT / RR^(1/3)). Vigilar si se asocia a fármacos o síntomas.'
       );
-    } else if (clinicalQtcMs > 0 && clinicalQtcMs <= 340) {
+    } else if (primaryQtcMs > 0 && primaryQtcMs <= 340) {
       pushAlert(
         'qtc-path-short',
         'qtIntervalMs',
         'Intervalo QT / QTc',
         'pathological',
-        `QTc acortado (${clinicalQtcMs} ms ≤ 340 ms)`,
-        'Sugiere hipercalcemia, impregnación digitálica o síndrome de QT corto congénito (criterio ESC ≤ 340 ms).'
+        `QTcF acortado ${coherence.qtcFridericiaMs} ms (Fridericia ≤ 340 ms)`,
+        `Sugiere hipercalcemia, impregnación digitálica o síndrome de QT corto congénito (QTcF = QT / RR^(1/3); QTcB: ${coherence.qtcBazettMs} ms).`
       );
     }
 
@@ -1037,7 +1049,7 @@ export function analyzeEqualizerParameters(
     },
     qtIntervalMs: {
       label: 'Intervalo QT',
-      comment: `QT ajustado a ${params.qtIntervalMs} ms (QTc Bazett ${coherence.qtcBazettMs} ms · Fridericia ${coherence.qtcFridericiaMs} ms), dentro de límites normales.`,
+      comment: `QT ajustado a ${params.qtIntervalMs} ms · QTcF (Fridericia = QT / RR^(1/3)): ${coherence.qtcFridericiaMs} ms · QTcB (Bazett): ${coherence.qtcBazettMs} ms.`,
     },
     pWaveMv: {
       label: 'Onda P',
@@ -1083,6 +1095,9 @@ export function analyzeEqualizerParameters(
     }
   }
 
+  const suggestedAlternative =
+    overallSeverity === 'incompatible' ? suggestCoherentAlternative(params) : null;
+
   return {
     overallSeverity,
     hasAlterations: alteredKeys.length > 0,
@@ -1091,6 +1106,120 @@ export function analyzeEqualizerParameters(
     parameterStatus,
     alerts,
     coherence,
+    suggestedAlternative,
+  };
+}
+
+/**
+ * Generates the closest electrophysiologically coherent configuration when current parameters
+ * contain a direct contradiction (e.g. NSR at 45 bpm, wide QRS labeled narrow SVT, AFib with P wave).
+ */
+export function suggestCoherentAlternative(
+  params: EcgParameters
+): CoherentAlternativeSuggestion | null {
+  const rId = params.rhythmId;
+  if (rId === 'asystole' || rId === 'vfib') return null;
+
+  const rrMs = params.heartRate > 0 ? Math.round((60 / params.heartRate) * 1000) : 833;
+  let candidate: EcgParameters = { ...params };
+  let conflictSummary = '';
+  let explanation = '';
+  let alternativeLabel = '';
+
+  if (rId === 'nsr' && params.heartRate < 60) {
+    candidate.rhythmId = 'sinus_brady';
+    conflictSummary = `Ritmo Sinusal Normal con FC ${params.heartRate} lpm`;
+    explanation = 'Por debajo de 60 lpm con onda P sinusal 1:1, la etiqueta coherente es Bradicardia sinusal.';
+    alternativeLabel = `Cambiar a Bradicardia sinusal (${params.heartRate} lpm)`;
+  } else if (rId === 'nsr' && params.heartRate > 100) {
+    candidate.rhythmId = 'sinus_tachy';
+    conflictSummary = `Ritmo Sinusal Normal con FC ${params.heartRate} lpm`;
+    explanation = 'Por encima de 100 lpm con onda P sinusal 1:1, la etiqueta coherente es Taquicardia sinusal.';
+    alternativeLabel = `Cambiar a Taquicardia sinusal (${params.heartRate} lpm)`;
+  } else if (rId === 'sinus_brady' && params.heartRate >= 60) {
+    candidate.rhythmId = params.heartRate > 100 ? 'sinus_tachy' : 'nsr';
+    conflictSummary = `Bradicardia sinusal con FC ${params.heartRate} lpm`;
+    explanation = 'La bradicardia sinusal requiere FC < 60 lpm; el trazado actual corresponde a otro rango sinusal.';
+    alternativeLabel =
+      params.heartRate > 100
+        ? `Cambiar a Taquicardia sinusal (${params.heartRate} lpm)`
+        : `Cambiar a Ritmo Sinusal Normal (${params.heartRate} lpm)`;
+  } else if (NARROW_QRS_RHYTHMS.has(rId) && params.qrsDurationMs >= 120) {
+    if (rId === 'svt' || rId === 'avnrt' || rId === 'avrt' || rId === 'narrow_regular_tachy') {
+      candidate.rhythmId = 'vt_mono';
+      candidate.pWaveMv = 0;
+      conflictSummary = `Taquicardia supraventricular estrecha con QRS ${params.qrsDurationMs} ms`;
+      explanation = 'Un QRS ≥ 120 ms en taquicardia regular sin bloqueo de rama previo debe tratarse como TV monomorfa hasta demostrar lo contrario.';
+      alternativeLabel = `Cambiar a TV monomorfa (QRS ${params.qrsDurationMs} ms)`;
+    } else if (rId === 'nsr' || rId === 'sinus_brady' || rId === 'sinus_tachy') {
+      candidate.rhythmId = 'lbbb';
+      conflictSummary = `Ritmo sinusal con QRS ancho (${params.qrsDurationMs} ms) sin bloqueo de rama`;
+      explanation = 'Un QRS ≥ 120 ms con conducción sinusal exige declarar un trastorno de conducción intraventricular (BRIHH / BRDHH).';
+      alternativeLabel = `Cambiar a BRIHH completo (QRS ${params.qrsDurationMs} ms)`;
+    } else {
+      candidate.qrsDurationMs = 90;
+      conflictSummary = `QRS ${params.qrsDurationMs} ms incompatible con ritmo supraventricular estrecho`;
+      explanation = 'Se ajusta el QRS a 90 ms (< 120 ms) para mantener coherencia con conducción His-Purkinje intacta.';
+      alternativeLabel = 'Ajustar QRS a 90 ms (estrecho)';
+    }
+  } else if (WIDE_QRS_RHYTHMS.has(rId) && params.qrsDurationMs < 120) {
+    candidate.qrsDurationMs = 148;
+    conflictSummary = `Ritmo de QRS ancho etiquetado con QRS ${params.qrsDurationMs} ms`;
+    explanation = 'Los bloqueos completos de rama y ritmos ventriculares exigen QRS ≥ 120 ms.';
+    alternativeLabel = 'Ajustar QRS a 148 ms (≥ 120 ms)';
+  } else if (NO_ORGANIZED_SINUS_P_RHYTHMS.has(rId) && params.pWaveMv > 0.03) {
+    candidate.pWaveMv = 0;
+    conflictSummary = 'Onda P manual presente en ritmo sin conducción P 1:1';
+    explanation = 'La fibrilación auricular, flutter y ritmos ventriculares/nodales carecen de onda P sinusal conducida antes de cada QRS.';
+    alternativeLabel = 'Suprimir onda P artificial (0.00 mV)';
+  } else if (SINUS_P_REQUIRED_RHYTHMS.has(rId) && params.pWaveMv <= 0.01) {
+    candidate.pWaveMv = 0.14;
+    conflictSummary = 'Ritmo sinusal sin onda P visible';
+    explanation = 'Todo ritmo de origen sinusal requiere onda P positiva en I, II y aVF antes de cada QRS.';
+    alternativeLabel = 'Restaurar onda P sinusal (0.14 mV)';
+  } else if (
+    (rId === 'afib' || rId === 'wpw_afib' || rId === 'ashman_phenomenon') &&
+    params.rrRegularity < 0.2
+  ) {
+    candidate.rrRegularity = 0.42;
+    conflictSummary = 'Fibrilación auricular con intervalos R-R regulares';
+    explanation = 'La FA es irregularmente irregular; un R-R regular orienta a flutter o disociación AV.';
+    alternativeLabel = 'Restaurar irregularidad R-R (0.42)';
+  } else if (rId === 'avb_1' && params.prIntervalMs <= 200) {
+    candidate.prIntervalMs = 240;
+    conflictSummary = `BAV 1.º grado con PR ${params.prIntervalMs} ms`;
+    explanation = 'El bloqueo AV de 1.º grado exige PR > 200 ms constante.';
+    alternativeLabel = 'Ajustar PR a 240 ms';
+  } else if ((rId === 'wpw' || rId === 'lgl_syndrome') && params.prIntervalMs >= 120) {
+    candidate.prIntervalMs = rId === 'wpw' ? 100 : 96;
+    conflictSummary = `Preexcitación / LGL con PR ${params.prIntervalMs} ms`;
+    explanation = 'La preexcitación requiere PR corto (< 120 ms).';
+    alternativeLabel = `Ajustar PR a ${candidate.prIntervalMs} ms`;
+  } else if (params.qtIntervalMs >= rrMs && params.heartRate > 35) {
+    candidate.qtIntervalMs = Math.max(220, Math.min(rrMs - 30, Math.round(rrMs * 0.78)));
+    conflictSummary = `Intervalo QT (${params.qtIntervalMs} ms) ≥ ciclo R-R (${rrMs} ms)`;
+    explanation = 'La repolarización no puede solapar físicamente el siguiente QRS salvo fenómeno R-sobre-T extremo.';
+    alternativeLabel = `Ajustar QT fisiológico a ${candidate.qtIntervalMs} ms`;
+  } else if (params.heartRate > 220) {
+    candidate.heartRate = 190;
+    conflictSummary = `Frecuencia ${params.heartRate} lpm fuera de rango fisiológico`;
+    explanation = 'Ajusta la frecuencia a un rango fisiológico compatible con el trazado.';
+    alternativeLabel = 'Ajustar frecuencia a 190 lpm';
+  } else {
+    const sanitized = sanitizeClinicalEcgParams(params);
+    if (sanitized.correctionsApplied.length === 0) return null;
+    candidate = sanitized.correctedParams;
+    conflictSummary = 'Contradicción de parámetros respecto al ritmo seleccionado';
+    explanation = sanitized.correctionsApplied.join(' ');
+    alternativeLabel = 'Aplicar parámetros coherentes';
+  }
+
+  const finalSanitized = sanitizeClinicalEcgParams(candidate).correctedParams;
+  return {
+    conflictSummary,
+    explanation,
+    alternativeLabel,
+    alternativeParams: finalSanitized,
   };
 }
 
@@ -1475,7 +1604,7 @@ export function validateClinicalEcg(params: EcgParameters): ClinicalValidationRe
     id: 'repolarization_compatibility',
     label: 'Repolarización (ST-T y QTc) compatible',
     passed: repolOk,
-    detail: `QT ${p.qtIntervalMs} ms · QTc ${coherence.qtcBazettMs} ms`,
+    detail: `QT ${p.qtIntervalMs} ms · QTcF ${coherence.qtcFridericiaMs} ms (QTcB ${coherence.qtcBazettMs} ms)`,
   });
 
   // 6. 12-lead mathematical & spatial coherence

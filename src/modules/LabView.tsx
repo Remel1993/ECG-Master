@@ -380,6 +380,7 @@ export const LabView: React.FC<LabViewProps> = ({ embedded = false }) => {
               onRestoreBaseline={() => restoreLabBaseline(editingSignal)}
               onResetToNormal={() => resetLabToNormal(editingSignal)}
               onResetSingleParam={resetSingleLabParam}
+              onApplyAlternative={(alt) => updateActive(alt)}
             />
           </div>
         </section>

@@ -33,14 +33,17 @@ import {
   EqualizerAlertPanel,
   EqualizerStatusStrip,
 } from '../components/ui/EqualizerAlertPanel';
+import { EcgContractPanel } from '../components/ui/EcgContractPanel';
 import { SimulatorClinicalPanel } from '../components/ui/SimulatorClinicalPanel';
 import { RHYTHM_CATALOG, getRhythmById } from '../data/rhythms';
 import {
   CLINICAL_CONSTITUTION_PROFILES,
   ClinicalConstitutionId,
   EqualizerSeverity,
+  analyzeAndLabelGeneratedEcg,
   analyzeEqualizerParameters,
   applyClinicalConstitutionProfile,
+  getConductionSummaryBadge,
   getDisplayedHeartRate,
   validateEcgCoherence,
 } from '../engine/ecgMath';
@@ -103,10 +106,16 @@ export const SimulatorView: React.FC = () => {
     const nextIdx = (activeRhythmIdx + delta + RHYTHM_CATALOG.length) % RHYTHM_CATALOG.length;
     loadRhythmInSimulator(RHYTHM_CATALOG[nextIdx].id, false);
   };
+  const [patientSex, setPatientSex] = useState<'male' | 'female'>('male');
   const coherence = useMemo(() => validateEcgCoherence(ecgParams), [ecgParams]);
   const equalizerReport = useMemo(
     () => analyzeEqualizerParameters(ecgParams, simBaselineParams),
     [ecgParams, simBaselineParams]
+  );
+  const conductionBadge = useMemo(() => getConductionSummaryBadge(ecgParams), [ecgParams]);
+  const contract = useMemo(
+    () => analyzeAndLabelGeneratedEcg(ecgParams, { sex: patientSex }),
+    [ecgParams, patientSex]
   );
 
   const activeConstitution: ClinicalConstitutionId | 'custom' = useMemo(() => {
@@ -481,10 +490,10 @@ export const SimulatorView: React.FC = () => {
                 {!blindMode ? (
                   <div className="text-right font-mono-tabular text-[11px] shrink-0 space-y-0.5">
                     <div className="text-[#EAF3EF]">
-                      PR {ecgParams.pWaveMv <= 0.01 ? '—' : ecgParams.prIntervalMs} · QRS {ecgParams.qrsDurationMs}
+                      {conductionBadge.label} {conductionBadge.value} · QRS {ecgParams.qrsDurationMs}
                     </div>
                     <div className="text-[#B8F3D9]">
-                      QTc {coherence.qtcBazettMs || '—'} · ST{' '}
+                      QTcF {coherence.qtcFridericiaMs || '—'} · ST{' '}
                       {ecgParams.stDeviationMv >= 0
                         ? `+${ecgParams.stDeviationMv.toFixed(2)}`
                         : ecgParams.stDeviationMv.toFixed(2)}
@@ -898,25 +907,26 @@ export const SimulatorView: React.FC = () => {
 
                   <div className="p-3.5 space-y-2">
                     <div>
-                      <div className="text-[11px] font-mono-tabular text-[#8FA89F]">PR / QRS</div>
-                      <div className="text-base font-semibold font-mono-tabular text-[#EAF3EF]">
+                      <div className="text-[11px] font-mono-tabular text-[#8FA89F]">
+                        {conductionBadge.label} / QRS
+                      </div>
+                      <div className="text-sm font-semibold font-mono-tabular text-[#EAF3EF] leading-snug">
                         {blindMode
-                          ? '— / —'
-                          : `${ecgParams.pWaveMv <= 0.01 ? '—' : ecgParams.prIntervalMs} / ${ecgParams.qrsDurationMs}`}{' '}
-                        <span className="text-[11px] text-[#8FA89F] font-normal">ms</span>
+                          ? '— / — ms'
+                          : `${conductionBadge.value} · QRS ${ecgParams.qrsDurationMs} ms`}
                       </div>
                     </div>
                     <div>
-                      <div className="text-[11px] font-mono-tabular text-[#8FA89F]">QT / QTc (Bazett)</div>
+                      <div className="text-[11px] font-mono-tabular text-[#8FA89F]">QT / QTcF (Fridericia)</div>
                       <div className="text-base font-semibold font-mono-tabular text-[#B8F3D9]">
                         {blindMode
                           ? '— / —'
-                          : `${ecgParams.qtIntervalMs} / ${coherence.qtcBazettMs || '—'}`}{' '}
+                          : `${ecgParams.qtIntervalMs} / ${coherence.qtcFridericiaMs || '—'}`}{' '}
                         <span className="text-[11px] text-[#8FA89F] font-normal">ms</span>
                       </div>
-                      {!blindMode && coherence.qtcFridericiaMs > 0 && (
+                      {!blindMode && coherence.qtcBazettMs > 0 && (
                         <div className="text-[10px] font-mono-tabular text-[#8FA89F]">
-                          Fridericia: {coherence.qtcFridericiaMs} ms
+                          Bazett (QTcB): {coherence.qtcBazettMs} ms
                         </div>
                       )}
                     </div>
@@ -936,9 +946,11 @@ export const SimulatorView: React.FC = () => {
                       </span>
                     </div>
                     <div>
-                      <span className="text-[11px] font-mono-tabular text-[#8FA89F] block">Eje frontal</span>
+                      <span className="text-[11px] font-mono-tabular text-[#8FA89F] block">Eje medido (I/aVF)</span>
                       <span className="font-mono-tabular font-semibold text-[#EAF3EF]">
-                        {blindMode ? '—' : `${ecgParams.axisDegrees}°`}
+                        {blindMode
+                          ? '—'
+                          : `${contract.measurements.measuredAxisDeg ?? ecgParams.axisDegrees}°`}
                       </span>
                     </div>
                   </div>
@@ -982,11 +994,11 @@ export const SimulatorView: React.FC = () => {
             <div className="p-2.5 sm:p-3 space-y-2.5 bg-[#101A18]">
               {!blindMode && (
                 <div className="hidden md:flex flex-wrap items-center justify-end gap-3 px-1 text-xs font-mono-tabular text-[#8FA89F]">
-                  <span>PR: <strong className="text-[#EAF3EF]">{ecgParams.pWaveMv <= 0.01 ? '—' : `${ecgParams.prIntervalMs} ms`}</strong></span>
+                  <span>{conductionBadge.label}: <strong className="text-[#EAF3EF]">{conductionBadge.value}</strong></span>
                   <span>QRS: <strong className="text-[#EAF3EF]">{ecgParams.qrsDurationMs} ms</strong></span>
-                  <span>QTcB: <strong className="text-[#B8F3D9]">{coherence.qtcBazettMs || '—'} ms</strong></span>
-                  <span>QTcF: <strong className="text-[#EAF3EF]">{coherence.qtcFridericiaMs || '—'} ms</strong></span>
-                  <span>Eje: <strong className="text-[#EAF3EF]">{ecgParams.axisDegrees}°</strong></span>
+                  <span>QTcF: <strong className="text-[#B8F3D9]">{coherence.qtcFridericiaMs || '—'} ms</strong></span>
+                  <span>QTcB: <strong className="text-[#8FA89F]">{coherence.qtcBazettMs || '—'} ms</strong></span>
+                  <span>Eje: <strong className="text-[#EAF3EF]">{contract.measurements.measuredAxisDeg ?? ecgParams.axisDegrees}°</strong></span>
                 </div>
               )}
               <Ecg6LeadView
@@ -1005,11 +1017,11 @@ export const SimulatorView: React.FC = () => {
             <div className="p-2.5 sm:p-3 space-y-2.5 bg-[#101A18]">
               {!blindMode && (
                 <div className="hidden md:flex flex-wrap items-center justify-end gap-3 px-1 text-xs font-mono-tabular text-[#8FA89F]">
-                  <span>PR: <strong className="text-[#EAF3EF]">{ecgParams.pWaveMv <= 0.01 ? '—' : `${ecgParams.prIntervalMs} ms`}</strong></span>
+                  <span>{conductionBadge.label}: <strong className="text-[#EAF3EF]">{conductionBadge.value}</strong></span>
                   <span>QRS: <strong className="text-[#EAF3EF]">{ecgParams.qrsDurationMs} ms</strong></span>
-                  <span>QTcB: <strong className="text-[#B8F3D9]">{coherence.qtcBazettMs || '—'} ms</strong></span>
-                  <span>QTcF: <strong className="text-[#EAF3EF]">{coherence.qtcFridericiaMs || '—'} ms</strong></span>
-                  <span>Eje: <strong className="text-[#EAF3EF]">{ecgParams.axisDegrees}°</strong></span>
+                  <span>QTcF: <strong className="text-[#B8F3D9]">{coherence.qtcFridericiaMs || '—'} ms</strong></span>
+                  <span>QTcB: <strong className="text-[#8FA89F]">{coherence.qtcBazettMs || '—'} ms</strong></span>
+                  <span>Eje: <strong className="text-[#EAF3EF]">{contract.measurements.measuredAxisDeg ?? ecgParams.axisDegrees}°</strong></span>
                 </div>
               )}
               <Ecg12LeadView
@@ -1027,6 +1039,15 @@ export const SimulatorView: React.FC = () => {
             </div>
           )}
           </div>
+
+          <EcgContractPanel
+            contract={contract}
+            blindMode={blindMode}
+            sex={patientSex}
+            onChangeSex={setPatientSex}
+            suggestedAlternative={equalizerReport.suggestedAlternative}
+            onApplyAlternative={(alt) => updateEcgParams(alt)}
+          />
 
           <SimulatorClinicalPanel
             rhythm={activeRhythm}
@@ -1418,6 +1439,7 @@ export const SimulatorView: React.FC = () => {
                 onRestoreBaseline={restoreSimulatorBaseline}
                 onResetToNormal={resetSimulatorToNormal}
                 onResetSingleParam={(key) => resetSimulatorParam(key)}
+                onApplyAlternative={(alt) => updateEcgParams(alt)}
               />
             </div>
           )}

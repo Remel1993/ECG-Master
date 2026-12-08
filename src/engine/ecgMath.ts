@@ -26,5 +26,6 @@ export * from './TWaveGenerator';
 export * from './NoiseEngine';
 export * from './LeadProjectionEngine';
 export * from './ClinicalValidationEngine';
+export * from './EcgMeasurementContractEngine';
 export * from './WaveformEngine';
 export * from './waveformTypes';

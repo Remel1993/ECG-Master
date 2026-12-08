@@ -9,6 +9,7 @@ import {
   Info,
   RotateCcw,
   ShieldAlert,
+  Wand2,
 } from 'lucide-react';
 import {
   EqualizerAlertItem,
@@ -16,12 +17,14 @@ import {
   EqualizerParamKey,
   EqualizerSeverity,
 } from '../../engine/ecgMath';
+import { EcgParameters } from '../../types/ecg';
 
 interface EqualizerAlertPanelProps {
   report: EqualizerAnalysisReport;
   onRestoreBaseline: () => void;
   onResetToNormal: () => void;
   onResetSingleParam?: (key: EqualizerParamKey) => void;
+  onApplyAlternative?: (params: EcgParameters) => void;
   signalLabel?: string;
 }
 
@@ -86,6 +89,7 @@ export const EqualizerAlertPanel: React.FC<EqualizerAlertPanelProps> = ({
   onRestoreBaseline,
   onResetToNormal,
   onResetSingleParam,
+  onApplyAlternative,
   signalLabel,
 }) => {
   const [expanded, setExpanded] = useState(true);
@@ -103,7 +107,7 @@ export const EqualizerAlertPanel: React.FC<EqualizerAlertPanelProps> = ({
       case 'altered':
         return `${prefix}Parámetros ajustados en rango fisiológico`;
       default:
-        return `${prefix}Fisiología coherente · QTcB ${report.coherence.qtcBazettMs || '—'} / QTcF ${report.coherence.qtcFridericiaMs || '—'} ms · R-R ${report.coherence.rrIntervalMs} ms`;
+        return `${prefix}Fisiología coherente · QTcF ${report.coherence.qtcFridericiaMs || '—'} ms (QTcB ${report.coherence.qtcBazettMs || '—'}) · R-R ${report.coherence.rrIntervalMs} ms`;
     }
   })();
 
@@ -208,6 +212,27 @@ export const EqualizerAlertPanel: React.FC<EqualizerAlertPanelProps> = ({
         </div>
       )}
 
+      {report.overallSeverity === 'incompatible' && report.suggestedAlternative && (
+        <div className="bg-[#0B1311]/90 border border-[#F43F5E]/50 px-2.5 py-2 space-y-1.5">
+          <div className="text-[11px] font-semibold text-[#FDA4AF]">
+            Alternativa fisiológica más cercana: {report.suggestedAlternative.conflictSummary}
+          </div>
+          <p className="text-[11px] text-[#CFE0D9]/90 leading-snug">
+            {report.suggestedAlternative.explanation}
+          </p>
+          {onApplyAlternative && (
+            <button
+              type="button"
+              onClick={() => onApplyAlternative(report.suggestedAlternative!.alternativeParams)}
+              className="min-h-[30px] px-2.5 py-1 bg-[#F43F5E] hover:bg-[#E11D48] text-white text-[11px] font-semibold inline-flex items-center gap-1.5 rounded-sm transition-colors"
+            >
+              <Wand2 className="w-3 h-3" aria-hidden="true" />
+              <span>{report.suggestedAlternative.alternativeLabel}</span>
+            </button>
+          )}
+        </div>
+      )}
+
       {(report.hasAlterations || !report.isNormalSinusBaseline) && (
         <div className="flex flex-wrap items-center gap-1.5 pt-1 border-t border-[#263B35]/60">
           {report.hasAlterations && (
@@ -254,7 +279,7 @@ export const EqualizerStatusStrip: React.FC<EqualizerStatusStripProps> = ({
   const prefix = signalLabel ? `${signalLabel} · ` : '';
   const summaryText = topAlert
     ? `${prefix}${topAlert.title}`
-    : `${prefix}Fisiología coherente · QTcB ${report.coherence.qtcBazettMs || '—'} / QTcF ${report.coherence.qtcFridericiaMs || '—'} ms`;
+    : `${prefix}Fisiología coherente · QTcF ${report.coherence.qtcFridericiaMs || '—'} ms (QTcB ${report.coherence.qtcBazettMs || '—'})`;
 
   return (
     <div

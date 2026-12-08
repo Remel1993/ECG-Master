@@ -858,7 +858,7 @@ export const Ecg6LeadView: React.FC<Ecg6LeadViewProps> = ({
             Plano Frontal (6 Derivaciones de Miembros) + Tira de Ritmo
           </div>
           <div className="text-[11px] text-[#8FA89F] font-mono-tabular">
-            Einthoven: II = I + III · Goldberger: aVR + aVL + aVF = 0 · QTc: {coherence.qtcBazettMs || '—'} ms
+            Einthoven: II = I + III · Goldberger: aVR + aVL + aVF = 0 · QTcF (Fridericia): {coherence.qtcFridericiaMs || '—'} ms (QTcB {coherence.qtcBazettMs || '—'})
           </div>
         </div>
         <div className="flex flex-wrap items-center gap-1">

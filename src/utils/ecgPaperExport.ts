@@ -2,6 +2,7 @@ import { getRhythmById } from '../data/rhythms';
 import {
   generateLeadSeries,
   generateTwelveLeadChunk,
+  getConductionSummaryBadge,
   getDisplayedHeartRate,
   validateEcgCoherence,
 } from '../engine/ecgMath';
@@ -174,11 +175,11 @@ export function renderEcgPaperCanvas(options: Omit<EcgPaperExportOptions, 'filen
     ctx.fillText('FC — lpm  |  PR —  |  QRS —  |  QTc —', width - 24, 36);
   } else {
     const hrLabel = displayedHr !== null ? `${displayedHr} lpm` : '—';
-    const prLabel = params.pWaveMv <= 0.01 ? '—' : `${params.prIntervalMs} ms`;
+    const conduction = getConductionSummaryBadge(params);
     ctx.fillStyle = PAPER_PALETTE.textPrimary;
     ctx.font = '700 17px "IBM Plex Mono", monospace';
     ctx.fillText(
-      `FC ${hrLabel}   |   PR ${prLabel}   |   QRS ${params.qrsDurationMs} ms   |   QT/QTc ${params.qtIntervalMs}/${coherence.qtcBazettMs || '—'} ms`,
+      `FC ${hrLabel}   |   ${conduction.label} ${conduction.value}   |   QRS ${params.qrsDurationMs} ms   |   QT/QTcF ${params.qtIntervalMs}/${coherence.qtcFridericiaMs || '—'} ms`,
       width - 24,
       36
     );

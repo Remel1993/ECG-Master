@@ -3,20 +3,26 @@ import assert from 'node:assert/strict';
 import { RHYTHM_CATALOG } from '../data/rhythms';
 import {
   DEFAULT_ECG_PARAMS,
+  analyzeAndLabelGeneratedEcg,
   analyzeEqualizerParameters,
   applyClinicalConstitutionProfile,
   applyNoisePreset,
+  doesRhythmReportAnterogradePr,
   generateLeadSeries,
+  generateSignal,
   generateTwelveLeadChunk,
   getCalibrationMetrics,
+  getConductionSummaryBadge,
   getDisplayedHeartRate,
   getQrsPeakTimesInRange,
   isNormalSinusParams,
   sampleAllLeadsAtTime,
   sanitizeClinicalEcgParams,
+  suggestCoherentAlternative,
   validateClinicalEcg,
   validateEcgCoherence,
 } from './ecgMath';
+import { analyzeSignal } from '../audit/signalAnalyzer';
 
 test('Einthoven and Goldberger mathematical identities hold across all 12 leads and all rhythms', () => {
   for (const r of RHYTHM_CATALOG) {
@@ -861,6 +867,167 @@ test('Literature-faithful electrophysiology criteria handle QTc Fridericia vs Ba
   const badAvb3 = analyzeEqualizerParameters({ ...avb3Base, heartRate: 95 }, avb3Base);
   assert.equal(badAvb3.overallSeverity, 'incompatible');
   assert.ok(badAvb3.alerts.some((a) => a.id === 'hr-incompatible-avb3'));
+});
+
+test('Master Electrophysiology Contract enforces Fridericia primary QTc, PR vs RP\', measured axis, differential limitations, and coherent alternatives', () => {
+  // 1. Exact Fridericia vs Bazett high-HR example: QT 270 ms at 188 bpm -> QTcB ~478 ms vs QTcF ~395 ms
+  const avrtParams = RHYTHM_CATALOG.find((r) => r.id === 'avrt')!.defaultParams;
+  const avrtContract = analyzeAndLabelGeneratedEcg({
+    ...avrtParams,
+    heartRate: 188,
+    qtIntervalMs: 270,
+  });
+  assert.ok(
+    avrtContract.measurements.qtcBazettMs !== null &&
+      avrtContract.measurements.qtcBazettMs >= 470 &&
+      avrtContract.measurements.qtcBazettMs <= 485,
+    `Expected QTcB ~478 ms, got ${avrtContract.measurements.qtcBazettMs}`
+  );
+  assert.ok(
+    avrtContract.measurements.qtcFridericiaMs !== null &&
+      avrtContract.measurements.qtcFridericiaMs >= 388 &&
+      avrtContract.measurements.qtcFridericiaMs <= 402,
+    `Expected QTcF ~395 ms, got ${avrtContract.measurements.qtcFridericiaMs}`
+  );
+  assert.ok(avrtContract.qtQtc.includes('Fridericia'));
+
+  // 2. PR vs RP' rule: reentry & non-conducted rhythms MUST NOT report normal anterograde PR
+  assert.equal(doesRhythmReportAnterogradePr(avrtParams), false);
+  assert.equal(avrtContract.measurements.conductionMetricKind, 'RP_PRIME');
+  assert.ok(avrtContract.measurements.rpPrimeMs !== null && avrtContract.measurements.rpPrimeMs > 70);
+  assert.equal(getConductionSummaryBadge(avrtParams).label, 'RP\'');
+
+  const avnrtParams = RHYTHM_CATALOG.find((r) => r.id === 'avnrt')!.defaultParams;
+  const avnrtContract = analyzeAndLabelGeneratedEcg(avnrtParams);
+  assert.equal(avnrtContract.measurements.conductionMetricKind, 'RP_PRIME');
+  assert.ok(avnrtContract.measurements.rpPrimeMs !== null && avnrtContract.measurements.rpPrimeMs < 70);
+
+  for (const noPrId of ['afib', 'aflutter', 'vt_mono', 'avb_3', 'junctional_escape'] as const) {
+    const p = RHYTHM_CATALOG.find((r) => r.id === noPrId)!.defaultParams;
+    assert.equal(doesRhythmReportAnterogradePr(p), false, `Expected no anterograde PR for ${noPrId}`);
+    assert.equal(getConductionSummaryBadge(p).value, 'No aplica');
+  }
+
+  // 3. Measured frontal axis directly from Lead I and Lead aVF buffer integrals
+  const nsrContract = analyzeAndLabelGeneratedEcg(DEFAULT_ECG_PARAMS);
+  assert.equal(nsrContract.measurements.axisClassification, 'Eje normal (+I, +aVF)');
+
+  const lafbContract = analyzeAndLabelGeneratedEcg(RHYTHM_CATALOG.find((r) => r.id === 'lafb')!.defaultParams);
+  assert.equal(lafbContract.measurements.axisClassification, 'Desviación izquierda (+I, −aVF)');
+
+  const lpfbContract = analyzeAndLabelGeneratedEcg(RHYTHM_CATALOG.find((r) => r.id === 'lpfb')!.defaultParams);
+  assert.equal(lpfbContract.measurements.axisClassification, 'Desviación derecha (−I, +aVF)');
+
+  const extremeAxisContract = analyzeAndLabelGeneratedEcg({
+    ...DEFAULT_ECG_PARAMS,
+    axisDegrees: -135,
+  });
+  assert.equal(extremeAxisContract.measurements.axisClassification, 'Eje extremo / indeterminado (−I, −aVF)');
+
+  // 4. Surface-ECG differential diagnosis limitations
+  const bav21Contract = analyzeAndLabelGeneratedEcg(RHYTHM_CATALOG.find((r) => r.id === 'avb_2_2to1')!.defaultParams);
+  assert.ok(
+    bav21Contract.limitacionSuperficie && bav21Contract.limitacionSuperficie.includes('Mobitz I'),
+    '2:1 AV block must explicitly declare surface limitation separating Mobitz I vs II'
+  );
+  assert.ok(bav21Contract.diagnosticoDiferencial.length >= 2);
+
+  // 5. Contradiction detection & closest coherent alternative
+  const nsrSlow = { ...DEFAULT_ECG_PARAMS, heartRate: 44 };
+  const slowReport = analyzeEqualizerParameters(nsrSlow, DEFAULT_ECG_PARAMS);
+  assert.equal(slowReport.overallSeverity, 'incompatible');
+  assert.ok(slowReport.suggestedAlternative?.alternativeParams.rhythmId === 'sinus_brady');
+
+  const svtWide = { ...avnrtParams, qrsDurationMs: 160 };
+  const svtWideAlt = suggestCoherentAlternative(svtWide);
+  assert.ok(svtWideAlt !== null && svtWideAlt.alternativeParams.rhythmId === 'vt_mono');
+
+  const afibBaseline = RHYTHM_CATALOG.find((r) => r.id === 'afib')!.defaultParams;
+  const afibWithP = { ...afibBaseline, pWaveMv: 0.16 };
+  const afibAlt = suggestCoherentAlternative(afibWithP);
+  assert.ok(afibAlt !== null && afibAlt.alternativeParams.pWaveMv === 0);
+
+  // 6. Full 144-rhythm Output Contract & 6-point self-check sweep
+  for (const r of RHYTHM_CATALOG) {
+    const c = analyzeAndLabelGeneratedEcg(r.defaultParams);
+    assert.ok(c.ritmo.length > 0 && c.mecanismo.length > 0, `Empty contract fields for ${r.id}`);
+    assert.equal(c.autochequeo.items.length, 6, `Expected 6 self-check items for ${r.id}`);
+    assert.ok(c.measurements.einthovenMaxErrorMv < 1e-4, `Einthoven error exceeded on ${r.id}`);
+    assert.ok(c.measurements.goldbergerMaxErrorMv < 1e-4, `Goldberger error exceeded on ${r.id}`);
+  }
+});
+
+test('Fase 1: generateSignal produces bit-identical Float32Array samples to monitor sampleLeadAtTime and 12-lead generator without UI coupling', () => {
+  const fs = 500;
+  const durationSec = 2;
+  const sigII = generateSignal(DEFAULT_ECG_PARAMS, 'II', durationSec, fs);
+  const sigV1 = generateSignal(DEFAULT_ECG_PARAMS, 'V1', durationSec, fs);
+  const twelve = generateTwelveLeadChunk(DEFAULT_ECG_PARAMS, 0, durationSec * fs, fs);
+
+  assert.ok(sigII instanceof Float32Array);
+  assert.equal(sigII.length, durationSec * fs);
+  assert.equal(sigV1.length, durationSec * fs);
+
+  for (let i = 0; i < sigII.length; i++) {
+    assert.equal(sigII[i], twelve.II[i], `Sample mismatch on II at index ${i}`);
+    assert.equal(sigV1[i], twelve.V1[i], `Sample mismatch on V1 at index ${i}`);
+  }
+});
+
+test('Fase 2: analyzeSignal accurately extracts R peaks, QRS duration, RR CV, P/P\', ST(J+60), T wave, alternans, P-vs-QRS, and confidence on real noisy traces', () => {
+  const fs = 500;
+
+  // 1. Real NSR (with default noiseLevel & baselineWander)
+  const nsrII = generateSignal(DEFAULT_ECG_PARAMS, 'II', 10, fs);
+  const nsrAvr = generateSignal(DEFAULT_ECG_PARAMS, 'aVR', 10, fs);
+  const nsrRes = analyzeSignal(nsrII, fs, 'II');
+  const nsrAvrRes = analyzeSignal(nsrAvr, fs, 'aVR');
+  assert.ok(nsrRes.qrsCount >= 10 && nsrRes.qrsCount <= 13, `NSR qrsCount=${nsrRes.qrsCount}`);
+  assert.ok(nsrRes.meanQrsDurationMs !== null && nsrRes.meanQrsDurationMs >= 65 && nsrRes.meanQrsDurationMs <= 115, `NSR QRS=${nsrRes.meanQrsDurationMs}`);
+  assert.equal(nsrRes.regularityLabel, 'regular');
+  assert.equal(nsrRes.anterogradeP.polarity, 'positive');
+  assert.equal(nsrAvrRes.anterogradeP.polarity, 'negative');
+  assert.equal(nsrRes.pWaveCount, nsrRes.qrsCount);
+  assert.equal(nsrRes.tWave.polarity, 'positive');
+  assert.ok(Math.abs(nsrRes.stDeviation.meanMv ?? 1) < 0.08, `NSR ST=${nsrRes.stDeviation.meanMv}`);
+  assert.ok(nsrRes.confidence.overall > 0.6);
+
+  // 2. Real AFib: high RR CV, no organized 1:1 P wave
+  const afibP = RHYTHM_CATALOG.find((r) => r.id === 'afib')!.defaultParams;
+  const afibRes = analyzeSignal(generateSignal(afibP, 'II', 10, fs), fs, 'II');
+  assert.equal(afibRes.regularityLabel, 'irregular');
+  assert.ok((afibRes.rrCv ?? 0) >= 0.09, `AFib rrCv=${afibRes.rrCv}`);
+  assert.ok(afibRes.anterogradeP.presenceRatio < 0.45, `AFib P ratio=${afibRes.anterogradeP.presenceRatio}`);
+
+  // 3. Real AVRT: retrograde P' negative in II
+  const avrtP = RHYTHM_CATALOG.find((r) => r.id === 'avrt')!.defaultParams;
+  const avrtRes = analyzeSignal(generateSignal(avrtP, 'II', 10, fs), fs, 'II');
+  assert.ok(avrtRes.qrsCount >= 20, `AVRT qrsCount=${avrtRes.qrsCount}`);
+  assert.ok(avrtRes.retrogradePPrime.detectedCount >= 5, `AVRT retro P' count=${avrtRes.retrogradePPrime.detectedCount}`);
+  assert.equal(avrtRes.retrogradePPrime.polarity, 'negative');
+
+  // 4. Real AVB 3: more P waves than QRS
+  const avb3P = RHYTHM_CATALOG.find((r) => r.id === 'avb_3')!.defaultParams;
+  const avb3Res = analyzeSignal(generateSignal(avb3P, 'II', 10, fs), fs, 'II');
+  assert.ok(avb3Res.pWaveCount > avb3Res.qrsCount, `AVB3 pCount=${avb3Res.pWaveCount} <= qrsCount=${avb3Res.qrsCount}`);
+
+  // 5. Real Asystole & VFib: 0 organized QRS
+  const asysP = RHYTHM_CATALOG.find((r) => r.id === 'asystole')!.defaultParams;
+  const asysRes = analyzeSignal(generateSignal(asysP, 'II', 10, fs), fs, 'II');
+  assert.equal(asysRes.qrsCount, 0);
+
+  const vfibP = RHYTHM_CATALOG.find((r) => r.id === 'vfib')!.defaultParams;
+  const vfibRes = analyzeSignal(generateSignal(vfibP, 'II', 10, fs), fs, 'II');
+  assert.equal(vfibRes.qrsCount, 0);
+
+  // 6. Electrical alternans & STEMI anterior
+  const altP = RHYTHM_CATALOG.find((r) => r.id === 'electrical_alternans')!.defaultParams;
+  const altRes = analyzeSignal(generateSignal(altP, 'II', 10, fs), fs, 'II');
+  assert.equal(altRes.alternans.detected, true, `Alternans ratios=${JSON.stringify(altRes.alternans)}`);
+
+  const stemiP = RHYTHM_CATALOG.find((r) => r.id === 'stemi_anterior')!.defaultParams;
+  const stemiV2 = analyzeSignal(generateSignal(stemiP, 'V2', 10, fs), fs, 'V2');
+  assert.ok((stemiV2.stDeviation.meanMv ?? 0) >= 0.15, `STEMI V2 ST=${stemiV2.stDeviation.meanMv}`);
 });
 
 

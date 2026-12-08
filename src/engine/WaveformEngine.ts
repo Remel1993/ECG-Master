@@ -665,6 +665,20 @@ export function generateLeadSeries(
   return out;
 }
 
+/**
+ * Headless single-lead signal generator using the exact same synthesis pipeline
+ * as EcgMonitorCanvas / ecgWorker, without any Canvas, DOM, or React dependency.
+ */
+export function generateSignal(
+  params: EcgParameters,
+  lead: LeadName,
+  durationSec: number,
+  fs = 500,
+  startTimeSec = 0
+): Float32Array {
+  return generateLeadSeries(lead, params, durationSec, fs, startTimeSec);
+}
+
 export function generateTwelveLeadChunk(
   params: EcgParameters,
   startTimeSec: number,

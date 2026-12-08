@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowLeft } from 'lucide-react';
 import {
   generateTwelveLeadChunk,
+  getConductionSummaryBadge,
   getDisplayedHeartRate,
   validateEcgCoherence,
 } from '../../engine/ecgMath';
@@ -962,9 +963,9 @@ export const Ecg12LeadView: React.FC<Ecg12LeadViewProps> = ({
             </div>
           </div>
           <div className="px-3 py-2">
-            <div className="text-[11px] text-[#8FA89F]">Intervalo PR</div>
+            <div className="text-[11px] text-[#8FA89F]">{getConductionSummaryBadge(params).label}</div>
             <div className="text-base font-semibold font-mono-tabular text-[#EAF3EF]">
-              {params.pWaveMv <= 0.01 ? 'N/A' : `${params.prIntervalMs} ms`}
+              {getConductionSummaryBadge(params).value}
             </div>
           </div>
           <div className="px-3 py-2">
@@ -972,9 +973,9 @@ export const Ecg12LeadView: React.FC<Ecg12LeadViewProps> = ({
             <div className="text-base font-semibold font-mono-tabular text-[#EAF3EF]">{params.qrsDurationMs} ms</div>
           </div>
           <div className="px-3 py-2">
-            <div className="text-[11px] text-[#8FA89F]">QT / QTc (Bazett)</div>
+            <div className="text-[11px] text-[#8FA89F]">QT / QTcF (Fridericia)</div>
             <div className="text-base font-semibold font-mono-tabular text-[#B8F3D9]">
-              {params.qtIntervalMs} / {coherence.qtcBazettMs || '—'} ms
+              {params.qtIntervalMs} / {coherence.qtcFridericiaMs || '—'} ms
             </div>
           </div>
           <div className="px-3 py-2 col-span-2 sm:col-span-1">
