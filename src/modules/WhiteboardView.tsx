@@ -5937,7 +5937,7 @@ export const WhiteboardView: React.FC = () => {
                 className="inline-flex items-center justify-center w-5 h-5 rounded bg-[#08110F] border border-[#263B35] shrink-0"
               >
                 <span
-                  className="rounded-full"
+                  className="rounded-full ring-1 ring-black/25"
                   style={{
                     backgroundColor: inkColor,
                     opacity: tool === 'highlighter' ? 0.5 : 1,
@@ -7592,7 +7592,7 @@ export const WhiteboardView: React.FC = () => {
                     className="inline-flex items-center justify-center w-6 h-6 rounded-md bg-[#08110F] border border-[#263B35] shrink-0"
                   >
                     <span
-                      className="rounded-full"
+                      className="rounded-full ring-1 ring-black/25"
                       style={{
                         backgroundColor: inkColor,
                         opacity: tool === 'highlighter' ? 0.5 : 1,

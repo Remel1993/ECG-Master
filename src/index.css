@@ -152,27 +152,45 @@ html.theme-light body {
 /* Surfaces */
 html.theme-light .bg-\[\#101A18\] { background-color: #F1F6F4 !important; }
 html.theme-light .bg-\[\#101A18\]\/60 { background-color: rgba(241, 246, 244, 0.88) !important; }
+html.theme-light .bg-\[\#101A18\]\/80,
 html.theme-light .bg-\[\#101A18\]\/92,
 html.theme-light .bg-\[\#101A18\]\/95 { background-color: rgba(255, 255, 255, 0.96) !important; }
 html.theme-light .bg-\[\#13201D\] { background-color: #E6EFEA !important; }
 html.theme-light .bg-\[\#13201D\]\/60 { background-color: rgba(230, 239, 234, 0.8) !important; }
 html.theme-light .bg-\[\#13201D\]\/80,
+html.theme-light .bg-\[\#13201D\]\/85,
 html.theme-light .bg-\[\#13201D\]\/95 { background-color: rgba(230, 239, 234, 0.96) !important; }
-html.theme-light .bg-\[\#0D1614\] { background-color: #DDE9E3 !important; }
-html.theme-light .bg-\[\#0C1412\] { background-color: #DCE8E2 !important; }
-html.theme-light .bg-\[\#081017\] { background-color: #E6EFEA !important; }
+html.theme-light .bg-\[\#162521\] { background-color: #E2ECE7 !important; }
+html.theme-light .bg-\[\#0D1614\],
+html.theme-light .bg-\[\#0C1412\],
+html.theme-light .bg-\[\#0B1412\],
+html.theme-light .bg-\[\#07100E\],
+html.theme-light .bg-\[\#08110F\] { background-color: #DCE8E2 !important; }
+html.theme-light .bg-\[\#081017\],
+html.theme-light .bg-\[\#0F1E26\] { background-color: #E6EFEA !important; }
+html.theme-light .bg-\[\#0C1614\]\/88,
+html.theme-light .bg-\[\#0C1614\]\/92,
+html.theme-light .bg-\[\#0C1614\]\/94,
+html.theme-light .bg-\[\#0C1614\]\/95,
+html.theme-light .bg-\[\#0C1614\]\/96,
+html.theme-light .bg-\[\#0A1412\]\/95 { background-color: rgba(255, 255, 255, 0.96) !important; }
+html.theme-light .bg-\[\#0B1311\]\/75 { background-color: rgba(241, 246, 244, 0.92) !important; }
 html.theme-light .bg-\[\#192824\] { background-color: #FFFFFF !important; }
+html.theme-light .bg-\[\#192824\]\/60,
 html.theme-light .bg-\[\#192824\]\/80 { background-color: rgba(255, 255, 255, 0.94) !important; }
 html.theme-light .bg-\[\#1F322D\] { background-color: #DCEBE4 !important; }
 html.theme-light .bg-\[\#253B35\] { background-color: #D0E2DA !important; }
 html.theme-light .bg-\[\#263B35\],
 html.theme-light .bg-\[\#1C2E3C\] { background-color: #C5D7CF !important; }
 html.theme-light .bg-\[\#080E0C\]\/45,
+html.theme-light .bg-\[\#080E0C\]\/55,
 html.theme-light .bg-\[\#080E0C\]\/85,
 html.theme-light .bg-\[\#080E0C\]\/90,
 html.theme-light .fixed.bg-\[\#080E0C\]\/80,
 html.theme-light .inset-0.bg-\[\#080E0C\]\/80 { background-color: rgba(15, 34, 28, 0.52) !important; }
+html.theme-light .bg-\[\#080E0C\]\/82,
 html.theme-light .bg-\[\#080E0C\]\/80:not(.fixed):not(.inset-0) { background-color: rgba(255, 255, 255, 0.94) !important; }
+html.theme-light .bg-\[\#EAF3EF\]\/15 { background-color: rgba(15, 34, 28, 0.09) !important; }
 
 /* Hover / active surfaces */
 html.theme-light .hover\:bg-\[\#13201D\]:hover { background-color: #DCE8E2 !important; }
@@ -186,14 +204,23 @@ html.theme-light .active\:bg-\[\#192824\]:active { background-color: #D8E7E0 !im
 /* Borders & dividers */
 html.theme-light .border-\[\#263B35\],
 html.theme-light .border-\[\#263B35\]\/60,
+html.theme-light .border-\[\#263B35\]\/80,
+html.theme-light .border-\[\#263B35\]\/85,
 html.theme-light .border-t-\[\#263B35\],
 html.theme-light .border-b-\[\#263B35\],
+html.theme-light .border-l-\[\#263B35\],
 html.theme-light .border-r-\[\#263B35\],
 html.theme-light .border-y-\[\#263B35\],
-html.theme-light .sm\:border-\[\#263B35\] { border-color: #C5D7CF !important; }
+html.theme-light .sm\:border-\[\#263B35\],
+html.theme-light .border-\[\#2A423B\],
+html.theme-light .border-t-\[\#2A423B\],
+html.theme-light .border-b-\[\#2A423B\] { border-color: #C5D7CF !important; }
 html.theme-light .border-\[\#101A18\] { border-color: #DCE8E2 !important; }
 html.theme-light .border-\[\#345149\] { border-color: #9AB7AB !important; }
 html.theme-light .hover\:border-\[\#345149\]:hover { border-color: #7E9E91 !important; }
+html.theme-light .border-\[\#EAF3EF\]\/50,
+html.theme-light .border-\[\#EAF3EF\]\/70,
+html.theme-light .hover\:border-\[\#EAF3EF\]\/60:hover { border-color: rgba(15, 34, 28, 0.45) !important; }
 html.theme-light .divide-\[\#263B35\] > :not(:last-child),
 html.theme-light .divide-\[\#263B35\]\/60 > :not(:last-child) { border-color: #C5D7CF !important; }
 
@@ -211,7 +238,8 @@ html.theme-light .border-\[\#20D69A\]\/50,
 html.theme-light .border-\[\#20D69A\]\/60,
 html.theme-light .border-\[\#20D69A\]\/70,
 html.theme-light .border-\[\#20D69A\]\/80,
-html.theme-light .border-\[\#20D69A\]\/85 { border-color: rgba(11, 143, 101, 0.55) !important; }
+html.theme-light .border-\[\#20D69A\]\/85,
+html.theme-light .hover\:border-\[\#20D69A\]\/70:hover { border-color: rgba(11, 143, 101, 0.55) !important; }
 
 html.theme-light .border-\[\#B8F3D9\],
 html.theme-light .border-t-\[\#B8F3D9\],
@@ -225,7 +253,8 @@ html.theme-light .hover\:border-\[\#B8F3D9\]\/70:hover { border-color: rgba(14, 
 html.theme-light .border-\[\#38BDF8\],
 html.theme-light .border-\[\#0EA5E9\],
 html.theme-light .hover\:border-\[\#38BDF8\]:hover { border-color: #0284C7 !important; }
-html.theme-light .border-\[\#38BDF8\]\/60 { border-color: rgba(2, 132, 199, 0.5) !important; }
+html.theme-light .border-\[\#38BDF8\]\/60,
+html.theme-light .border-\[\#38BDF8\]\/70 { border-color: rgba(2, 132, 199, 0.5) !important; }
 
 html.theme-light .border-\[\#E5B85C\],
 html.theme-light .border-\[\#F59E0B\],
@@ -235,7 +264,10 @@ html.theme-light .border-\[\#E5B85C\]\/30,
 html.theme-light .border-\[\#E5B85C\]\/35,
 html.theme-light .border-\[\#E5B85C\]\/40,
 html.theme-light .border-\[\#E5B85C\]\/50,
-html.theme-light .border-\[\#E5B85C\]\/55 { border-color: rgba(180, 83, 9, 0.42) !important; }
+html.theme-light .border-\[\#E5B85C\]\/55,
+html.theme-light .border-\[\#E5B85C\]\/60,
+html.theme-light .border-\[\#E5B85C\]\/70,
+html.theme-light .border-\[\#E5B85C\]\/90 { border-color: rgba(180, 83, 9, 0.48) !important; }
 
 html.theme-light .border-\[\#E34F55\],
 html.theme-light .border-b-\[\#E34F55\],
@@ -244,7 +276,19 @@ html.theme-light .border-\[\#E34F55\]\/30,
 html.theme-light .border-\[\#E34F55\]\/40,
 html.theme-light .border-\[\#E34F55\]\/45,
 html.theme-light .border-\[\#E34F55\]\/50,
-html.theme-light .border-\[\#E34F55\]\/60 { border-color: rgba(198, 40, 50, 0.42) !important; }
+html.theme-light .border-\[\#E34F55\]\/55,
+html.theme-light .border-\[\#E34F55\]\/60,
+html.theme-light .hover\:border-\[\#E34F55\]\/50:hover { border-color: rgba(198, 40, 50, 0.45) !important; }
+
+html.theme-light .border-\[\#EF4444\],
+html.theme-light .border-\[\#EF4444\]\/70,
+html.theme-light .hover\:border-\[\#EF4444\]\/70:hover { border-color: #DC2626 !important; }
+
+html.theme-light .border-\[\#FDA4AF\]\/60,
+html.theme-light .border-\[\#FDA4AF\]\/70 { border-color: rgba(190, 24, 93, 0.48) !important; }
+html.theme-light .border-white\/40 { border-color: rgba(15, 34, 28, 0.35) !important; }
+html.theme-light .ring-\[\#20D69A\] { --tw-ring-color: #0B8F65 !important; }
+html.theme-light .accent-\[\#20D69A\] { accent-color: #0B8F65 !important; }
 
 /* Typography */
 html.theme-light .text-\[\#EAF3EF\],
@@ -258,19 +302,23 @@ html.theme-light .text-\[\#8FA89F\]\/80 { color: #446057 !important; }
 html.theme-light .text-\[\#6A827A\],
 html.theme-light .text-\[\#6D857C\] { color: #4F6B62 !important; }
 html.theme-light .text-\[\#20D69A\],
-html.theme-light .group:hover .group-hover\:text-\[\#20D69A\] { color: #087A55 !important; }
+html.theme-light .group:hover .group-hover\:text-\[\#20D69A\] { color: #056646 !important; }
 html.theme-light .text-\[\#B8F3D9\] { color: #0E6E50 !important; }
 html.theme-light .text-\[\#E5B85C\],
 html.theme-light .text-\[\#ECC778\],
 html.theme-light .text-\[\#FCD34D\]\/90,
 html.theme-light .text-\[\#F59E0B\] { color: #854D0E !important; }
 html.theme-light .text-\[\#E34F55\],
-html.theme-light .text-\[\#E87176\] { color: #B91C1C !important; }
+html.theme-light .text-\[\#E87176\],
+html.theme-light .text-\[\#FCA5A5\],
+html.theme-light .text-\[\#EF4444\] { color: #B91C1C !important; }
+html.theme-light .text-\[\#FECDD3\] { color: #9D174D !important; }
 html.theme-light .text-\[\#38BDF8\] { color: #0369A1 !important; }
 html.theme-light .hover\:text-\[\#EAF3EF\]:hover { color: #0F221C !important; }
-html.theme-light .hover\:text-\[\#20D69A\]:hover { color: #066345 !important; }
+html.theme-light .hover\:text-\[\#20D69A\]:hover { color: #045238 !important; }
 html.theme-light .hover\:text-\[\#38BDF8\]:hover { color: #0369A1 !important; }
-html.theme-light .hover\:text-\[\#E34F55\]:hover { color: #B91C1C !important; }
+html.theme-light .hover\:text-\[\#E34F55\]:hover,
+html.theme-light .hover\:text-\[\#FCA5A5\]:hover { color: #B91C1C !important; }
 html.theme-light .placeholder\:text-\[\#8FA89F\]::placeholder,
 html.theme-light .placeholder\:text-\[\#6D857C\]::placeholder { color: #4F6B62 !important; }
 
@@ -303,7 +351,9 @@ html.theme-light .bg-\[\#38BDF8\].text-\[\#08110F\] {
   color: #FFFFFF !important;
 }
 html.theme-light .bg-\[\#E5B85C\],
-html.theme-light .bg-\[\#E5B85C\].text-\[\#101A18\] {
+html.theme-light .bg-\[\#E5B85C\].text-\[\#101A18\],
+html.theme-light .bg-\[\#E5B85C\].text-\[\#08110F\],
+html.theme-light .bg-\[\#E5B85C\].text-\[\#071611\] {
   background-color: #B45309 !important;
   color: #FFFFFF !important;
 }
@@ -313,12 +363,16 @@ html.theme-light .bg-\[\#20D69A\]\/8,
 html.theme-light .bg-\[\#20D69A\]\/10 { background-color: rgba(11, 143, 101, 0.1) !important; }
 html.theme-light .bg-\[\#20D69A\]\/12,
 html.theme-light .bg-\[\#20D69A\]\/15 { background-color: rgba(11, 143, 101, 0.14) !important; }
+html.theme-light .bg-\[\#20D69A\]\/18,
 html.theme-light .bg-\[\#20D69A\]\/20,
+html.theme-light .bg-\[\#20D69A\]\/22,
+html.theme-light .bg-\[\#20D69A\]\/25,
 html.theme-light .hover\:bg-\[\#20D69A\]\/20:hover,
 html.theme-light .hover\:bg-\[\#20D69A\]\/22:hover,
 html.theme-light .hover\:bg-\[\#20D69A\]\/25:hover { background-color: rgba(11, 143, 101, 0.18) !important; }
 html.theme-light .bg-\[\#20D69A\]\/40,
-html.theme-light .bg-\[\#20D69A\]\/55 { background-color: rgba(11, 143, 101, 0.25) !important; }
+html.theme-light .bg-\[\#20D69A\]\/55,
+html.theme-light .bg-\[\#20D69A\]\/60 { background-color: rgba(11, 143, 101, 0.25) !important; }
 
 html.theme-light .bg-\[\#B8F3D9\]\/10,
 html.theme-light .bg-\[\#B8F3D9\]\/15 { background-color: rgba(14, 110, 80, 0.11) !important; }
@@ -332,14 +386,31 @@ html.theme-light .bg-\[\#E5B85C\]\/15 { background-color: rgba(180, 83, 9, 0.1) 
 html.theme-light .bg-\[\#E5B85C\]\/20,
 html.theme-light .bg-\[\#F59E0B\]\/20 { background-color: rgba(180, 83, 9, 0.15) !important; }
 
+html.theme-light .bg-\[\#38BDF8\]\/12,
+html.theme-light .bg-\[\#0EA5E9\]\/10,
+html.theme-light .bg-\[\#0EA5E9\]\/12,
+html.theme-light .bg-\[\#0EA5E9\]\/15 { background-color: rgba(2, 132, 199, 0.10) !important; }
 html.theme-light .bg-\[\#38BDF8\]\/20,
-html.theme-light .bg-\[\#0EA5E9\]\/20 { background-color: rgba(2, 132, 199, 0.13) !important; }
+html.theme-light .bg-\[\#38BDF8\]\/22,
+html.theme-light .bg-\[\#0EA5E9\]\/20,
+html.theme-light .bg-\[\#0EA5E9\]\/22,
+html.theme-light .hover\:bg-\[\#38BDF8\]\/22:hover { background-color: rgba(2, 132, 199, 0.16) !important; }
+
+html.theme-light .bg-\[\#FDA4AF\]\/15,
+html.theme-light .bg-\[\#FDA4AF\]\/18 { background-color: rgba(190, 24, 93, 0.10) !important; }
+html.theme-light .hover\:bg-\[\#FDA4AF\]\/22:hover,
+html.theme-light .hover\:bg-\[\#FDA4AF\]\/26:hover { background-color: rgba(190, 24, 93, 0.16) !important; }
 
 html.theme-light .bg-\[\#E34F55\]\/8,
 html.theme-light .bg-\[\#E34F55\]\/10,
 html.theme-light .bg-\[\#E34F55\]\/12,
-html.theme-light .bg-\[\#E34F55\]\/15 { background-color: rgba(185, 28, 28, 0.09) !important; }
-html.theme-light .bg-\[\#E34F55\]\/20 { background-color: rgba(185, 28, 28, 0.16) !important; }
+html.theme-light .bg-\[\#E34F55\]\/15,
+html.theme-light .bg-\[\#EF4444\]\/15,
+html.theme-light .hover\:bg-\[\#E34F55\]\/15:hover { background-color: rgba(185, 28, 28, 0.10) !important; }
+html.theme-light .bg-\[\#E34F55\]\/20,
+html.theme-light .bg-\[\#E34F55\]\/25,
+html.theme-light .bg-\[\#EF4444\]\/20,
+html.theme-light .hover\:bg-\[\#E34F55\]\/25:hover { background-color: rgba(185, 28, 28, 0.16) !important; }
 
 /* Scrollbars in light mode */
 html.theme-light ::-webkit-scrollbar-track { background: #E6EFEA; }
