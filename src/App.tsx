@@ -1,18 +1,52 @@
-import { useEffect } from 'react';
+import { lazy, Suspense, useEffect } from 'react';
 import { AppShell } from './components/layout/AppShell';
-import { AcademyView } from './modules/AcademyView';
-import { BibliographyView } from './modules/BibliographyView';
 import { DashboardView } from './modules/DashboardView';
-import { EmergenciesView } from './modules/EmergenciesView';
-import { EvaluationsView } from './modules/EvaluationsView';
-import { LibraryView } from './modules/LibraryView';
-import { ProfileView } from './modules/ProfileView';
-import { ProgressView } from './modules/ProgressView';
-import { SettingsView } from './modules/SettingsView';
-import { SimulatorView } from './modules/SimulatorView';
-import { VisualFundamentalsView } from './modules/VisualFundamentalsView';
-import { WhiteboardView } from './modules/WhiteboardView';
 import { useAppStore } from './store/useAppStore';
+
+const VisualFundamentalsView = lazy(() =>
+  import('./modules/VisualFundamentalsView').then((m) => ({ default: m.VisualFundamentalsView }))
+);
+const AcademyView = lazy(() =>
+  import('./modules/AcademyView').then((m) => ({ default: m.AcademyView }))
+);
+const SimulatorView = lazy(() =>
+  import('./modules/SimulatorView').then((m) => ({ default: m.SimulatorView }))
+);
+const LibraryView = lazy(() =>
+  import('./modules/LibraryView').then((m) => ({ default: m.LibraryView }))
+);
+const WhiteboardView = lazy(() =>
+  import('./modules/WhiteboardView').then((m) => ({ default: m.WhiteboardView }))
+);
+const BibliographyView = lazy(() =>
+  import('./modules/BibliographyView').then((m) => ({ default: m.BibliographyView }))
+);
+const EmergenciesView = lazy(() =>
+  import('./modules/EmergenciesView').then((m) => ({ default: m.EmergenciesView }))
+);
+const EvaluationsView = lazy(() =>
+  import('./modules/EvaluationsView').then((m) => ({ default: m.EvaluationsView }))
+);
+const ProgressView = lazy(() =>
+  import('./modules/ProgressView').then((m) => ({ default: m.ProgressView }))
+);
+const ProfileView = lazy(() =>
+  import('./modules/ProfileView').then((m) => ({ default: m.ProfileView }))
+);
+const SettingsView = lazy(() =>
+  import('./modules/SettingsView').then((m) => ({ default: m.SettingsView }))
+);
+
+function ModuleLoadingFallback() {
+  return (
+    <div className="min-h-[240px] border border-[#263B35] bg-[#192824] p-6 flex items-center justify-center">
+      <div className="flex items-center gap-2.5 text-xs font-mono-tabular text-[#8FA89F]">
+        <span className="w-2 h-2 rounded-full bg-[#20D69A] animate-pulse" aria-hidden="true" />
+        <span>Cargando módulo...</span>
+      </div>
+    </div>
+  );
+}
 
 export default function App() {
   const activeModule = useAppStore((s) => s.activeModule);
@@ -52,5 +86,9 @@ export default function App() {
     }
   };
 
-  return <AppShell>{renderModule()}</AppShell>;
+  return (
+    <AppShell>
+      <Suspense fallback={<ModuleLoadingFallback />}>{renderModule()}</Suspense>
+    </AppShell>
+  );
 }

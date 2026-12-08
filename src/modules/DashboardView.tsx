@@ -20,7 +20,7 @@ import { MiniEcgStrip } from '../components/canvas/MiniEcgStrip';
 import { ACADEMY_LESSONS } from '../data/academy';
 import { BIBLIOGRAPHY_SOURCES, MEGA_CATEGORY_META } from '../data/bibliography';
 import { EMERGENCY_SCENARIOS } from '../data/emergencies';
-import { ECG_500_CATALOG } from '../data/ecg500';
+import { ECG_500_CATEGORIES } from '../data/ecg500/categories';
 import { EXAM_MODE_INFO } from '../data/evaluations';
 import { RHYTHM_CATALOG } from '../data/rhythms';
 import { useIsMobile } from '../hooks/useIsMobile';
@@ -100,7 +100,7 @@ export const DashboardView: React.FC = () => {
         id: 'biblioteca',
         code: '02',
         title: 'Biblioteca 500 ECG',
-        metric: `${ECG_500_CATALOG.length} ECG + ${RHYTHM_CATALOG.length} base`,
+        metric: `${ECG_500_CATEGORIES.reduce((acc, c) => acc + c.targetCount, 0)} ECG + ${RHYTHM_CATALOG.length} base`,
         description: 'Archivo con buscador y filtros avanzados, evolución temporal y citas.',
         icon: Library,
         accentClass: 'text-[#20D69A]',
@@ -277,7 +277,7 @@ export const DashboardView: React.FC = () => {
               className="w-full sm:w-auto min-h-[44px] px-4 py-2 bg-[#1F322D] hover:bg-[#253B35] border border-[#263B35] text-xs font-medium text-[#EAF3EF] transition-colors inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-sm"
             >
               <Library className="w-4 h-4 text-[#B8F3D9]" aria-hidden="true" />
-              <span>Biblioteca {ECG_500_CATALOG.length} ECG</span>
+              <span>Biblioteca {ECG_500_CATEGORIES.reduce((acc, c) => acc + c.targetCount, 0)} ECG</span>
             </button>
             <button
               type="button"
