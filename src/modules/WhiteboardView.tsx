@@ -2331,7 +2331,9 @@ export const WhiteboardView: React.FC = () => {
   refPanelPercentRef.current = refPanelPercent;
   const slideAutoOpenedRefPanelRef = useRef<boolean>(false);
   const [isPortraitSplit, setIsPortraitSplit] = useState<boolean>(() =>
-    typeof window !== 'undefined' ? window.innerWidth < 640 : false
+    typeof window !== 'undefined'
+      ? window.innerWidth < 768 || window.innerHeight > window.innerWidth
+      : false
   );
   const [isDraggingSplit, setIsDraggingSplit] = useState<boolean>(false);
   const splitContainerRef = useRef<HTMLDivElement>(null);
@@ -2749,6 +2751,31 @@ export const WhiteboardView: React.FC = () => {
     if (cached && cached.naturalWidth > 0) {
       loadedImageRef.current = cached;
       setImageReadyVersion((v) => v + 1);
+      if (bgKind === 'custom_image' && cached.naturalHeight > cached.naturalWidth) {
+        requestAnimationFrame(() => {
+          const stage = stageRef.current;
+          if (
+            stage &&
+            stage.clientHeight > stage.clientWidth &&
+            Math.abs(panRef.current.x) < 2 &&
+            Math.abs(panRef.current.y) < 2 &&
+            Math.abs(zoomRef.current - 1) < 0.04
+          ) {
+            const cw = Math.max(200, stage.clientWidth);
+            const ch = Math.max(200, stage.clientHeight);
+            const { dw, dh } = getRasterPlateLayout(cached);
+            const baseScale = Math.min(cw / WORLD_W, ch / WORLD_H);
+            const fitScale = Math.min(cw / Math.max(1, dw), ch / Math.max(1, dh)) * 0.96;
+            const smartZoom = Math.max(1, Math.min(2.8, fitScale / Math.max(0.01, baseScale)));
+            if (smartZoom > 1.04) {
+              zoomRef.current = smartZoom;
+              syncInteractiveDomFromRefs();
+              scheduleRedraw();
+              flushViewportCommit();
+            }
+          }
+        });
+      }
       return;
     }
 
@@ -2767,6 +2794,32 @@ export const WhiteboardView: React.FC = () => {
         loadedRasterCache.set(src, img);
         loadedImageRef.current = img;
         setImageReadyVersion((v) => v + 1);
+        if (bgKind === 'custom_image' && img.naturalHeight > img.naturalWidth) {
+          requestAnimationFrame(() => {
+            const stage = stageRef.current;
+            if (
+              !cancelled &&
+              stage &&
+              stage.clientHeight > stage.clientWidth &&
+              Math.abs(panRef.current.x) < 2 &&
+              Math.abs(panRef.current.y) < 2 &&
+              Math.abs(zoomRef.current - 1) < 0.04
+            ) {
+              const cw = Math.max(200, stage.clientWidth);
+              const ch = Math.max(200, stage.clientHeight);
+              const { dw, dh } = getRasterPlateLayout(img);
+              const baseScale = Math.min(cw / WORLD_W, ch / WORLD_H);
+              const fitScale = Math.min(cw / Math.max(1, dw), ch / Math.max(1, dh)) * 0.96;
+              const smartZoom = Math.max(1, Math.min(2.8, fitScale / Math.max(0.01, baseScale)));
+              if (smartZoom > 1.04) {
+                zoomRef.current = smartZoom;
+                syncInteractiveDomFromRefs();
+                scheduleRedraw();
+                flushViewportCommit();
+              }
+            }
+          });
+        }
       }
     };
     img.onload = markReady;
@@ -4085,7 +4138,7 @@ export const WhiteboardView: React.FC = () => {
   useEffect(() => {
     if (typeof window === 'undefined') return;
     const onWinResize = () => {
-      setIsPortraitSplit(window.innerWidth < 640);
+      setIsPortraitSplit(window.innerWidth < 768 || window.innerHeight > window.innerWidth);
     };
     onWinResize();
     window.addEventListener('resize', onWinResize);
@@ -4451,7 +4504,25 @@ export const WhiteboardView: React.FC = () => {
 
   const resetView = () => {
     lastFocusWorldRef.current = null;
-    zoomRef.current = 1;
+    let defaultZoom = 1;
+    const stage = stageRef.current;
+    const img = loadedImageRef.current;
+    if (
+      bgKind === 'custom_image' &&
+      img &&
+      img.naturalWidth > 0 &&
+      img.naturalHeight > img.naturalWidth &&
+      stage &&
+      stage.clientHeight > stage.clientWidth
+    ) {
+      const cw = Math.max(200, stage.clientWidth);
+      const ch = Math.max(200, stage.clientHeight);
+      const { dw, dh } = getRasterPlateLayout(img);
+      const baseScale = Math.min(cw / WORLD_W, ch / WORLD_H);
+      const fitScale = Math.min(cw / Math.max(1, dw), ch / Math.max(1, dh)) * 0.96;
+      defaultZoom = Math.max(1, Math.min(2.8, fitScale / Math.max(0.01, baseScale)));
+    }
+    zoomRef.current = defaultZoom;
     panRef.current = { x: 0, y: 0 };
     syncInteractiveDomFromRefs();
     scheduleRedraw();
@@ -6663,7 +6734,9 @@ export const WhiteboardView: React.FC = () => {
       {statusMsg && !isLiveFocus && (
         <div
           role="status"
-          className="fixed bottom-4 left-1/2 -translate-x-1/2 z-[60] pointer-events-none max-w-[92vw] rounded-xl border border-[#38BDF8]/60 bg-[#080E1A]/96 px-3.5 py-2 text-xs text-[#BAE6FD] shadow-xl text-center leading-snug"
+          className={`fixed ${
+            fullscreen ? 'bottom-4' : 'bottom-[calc(4.75rem+env(safe-area-inset-bottom))] lg:bottom-4'
+          } left-1/2 -translate-x-1/2 z-[60] pointer-events-none max-w-[92vw] rounded-xl border border-[#38BDF8]/60 bg-[#080E1A]/96 px-3.5 py-2 text-xs text-[#BAE6FD] shadow-xl text-center leading-snug`}
         >
           {statusMsg}
         </div>
@@ -7016,12 +7089,12 @@ export const WhiteboardView: React.FC = () => {
               <div className="flex items-center gap-2 min-w-0">
                 <GraduationCap className="w-4 h-4 text-[#38BDF8] shrink-0" aria-hidden="true" />
                 <div className="min-w-0">
-                  <div className="text-[11px] font-semibold text-[#EDF4FC] leading-snug">
+                  <div className="text-[11px] font-semibold text-[#EDF4FC] leading-snug break-words">
                     {activeClassDeck.title}
                     {currentSlide ? ` · ${currentSlide.title}` : ''}
                   </div>
                   {currentSlide && (
-                    <div className="text-[10px] text-[#889DBB] leading-snug">
+                    <div className="text-[10px] text-[#889DBB] leading-snug break-words">
                       Diapositiva {activeSlideIdx + 1} de {activeClassDeck.slides.length} ·{' '}
                       {currentSlide.subtitle}
                     </div>
@@ -7124,7 +7197,9 @@ export const WhiteboardView: React.FC = () => {
         className={`relative flex ${
           isPortraitSplit ? 'flex-col' : 'flex-row'
         } min-h-0 w-full overflow-hidden border border-[#24344D] bg-[#0B1220] ${
-          fullscreen ? 'flex-1 border-0 rounded-none' : 'rounded-xl h-[60vh] min-h-[360px] max-h-[700px] shadow-sm'
+          fullscreen
+            ? 'flex-1 border-0 rounded-none'
+            : 'rounded-xl h-[52dvh] sm:h-[58dvh] min-h-[290px] sm:min-h-[360px] max-h-[680px] shadow-sm'
         }`}
       >
         <div
@@ -7694,9 +7769,15 @@ export const WhiteboardView: React.FC = () => {
               className={`absolute ${
                 isLiveFocus
                   ? isEcgBg
-                    ? 'top-[66px]'
-                    : 'top-[38px]'
-                  : 'top-2'
+                    ? tool === 'loupe' || loupePinned
+                      ? 'top-[108px] sm:top-[66px]'
+                      : 'top-[66px]'
+                    : tool === 'loupe' || loupePinned
+                      ? 'top-[80px] sm:top-[38px]'
+                      : 'top-[38px]'
+                  : tool === 'loupe' || loupePinned
+                    ? 'top-12 sm:top-2'
+                    : 'top-2'
               } right-2 z-20 flex flex-wrap items-center justify-end gap-1 max-w-[calc(100%-16px)] rounded-xl bg-[#080E1A]/96 border border-[#334A6D] px-2.5 py-1 shadow-lg text-[11px]`}
             >
               <button
@@ -9353,7 +9434,7 @@ export const WhiteboardView: React.FC = () => {
           onClick={() => setPickerOpen(false)}
         >
           <div
-            className="w-full max-w-2xl max-h-[85vh] border border-[#334A6D] bg-[#131E33] flex flex-col overflow-hidden"
+            className="w-full max-w-2xl max-h-[85dvh] border border-[#334A6D] bg-[#131E33] flex flex-col overflow-hidden"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="px-4 py-3 border-b border-[#24344D] flex items-center justify-between gap-2 bg-[#0F172A]">
@@ -9654,7 +9735,7 @@ export const WhiteboardView: React.FC = () => {
           onClick={() => setMeasuresOpen(false)}
         >
           <div
-            className="w-full max-w-3xl max-h-[88vh] border border-[#334A6D] bg-[#131E33] flex flex-col overflow-hidden"
+            className="w-full max-w-3xl max-h-[88dvh] border border-[#334A6D] bg-[#131E33] flex flex-col overflow-hidden"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="px-4 py-2.5 border-b border-[#24344D] bg-[#0F172A] flex items-center justify-between">

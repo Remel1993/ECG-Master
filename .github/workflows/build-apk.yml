@@ -392,6 +392,9 @@ jobs:
           if ! grep -q 'WRITE_EXTERNAL_STORAGE' "$MANIFEST"; then
             sed -i 's|<uses-permission android:name="android.permission.INTERNET" />|<uses-permission android:name="android.permission.INTERNET" />\n    <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="28" />|' "$MANIFEST"
           fi
+          if ! grep -q 'android:screenOrientation=' "$MANIFEST"; then
+            sed -i 's|<activity\b|<activity android:screenOrientation="portrait"|' "$MANIFEST"
+          fi
 
           # Stamp monotonically increasing versionCode & versionName so Android allows in-place updates
           GRADLE_FILE="android/app/build.gradle"

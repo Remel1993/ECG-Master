@@ -280,7 +280,7 @@ export const WhiteboardClassesModal: React.FC<WhiteboardClassesModalProps> = ({
       onClick={onClose}
     >
       <div
-        className="w-full max-w-5xl max-h-[90vh] border border-[#334A6D] bg-[#131E33] flex flex-col overflow-hidden shadow-2xl"
+        className="w-full max-w-5xl max-h-[90dvh] border border-[#334A6D] bg-[#131E33] flex flex-col overflow-hidden shadow-2xl"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Modal Header */}
@@ -621,7 +621,7 @@ export const WhiteboardClassesModal: React.FC<WhiteboardClassesModalProps> = ({
 
           {/* Custom Regrouped Class Builder Drawer */}
           {showBuilder && (
-            <div className="w-full md:w-80 border-t md:border-t-0 md:border-l border-[#24344D] bg-[#0B1220] flex flex-col shrink-0 max-h-[42vh] md:max-h-none">
+            <div className="w-full md:w-80 border-t md:border-t-0 md:border-l border-[#24344D] bg-[#0B1220] flex flex-col shrink-0 max-h-[42dvh] md:max-h-none">
               <div className="px-3 py-2.5 border-b border-[#24344D] bg-[#0F172A] flex items-center justify-between gap-2">
                 <div className="text-xs font-semibold text-[#EDF4FC]">
                   Reagrupar Mi clase ({customSlides.length})

@@ -254,7 +254,7 @@ export const VisualAtlasStage: React.FC<VisualAtlasStageProps> = ({
     return (
       <div
         className={`relative w-full aspect-[4/3] bg-[#070C17] overflow-hidden select-none ${
-          isModal ? 'max-h-[78vh] mx-auto' : 'border border-[#24344D]'
+          isModal ? 'max-h-[78dvh] mx-auto' : 'border border-[#24344D]'
         }`}
       >
         {compact ? (

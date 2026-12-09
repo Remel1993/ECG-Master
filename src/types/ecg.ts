@@ -8,7 +8,6 @@ export type ModuleId =
   | 'bibliografia'
   | 'emergencias'
   | 'evaluaciones'
-  | 'laboratorio'
   | 'progreso'
   | 'perfil'
   | 'configuracion';

@@ -156,6 +156,18 @@ export default function App() {
     void initPersistence();
   }, [initPersistence]);
 
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const isMobileViewport =
+      window.matchMedia?.('(pointer: coarse)')?.matches ||
+      Math.min(window.innerWidth, window.innerHeight) < 768;
+    if (!isMobileViewport) return;
+    const orient = window.screen?.orientation as
+      | (ScreenOrientation & { lock?: (orientation: string) => Promise<void> })
+      | undefined;
+    orient?.lock?.('portrait').catch(() => {});
+  }, []);
+
   const renderModule = () => {
     switch (activeModule) {
       case 'inicio':
@@ -165,7 +177,6 @@ export default function App() {
       case 'academia':
         return <AcademyView />;
       case 'simulador':
-      case 'laboratorio':
         return <SimulatorView />;
       case 'biblioteca':
         return <LibraryView />;

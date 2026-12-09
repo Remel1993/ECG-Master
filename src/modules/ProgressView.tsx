@@ -111,10 +111,10 @@ export const ProgressView: React.FC = () => {
 
       {/* Category Mastery Chart + Recurring Errors */}
       <div className="border border-[#24344D] bg-[#131E33] grid grid-cols-1 lg:grid-cols-12 divide-y lg:divide-y-0 lg:divide-x divide-[#24344D]">
-        <section className="lg:col-span-7 p-5 space-y-4">
-          <div className="flex items-center justify-between">
+        <section className="lg:col-span-7 p-4 sm:p-5 space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
             <h3 className="text-xs font-semibold uppercase tracking-wider text-[#889DBB] flex items-center gap-2">
-              <BarChart3 className="w-4 h-4 text-[#BAE6FD]" aria-hidden="true" />
+              <BarChart3 className="w-4 h-4 text-[#BAE6FD] shrink-0" aria-hidden="true" />
               <span>Progreso y precisión por categoría</span>
             </h3>
             <span className="text-xs font-mono-tabular text-[#889DBB]">
@@ -130,14 +130,14 @@ export const ProgressView: React.FC = () => {
                   key={cat.category}
                   type="button"
                   onClick={() => openMegaCategoryInLibrary(mapCategoryToMega(cat.category))}
-                  className="w-full text-left space-y-1.5 p-2 -mx-2 rounded-sm hover:bg-[#1B2942] transition-colors group cursor-pointer"
+                  className="w-full text-left space-y-1.5 p-2 rounded-sm hover:bg-[#1B2942] transition-colors group cursor-pointer"
                 >
-                  <div className="flex items-center justify-between text-xs gap-2">
-                    <span className="text-[#EDF4FC] group-hover:text-[#38BDF8] font-medium transition-colors inline-flex items-center gap-1">
-                      <span>{cat.category}</span>
-                      <ChevronRight className="w-3 h-3 opacity-0 group-hover:opacity-100 text-[#38BDF8] transition-opacity" aria-hidden="true" />
+                  <div className="flex flex-wrap items-center justify-between text-xs gap-x-2 gap-y-0.5 min-w-0">
+                    <span className="text-[#EDF4FC] group-hover:text-[#38BDF8] font-medium transition-colors inline-flex items-center gap-1 min-w-0 break-words">
+                      <span className="break-words">{cat.category}</span>
+                      <ChevronRight className="w-3 h-3 shrink-0 opacity-0 group-hover:opacity-100 text-[#38BDF8] transition-opacity" aria-hidden="true" />
                     </span>
-                    <span className="font-mono-tabular text-[#889DBB]">
+                    <span className="font-mono-tabular text-[#889DBB] shrink-0">
                       {cat.practiced}/{cat.total} practicados · Precisión:{' '}
                       <span className="text-[#38BDF8]">
                         {cat.accuracyPercent !== null ? `${cat.accuracyPercent}%` : '—'}

@@ -92,11 +92,11 @@ export const EcgMonitorCanvas: React.FC<EcgMonitorCanvasProps> = ({
   useEffect(() => {
     const el = containerRef.current;
     if (!el) return;
-    setContainerWidth(Math.max(280, el.clientWidth));
+    setContainerWidth(Math.max(240, el.clientWidth));
     if (typeof ResizeObserver === 'undefined') return;
     const ro = new ResizeObserver((entries) => {
       const width = entries[0]?.contentRect.width;
-      if (width) setContainerWidth(Math.max(280, width));
+      if (width) setContainerWidth(Math.max(240, width));
     });
     ro.observe(el);
     return () => ro.disconnect();

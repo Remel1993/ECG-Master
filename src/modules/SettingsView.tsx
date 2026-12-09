@@ -409,7 +409,7 @@ export const SettingsView: React.FC = () => {
           <strong className="text-[#38BDF8]">
             {storageMode === 'indexeddb' ? 'Modo Local Persistente (IndexedDB)' : 'Modo Local'}
           </strong>
-          . Tu progreso de Academia, estadísticas de ritmos, historial de evaluaciones y configuraciones del Laboratorio se guardan localmente en este dispositivo. No hay un servidor externo Supabase/PostgreSQL configurado en esta sesión, por lo que puedes exportar e importar tus datos en JSON cuando cambies de dispositivo.
+          . Tu progreso de Academia, estadísticas de ritmos, historial de evaluaciones y configuraciones del Simulador se guardan localmente en este dispositivo. No hay un servidor externo Supabase/PostgreSQL configurado en esta sesión, por lo que puedes exportar e importar tus datos en JSON cuando cambies de dispositivo.
         </p>
 
         <div className="flex flex-wrap items-center gap-3">

@@ -26,7 +26,6 @@ export const DashboardView: React.FC = () => {
   const isMobile = useIsMobile(768);
   const persisted = useAppStore((s) => s.persisted);
   const setActiveModule = useAppStore((s) => s.setActiveModule);
-  const setSimulatorMode = useAppStore((s) => s.setSimulatorMode);
   const openTwelveLeadViewer = useAppStore((s) => s.openTwelveLeadViewer);
   const openClinicalCases = useAppStore((s) => s.openClinicalCases);
   const openMegaCategoryInLibrary = useAppStore((s) => s.openMegaCategoryInLibrary);
@@ -58,7 +57,6 @@ export const DashboardView: React.FC = () => {
   );
 
   const handleOpenSimulator = () => {
-    setSimulatorMode('monitor');
     setActiveModule('simulador');
   };
 

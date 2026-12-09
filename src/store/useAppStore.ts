@@ -18,7 +18,6 @@ import {
   AppSettings,
   EcgParameters,
   ExamResultRecord,
-  LabPreset,
   LeadName,
   MegaCategoryId,
   ModuleId,
@@ -49,7 +48,6 @@ export interface ModuleViewMemory {
 
 export interface NavigationSnapshot {
   module: ModuleId;
-  simulatorMode: 'monitor' | 'lab';
   viewMode: MonitorSettings['viewMode'];
   librarySelectedRhythmId: RhythmId;
   librarySelectedMegaCategory: 'all' | MegaCategoryId;
@@ -68,7 +66,6 @@ interface AppState {
   persisted: PersistedUserData;
 
   // Simulator state (preserved across module navigation)
-  simulatorMode: 'monitor' | 'lab';
   simRunning: boolean;
   simResetToken: number;
   ecgParams: EcgParameters;
@@ -78,14 +75,6 @@ interface AppState {
   // Library deep-link selection
   librarySelectedRhythmId: RhythmId;
   librarySelectedMegaCategory: 'all' | MegaCategoryId;
-
-  // Lab comparison state
-  labParamsA: EcgParameters;
-  labParamsB: EcgParameters;
-  labBaselineParamsA: EcgParameters;
-  labBaselineParamsB: EcgParameters;
-  labCompareEnabled: boolean;
-  labLead: LeadName;
 
   // Deep-link to a specific 500 ECG training mode (e.g. Casos Clínicos)
   pendingTraining500Mode: 'examen' | 'aleatorio' | 'casos' | 'emergencias' | 'experto' | 'rapido' | null;
@@ -97,7 +86,6 @@ interface AppState {
   setActiveModule: (module: ModuleId) => void;
   goBack: () => boolean;
   updateViewMemory: (partial: Partial<ModuleViewMemory>) => void;
-  setSimulatorMode: (mode: 'monitor' | 'lab') => void;
   openTwelveLeadViewer: () => void;
   openClinicalCases: () => void;
   clearPendingTraining500Mode: () => void;
@@ -120,20 +108,7 @@ interface AppState {
   resetSimulatorParam: <K extends keyof EcgParameters>(key: K) => void;
   loadRhythmInSimulator: (rhythmId: RhythmId, navigateToSim?: boolean) => void;
   loadEcgParamsInSimulator: (params: EcgParameters, label?: string, navigateToSim?: boolean) => void;
-  loadEcgPairInLab: (paramsA: EcgParameters, paramsB: EcgParameters, lead?: LeadName) => void;
   updateMonitorSettings: (partial: Partial<MonitorSettings>) => void;
-
-  // Lab actions
-  updateLabParamsA: (partial: Partial<EcgParameters>) => void;
-  updateLabParamsB: (partial: Partial<EcgParameters>) => void;
-  setLabRhythm: (signal: 'A' | 'B', rhythmId: RhythmId) => void;
-  restoreLabBaseline: (signal: 'A' | 'B') => void;
-  resetLabToNormal: (signal: 'A' | 'B') => void;
-  setLabCompareEnabled: (enabled: boolean) => void;
-  setLabLead: (lead: LeadName) => void;
-  saveLabPreset: (name: string, notes: string) => Promise<void>;
-  loadLabPreset: (preset: LabPreset) => void;
-  deleteLabPreset: (id: string) => Promise<void>;
 
   // Progress & persistence actions
   completeLesson: (lessonId: string, scorePercent: number) => Promise<void>;
@@ -154,7 +129,6 @@ function persistHelper(next: PersistedUserData) {
 function captureNavSnapshot(state: AppState): NavigationSnapshot {
   return {
     module: state.activeModule,
-    simulatorMode: state.simulatorMode,
     viewMode: state.monitorSettings.viewMode,
     librarySelectedRhythmId: state.librarySelectedRhythmId,
     librarySelectedMegaCategory: state.librarySelectedMegaCategory,
@@ -164,9 +138,8 @@ function captureNavSnapshot(state: AppState): NavigationSnapshot {
 
 function isSameNavSnapshot(a: NavigationSnapshot, b: NavigationSnapshot): boolean {
   if (a.module !== b.module) return false;
-  if (a.module === 'simulador') {
-    if (a.simulatorMode !== b.simulatorMode) return false;
-    if (a.simulatorMode === 'monitor' && a.viewMode !== b.viewMode) return false;
+  if (a.module === 'simulador' && a.viewMode !== b.viewMode) {
+    return false;
   }
   if (a.module === 'biblioteca') {
     if (
@@ -203,7 +176,6 @@ export const useAppStore = create<AppState>((set, get) => ({
   storageMode: 'indexeddb',
   persisted: INITIAL_PERSISTED_DATA,
 
-  simulatorMode: 'monitor',
   simRunning: true,
   simResetToken: 0,
   ecgParams: { ...DEFAULT_ECG_PARAMS },
@@ -227,12 +199,6 @@ export const useAppStore = create<AppState>((set, get) => ({
   librarySelectedRhythmId: 'nsr',
   librarySelectedMegaCategory: 'all',
 
-  labParamsA: { ...DEFAULT_ECG_PARAMS },
-  labParamsB: { ...getRhythmById('rbbb').defaultParams },
-  labBaselineParamsA: { ...DEFAULT_ECG_PARAMS },
-  labBaselineParamsB: { ...getRhythmById('rbbb').defaultParams },
-  labCompareEnabled: true,
-  labLead: 'II',
   pendingTraining500Mode: null,
   pendingWhiteboardAtlasId: null,
   pendingWhiteboardPlate: null,
@@ -242,22 +208,10 @@ export const useAppStore = create<AppState>((set, get) => ({
     const preset = data.settings.noisePreset;
     set((state) => {
       const simNoise = applyNoisePreset(getRhythmById(state.ecgParams.rhythmId).defaultParams, preset);
-      const labANoise = applyNoisePreset(getRhythmById(state.labParamsA.rhythmId).defaultParams, preset);
-      const labBNoise = applyNoisePreset(getRhythmById(state.labParamsB.rhythmId).defaultParams, preset);
       const nextSim = {
         ...state.ecgParams,
         noiseLevel: simNoise.noiseLevel,
         baselineWander: simNoise.baselineWander,
-      };
-      const nextLabA = {
-        ...state.labParamsA,
-        noiseLevel: labANoise.noiseLevel,
-        baselineWander: labANoise.baselineWander,
-      };
-      const nextLabB = {
-        ...state.labParamsB,
-        noiseLevel: labBNoise.noiseLevel,
-        baselineWander: labBNoise.baselineWander,
       };
       return {
         isHydrated: true,
@@ -265,10 +219,6 @@ export const useAppStore = create<AppState>((set, get) => ({
         persisted: data,
         ecgParams: nextSim,
         simBaselineParams: { ...nextSim },
-        labParamsA: nextLabA,
-        labParamsB: nextLabB,
-        labBaselineParamsA: { ...nextLabA },
-        labBaselineParamsB: { ...nextLabB },
         monitorSettings: {
           ...state.monitorSettings,
           speedMmPerSec: data.settings.defaultSpeed,
@@ -283,22 +233,18 @@ export const useAppStore = create<AppState>((set, get) => ({
 
   setActiveModule: (module) => {
     set((state) => {
-      const resolvedModule = module === 'laboratorio' ? 'simulador' : module;
-      const nextSimMode = module === 'laboratorio' ? 'lab' : state.simulatorMode;
       const nextHistory = pushNavHistory(state, {
-        module: resolvedModule,
-        simulatorMode: nextSimMode,
+        module,
       });
       const nextPersisted: PersistedUserData = {
         ...state.persisted,
-        lastModule: resolvedModule,
+        lastModule: module,
       };
       persistHelper(nextPersisted);
       return {
-        activeModule: resolvedModule,
+        activeModule: module,
         navigationHistory: nextHistory,
         navTransitionToken: state.navTransitionToken + 1,
-        simulatorMode: nextSimMode,
         persisted: nextPersisted,
       };
     });
@@ -324,7 +270,6 @@ export const useAppStore = create<AppState>((set, get) => ({
         navigationHistory: nextHistory,
         navTransitionToken: state.navTransitionToken + 1,
         viewMemory: { ...state.viewMemory, ...prev.viewMemory },
-        simulatorMode: prev.module === 'simulador' ? prev.simulatorMode : state.simulatorMode,
         monitorSettings:
           prev.module === 'simulador'
             ? { ...state.monitorSettings, viewMode: prev.viewMode }
@@ -361,24 +306,10 @@ export const useAppStore = create<AppState>((set, get) => ({
     return false;
   },
 
-  setSimulatorMode: (mode) =>
-    set((state) => ({
-      simulatorMode: mode,
-      navTransitionToken:
-        state.activeModule === 'simulador' && state.simulatorMode !== mode
-          ? state.navTransitionToken + 1
-          : state.navTransitionToken,
-      navigationHistory:
-        state.activeModule === 'simulador'
-          ? pushNavHistory(state, { module: 'simulador', simulatorMode: mode })
-          : state.navigationHistory,
-    })),
-
   openTwelveLeadViewer: () => {
     set((state) => {
       const nextHistory = pushNavHistory(state, {
         module: 'simulador',
-        simulatorMode: 'monitor',
         viewMode: 'twelve',
       });
       const nextPersisted: PersistedUserData = {
@@ -391,7 +322,6 @@ export const useAppStore = create<AppState>((set, get) => ({
         activeModule: 'simulador',
         navigationHistory: nextHistory,
         navTransitionToken: state.navTransitionToken + 1,
-        simulatorMode: 'monitor',
         monitorSettings: {
           ...state.monitorSettings,
           viewMode: 'twelve',
@@ -625,7 +555,7 @@ export const useAppStore = create<AppState>((set, get) => ({
     const def = getRhythmById(rhythmId);
     set((state) => {
       const nextHistory = navigateToSim
-        ? pushNavHistory(state, { module: 'simulador', simulatorMode: 'monitor' })
+        ? pushNavHistory(state, { module: 'simulador' })
         : state.navigationHistory;
       const nextPersisted: PersistedUserData = {
         ...state.persisted,
@@ -640,7 +570,6 @@ export const useAppStore = create<AppState>((set, get) => ({
         ecgParams: correctedParams,
         simBaselineParams: { ...correctedParams },
         simRunning: true,
-        simulatorMode: navigateToSim ? 'monitor' : state.simulatorMode,
         activeModule: navigateToSim ? 'simulador' : state.activeModule,
         navigationHistory: nextHistory,
         navTransitionToken: navigateToSim
@@ -654,7 +583,7 @@ export const useAppStore = create<AppState>((set, get) => ({
   loadEcgParamsInSimulator: (params, label, navigateToSim = true) => {
     set((state) => {
       const nextHistory = navigateToSim
-        ? pushNavHistory(state, { module: 'simulador', simulatorMode: 'monitor' })
+        ? pushNavHistory(state, { module: 'simulador' })
         : state.navigationHistory;
       const displayLabel = label ?? getRhythmById(params.rhythmId).name;
       const nextPersisted: PersistedUserData = {
@@ -670,7 +599,6 @@ export const useAppStore = create<AppState>((set, get) => ({
         ecgParams: correctedParams,
         simBaselineParams: { ...correctedParams },
         simRunning: true,
-        simulatorMode: navigateToSim ? 'monitor' : state.simulatorMode,
         activeModule: navigateToSim ? 'simulador' : state.activeModule,
         navigationHistory: nextHistory,
         navTransitionToken: navigateToSim
@@ -681,46 +609,11 @@ export const useAppStore = create<AppState>((set, get) => ({
     });
   },
 
-  loadEcgPairInLab: (paramsA, paramsB, lead = 'II') => {
-    set((state) => {
-      const nextHistory = pushNavHistory(state, {
-        module: 'simulador',
-        simulatorMode: 'lab',
-      });
-      const cleanA = sanitizeClinicalEcgParams(
-        applyNoisePreset(paramsA, state.persisted.settings.noisePreset)
-      ).correctedParams;
-      const cleanB = sanitizeClinicalEcgParams(
-        applyNoisePreset(paramsB, state.persisted.settings.noisePreset)
-      ).correctedParams;
-      const nextPersisted: PersistedUserData = {
-        ...state.persisted,
-        lastModule: 'simulador',
-        lastActivityLabel: 'Comparación dual en Laboratorio A/B',
-      };
-      persistHelper(nextPersisted);
-      return {
-        labParamsA: cleanA,
-        labParamsB: cleanB,
-        labBaselineParamsA: { ...cleanA },
-        labBaselineParamsB: { ...cleanB },
-        labCompareEnabled: true,
-        labLead: lead,
-        simulatorMode: 'lab',
-        activeModule: 'simulador',
-        navigationHistory: nextHistory,
-        navTransitionToken: state.navTransitionToken + 1,
-        persisted: nextPersisted,
-      };
-    });
-  },
-
   updateMonitorSettings: (partial) =>
     set((state) => {
       const nextViewMode = partial.viewMode;
       const viewModeChanged =
         state.activeModule === 'simulador' &&
-        state.simulatorMode === 'monitor' &&
         nextViewMode !== undefined &&
         nextViewMode !== state.monitorSettings.viewMode;
       return {
@@ -728,88 +621,11 @@ export const useAppStore = create<AppState>((set, get) => ({
         navigationHistory: viewModeChanged
           ? pushNavHistory(state, {
               module: 'simulador',
-              simulatorMode: 'monitor',
               viewMode: nextViewMode,
             })
           : state.navigationHistory,
       };
     }),
-
-  updateLabParamsA: (partial) =>
-    set((state) => ({ labParamsA: { ...state.labParamsA, ...partial } })),
-
-  updateLabParamsB: (partial) =>
-    set((state) => ({ labParamsB: { ...state.labParamsB, ...partial } })),
-
-  setLabRhythm: (signal, rhythmId) =>
-    set((state) => {
-      const next = sanitizeClinicalEcgParams(
-        applyNoisePreset(getRhythmById(rhythmId).defaultParams, state.persisted.settings.noisePreset)
-      ).correctedParams;
-      return signal === 'A'
-        ? { labParamsA: next, labBaselineParamsA: { ...next } }
-        : { labParamsB: next, labBaselineParamsB: { ...next } };
-    }),
-
-  restoreLabBaseline: (signal) =>
-    set((state) =>
-      signal === 'A'
-        ? { labParamsA: { ...state.labBaselineParamsA } }
-        : { labParamsB: { ...state.labBaselineParamsB } }
-    ),
-
-  resetLabToNormal: (signal) =>
-    set((state) => {
-      const normal = sanitizeClinicalEcgParams(
-        applyNoisePreset(getRhythmById('nsr').defaultParams, state.persisted.settings.noisePreset)
-      ).correctedParams;
-      return signal === 'A'
-        ? { labParamsA: { ...normal }, labBaselineParamsA: { ...normal } }
-        : { labParamsB: { ...normal }, labBaselineParamsB: { ...normal } };
-    }),
-
-  setLabCompareEnabled: (enabled) => set({ labCompareEnabled: enabled }),
-
-  setLabLead: (lead) => set({ labLead: lead }),
-
-  saveLabPreset: async (name, notes) => {
-    const state = get();
-    const preset: LabPreset = {
-      id: `lab_${Date.now()}`,
-      name: name.trim(),
-      createdAt: Date.now(),
-      notes: notes.trim(),
-      paramsA: { ...state.labParamsA },
-      paramsB: state.labCompareEnabled ? { ...state.labParamsB } : undefined,
-    };
-    const nextPersisted: PersistedUserData = {
-      ...state.persisted,
-      labPresets: [preset, ...state.persisted.labPresets],
-      lastActivityLabel: `Configuración guardada en Laboratorio: ${preset.name}`,
-    };
-    set({ persisted: nextPersisted });
-    await savePersistedData(nextPersisted);
-  },
-
-  loadLabPreset: (preset) => {
-    set({
-      labParamsA: { ...preset.paramsA },
-      labBaselineParamsA: { ...preset.paramsA },
-      labParamsB: preset.paramsB ? { ...preset.paramsB } : get().labParamsB,
-      labBaselineParamsB: preset.paramsB ? { ...preset.paramsB } : get().labBaselineParamsB,
-      labCompareEnabled: Boolean(preset.paramsB),
-    });
-  },
-
-  deleteLabPreset: async (id) => {
-    const state = get();
-    const nextPersisted: PersistedUserData = {
-      ...state.persisted,
-      labPresets: state.persisted.labPresets.filter((p) => p.id !== id),
-    };
-    set({ persisted: nextPersisted });
-    await savePersistedData(nextPersisted);
-  },
 
   completeLesson: async (lessonId, scorePercent) => {
     const state = get();
@@ -970,30 +786,12 @@ export const useAppStore = create<AppState>((set, get) => ({
         getRhythmById(state.ecgParams.rhythmId).defaultParams,
         nextSettings.noisePreset
       );
-      const labANoise = applyNoisePreset(
-        getRhythmById(state.labParamsA.rhythmId).defaultParams,
-        nextSettings.noisePreset
-      );
-      const labBNoise = applyNoisePreset(
-        getRhythmById(state.labParamsB.rhythmId).defaultParams,
-        nextSettings.noisePreset
-      );
       set({
         persisted: nextPersisted,
         ecgParams: {
           ...state.ecgParams,
           noiseLevel: simNoise.noiseLevel,
           baselineWander: simNoise.baselineWander,
-        },
-        labParamsA: {
-          ...state.labParamsA,
-          noiseLevel: labANoise.noiseLevel,
-          baselineWander: labANoise.baselineWander,
-        },
-        labParamsB: {
-          ...state.labParamsB,
-          noiseLevel: labBNoise.noiseLevel,
-          baselineWander: labBNoise.baselineWander,
         },
         monitorSettings: nextMonitorSettings,
       });
@@ -1027,8 +825,6 @@ export const useAppStore = create<AppState>((set, get) => ({
       persisted: fresh,
       ecgParams: { ...DEFAULT_ECG_PARAMS },
       simBaselineParams: { ...DEFAULT_ECG_PARAMS },
-      labParamsA: { ...DEFAULT_ECG_PARAMS },
-      labBaselineParamsA: { ...DEFAULT_ECG_PARAMS },
     });
   },
 }));

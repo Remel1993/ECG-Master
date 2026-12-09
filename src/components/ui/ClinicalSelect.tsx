@@ -103,7 +103,7 @@ export function ClinicalSelect<T extends string | number = string>({
           onClick={() => setOpen(false)}
         >
           <div
-            className="w-full max-w-sm max-h-[80vh] border border-[#334A6D] bg-[#131E33] flex flex-col overflow-hidden shadow-2xl"
+            className="w-full max-w-sm max-h-[80dvh] border border-[#334A6D] bg-[#131E33] flex flex-col overflow-hidden shadow-2xl"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="px-3.5 py-2.5 border-b border-[#24344D] bg-[#0F172A] flex items-center justify-between gap-2">

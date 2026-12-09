@@ -71,10 +71,11 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({ variant = 'c
       <button
         type="button"
         onClick={install}
-        className="px-2.5 py-1 bg-[#1B2942] hover:bg-[#233452] border border-[#38BDF8]/45 text-[#38BDF8] text-[11px] font-semibold inline-flex items-center gap-1.5 rounded-sm whitespace-nowrap transition-colors"
+        className="px-2 sm:px-2.5 py-1 bg-[#1B2942] hover:bg-[#233452] border border-[#38BDF8]/45 text-[#38BDF8] text-[10.5px] sm:text-[11px] font-semibold inline-flex items-center gap-1 sm:gap-1.5 rounded-sm whitespace-nowrap transition-colors shrink-0"
       >
         <Download className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-        <span>Instalar App</span>
+        <span className="sm:hidden">Instalar</span>
+        <span className="hidden sm:inline">Instalar App</span>
       </button>
     );
   }
@@ -85,10 +86,11 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({ variant = 'c
         <button
           type="button"
           onClick={() => setShowIOSGuide(true)}
-          className="px-2.5 py-1 bg-[#1B2942] hover:bg-[#233452] border border-[#BAE6FD]/40 text-[#BAE6FD] text-[11px] font-semibold inline-flex items-center gap-1.5 rounded-sm whitespace-nowrap transition-colors"
+          className="px-2 sm:px-2.5 py-1 bg-[#1B2942] hover:bg-[#233452] border border-[#BAE6FD]/40 text-[#BAE6FD] text-[10.5px] sm:text-[11px] font-semibold inline-flex items-center gap-1 sm:gap-1.5 rounded-sm whitespace-nowrap transition-colors shrink-0"
         >
           <Share className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-          <span>Instalar iOS</span>
+          <span className="sm:hidden">Instalar</span>
+          <span className="hidden sm:inline">Instalar iOS</span>
         </button>
         {showIOSGuide && <IOSInstallModal onClose={() => setShowIOSGuide(false)} />}
       </>

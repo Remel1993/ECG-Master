@@ -71,7 +71,6 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
   const activeModule = useAppStore((s) => s.activeModule);
   const navigationHistory = useAppStore((s) => s.navigationHistory);
   const navTransitionToken = useAppStore((s) => s.navTransitionToken);
-  const simulatorMode = useAppStore((s) => s.simulatorMode);
   const viewMode = useAppStore((s) => s.monitorSettings.viewMode);
   const librarySelectedRhythmId = useAppStore((s) => s.librarySelectedRhythmId);
   const librarySelectedMegaCategory = useAppStore((s) => s.librarySelectedMegaCategory);
@@ -367,7 +366,6 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
   }, [
     activeModule,
     navTransitionToken,
-    simulatorMode,
     viewMode,
     librarySelectedRhythmId,
     librarySelectedMegaCategory,
@@ -380,9 +378,6 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
   const backTargetLabel = (() => {
     if (!previousEntry) return 'Inicio';
     if (previousEntry.module === 'simulador' && activeModule === 'simulador') {
-      if (previousEntry.simulatorMode !== simulatorMode) {
-        return previousEntry.simulatorMode === 'lab' ? 'Lab A+B' : 'Monitor';
-      }
       return previousEntry.viewMode === 'twelve' ? '12 Deriv.' : 'Simulador';
     }
     return NAV_ITEMS.find((i) => i.id === previousEntry.module)?.shortLabel ?? 'Atrás';
@@ -467,11 +462,11 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
   };
 
   return (
-    <div className="min-h-screen max-w-full overflow-x-clip bg-[#0B1220] text-[#EDF4FC] flex flex-col lg:flex-row">
+    <div className="min-h-[100dvh] max-w-full overflow-x-clip bg-[#0B1220] text-[#EDF4FC] flex flex-col lg:flex-row">
       {/* Desktop Adaptable Sidebar */}
       <aside
         aria-label="Navegación principal"
-        className={`hidden lg:flex lg:flex-col shrink-0 border-r border-[#24344D] bg-[#0F172A] sticky top-0 h-screen transition-[width] duration-200 ${
+        className={`hidden lg:flex lg:flex-col shrink-0 border-r border-[#24344D] bg-[#0F172A] sticky top-0 h-[100dvh] transition-[width] duration-200 ${
           sidebarCollapsed ? 'lg:w-16' : 'lg:w-64'
         }`}
       >
@@ -556,14 +551,14 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
       </aside>
 
       {/* Mobile Compact App Header */}
-      <header className="lg:hidden mobile-landscape-header sticky top-0 z-30 min-h-[48px] px-3 py-1.5 flex items-center justify-between gap-2 bg-[#0F172A] border-b border-[#24344D]">
-        <div className="flex items-center gap-2 min-w-0">
+      <header className="lg:hidden sticky top-0 z-30 min-h-[48px] px-2.5 sm:px-3 py-1.5 flex items-center justify-between gap-1.5 sm:gap-2 bg-[#0F172A] border-b border-[#24344D] pt-[max(0.375rem,env(safe-area-inset-top))]">
+        <div className="flex items-center gap-1.5 sm:gap-2 min-w-0 flex-1 overflow-hidden">
           <button
             type="button"
             onClick={() => handleSelect('inicio')}
             aria-label="Ir a inicio — ECG PROFESSIONAL"
             title="ECG PROFESSIONAL"
-            className="w-8 h-8 rounded-md overflow-hidden border border-[#38BDF8]/45 shrink-0 flex items-center justify-center bg-[#0B1220]"
+            className="w-7 h-7 sm:w-8 sm:h-8 rounded-md overflow-hidden border border-[#38BDF8]/45 shrink-0 flex items-center justify-center bg-[#0B1220]"
           >
             <img
               src={APP_LOGO_SRC}
@@ -577,24 +572,24 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
               onClick={() => handleBackAction(false)}
               aria-label={`Volver a ${backTargetLabel}`}
               title={`Volver a ${backTargetLabel}`}
-              className="w-8 h-8 rounded-md border border-[#24344D] bg-[#131E33] text-[#EDF4FC] hover:border-[#38BDF8] flex items-center justify-center shrink-0 transition-colors"
+              className="w-7 h-7 sm:w-8 sm:h-8 rounded-md border border-[#24344D] bg-[#131E33] text-[#EDF4FC] hover:border-[#38BDF8] flex items-center justify-center shrink-0 transition-colors"
             >
-              <ArrowLeft className="w-4 h-4" aria-hidden="true" />
+              <ArrowLeft className="w-3.5 h-3.5 sm:w-4 sm:h-4" aria-hidden="true" />
             </button>
           )}
-          <span className="text-xs font-bold tracking-tight text-[#EDF4FC] leading-tight">
+          <span className="text-[11px] sm:text-xs font-bold tracking-tight text-[#EDF4FC] leading-tight min-w-0 break-words line-clamp-2">
             {activeModule === 'inicio' ? 'ECG PROFESSIONAL' : activeItem.shortLabel}
           </span>
         </div>
 
-        <div className="flex items-center gap-1.5 shrink-0">
+        <div className="flex items-center gap-1 sm:gap-1.5 shrink-0">
           <PWAInstallButton />
           <button
             type="button"
             onClick={toggleUiTheme}
             aria-label={uiTheme === 'light' ? 'Cambiar a modo oscuro' : 'Cambiar a modo luz'}
             title={uiTheme === 'light' ? 'Modo oscuro' : 'Modo luz'}
-            className="w-9 h-9 border border-[#24344D] bg-[#131E33] text-[#EDF4FC] hover:border-[#38BDF8] flex items-center justify-center rounded-md transition-colors"
+            className="w-8 h-8 sm:w-9 sm:h-9 border border-[#24344D] bg-[#131E33] text-[#EDF4FC] hover:border-[#38BDF8] flex items-center justify-center rounded-md transition-colors shrink-0"
           >
             {uiTheme === 'light' ? (
               <Moon className="w-4 h-4 text-[#075985]" aria-hidden="true" />
@@ -607,9 +602,9 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
             onClick={() => setMobileMenuOpen((v) => !v)}
             aria-label={mobileMenuOpen ? 'Cerrar menú de módulos' : 'Abrir menú de módulos'}
             aria-expanded={mobileMenuOpen}
-            className="min-h-[36px] px-2.5 py-1.5 border border-[#24344D] bg-[#131E33] text-xs font-medium text-[#EDF4FC] flex items-center gap-1.5 whitespace-nowrap rounded-md transition-colors"
+            className="min-h-[32px] sm:min-h-[36px] px-2 sm:px-2.5 py-1 border border-[#24344D] bg-[#131E33] text-[11px] sm:text-xs font-medium text-[#EDF4FC] flex items-center gap-1 sm:gap-1.5 whitespace-nowrap rounded-md transition-colors shrink-0"
           >
-            {mobileMenuOpen ? <X className="w-4 h-4" /> : <Menu className="w-4 h-4" />}
+            {mobileMenuOpen ? <X className="w-3.5 h-3.5 sm:w-4 sm:h-4" /> : <Menu className="w-3.5 h-3.5 sm:w-4 sm:h-4" />}
             <span>Menú</span>
           </button>
         </div>
@@ -624,7 +619,7 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
             onClick={() => setMobileMenuOpen(false)}
             className="absolute inset-0 bg-[#060B14]/80 touch-none"
           />
-          <div className="relative z-10 bg-[#0F172A] border-t border-[#24344D] max-h-[84vh] flex flex-col rounded-t-xl overflow-hidden overscroll-contain">
+          <div className="relative z-10 bg-[#0F172A] border-t border-[#24344D] max-h-[84dvh] flex flex-col rounded-t-xl overflow-hidden overscroll-contain pb-[env(safe-area-inset-bottom)]">
             <div className="min-h-[52px] px-4 py-2.5 flex items-center justify-between border-b border-[#24344D] shrink-0 touch-none">
               <div className="flex items-center gap-2.5">
                 <img
@@ -656,7 +651,7 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
       )}
 
       {/* Main Content Area */}
-      <div className="flex-1 min-w-0 flex flex-col pb-18 lg:pb-0">
+      <div className="flex-1 min-w-0 flex flex-col pb-[calc(4.75rem+env(safe-area-inset-bottom))] lg:pb-0">
         {/* Desktop Top Ribbon */}
         <div className="hidden lg:flex items-center justify-between gap-6 px-5 min-h-[48px] py-1.5 border-b border-[#24344D] bg-[#0F172A]">
           <div className="flex items-center gap-3 min-w-0">
@@ -718,7 +713,7 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
       {/* Mobile Bottom Navigation */}
       <nav
         aria-label="Navegación principal móvil"
-        className="lg:hidden mobile-landscape-nav fixed bottom-0 inset-x-0 z-30 h-15 pb-[env(safe-area-inset-bottom)] bg-[#0F172A] border-t border-[#24344D] grid grid-cols-5"
+        className="lg:hidden fixed bottom-0 inset-x-0 z-30 min-h-[58px] pt-0.5 pb-[max(0.25rem,env(safe-area-inset-bottom))] bg-[#0F172A] border-t border-[#24344D] grid grid-cols-5"
       >
         {MOBILE_PRIMARY_IDS.map((id) => {
           const item = NAV_ITEMS.find((n) => n.id === id)!;
@@ -730,14 +725,14 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
               type="button"
               onClick={() => handleSelect(id)}
               aria-current={isActive ? 'page' : undefined}
-              className={`min-w-0 px-0.5 flex flex-col items-center justify-center gap-0.5 font-medium transition-colors border-t-2 ${
+              className={`min-w-0 px-0.5 py-1 flex flex-col items-center justify-center gap-0.5 font-medium transition-colors border-t-2 ${
                 isActive
                   ? 'text-[#38BDF8] border-t-[#38BDF8] bg-[#131E33]'
                   : 'text-[#889DBB] border-t-transparent active:bg-[#131E33]'
               }`}
             >
               <Icon className="w-4 h-4 shrink-0" aria-hidden="true" />
-              <span className="mobile-landscape-nav-label text-[10px] sm:text-[11px] leading-tight text-center max-w-full break-words">
+              <span className="text-[10px] sm:text-[11px] leading-tight text-center max-w-full break-words">
                 {item.shortLabel}
               </span>
             </button>
@@ -747,14 +742,14 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
           type="button"
           onClick={() => setMobileMenuOpen(true)}
           aria-label="Más módulos"
-          className={`min-w-0 px-0.5 flex flex-col items-center justify-center gap-0.5 font-medium transition-colors border-t-2 ${
+          className={`min-w-0 px-0.5 py-1 flex flex-col items-center justify-center gap-0.5 font-medium transition-colors border-t-2 ${
             !MOBILE_PRIMARY_IDS.includes(activeModule)
               ? 'text-[#BAE6FD] border-t-[#BAE6FD] bg-[#131E33]'
               : 'text-[#889DBB] border-t-transparent active:bg-[#131E33]'
           }`}
         >
           <Menu className="w-4 h-4 shrink-0" aria-hidden="true" />
-          <span className="mobile-landscape-nav-label text-[10px] sm:text-[11px] leading-tight text-center max-w-full break-words">
+          <span className="text-[10px] sm:text-[11px] leading-tight text-center max-w-full break-words">
             Más
           </span>
         </button>

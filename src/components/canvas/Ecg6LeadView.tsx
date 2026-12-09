@@ -477,7 +477,7 @@ export const Ecg6LeadView: React.FC<Ecg6LeadViewProps> = ({
       const useSweep = sweepEffectRef.current;
       const palette = getEcgPalette(curSettings.displayTheme);
 
-      const cssWidth = Math.max(300, Math.round(container.clientWidth));
+      const cssWidth = Math.max(240, Math.round(container.clientWidth));
       const viewportH = typeof window !== 'undefined' ? window.innerHeight : 800;
       const isPortrait = cssWidth < 560;
       const isCompactLandscape = !isPortrait && viewportH < 520;

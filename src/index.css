@@ -23,6 +23,7 @@
     font-family: var(--font-sans);
     background-color: var(--bg-canvas);
     color: var(--text-primary);
+    min-height: 100dvh;
     max-width: 100%;
     overflow-x: clip;
     overflow-anchor: none;
@@ -32,6 +33,10 @@
     -webkit-touch-callout: none;
     -webkit-user-select: none;
     user-select: none;
+  }
+
+  #root {
+    min-height: 100dvh;
   }
 
   *, *::before, *::after {
@@ -105,19 +110,7 @@
   background: #334A6D;
 }
 
-@media (max-height: 500px) and (orientation: landscape) {
-  .mobile-landscape-header {
-    min-height: 40px;
-    padding-top: 0.25rem;
-    padding-bottom: 0.25rem;
-  }
-  .mobile-landscape-nav {
-    height: 44px;
-  }
-  .mobile-landscape-nav-label {
-    display: none;
-  }
-}
+/* Portrait-first layout framing preserved across mobile screens */
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {

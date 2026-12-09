@@ -556,7 +556,7 @@ export const ClinicalAnatomyAtlas: React.FC<ClinicalAnatomyAtlasProps> = ({
       return (
         <div
           className={`relative w-full aspect-[4/3] bg-[#080E1A] overflow-hidden select-none ${
-            isModal ? 'max-h-[82vh] mx-auto' : 'border border-[#24344D]'
+            isModal ? 'max-h-[82dvh] mx-auto' : 'border border-[#24344D]'
           }`}
         >
           {compact ? (
@@ -658,7 +658,7 @@ export const ClinicalAnatomyAtlas: React.FC<ClinicalAnatomyAtlasProps> = ({
     return (
       <div
         className={`relative w-full aspect-[4/3] bg-[#080E1A] overflow-hidden select-none ${
-          isModal ? 'max-h-[82vh] mx-auto' : 'border border-[#24344D]'
+          isModal ? 'max-h-[82dvh] mx-auto' : 'border border-[#24344D]'
         }`}
       >
         {compact ? (

@@ -394,7 +394,7 @@ export const BibliographyView: React.FC = () => {
     };
 
     return (
-      <div className="bg-[#080E1A] border border-[#24344D] min-h-[75vh]">
+      <div className="bg-[#080E1A] border border-[#24344D] min-h-[75dvh]">
         {/* Top Classroom Bar */}
         <div className="px-4 sm:px-8 py-3.5 bg-[#0F172A] border-b border-[#24344D] flex flex-wrap items-center justify-between gap-3">
           <div className="flex flex-wrap items-center gap-3 min-w-0">

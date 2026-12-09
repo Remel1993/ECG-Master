@@ -508,15 +508,21 @@ export const Ecg12LeadView: React.FC<Ecg12LeadViewProps> = ({
       const useSweep = sweepEffectRef.current;
       const palette = getEcgPalette(curSettings.displayTheme);
 
-      const cssWidth = Math.max(300, Math.round(container.clientWidth));
+      const cssWidth = Math.max(240, Math.round(container.clientWidth));
       const viewportH = typeof window !== 'undefined' ? window.innerHeight : 800;
       const isPortrait = cssWidth < 560;
       const isCompactLandscape = !isPortrait && viewportH < 520;
 
       const cols = isPortrait ? 2 : 4;
       const rows = isPortrait ? 6 : 3;
-      const rhythmStripHeight = isCompactLandscape ? 68 : isPortrait ? 78 : 84;
-      const cssHeight = isCompactLandscape ? 316 : isPortrait ? 516 : 412;
+      const rhythmStripHeight = isCompactLandscape ? 68 : isPortrait ? 74 : 84;
+      const cssHeight = isCompactLandscape
+        ? 316
+        : isPortrait
+          ? viewportH < 700
+            ? 436
+            : 496
+          : 412;
 
       const dpr = Math.min(window.devicePixelRatio || 1, 2);
       const targetW = Math.floor(cssWidth * dpr);

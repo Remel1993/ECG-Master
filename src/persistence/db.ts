@@ -275,7 +275,10 @@ export function mergeWithDefaults(partial: Partial<PersistedUserData>): Persiste
   return {
     ...INITIAL_PERSISTED_DATA,
     ...partial,
-    lastModule: partial.lastModule === 'laboratorio' ? 'simulador' : (partial.lastModule ?? 'inicio'),
+    lastModule:
+      (partial.lastModule as string | undefined) === 'laboratorio'
+        ? 'simulador'
+        : (partial.lastModule ?? 'inicio'),
     profile: { ...DEFAULT_PROFILE, ...(partial.profile ?? {}) },
     settings: { ...DEFAULT_SETTINGS, ...(partial.settings ?? {}), noisePreset: 'intense' },
     completedLessons: Array.isArray(partial.completedLessons) ? partial.completedLessons : [],

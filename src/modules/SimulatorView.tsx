@@ -10,7 +10,6 @@ import {
   Eye,
   EyeOff,
   FileText,
-  FlaskConical,
   Grid,
   HeartPulse,
   Maximize2,
@@ -63,7 +62,6 @@ import {
   stepValueByDelta,
   valueToPercent,
 } from '../utils/sliderMath';
-import { LabView } from './LabView';
 
 type ParamTab = 'rhythm' | 'waves' | 'noise' | 'all';
 type BottomDockTab = 'clinical' | 'contract';
@@ -73,16 +71,10 @@ export const SimulatorView: React.FC = () => {
   const [mobileToolsOpen, setMobileToolsOpen] = useState(false);
   const [paramTab, setParamTab] = useState<ParamTab>('rhythm');
   const [bottomDockTab, setBottomDockTab] = useState<BottomDockTab>('clinical');
-  const simulatorMode = useAppStore((s) => s.simulatorMode);
-  const setSimulatorMode = useAppStore((s) => s.setSimulatorMode);
   const simRunning = useAppStore((s) => s.simRunning);
   const simResetToken = useAppStore((s) => s.simResetToken);
   const ecgParams = useAppStore((s) => s.ecgParams);
   const simBaselineParams = useAppStore((s) => s.simBaselineParams);
-  const labParamsA = useAppStore((s) => s.labParamsA);
-  const labParamsB = useAppStore((s) => s.labParamsB);
-  const labCompareEnabled = useAppStore((s) => s.labCompareEnabled);
-  const labLead = useAppStore((s) => s.labLead);
   const monitorSettings = useAppStore((s) => s.monitorSettings);
   const sweepEffect = useAppStore((s) => s.persisted.settings.sweepEffect);
   const audioBeepEnabled = useAppStore((s) => s.persisted.settings.audioBeepEnabled);
@@ -208,36 +200,20 @@ export const SimulatorView: React.FC = () => {
     setExportingPng(true);
     setExportStatus(null);
     setModalSaveStatus(null);
-    const isLab = simulatorMode === 'lab';
-    const tag = isLab ? 'laboratorio' : blindMode ? 'patron-oculto' : ecgParams.rhythmId;
-    const viewSuffix = isLab ? 'single' : monitorSettings.viewMode;
+    const tag = blindMode ? 'patron-oculto' : ecgParams.rhythmId;
+    const viewSuffix = monitorSettings.viewMode;
     const now = new Date();
     const pad2 = (n: number) => String(n).padStart(2, '0');
     const stamp = `${now.getFullYear()}${pad2(now.getMonth() + 1)}${pad2(now.getDate())}-${pad2(now.getHours())}${pad2(now.getMinutes())}${pad2(now.getSeconds())}`;
     const filename = `ecg-professional-${tag}-${viewSuffix}-${stamp}.png`;
     try {
       const res = await exportEcgPaperPng({
-        params: isLab ? labParamsA : ecgParams,
-        secondaryParams: isLab && labCompareEnabled ? labParamsB : null,
-        secondaryLabel:
-          isLab && labCompareEnabled
-            ? `Señal B (${getRhythmById(labParamsB.rhythmId).name})`
-            : undefined,
-        settings: isLab
-          ? {
-              ...monitorSettings,
-              viewMode: 'single',
-              activeLead: labLead,
-              compareLead: null,
-              speedMmPerSec: 25,
-              gainMmPerMv: 10,
-              displayTheme: 'paper',
-            }
-          : {
-              ...monitorSettings,
-              displayTheme: 'paper',
-            },
-        blindMode: !isLab && blindMode,
+        params: ecgParams,
+        settings: {
+          ...monitorSettings,
+          displayTheme: 'paper',
+        },
+        blindMode,
         filename,
       });
       setExportStatus(res.message);
@@ -262,72 +238,43 @@ export const SimulatorView: React.FC = () => {
 
   return (
     <div className="space-y-3.5 sm:space-y-4">
-      {/* Consolidated Session Header: Mode Switch + Pattern Quick Nav + Global Tools */}
+      {/* Consolidated Session Header: Pattern Quick Nav + Global Tools */}
       <div className="w-full max-w-full overflow-hidden rounded-lg border border-[#24344D] bg-[#131E33] px-3 sm:px-4 py-2.5 flex flex-wrap items-center justify-between gap-2.5">
         <div className="w-full xl:w-auto min-w-0 max-w-full flex flex-wrap items-center gap-2">
-          <div className="max-w-full flex flex-wrap items-center rounded-md border border-[#24344D] bg-[#24344D] gap-px overflow-hidden">
-            <button
-              type="button"
-              onClick={() => setSimulatorMode('monitor')}
-              className={`min-h-[36px] px-2.5 sm:px-3 py-1.5 text-xs font-semibold inline-flex items-center justify-center gap-1.5 text-center leading-tight transition-colors ${
-                simulatorMode === 'monitor'
-                  ? 'bg-[#1B2942] text-[#38BDF8]'
-                  : 'bg-[#0B1220] text-[#889DBB] hover:text-[#EDF4FC]'
-              }`}
-            >
-              <Activity className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-              <span>Monitor Clínico</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => setSimulatorMode('lab')}
-              className={`min-h-[36px] px-2.5 sm:px-3 py-1.5 text-xs font-semibold inline-flex items-center justify-center gap-1.5 text-center leading-tight transition-colors ${
-                simulatorMode === 'lab'
-                  ? 'bg-[#1B2942] text-[#BAE6FD]'
-                  : 'bg-[#0B1220] text-[#889DBB] hover:text-[#EDF4FC]'
-              }`}
-            >
-              <FlaskConical className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-              <span>Laboratorio A + B</span>
-            </button>
-          </div>
-
-          {simulatorMode === 'monitor' && (
-            <div className="flex items-center gap-1.5 min-w-0 max-w-full flex-1 sm:flex-initial">
-              <div className="flex items-center rounded-md border border-[#24344D] bg-[#0B1220] divide-x divide-[#24344D] shrink-0 overflow-hidden">
-                <button
-                  type="button"
-                  onClick={() => stepPattern(-1)}
-                  aria-label="Anterior patrón"
-                  title="Anterior patrón"
-                  className="w-8 h-9 text-[#EDF4FC] hover:text-[#38BDF8] hover:bg-[#1B2942] inline-flex items-center justify-center transition-colors"
-                >
-                  <ChevronLeft className="w-4 h-4" aria-hidden="true" />
-                </button>
-                <span className="px-2.5 text-[11px] font-mono-tabular text-[#BAE6FD] whitespace-nowrap">
-                  {activeRhythmIdx + 1}/{RHYTHM_CATALOG.length}
-                </span>
-                <button
-                  type="button"
-                  onClick={() => stepPattern(1)}
-                  aria-label="Siguiente patrón"
-                  title="Siguiente patrón"
-                  className="w-8 h-9 text-[#EDF4FC] hover:text-[#38BDF8] hover:bg-[#1B2942] inline-flex items-center justify-center transition-colors"
-                >
-                  <ChevronRight className="w-4 h-4" aria-hidden="true" />
-                </button>
-              </div>
-              {blindMode ? (
-                <span className="text-xs font-semibold text-[#E5B85C] min-w-0 flex-1 sm:flex-initial leading-snug break-words">
-                  Diagnóstico oculto
-                </span>
-              ) : (
-                <span className="text-xs font-semibold text-[#38BDF8] min-w-0 flex-1 sm:flex-initial leading-snug break-words">
-                  {activeRhythm.name}
-                </span>
-              )}
+          <div className="flex items-center gap-1.5 min-w-0 max-w-full flex-1 sm:flex-initial">
+            <div className="flex items-center rounded-md border border-[#24344D] bg-[#0B1220] divide-x divide-[#24344D] shrink-0 overflow-hidden">
+              <button
+                type="button"
+                onClick={() => stepPattern(-1)}
+                aria-label="Anterior patrón"
+                title="Anterior patrón"
+                className="w-8 h-9 text-[#EDF4FC] hover:text-[#38BDF8] hover:bg-[#1B2942] inline-flex items-center justify-center transition-colors"
+              >
+                <ChevronLeft className="w-4 h-4" aria-hidden="true" />
+              </button>
+              <span className="px-2.5 text-[11px] font-mono-tabular text-[#BAE6FD] whitespace-nowrap">
+                {activeRhythmIdx + 1}/{RHYTHM_CATALOG.length}
+              </span>
+              <button
+                type="button"
+                onClick={() => stepPattern(1)}
+                aria-label="Siguiente patrón"
+                title="Siguiente patrón"
+                className="w-8 h-9 text-[#EDF4FC] hover:text-[#38BDF8] hover:bg-[#1B2942] inline-flex items-center justify-center transition-colors"
+              >
+                <ChevronRight className="w-4 h-4" aria-hidden="true" />
+              </button>
             </div>
-          )}
+            {blindMode ? (
+              <span className="text-xs font-semibold text-[#E5B85C] min-w-0 flex-1 sm:flex-initial leading-snug break-words">
+                Diagnóstico oculto
+              </span>
+            ) : (
+              <span className="text-xs font-semibold text-[#38BDF8] min-w-0 flex-1 sm:flex-initial leading-snug break-words">
+                {activeRhythm.name}
+              </span>
+            )}
+          </div>
         </div>
 
         <div className="w-full xl:w-auto min-w-0 max-w-full flex flex-wrap items-center gap-1.5">
@@ -371,25 +318,23 @@ export const SimulatorView: React.FC = () => {
             <span className="hidden sm:inline">{audioBeepEnabled ? 'Audio QRS' : 'Silencio'}</span>
           </button>
 
-          {simulatorMode === 'monitor' && (
-            <button
-              type="button"
-              onClick={() => updateMonitorSettings({ blindMode: !blindMode })}
-              aria-pressed={blindMode}
-              className={`min-h-[36px] px-2.5 py-1.5 border text-xs font-medium inline-flex items-center gap-1.5 transition-colors rounded-md ${
-                blindMode
-                  ? 'bg-[#E5B85C]/15 border-[#E5B85C] text-[#E5B85C]'
-                  : 'bg-[#0B1220] border-[#24344D] text-[#889DBB] hover:text-[#EDF4FC]'
-              }`}
-            >
-              {blindMode ? (
-                <EyeOff className="w-3.5 h-3.5" aria-hidden="true" />
-              ) : (
-                <Eye className="w-3.5 h-3.5" aria-hidden="true" />
-              )}
-              <span>Modo ciego</span>
-            </button>
-          )}
+          <button
+            type="button"
+            onClick={() => updateMonitorSettings({ blindMode: !blindMode })}
+            aria-pressed={blindMode}
+            className={`min-h-[36px] px-2.5 py-1.5 border text-xs font-medium inline-flex items-center gap-1.5 transition-colors rounded-md ${
+              blindMode
+                ? 'bg-[#E5B85C]/15 border-[#E5B85C] text-[#E5B85C]'
+                : 'bg-[#0B1220] border-[#24344D] text-[#889DBB] hover:text-[#EDF4FC]'
+            }`}
+          >
+            {blindMode ? (
+              <EyeOff className="w-3.5 h-3.5" aria-hidden="true" />
+            ) : (
+              <Eye className="w-3.5 h-3.5" aria-hidden="true" />
+            )}
+            <span>Modo ciego</span>
+          </button>
 
           <button
             type="button"
@@ -477,7 +422,7 @@ export const SimulatorView: React.FC = () => {
             onClick={() => setExportPreview(null)}
             className="absolute inset-0 bg-[#060B14]/85"
           />
-          <div className="relative z-10 w-full max-w-3xl max-h-[90vh] flex flex-col rounded-lg border border-[#24344D] bg-[#131E33] divide-y divide-[#24344D] overflow-hidden">
+          <div className="relative z-10 w-full max-w-3xl max-h-[90dvh] flex flex-col rounded-lg border border-[#24344D] bg-[#131E33] divide-y divide-[#24344D] overflow-hidden">
             <div className="px-4 py-3 flex items-center justify-between gap-3">
               <div className="min-w-0">
                 <div className="text-sm font-semibold text-[#EDF4FC]">Captura ECG generada</div>
@@ -527,10 +472,7 @@ export const SimulatorView: React.FC = () => {
         </div>
       )}
 
-      {simulatorMode === 'lab' ? (
-        <LabView embedded />
-      ) : (
-        <div className="grid grid-cols-1 xl:grid-cols-12 gap-4 items-start">
+      <div className="grid grid-cols-1 xl:grid-cols-12 gap-4 items-start">
           {/* Main Monitor Stage + Unified Clinical Analysis Tabs */}
           <div className="xl:col-span-8 space-y-4">
             <div className="rounded-lg border border-[#24344D] bg-[#0F172A] overflow-hidden">
@@ -1534,8 +1476,7 @@ export const SimulatorView: React.FC = () => {
               </div>
             )}
           </aside>
-        </div>
-      )}
+      </div>
     </div>
   );
 };

@@ -7,7 +7,6 @@ import {
   BookMarked,
   ChevronLeft,
   ChevronRight,
-  GitCompare,
   Layers,
   Search,
   Shuffle,
@@ -56,7 +55,6 @@ export const Ecg500ArchivePane: React.FC<Ecg500ArchivePaneProps> = ({ subMode })
   const displayTheme = useAppStore((s) => s.monitorSettings.displayTheme ?? 'monitor');
   const setActiveModule = useAppStore((s) => s.setActiveModule);
   const loadEcgParamsInSimulator = useAppStore((s) => s.loadEcgParamsInSimulator);
-  const loadEcgPairInLab = useAppStore((s) => s.loadEcgPairInLab);
   const viewMemory = useAppStore((s) => s.viewMemory);
   const updateViewMemory = useAppStore((s) => s.updateViewMemory);
 
@@ -202,18 +200,6 @@ export const Ecg500ArchivePane: React.FC<Ecg500ArchivePaneProps> = ({ subMode })
     }
   };
 
-  const handleCompareInLab = (rec: Ecg500Record) => {
-    // Pick contrasting partner: either another record in same category with different base rhythm, or basal NSR (ECG-001)
-    const partner =
-      ECG_500_CATALOG.find(
-        (r) =>
-          r.id !== rec.id &&
-          r.categoryId === rec.categoryId &&
-          r.params.rhythmId !== rec.params.rhythmId
-      ) ?? ECG_500_CATALOG[0];
-    loadEcgPairInLab(rec.params, partner.params, rec.affectedLeads[0] ?? 'II');
-  };
-
   const activeSequence = useMemo(
     () => ECG_TEMPORAL_SEQUENCES.find((s) => s.id === selectedSeqId) ?? ECG_TEMPORAL_SEQUENCES[0],
     [selectedSeqId]
@@ -226,7 +212,6 @@ export const Ecg500ArchivePane: React.FC<Ecg500ArchivePaneProps> = ({ subMode })
   );
 
   if (subMode === 'evolutions') {
-    const firstStageRecord = getEcg500ById(activeSequence.stages[0].ecgId) ?? ECG_500_CATALOG[0];
 
     return (
       <div className="space-y-3 sm:space-y-4">
@@ -303,20 +288,6 @@ export const Ecg500ArchivePane: React.FC<Ecg500ArchivePaneProps> = ({ subMode })
                 >
                   <Activity className="w-3.5 h-3.5" aria-hidden="true" />
                   <span>Abrir estadio en Simulador</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() =>
-                    loadEcgPairInLab(
-                      firstStageRecord.params,
-                      activeStageRecord.params,
-                      activeStageRecord.affectedLeads[0] ?? 'II'
-                    )
-                  }
-                  className="flex-1 sm:flex-initial min-h-[38px] px-3.5 py-2 bg-[#1B2942] border border-[#24344D] hover:border-[#BAE6FD] text-xs font-medium text-[#BAE6FD] inline-flex items-center justify-center gap-1.5 rounded-sm"
-                >
-                  <GitCompare className="w-3.5 h-3.5" aria-hidden="true" />
-                  <span>Comparar Basal vs Estadio en Lab</span>
                 </button>
               </div>
             </div>
@@ -778,14 +749,6 @@ export const Ecg500ArchivePane: React.FC<Ecg500ArchivePaneProps> = ({ subMode })
                 >
                   <Activity className="w-3.5 h-3.5" aria-hidden="true" />
                   <span>Abrir en Simulador</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => handleCompareInLab(selectedRecord)}
-                  className="min-h-[40px] px-3.5 py-2 bg-[#1B2942] border border-[#24344D] hover:border-[#BAE6FD] text-xs font-medium text-[#BAE6FD] inline-flex items-center justify-center gap-1.5 rounded-sm whitespace-nowrap"
-                >
-                  <GitCompare className="w-3.5 h-3.5" aria-hidden="true" />
-                  <span>Comparar en Lab A/B</span>
                 </button>
               </div>
             </div>
