@@ -211,7 +211,7 @@ test('Pacemaker rhythms (AAI, DDD, failure to capture, undersensing) synthesize 
 });
 
 test('Expanded A-J patterns exhibit distinct textbook electrophysiological signatures', () => {
-  assert.equal(RHYTHM_CATALOG.length, 200, 'Catalog must contain all 200 rhythms across sections A-J');
+  assert.equal(RHYTHM_CATALOG.length, 212, 'Catalog must contain all 212 rhythms across sections A-K');
 
   // LA/RA lead reversal flips Lead I negative while keeping V5 upright
   const reversal = RHYTHM_CATALOG.find((r) => r.id === 'lead_reversal_la_ra')!.defaultParams;
@@ -1094,9 +1094,9 @@ test('Expanded electrophysiology rhythms (Coumel PJRT, antidromic AVRT, Spiked H
   assert.ok(digSeries.every((v) => Number.isFinite(v)) && Math.min(...digSeries) < -0.10, 'Expected scooped ST/negative excursion in digitalis_toxicity');
 });
 
-test('1,000-ECG expanded catalog passes full structural, bibliography, unique signature, and clinical validation audits', () => {
+test('1,016-ECG expanded catalog passes full structural, bibliography, unique signature, and clinical validation audits', () => {
   assert.equal(CAT_EXPANSION_200_RECORDS.length, 200, 'Expansion module 200 must contain 200 records (ECG-501..ECG-700)');
-  assert.equal(CAT_EXPANSION_300_RECORDS.length, 300, 'Expansion module 300 must contain 300 records (ECG-701..ECG-1000)');
+  assert.equal(CAT_EXPANSION_300_RECORDS.length, 316, 'Expansion module 300 must contain 316 records (ECG-701..ECG-1016)');
   for (const rec of [...CAT_EXPANSION_200_RECORDS, ...CAT_EXPANSION_300_RECORDS]) {
     const val = validateClinicalEcg(rec.params);
     assert.equal(
@@ -1107,8 +1107,8 @@ test('1,000-ECG expanded catalog passes full structural, bibliography, unique si
   }
 
   const report = auditEcg500Catalog();
-  assert.equal(report.totalCount, 1000);
-  assert.equal(report.uniqueParamSignatures, 1000, `Expected 1000 unique parameter signatures, errors: ${report.errors.join(' | ')}`);
+  assert.equal(report.totalCount, 1016);
+  assert.equal(report.uniqueParamSignatures, 1016, `Expected 1016 unique parameter signatures, errors: ${report.errors.join(' | ')}`);
   assert.equal(report.valid, true, `Catalog audit errors: ${report.errors.join(' | ')}`);
 });
 
@@ -1193,6 +1193,151 @@ test('32 new 1,000-ECG expansion rhythms (double fire, lead reversals, cardiac m
   const dresII = analyzeSignal(generateSignal(dres, 'II', 10, 500), 500, 'II');
   assert.ok((dresII.stDeviation.meanMv ?? 0) > 0.08, `Expected concave ST elevation in Dressler II, got ${dresII.stDeviation.meanMv}`);
 });
+
+test('STEMI / SCACEST concave, straight, high-J-point, and minimal-elevation ST variants render distinct clinical morphologies', () => {
+  const baseAnt = {
+    ...RHYTHM_CATALOG.find((r) => r.id === 'stemi_anterior')!.defaultParams,
+    noiseLevel: 0,
+    baselineWander: 0,
+  };
+  const baseInf = {
+    ...RHYTHM_CATALOG.find((r) => r.id === 'stemi_inferior')!.defaultParams,
+    noiseLevel: 0,
+    baselineWander: 0,
+  };
+
+  // Sample second beat (~1.0s at 60-72 bpm, or scan 0.6-1.8s around QRS peak) in culprit lead
+  const measureStSegment = (
+    params: typeof baseAnt,
+    lead: 'V2' | 'V3' | 'II' | 'III' | 'aVL'
+  ) => {
+    const sr = 500;
+    const sig = Array.from(generateSignal(params, lead, 2.2, sr));
+    const peaks = getQrsPeakTimesInRange(0.25, 1.8, params);
+    const peakT = peaks[0]!;
+    const qrsHalfSec = (params.qrsDurationMs * 0.001) / 2;
+    const jSample = Math.round((peakT + qrsHalfSec + 0.010) * sr);
+    const midStSample = Math.round((peakT + qrsHalfSec + 0.055) * sr);
+    const lateStSample = Math.round((peakT + qrsHalfSec + 0.095) * sr);
+    const jMv = sig[jSample];
+    const midMv = sig[midStSample];
+    const lateMv = sig[lateStSample];
+    const chordMid = (jMv + lateMv) / 2;
+    return { jMv, midMv, lateMv, chordMid };
+  };
+
+  // 1. Concave STEMI (anterior & inferior): mid-ST sits below linear chord (upward concavity) vs convex Pardee dome
+  const convexAnt = measureStSegment(baseAnt, 'V2');
+  const concaveAnt = measureStSegment({ ...baseAnt, variantMod: 'stemi_concave' }, 'V2');
+  assert.ok(concaveAnt.jMv > 0.14, `Expected clear J-point elevation in concave anterior STEMI, got ${concaveAnt.jMv}`);
+  assert.ok(
+    concaveAnt.midMv < concaveAnt.chordMid,
+    `Expected upward concavity (mid ${concaveAnt.midMv.toFixed(3)} < chord ${concaveAnt.chordMid.toFixed(3)}) vs convex`
+  );
+  assert.ok(
+    convexAnt.midMv > concaveAnt.midMv + 0.12,
+    `Expected convex Pardee dome (${convexAnt.midMv.toFixed(3)}) higher at mid-ST than concave (${concaveAnt.midMv.toFixed(3)})`
+  );
+
+  const concaveInfRes = analyzeSignal(
+    generateSignal({ ...baseInf, variantMod: 'stemi_concave' }, 'II', 10, 500),
+    500,
+    'II'
+  );
+  const concaveInfAvl = measureStSegment({ ...baseInf, variantMod: 'stemi_concave' }, 'aVL');
+  assert.ok((concaveInfRes.stDeviation.meanMv ?? 0) > 0.12, 'Expected inferior ST elevation in concave inferior STEMI');
+  assert.ok(
+    concaveInfAvl.jMv < -0.10 && concaveInfAvl.midMv < -0.08,
+    `Expected reciprocal aVL depression in concave inferior STEMI, got J=${concaveInfAvl.jMv.toFixed(3)}, mid=${concaveInfAvl.midMv.toFixed(3)}`
+  );
+
+  // 2. Straight & High-J Straight STEMI: flat/rectilinear elevated ST plane without convex mid-ST belly
+  const straightAnt = measureStSegment({ ...baseAnt, variantMod: 'stemi_straight' }, 'V2');
+  const highJStraight = measureStSegment({ ...baseAnt, variantMod: 'stemi_high_j_straight' }, 'V2');
+  assert.ok(straightAnt.jMv > 0.20, `Expected elevated J-point in straight STEMI, got ${straightAnt.jMv}`);
+  assert.ok(
+    Math.abs(straightAnt.midMv - straightAnt.jMv) < 0.09,
+    `Expected nearly flat/straight ST plateau between J (${straightAnt.jMv.toFixed(3)}) and mid-ST (${straightAnt.midMv.toFixed(3)})`
+  );
+  assert.ok(
+    highJStraight.jMv > straightAnt.jMv + 0.10,
+    `Expected high-J straight takeoff (${highJStraight.jMv.toFixed(3)}) higher than standard straight (${straightAnt.jMv.toFixed(3)})`
+  );
+
+  // 3. High-J Concave STEMI: marked J-point surge (>= 0.28 mV) dipping into a concave ST trough
+  const highJConcave = measureStSegment({ ...baseAnt, variantMod: 'stemi_high_j_concave' }, 'V2');
+  assert.ok(highJConcave.jMv >= 0.28, `Expected very high J-point in stemi_high_j_concave V2, got ${highJConcave.jMv}`);
+  assert.ok(
+    highJConcave.midMv < highJConcave.jMv && highJConcave.midMv < highJConcave.chordMid,
+    `Expected concave dip after high J takeoff (J=${highJConcave.jMv.toFixed(3)}, mid=${highJConcave.midMv.toFixed(3)}, chord=${highJConcave.chordMid.toFixed(3)})`
+  );
+
+  // 4. Minimal-elevation STEMI: subtle ~0.07 - 0.14 mV ST elevation with subtle reciprocal depression
+  const minInfII = analyzeSignal(
+    generateSignal({ ...baseInf, variantMod: 'stemi_minimal' }, 'II', 10, 500),
+    500,
+    'II'
+  );
+  const minInfAvl = analyzeSignal(
+    generateSignal({ ...baseInf, variantMod: 'stemi_minimal' }, 'aVL', 10, 500),
+    500,
+    'aVL'
+  );
+  assert.ok(
+    (minInfII.stDeviation.meanMv ?? 0) >= 0.06 && (minInfII.stDeviation.meanMv ?? 0) <= 0.15,
+    `Expected subtle minimal ST elevation in Lead II, got ${minInfII.stDeviation.meanMv}`
+  );
+  assert.ok(
+    (minInfAvl.stDeviation.meanMv ?? 0) < -0.02,
+    `Expected subtle reciprocal depression in aVL for minimal inferior STEMI, got ${minInfAvl.stDeviation.meanMv}`
+  );
+
+  // 5. All 12 dedicated SCACEST RhythmId catalog entries exist, pass clinical validation, and preserve distinct ST morphologies
+  const dedicatedScacestIds = [
+    'stemi_anterior_concave',
+    'stemi_anterior_straight',
+    'stemi_high_j_straight',
+    'stemi_high_j_plateau',
+    'stemi_high_j_concave',
+    'stemi_high_j_convex',
+    'stemi_anterior_minimal',
+    'stemi_inferior_concave',
+    'stemi_inferior_straight',
+    'stemi_inferior_high_j_plateau',
+    'stemi_inferior_high_j_convex',
+    'stemi_inferior_minimal',
+  ] as const;
+  for (const id of dedicatedScacestIds) {
+    const def = RHYTHM_CATALOG.find((r) => r.id === id);
+    assert.ok(def, `Missing dedicated SCACEST rhythm ${id} in RHYTHM_CATALOG`);
+    const report = validateClinicalEcg(def.defaultParams);
+    assert.equal(report.valid, true, `Validation failed for ${id}`);
+  }
+  const highJPlateau = measureStSegment(RHYTHM_CATALOG.find((r) => r.id === 'stemi_high_j_plateau')!.defaultParams, 'V2');
+  assert.ok(highJPlateau.jMv >= 0.30, `Expected high J-point takeoff in plateau STEMI, got ${highJPlateau.jMv}`);
+  assert.ok(
+    Math.abs(highJPlateau.midMv - highJPlateau.jMv) < 0.04,
+    `Expected flat horizontal plateau (J=${highJPlateau.jMv.toFixed(3)}, mid=${highJPlateau.midMv.toFixed(3)})`
+  );
+  const highJConvex = measureStSegment(RHYTHM_CATALOG.find((r) => r.id === 'stemi_high_j_convex')!.defaultParams, 'V2');
+  assert.ok(highJConvex.jMv >= 0.28, `Expected high J-point takeoff in high-J convex STEMI, got ${highJConvex.jMv}`);
+  assert.ok(
+    highJConvex.midMv > highJConvex.chordMid,
+    `Expected upward convexity (mid=${highJConvex.midMv.toFixed(3)} > chord=${highJConvex.chordMid.toFixed(3)})`
+  );
+  const antConcaveCat = measureStSegment(RHYTHM_CATALOG.find((r) => r.id === 'stemi_anterior_concave')!.defaultParams, 'V2');
+  assert.ok(antConcaveCat.midMv < antConcaveCat.chordMid, 'Catalog stemi_anterior_concave must render concave ST');
+  const antMinCat = analyzeSignal(
+    generateSignal(RHYTHM_CATALOG.find((r) => r.id === 'stemi_anterior_minimal')!.defaultParams, 'V2', 10, 500),
+    500,
+    'V2'
+  );
+  assert.ok(
+    (antMinCat.stDeviation.meanMv ?? 0) >= 0.06 && (antMinCat.stDeviation.meanMv ?? 0) <= 0.16,
+    `Expected subtle ~1 mm ST elevation in stemi_anterior_minimal V2, got ${antMinCat.stDeviation.meanMv}`
+  );
+});
+
 
 
 

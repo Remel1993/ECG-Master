@@ -15,8 +15,8 @@ export const EXPECTED_RHYTHM_IDS: RhythmId[] = [
   'avb_1', 'avb_2_mobitz1', 'avb_2_mobitz2', 'avb_2_2to1', 'avb_2_advanced', 'avb_3', 'av_dissociation_isorhythmic',
   // E. Bloqueos de Rama y Conducción (9)
   'rbbb', 'incomplete_rbbb', 'lbbb', 'lafb', 'lpfb', 'bifascicular_block', 'trifascicular_block', 'ivcd', 'wpw',
-  // F. Síndromes Coronarios e Isquemia (30)
-  'subendocardial_ischemia', 'lmca_avr_pattern', 'stemi_anterior', 'stemi_anteroseptal', 'stemi_apical', 'stemi_tombstone', 'stemi_anterolateral', 'stemi_high_lateral', 'stemi_low_lateral', 'stemi_inferior',
+  // F. Síndromes Coronarios e Isquemia (42)
+  'subendocardial_ischemia', 'lmca_avr_pattern', 'stemi_anterior', 'stemi_anterior_concave', 'stemi_anterior_straight', 'stemi_high_j_straight', 'stemi_high_j_plateau', 'stemi_high_j_concave', 'stemi_high_j_convex', 'stemi_anterior_minimal', 'stemi_anteroseptal', 'stemi_apical', 'stemi_tombstone', 'stemi_anterolateral', 'stemi_high_lateral', 'stemi_low_lateral', 'stemi_inferior', 'stemi_inferior_concave', 'stemi_inferior_straight', 'stemi_inferior_high_j_plateau', 'stemi_inferior_high_j_convex', 'stemi_inferior_minimal',
   'stemi_inferolateral', 'stemi_inferoposterior', 'stemi_lateral', 'stemi_posterior', 'rv_infarction', 'aslanger_pattern', 'nstemi', 'nonspecific_st_t', 'subacute_stemi_qs', 'old_q_infarct',
   'old_q_inferior', 'old_q_lateral', 'ventricular_aneurysm', 'sgarbossa_lbbb', 'wellens_type_a', 'wellens_type_b', 'de_winter', 'hyperacute_t', 'prinzmetal_vasospasm', 'reperfusion_t_inversion',
   // G. Síndromes y Patrones Especiales (28)

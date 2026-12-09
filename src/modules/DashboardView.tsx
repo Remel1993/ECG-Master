@@ -37,6 +37,7 @@ export const DashboardView: React.FC = () => {
   const openRhythmInLibrary = useAppStore((s) => s.openRhythmInLibrary);
   const openAcademyLesson = useAppStore((s) => s.openAcademyLesson);
   const loadRhythmInSimulator = useAppStore((s) => s.loadRhythmInSimulator);
+  const startFocusedPractice = useAppStore((s) => s.startFocusedPractice);
   const completeDailyChallenge = useAppStore((s) => s.completeDailyChallenge);
   const recordRhythmPractice = useAppStore((s) => s.recordRhythmPractice);
 
@@ -412,18 +413,45 @@ export const DashboardView: React.FC = () => {
           <div className="space-y-3">
             <SlidingDrawerBox
               title="Ritmos pendientes de dominar"
-              badge={`${analytics.pendingRhythms.length} ritmos por dominar`}
+              badge={
+                analytics.failedRhythmIds.length > 0
+                  ? `${analytics.failedRhythmIds.length} fallados · ${analytics.totalPendingCount} pendientes`
+                  : `${analytics.totalPendingCount} ritmos por dominar`
+              }
               icon={<Activity className="w-4 h-4 text-[#38BDF8]" aria-hidden="true" />}
               defaultOpen={false}
-              maxHeightClass="max-h-56"
+              maxHeightClass="max-h-72"
               headerRightExtra={
-                <button
-                  type="button"
-                  onClick={() => openMegaCategoryInLibrary('all')}
-                  className="text-xs text-[#BAE6FD] hover:underline cursor-pointer"
-                >
-                  Ver todos
-                </button>
+                <div className="flex items-center gap-2.5">
+                  {analytics.allPendingRhythmIds.length > 0 && (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        startFocusedPractice({
+                          rhythmIds: (
+                            analytics.failedRhythmIds.length > 0
+                              ? analytics.failedRhythmIds
+                              : analytics.allPendingRhythmIds
+                          ).slice(0, 8),
+                          title:
+                            analytics.failedRhythmIds.length > 0
+                              ? 'Refuerzo de ritmos fallados'
+                              : 'Refuerzo de ritmos pendientes',
+                        })
+                      }
+                      className="text-xs font-semibold text-[#20D69A] hover:underline cursor-pointer"
+                    >
+                      Practicar pendientes
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => openMegaCategoryInLibrary('all')}
+                    className="text-xs text-[#BAE6FD] hover:underline cursor-pointer"
+                  >
+                    Ver todos
+                  </button>
+                </div>
               }
             >
               {analytics.pendingRhythms.length === 0 ? (
@@ -433,24 +461,59 @@ export const DashboardView: React.FC = () => {
               ) : (
                 <div className="divide-y divide-[#24344D] px-3.5 sm:px-4">
                   {analytics.pendingRhythms.map((r) => (
-                    <div key={r.id} className="py-2.5 flex items-center justify-between gap-2">
+                    <div
+                      key={r.id}
+                      className="py-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2"
+                    >
                       <button
                         type="button"
                         onClick={() => openRhythmInLibrary(r.id)}
                         className="min-w-0 flex-1 text-left group cursor-pointer"
                       >
-                        <div className="text-xs font-medium text-[#EDF4FC] group-hover:text-[#38BDF8] transition-colors leading-snug">
-                          {r.name}
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <span className="text-xs font-medium text-[#EDF4FC] group-hover:text-[#38BDF8] transition-colors leading-snug">
+                            {r.name}
+                          </span>
+                          {r.isFailed && r.accuracyPercent !== null && (
+                            <span className="px-1.5 py-0.5 text-[10px] font-mono-tabular font-semibold bg-[#E34F55]/15 border border-[#E34F55]/40 text-[#FDA4AF] rounded-sm">
+                              Fallado {r.correct}/{r.attempts} ({r.accuracyPercent}%)
+                            </span>
+                          )}
                         </div>
-                        <div className="text-[11px] text-[#889DBB]">{r.category} · Ver ficha</div>
+                        <div className="text-[11px] text-[#889DBB]">
+                          {r.category} · {r.isFailed ? 'Requiere refuerzo (< 75%)' : 'Sin practicar'}
+                        </div>
                       </button>
-                      <button
-                        type="button"
-                        onClick={() => loadRhythmInSimulator(r.id, true)}
-                        className="min-h-[34px] px-3 py-1 bg-[#131E33] hover:bg-[#1B2942] border border-[#24344D] hover:border-[#38BDF8] text-[11px] font-medium text-[#38BDF8] shrink-0 rounded-md cursor-pointer"
-                      >
-                        Simular
-                      </button>
+                      <div className="flex flex-wrap items-center gap-1.5 shrink-0">
+                        <button
+                          type="button"
+                          onClick={() => openRhythmInLibrary(r.id)}
+                          className="min-h-[32px] px-2.5 py-1 bg-[#0B1220] hover:bg-[#1B2942] border border-[#24344D] hover:border-[#BAE6FD] text-[11px] font-medium text-[#BAE6FD] inline-flex items-center gap-1 rounded-md cursor-pointer"
+                        >
+                          <BookOpen className="w-3 h-3 shrink-0" aria-hidden="true" />
+                          <span>Estudiar</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            startFocusedPractice({
+                              rhythmIds: [r.id],
+                              title: `Práctica · ${r.name}`,
+                            })
+                          }
+                          className="min-h-[32px] px-2.5 py-1 bg-[#20D69A]/15 hover:bg-[#20D69A]/25 border border-[#20D69A]/50 text-[11px] font-semibold text-[#20D69A] inline-flex items-center gap-1 rounded-md cursor-pointer"
+                        >
+                          <Stethoscope className="w-3 h-3 shrink-0" aria-hidden="true" />
+                          <span>Practicar</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => loadRhythmInSimulator(r.id, true)}
+                          className="min-h-[32px] px-2.5 py-1 bg-[#131E33] hover:bg-[#1B2942] border border-[#24344D] hover:border-[#38BDF8] text-[11px] font-medium text-[#38BDF8] shrink-0 rounded-md cursor-pointer"
+                        >
+                          Simular
+                        </button>
+                      </div>
                     </div>
                   ))}
                 </div>

@@ -1077,7 +1077,23 @@ export function measureGeneratedEcg(
   } else if (rId === 'brugada_type1' || rId === 'brugada_phenocopy') {
     stTSummary = `Elevación convexa coved en V1–V2 (${stLeadV2 >= 0 ? '+' : ''}${stLeadV2.toFixed(2)} mV) con T negativa simétrica${rId === 'brugada_phenocopy' ? ' (fenocopia reversible)' : ''}`;
   } else if (rId.includes('stemi') || rId === 'prinzmetal_vasospasm' || rId === 'kounis_syndrome' || rId === 'ventricular_aneurysm_inferior') {
-    stTSummary = `Corriente de lesión regional (ST II: ${stLeadII >= 0 ? '+' : ''}${stLeadII.toFixed(2)} mV, V2: ${stLeadV2 >= 0 ? '+' : ''}${stLeadV2.toFixed(2)} mV, V5: ${stLeadV5 >= 0 ? '+' : ''}${stLeadV5.toFixed(2)} mV)`;
+    const morphTag =
+      params.variantMod === 'stemi_concave'
+        ? ' [Morfología ST cóncava]'
+        : params.variantMod === 'stemi_straight'
+        ? ' [Morfología ST recta / horizontal]'
+        : params.variantMod === 'stemi_high_j_concave'
+        ? ' [Punto J muy ascendido + ST cóncavo]'
+        : params.variantMod === 'stemi_high_j_straight'
+        ? ' [Punto J muy ascendido + ST recto]'
+        : params.variantMod === 'stemi_high_j_plateau'
+        ? ' [Punto J muy ascendido + ST en meseta]'
+        : params.variantMod === 'stemi_high_j_convex'
+        ? ' [Punto J muy ascendido + ST convexo]'
+        : params.variantMod === 'stemi_minimal'
+        ? ' [Elevación mínima sutil del ST]'
+        : '';
+    stTSummary = `Corriente de lesión regional${morphTag} (ST II: ${stLeadII >= 0 ? '+' : ''}${stLeadII.toFixed(2)} mV, V2: ${stLeadV2 >= 0 ? '+' : ''}${stLeadV2.toFixed(2)} mV, V5: ${stLeadV5 >= 0 ? '+' : ''}${stLeadV5.toFixed(2)} mV)`;
   } else if (qrsMeasuredMs >= 120) {
     stTSummary =
       rId === 'sgarbossa_lbbb'

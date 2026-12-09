@@ -9,16 +9,16 @@ import {
   getEcg500ById,
 } from '../data/ecg500';
 
-test('1000-ECG Master Library passes full structural, clinical, bibliography, and signal synthesis audit', () => {
+test('1016-ECG Master Library passes full structural, clinical, bibliography, and signal synthesis audit', () => {
   const report = auditEcg500Catalog();
-  assert.equal(report.totalCount, 1000, `Expected 1000 ECGs, got ${report.totalCount}`);
-  assert.equal(report.uniqueParamSignatures, 1000, `Expected 1000 unique parameterized traces, got ${report.uniqueParamSignatures}`);
+  assert.equal(report.totalCount, 1016, `Expected 1016 ECGs, got ${report.totalCount}`);
+  assert.equal(report.uniqueParamSignatures, 1016, `Expected 1016 unique parameterized traces, got ${report.uniqueParamSignatures}`);
   assert.deepEqual(report.categoryCounts, {
     sinusales: 85,
     supraventriculares: 150,
     ventriculares: 140,
     conduccion: 110,
-    isquemia: 190,
+    isquemia: 206,
     electrolitos: 100,
     sindromes: 125,
     emergencias: 100,
@@ -27,8 +27,8 @@ test('1000-ECG Master Library passes full structural, clinical, bibliography, an
   assert.equal(report.valid, true);
 });
 
-test('1000-ECG filtering and lookup resolve categories, difficulty levels, and clinical text accurately', () => {
-  assert.equal(filterEcg500Catalog({ categoryId: 'todas', level: 'todos', query: '' }).length, 1000);
+test('1016-ECG filtering and lookup resolve categories, difficulty levels, and clinical text accurately', () => {
+  assert.equal(filterEcg500Catalog({ categoryId: 'todas', level: 'todos', query: '' }).length, 1016);
 
   const wellens = filterEcg500Catalog({ query: 'Wellens' });
   assert.ok(wellens.length >= 4);

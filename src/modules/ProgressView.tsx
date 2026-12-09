@@ -34,6 +34,9 @@ export const ProgressView: React.FC = () => {
   const openExamFromHistory = useAppStore((s) => s.openExamFromHistory);
   const openEvaluationsTab = useAppStore((s) => s.openEvaluationsTab);
   const openMegaCategoryInLibrary = useAppStore((s) => s.openMegaCategoryInLibrary);
+  const openRhythmInLibrary = useAppStore((s) => s.openRhythmInLibrary);
+  const openEcg500InLibrary = useAppStore((s) => s.openEcg500InLibrary);
+  const startFocusedPractice = useAppStore((s) => s.startFocusedPractice);
   const loadEcgParamsInSimulator = useAppStore((s) => s.loadEcgParamsInSimulator);
   const analytics = useMemo(() => computeUserAnalytics(persisted), [persisted]);
   const savedModeScores = useMemo(
@@ -271,12 +274,34 @@ export const ProgressView: React.FC = () => {
           title="Errores recurrentes"
           badge={
             analytics.recurringErrors.length > 0
-              ? `${analytics.recurringErrors.length} ${analytics.recurringErrors.length === 1 ? 'tema' : 'temas'} para simular`
+              ? `${analytics.recurringErrors.length} ${analytics.recurringErrors.length === 1 ? 'tema' : 'temas'} por reforzar`
               : 'Sin errores registrados'
           }
           icon={<AlertTriangle className="w-4 h-4 text-[#E5B85C]" aria-hidden="true" />}
           defaultOpen={false}
-          maxHeightClass="max-h-60"
+          maxHeightClass="max-h-72"
+          headerRightExtra={
+            analytics.recurringErrors.length > 0 ? (
+              <button
+                type="button"
+                onClick={() => {
+                  const resolved = analytics.recurringErrors.map((e) => resolveTopicSimulation(e.topic));
+                  const rhythmIds = Array.from(new Set(resolved.map((r) => r.rhythmId)));
+                  const ecg500Ids = Array.from(
+                    new Set(resolved.map((r) => r.ecg500Id).filter((id): id is string => Boolean(id)))
+                  );
+                  startFocusedPractice({
+                    rhythmIds,
+                    ecg500Ids,
+                    title: 'Refuerzo de errores recurrentes',
+                  });
+                }}
+                className="text-xs font-semibold text-[#20D69A] hover:underline"
+              >
+                Practicar fallos
+              </button>
+            ) : undefined
+          }
         >
           {analytics.recurringErrors.length === 0 ? (
             <div className="p-4 text-xs text-[#889DBB] space-y-3">
@@ -294,20 +319,54 @@ export const ProgressView: React.FC = () => {
           ) : (
             <div className="divide-y divide-[#24344D]">
               {analytics.recurringErrors.map((err) => {
+                const target = resolveTopicSimulation(err.topic);
+                const handleStudyFailedTopic = () => {
+                  if (target.ecg500Id) {
+                    openEcg500InLibrary(target.ecg500Id);
+                  } else {
+                    openRhythmInLibrary(target.rhythmId);
+                  }
+                };
+                const handlePracticeFailedTopic = () => {
+                  startFocusedPractice({
+                    rhythmIds: [target.rhythmId],
+                    ecg500Ids: target.ecg500Id ? [target.ecg500Id] : undefined,
+                    title: `Refuerzo · ${err.topic}`,
+                  });
+                };
                 const handleSimulateFailedPattern = () => {
-                  const target = resolveTopicSimulation(err.topic);
                   loadEcgParamsInSimulator(target.params, target.label, true);
                 };
                 return (
                   <div
                     key={err.topic}
-                    className="px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2.5 text-xs"
+                    className="px-3.5 py-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 text-xs"
                   >
-                    <span className="text-[#EDF4FC] leading-snug min-w-0 flex-1">{err.topic}</span>
-                    <div className="flex flex-wrap items-center gap-1.5 sm:gap-2.5 max-w-full sm:shrink-0">
-                      <span className="font-mono-tabular text-[#E34F55] font-semibold">
+                    <div className="min-w-0 flex-1 flex flex-wrap items-center gap-2">
+                      <span className="text-[#EDF4FC] leading-snug">{err.topic}</span>
+                      <span className="font-mono-tabular text-[#E34F55] font-semibold text-[11px]">
                         {err.count} {err.count === 1 ? 'fallo' : 'fallos'}
                       </span>
+                    </div>
+                    <div className="flex flex-wrap items-center gap-1.5 max-w-full sm:shrink-0">
+                      <button
+                        type="button"
+                        onClick={handleStudyFailedTopic}
+                        title={`Estudiar ficha de ${err.topic}`}
+                        className="min-h-[28px] px-2.5 py-1 bg-[#0B1220] border border-[#24344D] hover:border-[#BAE6FD] text-[11px] font-medium text-[#BAE6FD] inline-flex items-center gap-1 rounded-sm transition-colors"
+                      >
+                        <BookOpen className="w-3 h-3 shrink-0" aria-hidden="true" />
+                        <span>Estudiar</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={handlePracticeFailedTopic}
+                        title={`Practicar trazados de ${err.topic}`}
+                        className="min-h-[28px] px-2.5 py-1 bg-[#20D69A]/15 border border-[#20D69A]/50 hover:bg-[#20D69A]/25 text-[11px] font-semibold text-[#20D69A] inline-flex items-center gap-1 rounded-sm transition-colors"
+                      >
+                        <Target className="w-3 h-3 shrink-0" aria-hidden="true" />
+                        <span>Practicar</span>
+                      </button>
                       <button
                         type="button"
                         onClick={handleSimulateFailedPattern}

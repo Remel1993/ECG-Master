@@ -3,6 +3,7 @@ import {
   Ecg500CategoryId,
   Ecg500Record,
   LeadName,
+  RhythmId,
 } from '../../types/ecg';
 import { CAT1_SINUS_RECORDS } from './cat1Sinus';
 import { CAT2_SUPRAVENTRICULAR_RECORDS } from './cat2Supraventricular';
@@ -16,6 +17,8 @@ import { CAT_EXPANSION_200_RECORDS } from './catExpansion200';
 import { CAT_EXPANSION_300_RECORDS } from './catExpansion300';
 import { ECG_500_CATEGORIES, getEcg500CategoryMeta } from './categories';
 import { ECG_TEMPORAL_SEQUENCES } from './evolutions';
+import { buildEcg500CategoryRecords } from './builder';
+import { getRhythmById } from '../rhythms';
 
 export { ECG_500_CATEGORIES, getEcg500CategoryMeta, ECG_TEMPORAL_SEQUENCES };
 
@@ -91,7 +94,8 @@ export type Ecg500TrainingMode =
   | 'casos'
   | 'emergencias'
   | 'experto'
-  | 'rapido';
+  | 'rapido'
+  | 'refuerzo';
 
 export interface Ecg500QuizQuestion {
   id: string;
@@ -270,6 +274,104 @@ export function buildEcg500ExamQuestions(
       options: allOptions,
       correctIndex,
       lead: primaryLead,
+      twelveLead: isTwelveLead,
+      hideHeartRate: true,
+    };
+  });
+}
+
+export function buildFocusedEcg500PracticeQuestions(
+  rhythmIds: RhythmId[],
+  ecg500Ids: string[] = [],
+  limit = 6
+): Ecg500QuizQuestion[] {
+  const seenRecordIds = new Set<string>();
+  const prioritized: Ecg500Record[] = [];
+
+  for (const id of ecg500Ids) {
+    const rec = getEcg500ById(id);
+    if (rec && !seenRecordIds.has(rec.id)) {
+      seenRecordIds.add(rec.id);
+      prioritized.push(rec);
+    }
+  }
+
+  const targetRhythmSet = new Set<RhythmId>(rhythmIds);
+  const matchingCatalog = shuffleArray(
+    ECG_500_CATALOG.filter((rec) => targetRhythmSet.has(rec.params.rhythmId))
+  );
+  for (const rec of matchingCatalog) {
+    if (!seenRecordIds.has(rec.id)) {
+      seenRecordIds.add(rec.id);
+      prioritized.push(rec);
+    }
+  }
+
+  // Fallback synthesize from base RHYTHM_CATALOG if any rhythmId has zero archive entries
+  for (const rId of rhythmIds) {
+    const hasMatch = prioritized.some((r) => r.params.rhythmId === rId);
+    if (!hasMatch) {
+      const def = getRhythmById(rId);
+      const fallbackCat: Ecg500CategoryId =
+        def.category === 'Sinusales'
+          ? 'sinusales'
+          : def.category === 'Auriculares' || def.category === 'Supraventriculares'
+          ? 'supraventriculares'
+          : def.category === 'Ventriculares'
+          ? 'ventriculares'
+          : def.category === 'Bloqueos'
+          ? 'conduccion'
+          : rId.includes('stemi') || rId.includes('ischemia') || rId === 'de_winter' || rId.includes('wellens')
+          ? 'isquemia'
+          : 'sindromes';
+      const [synthesized] = buildEcg500CategoryRecords(fallbackCat, 9001 + prioritized.length, [
+        {
+          diagnosisName: def.name,
+          baseRhythmId: def.id,
+          subcategory: def.subcategory ?? def.category,
+          level: def.level,
+          paramOverrides: {},
+          vignette: def.clinicalRelevance,
+        },
+      ]);
+      if (synthesized) {
+        prioritized.push(synthesized);
+      }
+    }
+  }
+
+  if (prioritized.length === 0) {
+    return buildEcg500ExamQuestions('aleatorio', limit);
+  }
+
+  const desiredCount = Math.max(1, limit);
+  const selected: Ecg500Record[] = [];
+  for (let i = 0; i < desiredCount; i++) {
+    selected.push(prioritized[i % prioritized.length]);
+  }
+
+  return selected.map((rec, idx) => {
+    const leadCycle: LeadName[] =
+      rec.affectedLeads.length > 0 ? rec.affectedLeads : ['II', 'V2', 'V5'];
+    const lead: LeadName = leadCycle[idx % leadCycle.length] ?? 'II';
+    const isTwelveLead =
+      rec.categoryId === 'isquemia' ||
+      rec.categoryId === 'conduccion' ||
+      rec.categoryId === 'sindromes';
+
+    const distractors = pickDistractors(rec, ECG_500_CATALOG);
+    const allOptions = shuffleArray([rec.diagnosisName, ...distractors]);
+    const correctIndex = allOptions.indexOf(rec.diagnosisName);
+
+    return {
+      id: `q500_refuerzo_${rec.id}_${idx}_${Math.floor(Math.random() * 10000)}`,
+      record: rec,
+      mode: 'refuerzo',
+      prompt: `Refuerzo dirigido (${rec.id}): ${rec.clinicalRelevance.clinicalVignette} Analiza el trazado ciego y confirma el diagnóstico exacto.`,
+      isShockableQuestion: false,
+      options: allOptions,
+      correctIndex,
+      lead,
       twelveLead: isTwelveLead,
       hideHeartRate: true,
     };

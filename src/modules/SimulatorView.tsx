@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
   Activity,
   AlertTriangle,
@@ -100,7 +100,25 @@ export const SimulatorView: React.FC = () => {
     () => Math.max(0, RHYTHM_CATALOG.findIndex((r) => r.id === ecgParams.rhythmId)),
     [ecgParams.rhythmId]
   );
+  const topHeaderRef = useRef<HTMLDivElement>(null);
+  const pendingTopHeaderYRef = useRef<number | null>(null);
+
+  useLayoutEffect(() => {
+    const prevTop = pendingTopHeaderYRef.current;
+    if (prevTop === null) return;
+    pendingTopHeaderYRef.current = null;
+    if (typeof window === 'undefined' || !topHeaderRef.current) return;
+    const nextTop = topHeaderRef.current.getBoundingClientRect().top;
+    const deltaY = nextTop - prevTop;
+    if (Math.abs(deltaY) > 0.5) {
+      window.scrollBy(0, deltaY);
+    }
+  }, [ecgParams.rhythmId]);
+
   const stepPattern = (delta: -1 | 1) => {
+    if (topHeaderRef.current) {
+      pendingTopHeaderYRef.current = topHeaderRef.current.getBoundingClientRect().top;
+    }
     const nextIdx = (activeRhythmIdx + delta + RHYTHM_CATALOG.length) % RHYTHM_CATALOG.length;
     loadRhythmInSimulator(RHYTHM_CATALOG[nextIdx].id, false);
   };
@@ -237,11 +255,14 @@ export const SimulatorView: React.FC = () => {
   const allChecksPassed = contract.autochequeo.passedAll;
 
   return (
-    <div className="space-y-3.5 sm:space-y-4">
+    <div className="space-y-3.5 sm:space-y-4 [overflow-anchor:none]">
       {/* Consolidated Session Header: Pattern Quick Nav + Global Tools */}
-      <div className="w-full max-w-full overflow-hidden rounded-lg border border-[#24344D] bg-[#131E33] px-3 sm:px-4 py-2.5 flex flex-wrap items-center justify-between gap-2.5">
-        <div className="w-full xl:w-auto min-w-0 max-w-full flex flex-wrap items-center gap-2">
-          <div className="flex items-center gap-1.5 min-w-0 max-w-full flex-1 sm:flex-initial">
+      <div
+        ref={topHeaderRef}
+        className="w-full max-w-full overflow-hidden rounded-lg border border-[#24344D] bg-[#131E33] px-3 sm:px-4 py-2.5 flex flex-wrap xl:flex-nowrap items-center justify-between gap-2.5"
+      >
+        <div className="w-full xl:flex-1 min-w-0 max-w-full flex items-center gap-2">
+          <div className="flex items-center gap-1.5 min-w-0 max-w-full flex-1">
             <div className="flex items-center rounded-md border border-[#24344D] bg-[#0B1220] divide-x divide-[#24344D] shrink-0 overflow-hidden">
               <button
                 type="button"
@@ -266,18 +287,21 @@ export const SimulatorView: React.FC = () => {
               </button>
             </div>
             {blindMode ? (
-              <span className="text-xs font-semibold text-[#E5B85C] min-w-0 flex-1 sm:flex-initial leading-snug break-words">
+              <span className="text-xs font-semibold text-[#E5B85C] min-w-0 flex-1 leading-snug truncate">
                 Diagnóstico oculto
               </span>
             ) : (
-              <span className="text-xs font-semibold text-[#38BDF8] min-w-0 flex-1 sm:flex-initial leading-snug break-words">
+              <span
+                title={activeRhythm.name}
+                className="text-xs font-semibold text-[#38BDF8] min-w-0 flex-1 leading-snug truncate"
+              >
                 {activeRhythm.name}
               </span>
             )}
           </div>
         </div>
 
-        <div className="w-full xl:w-auto min-w-0 max-w-full flex flex-wrap items-center gap-1.5">
+        <div className="w-full xl:w-auto min-w-0 max-w-full flex flex-wrap items-center gap-1.5 shrink-0">
           <button
             type="button"
             onClick={toggleDisplayTheme}
@@ -489,11 +513,11 @@ export const SimulatorView: React.FC = () => {
                   </div>
 
                   {!blindMode ? (
-                    <div className="text-right font-mono-tabular text-[11px] shrink-0 space-y-0.5">
-                      <div className="text-[#EAF3EF]">
+                    <div className="text-right font-mono-tabular text-[11px] min-w-0 flex-1 space-y-0.5">
+                      <div className="text-[#EAF3EF] truncate">
                         {conductionBadge.label} {conductionBadge.value} · QRS {ecgParams.qrsDurationMs}
                       </div>
-                      <div className="text-[#B8F3D9]">
+                      <div className="text-[#B8F3D9] truncate">
                         QTcF {coherence.qtcFridericiaMs || '—'} · ST{' '}
                         {ecgParams.stDeviationMv >= 0
                           ? `+${ecgParams.stDeviationMv.toFixed(2)}`
@@ -1210,6 +1234,75 @@ export const SimulatorView: React.FC = () => {
                       </div>
                     </div>
                   )}
+
+                  {/* Acute STEMI ST Morphology Switcher */}
+                  {(ecgParams.rhythmId.startsWith('stemi_') ||
+                    ecgParams.rhythmId === 'prinzmetal_vasospasm' ||
+                    ecgParams.rhythmId === 'kounis_syndrome') &&
+                    ecgParams.rhythmId !== 'stemi_posterior' && (
+                      <div className="space-y-1">
+                        <div className="flex flex-wrap items-center justify-between gap-2 text-[10px] text-[#889DBB]">
+                          <span>Morfología ST (SCACEST / IAMCEST)</span>
+                          <span className="font-mono-tabular text-[#E5B85C]">
+                            {ecgParams.variantMod === 'stemi_concave'
+                              ? 'Cóncavo'
+                              : ecgParams.variantMod === 'stemi_straight'
+                              ? 'Recto / Plano'
+                              : ecgParams.variantMod === 'stemi_high_j_straight'
+                              ? 'Punto J alto + Recto'
+                              : ecgParams.variantMod === 'stemi_high_j_plateau'
+                              ? 'Punto J alto + Meseta'
+                              : ecgParams.variantMod === 'stemi_high_j_concave'
+                              ? 'Punto J alto + Cóncavo'
+                              : ecgParams.variantMod === 'stemi_high_j_convex'
+                              ? 'Punto J alto + Convexo'
+                              : ecgParams.variantMod === 'stemi_minimal'
+                              ? 'Elevación mínima'
+                              : 'Convexo clásico'}
+                          </span>
+                        </div>
+                        <div className="grid grid-cols-2 sm:grid-cols-4 gap-1 p-1 rounded-md border border-[#24344D] bg-[#0B1220]">
+                          {(
+                            [
+                              { id: undefined, label: 'Convexo clásico' },
+                              { id: 'stemi_concave', label: 'ST Cóncavo' },
+                              { id: 'stemi_straight', label: 'ST Recto' },
+                              { id: 'stemi_high_j_straight', label: 'J Alto + Recto' },
+                              { id: 'stemi_high_j_plateau', label: 'J Alto + Meseta' },
+                              { id: 'stemi_high_j_concave', label: 'J Alto + Cóncavo' },
+                              { id: 'stemi_high_j_convex', label: 'J Alto + Convexo' },
+                              { id: 'stemi_minimal', label: 'Elevación Mínima' },
+                            ] as const
+                          ).map((opt) => {
+                            const active =
+                              opt.id === undefined
+                                ? !ecgParams.variantMod ||
+                                  (ecgParams.variantMod !== 'stemi_concave' &&
+                                    ecgParams.variantMod !== 'stemi_straight' &&
+                                    ecgParams.variantMod !== 'stemi_high_j_straight' &&
+                                    ecgParams.variantMod !== 'stemi_high_j_plateau' &&
+                                    ecgParams.variantMod !== 'stemi_high_j_concave' &&
+                                    ecgParams.variantMod !== 'stemi_high_j_convex' &&
+                                    ecgParams.variantMod !== 'stemi_minimal')
+                                : ecgParams.variantMod === opt.id;
+                            return (
+                              <button
+                                key={opt.label}
+                                type="button"
+                                onClick={() => updateEcgParams({ variantMod: opt.id })}
+                                className={`py-1.5 px-2 rounded-sm text-[11px] font-medium leading-tight text-center transition-colors ${
+                                  active
+                                    ? 'bg-[#E5B85C]/20 text-[#E5B85C] font-semibold'
+                                    : 'text-[#889DBB] hover:text-[#EDF4FC]'
+                                }`}
+                              >
+                                {opt.label}
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    )}
 
                   {/* Fixed-height status strip */}
                   <EqualizerStatusStrip report={equalizerReport} />

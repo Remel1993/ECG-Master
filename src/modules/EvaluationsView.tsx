@@ -1,12 +1,14 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import {
   Award,
+  BookOpen,
   CheckCircle2,
   ChevronRight,
   ClipboardCheck,
   Clock,
   Play,
   RotateCcw,
+  Target,
   Trophy,
   XCircle,
 } from 'lucide-react';
@@ -36,11 +38,15 @@ export const EvaluationsView: React.FC = () => {
   const isMobile = useIsMobile(768);
   const recordExamResult = useAppStore((s) => s.recordExamResult);
   const loadEcgParamsInSimulator = useAppStore((s) => s.loadEcgParamsInSimulator);
+  const openRhythmInLibrary = useAppStore((s) => s.openRhythmInLibrary);
+  const openEcg500InLibrary = useAppStore((s) => s.openEcg500InLibrary);
+  const startFocusedPractice = useAppStore((s) => s.startFocusedPractice);
   const examHistory = useAppStore((s) => s.persisted.examHistory);
   const modeScores = useAppStore((s) => s.persisted.modeScores);
   const noisePreset = useAppStore((s) => s.persisted.settings.noisePreset);
   const displayTheme = useAppStore((s) => s.monitorSettings.displayTheme ?? 'monitor');
   const pendingTraining500Mode = useAppStore((s) => s.pendingTraining500Mode);
+  const pendingFocusedPractice = useAppStore((s) => s.pendingFocusedPractice);
   const viewMemory = useAppStore((s) => s.viewMemory);
   const updateViewMemory = useAppStore((s) => s.updateViewMemory);
 
@@ -109,13 +115,13 @@ export const EvaluationsView: React.FC = () => {
   });
 
   useEffect(() => {
-    if (pendingTraining500Mode) {
+    if (pendingTraining500Mode || pendingFocusedPractice) {
       setActiveMode(null);
       setResult(null);
       setEvalTab('training500');
       updateViewMemory({ evalTab: 'training500', selectedSavedExamId: null });
     }
-  }, [pendingTraining500Mode, updateViewMemory]);
+  }, [pendingTraining500Mode, pendingFocusedPractice, updateViewMemory]);
 
   const answersRef = useRef(answers);
   const questionsRef = useRef(questions);
@@ -323,29 +329,76 @@ export const EvaluationsView: React.FC = () => {
 
             {selectedSavedExam.incorrectTopics.length > 0 && (
               <div className="p-4 sm:p-5 space-y-2.5 bg-[#0F172A]">
-                <h3 className="text-xs font-semibold text-[#E5B85C]">
-                  Temas fallados para practicar en Simulador
-                </h3>
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <h3 className="text-xs font-semibold text-[#E5B85C]">
+                    Temas fallados para estudiar y practicar
+                  </h3>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const uniqueTopics = Array.from(new Set(selectedSavedExam.incorrectTopics));
+                      const resolved = uniqueTopics.map((t) => resolveTopicSimulation(t));
+                      startFocusedPractice({
+                        rhythmIds: Array.from(new Set(resolved.map((r) => r.rhythmId))),
+                        ecg500Ids: Array.from(
+                          new Set(resolved.map((r) => r.ecg500Id).filter((id): id is string => Boolean(id)))
+                        ),
+                        title: `Refuerzo · ${selectedSavedExam.modeLabel}`,
+                      });
+                    }}
+                    className="px-2.5 py-1 bg-[#20D69A]/15 border border-[#20D69A]/50 hover:bg-[#20D69A]/25 text-[#20D69A] text-[11px] font-semibold inline-flex items-center gap-1 rounded-sm"
+                  >
+                    <Target className="w-3 h-3" aria-hidden="true" />
+                    <span>Practicar todos los fallos</span>
+                  </button>
+                </div>
                 <div className="border border-[#24344D] divide-y divide-[#24344D] bg-[#0B1220]">
-                  {Array.from(new Set(selectedSavedExam.incorrectTopics)).map((topic) => (
-                    <div
-                      key={topic}
-                      className="px-3 py-2 flex flex-wrap items-center justify-between gap-2 text-xs"
-                    >
-                      <span className="text-[#EDF4FC]">{topic}</span>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          const target = resolveTopicSimulation(topic);
-                          loadEcgParamsInSimulator(target.params, target.label, true);
-                        }}
-                        className="px-2.5 py-1 bg-[#1B2942] border border-[#24344D] hover:border-[#38BDF8] text-[#38BDF8] text-[11px] font-medium inline-flex items-center gap-1 rounded-sm"
+                  {Array.from(new Set(selectedSavedExam.incorrectTopics)).map((topic) => {
+                    const target = resolveTopicSimulation(topic);
+                    return (
+                      <div
+                        key={topic}
+                        className="px-3 py-2 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs"
                       >
-                        <Play className="w-3 h-3 fill-current" aria-hidden="true" />
-                        <span>Simular patrón</span>
-                      </button>
-                    </div>
-                  ))}
+                        <span className="text-[#EDF4FC] min-w-0 flex-1">{topic}</span>
+                        <div className="flex flex-wrap items-center gap-1.5 shrink-0">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              if (target.ecg500Id) openEcg500InLibrary(target.ecg500Id);
+                              else openRhythmInLibrary(target.rhythmId);
+                            }}
+                            className="px-2.5 py-1 bg-[#131E33] border border-[#24344D] hover:border-[#BAE6FD] text-[#BAE6FD] text-[11px] font-medium inline-flex items-center gap-1 rounded-sm"
+                          >
+                            <BookOpen className="w-3 h-3" aria-hidden="true" />
+                            <span>Estudiar</span>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              startFocusedPractice({
+                                rhythmIds: [target.rhythmId],
+                                ecg500Ids: target.ecg500Id ? [target.ecg500Id] : undefined,
+                                title: `Refuerzo · ${topic}`,
+                              })
+                            }
+                            className="px-2.5 py-1 bg-[#20D69A]/15 border border-[#20D69A]/50 hover:bg-[#20D69A]/25 text-[#20D69A] text-[11px] font-semibold inline-flex items-center gap-1 rounded-sm"
+                          >
+                            <Target className="w-3 h-3" aria-hidden="true" />
+                            <span>Practicar</span>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => loadEcgParamsInSimulator(target.params, target.label, true)}
+                            className="px-2.5 py-1 bg-[#1B2942] border border-[#24344D] hover:border-[#38BDF8] text-[#38BDF8] text-[11px] font-medium inline-flex items-center gap-1 rounded-sm"
+                          >
+                            <Play className="w-3 h-3 fill-current" aria-hidden="true" />
+                            <span>Simular patrón</span>
+                          </button>
+                        </div>
+                      </div>
+                    );
+                  })}
                 </div>
               </div>
             )}
@@ -608,7 +661,44 @@ export const EvaluationsView: React.FC = () => {
                   <div className="font-semibold text-[#EDF4FC] min-w-0 flex-1">
                     {idx + 1}. {q.prompt}
                   </div>
-                  <div className="flex flex-wrap items-center gap-2 shrink-0">
+                  <div className="flex flex-wrap items-center gap-1.5 shrink-0">
+                    {(() => {
+                      const target = q.ecgParams
+                        ? {
+                            rhythmId: { ...DEFAULT_ECG_PARAMS, ...q.ecgParams }.rhythmId,
+                            ecg500Id: undefined as string | undefined,
+                          }
+                        : resolveTopicSimulation(q.studyTopic);
+                      return (
+                        <>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              if (target.ecg500Id) openEcg500InLibrary(target.ecg500Id);
+                              else openRhythmInLibrary(target.rhythmId);
+                            }}
+                            className="px-2 py-1 bg-[#0B1220] border border-[#24344D] hover:border-[#BAE6FD] text-[#BAE6FD] text-[11px] font-medium inline-flex items-center gap-1 rounded-sm"
+                          >
+                            <BookOpen className="w-3 h-3" aria-hidden="true" />
+                            <span>Estudiar</span>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              startFocusedPractice({
+                                rhythmIds: [target.rhythmId],
+                                ecg500Ids: target.ecg500Id ? [target.ecg500Id] : undefined,
+                                title: `Refuerzo · ${q.studyTopic}`,
+                              })
+                            }
+                            className="px-2 py-1 bg-[#20D69A]/15 border border-[#20D69A]/50 hover:bg-[#20D69A]/25 text-[#20D69A] text-[11px] font-semibold inline-flex items-center gap-1 rounded-sm"
+                          >
+                            <Target className="w-3 h-3" aria-hidden="true" />
+                            <span>Practicar</span>
+                          </button>
+                        </>
+                      );
+                    })()}
                     {q.ecgParams && (
                       <button
                         type="button"

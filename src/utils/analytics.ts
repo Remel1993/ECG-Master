@@ -27,7 +27,14 @@ export interface UserAnalyticsSummary {
     id: RhythmId;
     name: string;
     category: RhythmCategory;
+    attempts: number;
+    correct: number;
+    accuracyPercent: number | null;
+    isFailed: boolean;
   }>;
+  allPendingRhythmIds: RhythmId[];
+  failedRhythmIds: RhythmId[];
+  totalPendingCount: number;
   computedLevel: DifficultyLevel;
 }
 
@@ -119,13 +126,39 @@ export function computeUserAnalytics(data: PersistedUserData): UserAnalyticsSumm
     .sort((a, b) => b.count - a.count)
     .slice(0, 20);
 
-  // Rhythms pending mastery
-  const pendingRhythms = RHYTHM_CATALOG.filter((r) => {
+  // Rhythms pending mastery: prioritize failed/low-accuracy rhythms before unpracticed ones
+  const allPendingMapped = RHYTHM_CATALOG.filter((r) => {
     const rec = data.rhythmPractice[r.id];
     return !rec || rec.attempts === 0 || rec.correct / rec.attempts < 0.75;
-  })
-    .slice(0, 6)
-    .map((r) => ({ id: r.id, name: r.name, category: r.category }));
+  }).map((r) => {
+    const rec = data.rhythmPractice[r.id];
+    const attempts = rec?.attempts ?? 0;
+    const correct = rec?.correct ?? 0;
+    const accuracyPercent = attempts > 0 ? Math.round((correct / attempts) * 100) : null;
+    const isFailed = attempts > 0 && correct / attempts < 0.75;
+    return {
+      id: r.id,
+      name: r.name,
+      category: r.category,
+      attempts,
+      correct,
+      accuracyPercent,
+      isFailed,
+    };
+  });
+
+  allPendingMapped.sort((a, b) => {
+    if (a.isFailed !== b.isFailed) return a.isFailed ? -1 : 1;
+    if (a.isFailed && b.isFailed) {
+      return (a.accuracyPercent ?? 0) - (b.accuracyPercent ?? 0);
+    }
+    return 0;
+  });
+
+  const failedRhythmIds = allPendingMapped.filter((r) => r.isFailed).map((r) => r.id);
+  const allPendingRhythmIds = allPendingMapped.map((r) => r.id);
+  const totalPendingCount = allPendingMapped.length;
+  const pendingRhythms = allPendingMapped.slice(0, 8);
 
   // Overall progress: 40% lessons + 40% rhythms mastered + 20% scenarios/exams (capped at 100)
   const lessonRatio = totalLessonsCount > 0 ? lessonsCompletedCount / totalLessonsCount : 0;
@@ -158,6 +191,9 @@ export function computeUserAnalytics(data: PersistedUserData): UserAnalyticsSumm
     categoryMastery,
     recurringErrors,
     pendingRhythms,
+    allPendingRhythmIds,
+    failedRhythmIds,
+    totalPendingCount,
     computedLevel,
   };
 }

@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Search } from 'lucide-react';
 import { MEGA_CATEGORY_META } from '../../data/bibliography';
 import { RHYTHM_CATALOG, getRhythmById } from '../../data/rhythms';
@@ -23,6 +23,8 @@ export const ClinicalRhythmSelector: React.FC<ClinicalRhythmSelectorProps> = ({
   const [open, setOpen] = useState(false);
   const [megaCategory, setMegaCategory] = useState<'all' | MegaCategoryId>('all');
   const [query, setQuery] = useState('');
+  const barRef = useRef<HTMLDivElement>(null);
+  const pendingTopRef = useRef<number | null>(null);
 
   const activeRhythm = useMemo(() => getRhythmById(value), [value]);
 
@@ -41,7 +43,22 @@ export const ClinicalRhythmSelector: React.FC<ClinicalRhythmSelectorProps> = ({
     [value]
   );
 
+  useLayoutEffect(() => {
+    const prevTop = pendingTopRef.current;
+    if (prevTop === null) return;
+    pendingTopRef.current = null;
+    if (typeof window === 'undefined' || !barRef.current) return;
+    const nextTop = barRef.current.getBoundingClientRect().top;
+    const deltaY = nextTop - prevTop;
+    if (Math.abs(deltaY) > 0.5) {
+      window.scrollBy(0, deltaY);
+    }
+  }, [value]);
+
   const stepRhythm = (delta: -1 | 1) => {
+    if (barRef.current) {
+      pendingTopRef.current = barRef.current.getBoundingClientRect().top;
+    }
     const list = filtered.length > 0 ? filtered : RHYTHM_CATALOG;
     const idxInList = list.findIndex((r) => r.id === value);
     if (idxInList === -1) {
@@ -53,7 +70,7 @@ export const ClinicalRhythmSelector: React.FC<ClinicalRhythmSelectorProps> = ({
   };
 
   return (
-    <div className="space-y-1.5" id={id}>
+    <div className="space-y-1.5 [overflow-anchor:none]" id={id}>
       {label && (
         <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
           <span className="text-[#889DBB]">{label}</span>
@@ -64,6 +81,7 @@ export const ClinicalRhythmSelector: React.FC<ClinicalRhythmSelectorProps> = ({
       )}
 
       <div
+        ref={barRef}
         className={`w-full flex items-stretch bg-[#0B1220] border divide-x divide-[#24344D] rounded-sm transition-colors ${
           open ? 'border-[#BAE6FD]' : 'border-[#24344D]'
         }`}
@@ -82,15 +100,16 @@ export const ClinicalRhythmSelector: React.FC<ClinicalRhythmSelectorProps> = ({
           type="button"
           onClick={() => setOpen((v) => !v)}
           aria-expanded={open}
+          title={`${activeRhythm.name} (${activeRhythm.subcategory ?? activeRhythm.category})`}
           className={`flex-1 min-w-0 text-left hover:bg-[#131E33] transition-colors flex items-center justify-between gap-2 ${
             compact ? 'min-h-[38px] px-2.5 py-1.5' : 'min-h-[44px] px-3 py-2'
           }`}
         >
-          <div className="min-w-0 space-y-0.5">
-            <div className="text-xs font-semibold text-[#38BDF8] leading-snug break-words">
+          <div className="min-w-0 flex-1 space-y-0.5">
+            <div className="text-xs font-semibold text-[#38BDF8] leading-snug truncate">
               {activeRhythm.name}
             </div>
-            <div className="text-[11px] font-mono-tabular text-[#889DBB] leading-snug break-words">
+            <div className="text-[11px] font-mono-tabular text-[#889DBB] leading-snug truncate">
               {activeRhythm.subcategory ?? activeRhythm.category} · {activeRhythm.level} · {activeRhythm.rateRange}
             </div>
           </div>

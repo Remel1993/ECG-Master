@@ -15,6 +15,100 @@ import { BeatContribution } from './waveformTypes';
  * - Digitalis scooped ST cup, Osborn J-wave, ARVC Epsilon notch
  */
 
+function isCustomStemiVariant(variantMod: EcgParameters['variantMod']): boolean {
+  return (
+    variantMod === 'stemi_concave' ||
+    variantMod === 'stemi_straight' ||
+    variantMod === 'stemi_high_j_concave' ||
+    variantMod === 'stemi_high_j_straight' ||
+    variantMod === 'stemi_high_j_plateau' ||
+    variantMod === 'stemi_high_j_convex' ||
+    variantMod === 'stemi_minimal'
+  );
+}
+
+function computeStemiStShape(
+  localT: number,
+  qrsCenter: number,
+  jPoint: number,
+  tPeakCenter: number,
+  variantMod: EcgParameters['variantMod'],
+  defaultBlendStart: number,
+  domeCenterOffset: number,
+  domeLeftWidth: number,
+  domeRightWidth: number
+): number {
+  if (!isCustomStemiVariant(variantMod)) {
+    const inBlend = smoothstep(defaultBlendStart, jPoint + 0.006, localT);
+    return inBlend * skewWave(localT, jPoint + domeCenterOffset, domeLeftWidth, domeRightWidth);
+  }
+
+  const span = Math.max(0.065, tPeakCenter - jPoint);
+  const u = Math.max(0, Math.min(1.15, (localT - jPoint) / span));
+  const jRise = smoothstep(qrsCenter + 0.004, jPoint + 0.004, localT);
+
+  if (variantMod === 'stemi_concave') {
+    const tailOut = 1 - smoothstep(tPeakCenter - 0.016, tPeakCenter + 0.036, localT);
+    const concaveCurve =
+      0.68 - 0.28 * Math.sin(Math.PI * Math.min(1, u * 0.95)) + 0.26 * u * u;
+    return jRise * tailOut * Math.max(0.24, concaveCurve);
+  }
+
+  if (variantMod === 'stemi_high_j_concave') {
+    const tailOut = 1 - smoothstep(tPeakCenter - 0.016, tPeakCenter + 0.036, localT);
+    const jSurge =
+      0.28 *
+      smoothstep(qrsCenter + 0.002, jPoint + 0.003, localT) *
+      (1 - smoothstep(jPoint + 0.014, jPoint + 0.056, localT));
+    const scoop = 0.82 - 0.42 * Math.sin(Math.PI * Math.min(1, u * 0.95)) + 0.22 * u * u;
+    return jRise * tailOut * (Math.max(0.26, scoop) + jSurge);
+  }
+
+  if (variantMod === 'stemi_high_j_convex') {
+    const convexOut = 1 - smoothstep(tPeakCenter - 0.012, tPeakCenter + 0.030, localT);
+    const highConvexArch =
+      0.86 + 0.34 * Math.sin(Math.PI * Math.min(1, u * 0.92)) - 0.14 * u * u;
+    return jRise * convexOut * Math.max(0.35, highConvexArch);
+  }
+
+  if (variantMod === 'stemi_high_j_plateau') {
+    const plateauOut = 1 - smoothstep(tPeakCenter - 0.018, tPeakCenter + 0.024, localT);
+    return jRise * plateauOut * 0.94;
+  }
+
+  if (variantMod === 'stemi_straight') {
+    const straightOut = 1 - smoothstep(tPeakCenter - 0.022, tPeakCenter + 0.024, localT);
+    const flatPlane = 0.64 * (1 - 0.08 * Math.min(1, u));
+    return jRise * straightOut * flatPlane;
+  }
+
+  if (variantMod === 'stemi_high_j_straight') {
+    const straightOut = 1 - smoothstep(tPeakCenter - 0.022, tPeakCenter + 0.024, localT);
+    const highTakeoffPlane = 0.96 * (1 - 0.14 * Math.min(1, u));
+    return jRise * straightOut * highTakeoffPlane;
+  }
+
+  // 'stemi_minimal': borderline 0.8 - 1.3 mm ST elevation with flat/mildly concave takeoff
+  const minimalOut = 1 - smoothstep(tPeakCenter - 0.018, tPeakCenter + 0.030, localT);
+  const minimalCurve = 0.19 * (1 - 0.08 * Math.sin(Math.PI * Math.min(1, u)));
+  return jRise * minimalOut * minimalCurve;
+}
+
+function getStemiReciprocalScale(variantMod: EcgParameters['variantMod']): number {
+  if (variantMod === 'stemi_minimal') return 0.38;
+  if (variantMod === 'stemi_concave') return 0.72;
+  if (variantMod === 'stemi_straight') return 0.85;
+  if (
+    variantMod === 'stemi_high_j_concave' ||
+    variantMod === 'stemi_high_j_straight' ||
+    variantMod === 'stemi_high_j_plateau' ||
+    variantMod === 'stemi_high_j_convex'
+  ) {
+    return 0.95;
+  }
+  return 1.0;
+}
+
 export function synthesizeBeatStSegment(
   localT: number,
   params: EcgParameters,
@@ -31,17 +125,32 @@ export function synthesizeBeatStSegment(
   const isHypokalemia = rId === 'hypokalemia' || rId === 'hypokalemia_severe';
   const isHypoK = isHypokalemia || rId === 'hypomagnesemia';
   const isTombstone = rId === 'stemi_tombstone';
-  const isStemiAntSeptal = rId === 'stemi_anteroseptal' || rId === 'stemi_septal';
+  const isStemiAntSeptal =
+    rId === 'stemi_anteroseptal' || rId === 'stemi_septal' || rId === 'stemi_high_j_concave';
   const isStemiApical = rId === 'stemi_apical';
   const isAneurysm = rId === 'ventricular_aneurysm';
   const isAneurysmInf = rId === 'ventricular_aneurysm_inferior';
   const isStemiExtAnt = rId === 'stemi_extensive_anterior';
   const isStemiAnt =
-    rId === 'stemi_anterior' || rId === 'stemi_anterolateral' || isStemiExtAnt || isTombstone;
+    rId === 'stemi_anterior' ||
+    rId === 'stemi_anterior_concave' ||
+    rId === 'stemi_anterior_straight' ||
+    rId === 'stemi_high_j_straight' ||
+    rId === 'stemi_high_j_plateau' ||
+    rId === 'stemi_high_j_convex' ||
+    rId === 'stemi_anterior_minimal' ||
+    rId === 'stemi_anterolateral' ||
+    isStemiExtAnt ||
+    isTombstone;
   const isStemiAntLat = rId === 'stemi_anterolateral' || isStemiExtAnt;
   const isStemiHighLat = rId === 'stemi_high_lateral';
   const isStemiInf =
     rId === 'stemi_inferior' ||
+    rId === 'stemi_inferior_concave' ||
+    rId === 'stemi_inferior_straight' ||
+    rId === 'stemi_inferior_high_j_plateau' ||
+    rId === 'stemi_inferior_high_j_convex' ||
+    rId === 'stemi_inferior_minimal' ||
     rId === 'rv_infarction' ||
     rId === 'stemi_biventricular' ||
     rId === 'stemi_inferolateral' ||
@@ -191,31 +300,51 @@ export function synthesizeBeatStSegment(
     stSeg = -0.25 * respAmp * (0.45 * inBlend * outBlend + 0.82 * scoop) + termHook * respAmp;
   }
 
+  const recipVariantScale = getStemiReciprocalScale(params.variantMod);
+
   if (isStemiAnt) {
     const stemiScale = Math.max(0.4, (params.stDeviationMv || 0.28) / 0.28) * respAmp;
-    const inBlend = smoothstep(isTombstone ? qrsCenter - 0.008 : qrsCenter - 0.002, jPoint + 0.006, localT);
-    const dome = isTombstone
-      ? skewWave(localT, jPoint + 0.062, 0.056, 0.092)
-      : skewWave(localT, jPoint + 0.070, 0.052, 0.082);
+    const shape = computeStemiStShape(
+      localT,
+      qrsCenter,
+      jPoint,
+      tPeakCenter,
+      params.variantMod,
+      isTombstone ? qrsCenter - 0.008 : qrsCenter - 0.002,
+      isTombstone ? 0.062 : 0.070,
+      isTombstone ? 0.056 : 0.052,
+      isTombstone ? 0.092 : 0.082
+    );
     acc.stAnteriorMv +=
-      (isTombstone ? 0.82 : isStemiExtAnt ? 0.74 : isStemiAntLat ? 0.66 : 0.60) * stemiScale * inBlend * dome;
+      (isTombstone ? 0.82 : isStemiExtAnt ? 0.74 : isStemiAntLat ? 0.66 : 0.60) * stemiScale * shape;
     if (isStemiAntLat || isTombstone) {
-      acc.stLateralMv += (isTombstone ? 0.22 : isStemiExtAnt ? 0.48 : 0.36) * stemiScale * inBlend * dome;
-      acc.stHighLatV2Mv += (isTombstone ? 0.18 : isStemiExtAnt ? 0.24 : 0.14) * stemiScale * inBlend * dome;
+      acc.stLateralMv += (isTombstone ? 0.22 : isStemiExtAnt ? 0.48 : 0.36) * stemiScale * shape;
+      acc.stHighLatV2Mv += (isTombstone ? 0.18 : isStemiExtAnt ? 0.24 : 0.14) * stemiScale * shape;
     }
     acc.stReciprocalMv +=
       -(isTombstone ? 0.28 : isStemiExtAnt ? 0.28 : isStemiAntLat ? 0.24 : 0.22) *
+      recipVariantScale *
       stemiScale *
       smoothstep(jPoint - 0.016, jPoint + 0.014, localT) *
       skewWave(localT, jPoint + 0.072, 0.048, 0.056);
   }
   if (isStemiApical) {
     const stemiScale = Math.max(0.4, (params.stDeviationMv || 0.32) / 0.32) * respAmp;
-    const inBlend = smoothstep(qrsCenter - 0.002, jPoint + 0.006, localT);
-    const dome = skewWave(localT, jPoint + 0.066, 0.052, 0.078);
-    acc.stApicalMv += 0.56 * stemiScale * inBlend * dome;
+    const shape = computeStemiStShape(
+      localT,
+      qrsCenter,
+      jPoint,
+      tPeakCenter,
+      params.variantMod,
+      qrsCenter - 0.002,
+      0.066,
+      0.052,
+      0.078
+    );
+    acc.stApicalMv += 0.56 * stemiScale * shape;
     acc.stReciprocalMv +=
       -0.10 *
+      recipVariantScale *
       stemiScale *
       smoothstep(jPoint - 0.016, jPoint + 0.014, localT) *
       skewWave(localT, jPoint + 0.070, 0.048, 0.056);
@@ -235,47 +364,93 @@ export function synthesizeBeatStSegment(
   }
   if (isStemiAntSeptal) {
     const stemiScale = Math.max(0.4, (params.stDeviationMv || 0.30) / 0.30) * respAmp;
-    const inBlend = smoothstep(qrsCenter - 0.002, jPoint + 0.006, localT);
-    const dome = skewWave(localT, jPoint + 0.068, 0.050, 0.078);
-    acc.stSeptalV123Mv += (rId === 'stemi_septal' ? 0.54 : 0.58) * stemiScale * inBlend * dome;
+    const shape = computeStemiStShape(
+      localT,
+      qrsCenter,
+      jPoint,
+      tPeakCenter,
+      params.variantMod,
+      qrsCenter - 0.002,
+      0.068,
+      0.050,
+      0.078
+    );
+    acc.stSeptalV123Mv += (rId === 'stemi_septal' ? 0.54 : 0.58) * stemiScale * shape;
     acc.stReciprocalMv +=
       -0.12 *
+      recipVariantScale *
       stemiScale *
       smoothstep(jPoint - 0.016, jPoint + 0.014, localT) *
       skewWave(localT, jPoint + 0.072, 0.048, 0.056);
   }
   if (isStemiHighLat) {
     const stemiScale = Math.max(0.4, (params.stDeviationMv || 0.26) / 0.26) * respAmp;
-    const inBlend = smoothstep(qrsCenter - 0.002, jPoint + 0.008, localT);
-    const dome = skewWave(localT, jPoint + 0.062, 0.056, 0.066);
-    acc.stHighLatV2Mv += 0.42 * stemiScale * inBlend * dome;
+    const shape = computeStemiStShape(
+      localT,
+      qrsCenter,
+      jPoint,
+      tPeakCenter,
+      params.variantMod,
+      qrsCenter - 0.002,
+      0.062,
+      0.056,
+      0.066
+    );
+    acc.stHighLatV2Mv += 0.42 * stemiScale * shape;
   } else if (isStemiInf) {
     const stemiScale = Math.max(0.4, (params.stDeviationMv || 0.28) / 0.28) * respAmp;
-    const inBlend = smoothstep(qrsCenter - 0.002, jPoint + 0.008, localT);
-    const dome = skewWave(localT, jPoint + 0.064, 0.058, 0.068);
-    acc.stInferiorMv += 0.44 * stemiScale * inBlend * dome;
+    const shape = computeStemiStShape(
+      localT,
+      qrsCenter,
+      jPoint,
+      tPeakCenter,
+      params.variantMod,
+      qrsCenter - 0.002,
+      0.064,
+      0.058,
+      0.068
+    );
+    acc.stInferiorMv += 0.44 * stemiScale * shape;
     if (rId === 'rv_infarction' || rId === 'stemi_biventricular') {
-      acc.stRvV1Mv += 0.29 * stemiScale * inBlend * dome;
+      acc.stRvV1Mv += 0.29 * stemiScale * shape;
     } else if (isStemiInfLat) {
-      acc.stPrecordialLatMv += 0.40 * stemiScale * inBlend * dome;
-      acc.stInferiorRecipV12Mv += -0.20 * stemiScale * inBlend * dome;
+      acc.stPrecordialLatMv += 0.40 * stemiScale * shape;
+      acc.stInferiorRecipV12Mv += -0.20 * recipVariantScale * stemiScale * shape;
     } else if (rId !== 'stemi_inferoposterior') {
-      acc.stInferiorRecipV12Mv += -0.10 * stemiScale * inBlend * dome;
+      acc.stInferiorRecipV12Mv += -0.10 * recipVariantScale * stemiScale * shape;
     }
   } else if (isStemiLowLat) {
     const stemiScale = Math.max(0.4, (params.stDeviationMv || 0.28) / 0.28) * respAmp;
-    const inBlend = smoothstep(qrsCenter - 0.002, jPoint + 0.008, localT);
-    const dome = skewWave(localT, jPoint + 0.064, 0.056, 0.066);
-    acc.stPrecordialLatMv += 0.44 * stemiScale * inBlend * dome;
-    acc.stLateralMv += 0.09 * stemiScale * inBlend * dome;
-    acc.stRvV1Mv += -0.11 * stemiScale * inBlend * dome;
+    const shape = computeStemiStShape(
+      localT,
+      qrsCenter,
+      jPoint,
+      tPeakCenter,
+      params.variantMod,
+      qrsCenter - 0.002,
+      0.064,
+      0.056,
+      0.066
+    );
+    acc.stPrecordialLatMv += 0.44 * stemiScale * shape;
+    acc.stLateralMv += 0.09 * stemiScale * shape;
+    acc.stRvV1Mv += -0.11 * recipVariantScale * stemiScale * shape;
   } else if (isStemiLat && !isStemiAntLat) {
     const stemiScale = Math.max(0.4, (params.stDeviationMv || 0.26) / 0.26) * respAmp;
-    const inBlend = smoothstep(qrsCenter - 0.002, jPoint + 0.008, localT);
-    const dome = skewWave(localT, jPoint + 0.064, 0.058, 0.068);
-    acc.stLateralMv += 0.44 * stemiScale * inBlend * dome;
+    const shape = computeStemiStShape(
+      localT,
+      qrsCenter,
+      jPoint,
+      tPeakCenter,
+      params.variantMod,
+      qrsCenter - 0.002,
+      0.064,
+      0.058,
+      0.068
+    );
+    acc.stLateralMv += 0.44 * stemiScale * shape;
     if (rId === 'stemi_posterolateral' || rId === 'stemi_circumflex_lateral') {
-      acc.stPrecordialLatMv += 0.34 * stemiScale * inBlend * dome;
+      acc.stPrecordialLatMv += 0.34 * stemiScale * shape;
     }
   } else if (isHelmet) {
     // Spiked Helmet Sign: smooth upward baseline dome starting BEFORE QRS onset (50-90 ms pre-QRS)
@@ -304,16 +479,34 @@ export function synthesizeBeatStSegment(
     acc.stAnteriorMv += 0.28 * respAmp * inBlend * earlyDome;
   } else if (isPrinzmetal) {
     const stemiScale = Math.max(0.4, (params.stDeviationMv || 0.34) / 0.34) * respAmp;
-    const inBlend = smoothstep(qrsCenter - 0.002, jPoint + 0.008, localT);
-    const dome = skewWave(localT, jPoint + 0.066, 0.058, 0.068);
-    acc.stAnteriorMv += 0.36 * stemiScale * inBlend * dome;
-    acc.stInferiorMv += 0.20 * stemiScale * inBlend * dome;
+    const shape = computeStemiStShape(
+      localT,
+      qrsCenter,
+      jPoint,
+      tPeakCenter,
+      params.variantMod,
+      qrsCenter - 0.002,
+      0.066,
+      0.058,
+      0.068
+    );
+    acc.stAnteriorMv += 0.36 * stemiScale * shape;
+    acc.stInferiorMv += 0.20 * stemiScale * shape;
   } else if (isKounis) {
     const kounisScale = Math.max(0.4, (params.stDeviationMv || 0.26) / 0.26) * respAmp;
-    const inBlend = smoothstep(qrsCenter - 0.002, jPoint + 0.008, localT);
-    const dome = skewWave(localT, jPoint + 0.060, 0.052, 0.064);
-    acc.stInferiorMv += 0.40 * kounisScale * inBlend * dome;
-    acc.stInferiorRecipV12Mv += -0.14 * kounisScale * inBlend * dome;
+    const shape = computeStemiStShape(
+      localT,
+      qrsCenter,
+      jPoint,
+      tPeakCenter,
+      params.variantMod,
+      qrsCenter - 0.002,
+      0.060,
+      0.052,
+      0.064
+    );
+    acc.stInferiorMv += 0.40 * kounisScale * shape;
+    acc.stInferiorRecipV12Mv += -0.14 * recipVariantScale * kounisScale * shape;
   } else if (isDeWinter) {
     const jDep = -0.27 * respAmp * skewWave(localT, jPoint + 0.012, 0.020, 0.030);
     const tallSymT =
@@ -383,7 +576,16 @@ export function synthesizeBeatStSegment(
   if (params.variantMod === 'stemi_resolving') {
     const inBlend = smoothstep(jPoint - 0.010, jPoint + 0.014, localT);
     const earlyDome = skewWave(localT, jPoint + 0.040, 0.034, 0.040);
-    if (rId === 'stemi_inferior' || rId === 'stemi_inferolateral' || rId === 'rv_infarction') {
+    if (
+      rId === 'stemi_inferior' ||
+      rId === 'stemi_inferior_concave' ||
+      rId === 'stemi_inferior_straight' ||
+      rId === 'stemi_inferior_high_j_plateau' ||
+      rId === 'stemi_inferior_high_j_convex' ||
+      rId === 'stemi_inferior_minimal' ||
+      rId === 'stemi_inferolateral' ||
+      rId === 'rv_infarction'
+    ) {
       acc.stInferiorMv = acc.stInferiorMv * 0.35 + 0.08 * respAmp * inBlend * earlyDome;
     } else {
       acc.stAnteriorMv = acc.stAnteriorMv * 0.35 + 0.12 * respAmp * inBlend * earlyDome;

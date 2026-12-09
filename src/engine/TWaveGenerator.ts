@@ -63,6 +63,13 @@ export function synthesizeBeatTWaveAndU(
 
   const isStemiAnt =
     rId === 'stemi_anterior' ||
+    rId === 'stemi_anterior_concave' ||
+    rId === 'stemi_anterior_straight' ||
+    rId === 'stemi_high_j_straight' ||
+    rId === 'stemi_high_j_plateau' ||
+    rId === 'stemi_high_j_concave' ||
+    rId === 'stemi_high_j_convex' ||
+    rId === 'stemi_anterior_minimal' ||
     rId === 'stemi_extensive_anterior' ||
     rId === 'stemi_anterolateral' ||
     rId === 'stemi_tombstone' ||
@@ -129,12 +136,37 @@ export function synthesizeBeatTWaveAndU(
       smoothstep(jPoint - 0.014, jPoint + 0.016, localT) *
       skewWave(localT, tPeakCenter - 0.01, 0.048, 0.046);
   } else if (isStemiAnt) {
-    tWave =
-      0.42 *
-      params.tWaveMv *
-      beatTJitter *
-      respAmp *
-      skewWave(localT, tPeakCenter - 0.026, 0.058, 0.052);
+    const isStemiAltShape =
+      params.variantMod === 'stemi_concave' ||
+      params.variantMod === 'stemi_straight' ||
+      params.variantMod === 'stemi_high_j_concave' ||
+      params.variantMod === 'stemi_high_j_straight' ||
+      params.variantMod === 'stemi_minimal';
+    if (isStemiAltShape) {
+      const tScale =
+        params.variantMod === 'stemi_minimal'
+          ? 0.64
+          : params.variantMod === 'stemi_straight' || params.variantMod === 'stemi_high_j_straight'
+          ? 0.56
+          : 0.92;
+      const tCenter =
+        params.variantMod === 'stemi_straight' || params.variantMod === 'stemi_high_j_straight'
+          ? tPeakCenter + 0.008
+          : tPeakCenter;
+      tWave =
+        tScale *
+        params.tWaveMv *
+        beatTJitter *
+        respAmp *
+        skewWave(localT, tCenter, 0.036, 0.028);
+    } else {
+      tWave =
+        0.42 *
+        params.tWaveMv *
+        beatTJitter *
+        respAmp *
+        skewWave(localT, tPeakCenter - 0.026, 0.058, 0.052);
+    }
   } else if (isPrinzmetal) {
     const tPeak = Math.max(0.58, params.tWaveMv) * beatTJitter * respAmp;
     tWave = tPeak * skewWave(localT, tPeakCenter - 0.016, 0.048, 0.044);

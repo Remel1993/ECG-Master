@@ -1,7 +1,8 @@
-import React, { useEffect, useLayoutEffect, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useMemo, useState } from 'react';
 import {
   Activity,
   AlertTriangle,
+  BookOpen,
   CheckCircle2,
   ClipboardCheck,
   Clock,
@@ -9,6 +10,7 @@ import {
   RotateCcw,
   ShieldAlert,
   Sparkles,
+  Target,
   Timer,
   Trophy,
   XCircle,
@@ -22,13 +24,16 @@ import {
   Ecg500QuizQuestion,
   Ecg500TrainingMode,
   buildEcg500ExamQuestions,
+  buildFocusedEcg500PracticeQuestions,
 } from '../data/ecg500';
 import { applyNoisePreset } from '../engine/ecgMath';
 import { useIsMobile } from '../hooks/useIsMobile';
-import { useAppStore } from '../store/useAppStore';
+import { FocusedPracticeRequest, useAppStore } from '../store/useAppStore';
 import { DifficultyLevel, Ecg500CategoryId, ExamResultRecord } from '../types/ecg';
+import { computeUserAnalytics } from '../utils/analytics';
 import { resetScrollToTop } from '../utils/scrollUtils';
 import { notifySubViewPushed, useBackInterceptor } from '../utils/backNavigation';
+import { resolveTopicSimulation } from '../utils/topicSimulator';
 
 interface ModeDescriptor {
   id: Ecg500TrainingMode;
@@ -109,6 +114,7 @@ const TRAINING_MODES: ModeDescriptor[] = [
 
 export const Ecg500TrainingPane: React.FC = () => {
   const isMobile = useIsMobile(768);
+  const persisted = useAppStore((s) => s.persisted);
   const noisePreset = useAppStore((s) => s.persisted.settings.noisePreset);
   const displayTheme = useAppStore((s) => s.monitorSettings.displayTheme ?? 'monitor');
   const recordExamResult = useAppStore((s) => s.recordExamResult);
@@ -117,6 +123,10 @@ export const Ecg500TrainingPane: React.FC = () => {
   const loadEcgParamsInSimulator = useAppStore((s) => s.loadEcgParamsInSimulator);
   const pendingTraining500Mode = useAppStore((s) => s.pendingTraining500Mode);
   const clearPendingTraining500Mode = useAppStore((s) => s.clearPendingTraining500Mode);
+  const pendingFocusedPractice = useAppStore((s) => s.pendingFocusedPractice);
+  const clearPendingFocusedPractice = useAppStore((s) => s.clearPendingFocusedPractice);
+
+  const analytics = useMemo(() => computeUserAnalytics(persisted), [persisted]);
 
   const [categoryFilter, setCategoryFilter] = useState<Ecg500CategoryId | 'todas'>('todas');
   const [levelFilter, setLevelFilter] = useState<DifficultyLevel | 'todos'>('todos');
@@ -124,6 +134,7 @@ export const Ecg500TrainingPane: React.FC = () => {
   const [timerEnabled, setTimerEnabled] = useState<boolean>(false);
 
   const [activeMode, setActiveMode] = useState<Ecg500TrainingMode | null>(null);
+  const [focusedPracticeReq, setFocusedPracticeReq] = useState<FocusedPracticeRequest | null>(null);
   const [questions, setQuestions] = useState<Ecg500QuizQuestion[]>([]);
   const [currentIdx, setCurrentIdx] = useState<number>(0);
   const [selectedChoice, setSelectedChoice] = useState<number | null>(null);
@@ -157,11 +168,35 @@ export const Ecg500TrainingPane: React.FC = () => {
     resetScrollToTop();
   }, [activeMode, currentIdx, finishedResult]);
 
+  const launchFocusedSession = (req: FocusedPracticeRequest, desiredCount?: number) => {
+    const count = desiredCount ?? Math.min(12, Math.max(5, req.rhythmIds.length * 2));
+    const qs = buildFocusedEcg500PracticeQuestions(req.rhythmIds, req.ecg500Ids ?? [], count);
+    setFocusedPracticeReq(req);
+    setActiveMode('refuerzo');
+    setQuestions(qs);
+    setCurrentIdx(0);
+    setSelectedChoice(null);
+    setAnswers({});
+    setView12Leads(qs[0]?.twelveLead ?? false);
+    setElapsedSec(0);
+    setQuestionSec(0);
+    setFinishedResult(null);
+    setIsNewRecord(false);
+  };
+
+  useEffect(() => {
+    if (!pendingFocusedPractice) return;
+    const req = pendingFocusedPractice;
+    clearPendingFocusedPractice();
+    launchFocusedSession(req);
+  }, [pendingFocusedPractice, clearPendingFocusedPractice]);
+
   useEffect(() => {
     if (!pendingTraining500Mode) return;
     const modeToLaunch = pendingTraining500Mode;
     clearPendingTraining500Mode();
     const qs = buildEcg500ExamQuestions(modeToLaunch, Math.min(questionCount, 15), 'todas', 'todos');
+    setFocusedPracticeReq(null);
     setActiveMode(modeToLaunch);
     setQuestions(qs);
     setCurrentIdx(0);
@@ -189,9 +224,14 @@ export const Ecg500TrainingPane: React.FC = () => {
   }, [activeMode, finishedResult, selectedChoice]);
 
   const startSession = (mode: Ecg500TrainingMode) => {
+    if (mode === 'refuerzo' && focusedPracticeReq) {
+      launchFocusedSession(focusedPracticeReq, Math.min(questionCount, 15));
+      return;
+    }
     const modeInfo = TRAINING_MODES.find((m) => m.id === mode);
     const count = modeInfo ? Math.min(questionCount, 15) : 10;
     const qs = buildEcg500ExamQuestions(mode, count, categoryFilter, levelFilter);
+    setFocusedPracticeReq(null);
     setActiveMode(mode);
     setQuestions(qs);
     setCurrentIdx(0);
@@ -261,7 +301,11 @@ export const Ecg500TrainingPane: React.FC = () => {
       timestamp: Date.now(),
       mode: 'casos_clinicos',
       modeKey,
-      modeLabel: `${modeInfo?.title ?? `Entrenamiento ${ECG_CATALOG_TOTAL} ECG`} (${total} trazados)`,
+      modeLabel: `${
+        activeMode === 'refuerzo'
+          ? focusedPracticeReq?.title ?? 'Refuerzo de Pendientes y Fallados'
+          : modeInfo?.title ?? `Entrenamiento ${ECG_CATALOG_TOTAL} ECG`
+      } (${total} trazados)`,
       totalQuestions: total,
       correctCount,
       incorrectCount: total - correctCount,
@@ -365,6 +409,85 @@ export const Ecg500TrainingPane: React.FC = () => {
             </div>
           </div>
         </section>
+
+        {/* Refuerzo de Ritmos Pendientes y Fallados */}
+        {(analytics.failedRhythmIds.length > 0 ||
+          analytics.recurringErrors.length > 0 ||
+          analytics.allPendingRhythmIds.length > 0) && (
+          <section className="border border-[#20D69A]/40 bg-[#131E33] p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="space-y-1 min-w-0">
+              <div className="flex flex-wrap items-center gap-2">
+                <Target className="w-4 h-4 text-[#20D69A] shrink-0" aria-hidden="true" />
+                <h3 className="text-xs sm:text-sm font-semibold text-[#EDF4FC]">
+                  Refuerzo Dirigido de Ritmos Pendientes y Fallados
+                </h3>
+                {analytics.failedRhythmIds.length > 0 && (
+                  <span className="px-1.5 py-0.5 text-[10px] font-mono-tabular font-semibold bg-[#E34F55]/15 border border-[#E34F55]/40 text-[#FDA4AF] rounded-sm">
+                    {analytics.failedRhythmIds.length} ritmos con &lt; 75%
+                  </span>
+                )}
+              </div>
+              <p className="text-xs text-[#889DBB] leading-relaxed">
+                Practica únicamente los ritmos fallados en sesiones previas y temas pendientes de dominar; cada acierto actualiza directamente tu dominio real.
+              </p>
+            </div>
+            <div className="flex flex-wrap items-center gap-2 shrink-0">
+              {(analytics.failedRhythmIds.length > 0 || analytics.recurringErrors.length > 0) && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    const resolvedErrors = analytics.recurringErrors.map((e) =>
+                      resolveTopicSimulation(e.topic)
+                    );
+                    const rhythmIds = Array.from(
+                      new Set([
+                        ...analytics.failedRhythmIds,
+                        ...resolvedErrors.map((r) => r.rhythmId),
+                      ])
+                    ).slice(0, 10);
+                    const ecg500Ids = Array.from(
+                      new Set(
+                        resolvedErrors
+                          .map((r) => r.ecg500Id)
+                          .filter((id): id is string => Boolean(id))
+                      )
+                    );
+                    launchFocusedSession(
+                      {
+                        rhythmIds,
+                        ecg500Ids,
+                        title: 'Refuerzo de Ritmos Fallados',
+                      },
+                      Math.min(questionCount, 12)
+                    );
+                  }}
+                  className="min-h-[38px] px-3.5 py-2 bg-[#20D69A] text-[#061221] hover:bg-[#3CE4AE] text-xs font-semibold inline-flex items-center gap-1.5 rounded-sm"
+                >
+                  <Target className="w-3.5 h-3.5" aria-hidden="true" />
+                  <span>Practicar fallados</span>
+                </button>
+              )}
+              {analytics.allPendingRhythmIds.length > 0 && (
+                <button
+                  type="button"
+                  onClick={() =>
+                    launchFocusedSession(
+                      {
+                        rhythmIds: analytics.allPendingRhythmIds.slice(0, 10),
+                        title: 'Refuerzo de Ritmos Pendientes',
+                      },
+                      Math.min(questionCount, 12)
+                    )
+                  }
+                  className="min-h-[38px] px-3.5 py-2 bg-[#1B2942] border border-[#24344D] hover:border-[#38BDF8] text-[#38BDF8] text-xs font-semibold inline-flex items-center gap-1.5 rounded-sm"
+                >
+                  <BookOpen className="w-3.5 h-3.5" aria-hidden="true" />
+                  <span>Practicar pendientes ({analytics.totalPendingCount})</span>
+                </button>
+              )}
+            </div>
+          </section>
+        )}
 
         {/* 6 Training Mode Cards */}
         <div className="border border-[#24344D] bg-[#24344D] grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-px">
@@ -538,13 +661,17 @@ export const Ecg500TrainingPane: React.FC = () => {
   const isAnswered = selectedChoice !== null;
   const isCorrectAnswer = selectedChoice === currentQ.correctIndex;
   const modeMeta = TRAINING_MODES.find((m) => m.id === activeMode);
+  const activeModeTitle =
+    activeMode === 'refuerzo'
+      ? focusedPracticeReq?.title ?? 'Refuerzo de Ritmos Pendientes y Fallados'
+      : modeMeta?.title;
 
   return (
     <div className="space-y-3 sm:space-y-4">
       <div className="border border-[#24344D] bg-[#131E33] px-3.5 sm:px-4 py-2.5 flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2 min-w-0">
           <ClipboardCheck className="w-4 h-4 text-[#38BDF8] shrink-0" aria-hidden="true" />
-          <span className="text-xs sm:text-sm font-semibold text-[#EDF4FC]">{modeMeta?.title}</span>
+          <span className="text-xs sm:text-sm font-semibold text-[#EDF4FC] truncate">{activeModeTitle}</span>
           <span className="text-xs text-[#889DBB] font-mono-tabular shrink-0">
             · {currentIdx + 1}/{questions.length}
           </span>

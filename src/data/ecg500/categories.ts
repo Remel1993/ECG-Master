@@ -46,9 +46,9 @@ export const ECG_500_CATEGORIES: Ecg500CategoryMeta[] = [
     code: 5,
     title: 'Categoría 5 · Isquemia e Infarto',
     shortTitle: 'Isquemia e Infarto',
-    targetCount: 190,
+    targetCount: 206,
     description:
-      'Isquemia subendocárdica focal y circunferencial difusa (↑ST aVR), IAMCEST en todos los territorios (septal, anterior extenso, circunflejo lateral, inferior, biventricular/VD, posterior y auricular aislado), evolución temporal, aneurismas anterior e inferior, síndrome de Dressler, Wellens, De Winter, Aslanger, Sgarbossa y signos de Cabrera/Chapman.',
+      'Isquemia subendocárdica focal y circunferencial difusa (↑ST aVR), IAMCEST en todos los territorios con variantes convexas, cóncavas, rectas, de punto J muy ascendido (recto, en meseta, cóncavo y convexo) y elevación mínima sutil, evolución temporal, aneurismas, Dressler, Wellens, De Winter, Aslanger y Sgarbossa.',
     accentColor: '#E87176',
   },
   {

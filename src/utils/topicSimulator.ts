@@ -7,6 +7,8 @@ import { EcgParameters, RhythmId } from '../types/ecg';
 export interface ResolvedSimulationTarget {
   params: EcgParameters;
   label: string;
+  rhythmId: RhythmId;
+  ecg500Id?: string;
 }
 
 function normalizeText(value: string): string {
@@ -32,7 +34,16 @@ const KEYWORD_FALLBACKS: Array<{ keywords: string[]; rhythmId: RhythmId }> = [
   { keywords: ['rama', 'brdhh', 'brihh', 'bloqueo de rama'], rhythmId: 'rbbb' },
   { keywords: ['extrasistoles', 'bigeminismo', 'pvc'], rhythmId: 'ventricular_bigeminy' },
   { keywords: ['hipercalemia', 'hiperpotasemia', 'electrolit'], rhythmId: 'hyperkalemia' },
-  { keywords: ['isquem', 'coronaria', 'segmento st', 'stemi', 'iam'], rhythmId: 'stemi_anterior' },
+  { keywords: ['lateral alto', 'avl'], rhythmId: 'stemi_high_lateral' },
+  { keywords: ['meseta'], rhythmId: 'stemi_high_j_plateau' },
+  { keywords: ['ascendido y convexo', 'j alto y convexo'], rhythmId: 'stemi_high_j_convex' },
+  { keywords: ['punto j', 'ascendido y recto'], rhythmId: 'stemi_high_j_straight' },
+  { keywords: ['ascendido y concavo'], rhythmId: 'stemi_high_j_concave' },
+  { keywords: ['elevacion minima', 'sutil'], rhythmId: 'stemi_anterior_minimal' },
+  { keywords: ['stemi inferior', 'scacest inferior', 'cara inferior'], rhythmId: 'stemi_inferior' },
+  { keywords: ['concavo'], rhythmId: 'stemi_anterior_concave' },
+  { keywords: ['recto', 'plano'], rhythmId: 'stemi_anterior_straight' },
+  { keywords: ['isquem', 'coronaria', 'segmento st', 'stemi', 'scacest', 'iamcest', 'iam'], rhythmId: 'stemi_anterior' },
   { keywords: ['marcapasos'], rhythmId: 'pacemaker' },
   { keywords: ['bradicardia'], rhythmId: 'sinus_brady' },
   { keywords: ['taquicardia sinusal'], rhythmId: 'sinus_tachy' },
@@ -52,6 +63,8 @@ export function resolveTopicSimulation(topic: string): ResolvedSimulationTarget 
     return {
       params: exact500.params,
       label: `${exact500.id} · ${exact500.diagnosisName}`,
+      rhythmId: exact500.params.rhythmId,
+      ecg500Id: exact500.id,
     };
   }
 
@@ -60,9 +73,11 @@ export function resolveTopicSimulation(topic: string): ResolvedSimulationTarget 
     (q) => q.ecgParams && normalizeText(q.studyTopic) === norm
   );
   if (exactExamQ?.ecgParams) {
+    const merged = { ...DEFAULT_ECG_PARAMS, ...exactExamQ.ecgParams };
     return {
-      params: { ...DEFAULT_ECG_PARAMS, ...exactExamQ.ecgParams },
+      params: merged,
       label: exactExamQ.studyTopic,
+      rhythmId: merged.rhythmId,
     };
   }
 
@@ -75,6 +90,7 @@ export function resolveTopicSimulation(topic: string): ResolvedSimulationTarget 
     return {
       params: exactRhythm.defaultParams,
       label: exactRhythm.name,
+      rhythmId: exactRhythm.id,
     };
   }
 
@@ -98,6 +114,8 @@ export function resolveTopicSimulation(topic: string): ResolvedSimulationTarget 
       return {
         params: bestRec.params,
         label: `${bestRec.id} · ${bestRec.diagnosisName}`,
+        rhythmId: bestRec.params.rhythmId,
+        ecg500Id: bestRec.id,
       };
     }
   }
@@ -109,6 +127,7 @@ export function resolveTopicSimulation(topic: string): ResolvedSimulationTarget 
       return {
         params: def.defaultParams,
         label: topic,
+        rhythmId: def.id,
       };
     }
   }
@@ -117,5 +136,6 @@ export function resolveTopicSimulation(topic: string): ResolvedSimulationTarget 
   return {
     params: nsr.defaultParams,
     label: topic,
+    rhythmId: nsr.id,
   };
 }

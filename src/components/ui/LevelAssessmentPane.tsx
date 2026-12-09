@@ -41,6 +41,7 @@ import {
   evaluateEcgLevelDiagnostic,
 } from '../../utils/levelAssessment';
 import { resetScrollToTop } from '../../utils/scrollUtils';
+import { resolveTopicSimulation } from '../../utils/topicSimulator';
 
 interface LevelAssessmentPaneProps {
   onSessionActiveChange?: (active: boolean) => void;
@@ -139,6 +140,9 @@ const DiagnosticAnalysisReport: React.FC<DiagnosticAnalysisReportProps> = ({
   const openAcademyLesson = useAppStore((s) => s.openAcademyLesson);
   const loadRhythmInSimulator = useAppStore((s) => s.loadRhythmInSimulator);
   const loadEcgParamsInSimulator = useAppStore((s) => s.loadEcgParamsInSimulator);
+  const openRhythmInLibrary = useAppStore((s) => s.openRhythmInLibrary);
+  const openEcg500InLibrary = useAppStore((s) => s.openEcg500InLibrary);
+  const startFocusedPractice = useAppStore((s) => s.startFocusedPractice);
   const setActiveModule = useAppStore((s) => s.setActiveModule);
 
   const [reviewFilter, setReviewFilter] = useState<'all' | 'incorrect' | 'correct'>('incorrect');
@@ -466,19 +470,75 @@ const DiagnosticAnalysisReport: React.FC<DiagnosticAnalysisReportProps> = ({
           </ul>
 
           {displayWeakTopics.length > 0 && (
-            <div className="space-y-1.5 pt-1">
-              <div className="text-xs font-semibold text-[#E5B85C]">
-                Conceptos fallados que requieren repaso directo
+            <div className="space-y-2 pt-1">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="text-xs font-semibold text-[#E5B85C]">
+                  Conceptos fallados que requieren repaso directo
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const resolved = displayWeakTopics.slice(0, 8).map((t) => resolveTopicSimulation(t));
+                    startFocusedPractice({
+                      rhythmIds: Array.from(new Set(resolved.map((r) => r.rhythmId))),
+                      ecg500Ids: Array.from(
+                        new Set(resolved.map((r) => r.ecg500Id).filter((id): id is string => Boolean(id)))
+                      ),
+                      title: 'Refuerzo de conceptos fallados',
+                    });
+                  }}
+                  className="px-2.5 py-1 bg-[#20D69A]/15 border border-[#20D69A]/50 hover:bg-[#20D69A]/25 text-[#20D69A] text-[11px] font-semibold inline-flex items-center gap-1 rounded-sm"
+                >
+                  <Target className="w-3 h-3" aria-hidden="true" />
+                  <span>Practicar fallados</span>
+                </button>
               </div>
-              <div className="flex flex-wrap gap-1.5">
-                {displayWeakTopics.slice(0, 8).map((topic) => (
-                  <span
-                    key={topic}
-                    className="px-2.5 py-1 bg-[#E5B85C]/10 border border-[#E5B85C]/35 text-[#E5B85C] text-[11px] font-medium rounded-sm"
-                  >
-                    {topic}
-                  </span>
-                ))}
+              <div className="border border-[#24344D] divide-y divide-[#24344D] bg-[#0B1220] rounded-sm">
+                {displayWeakTopics.slice(0, 8).map((topic) => {
+                  const target = resolveTopicSimulation(topic);
+                  return (
+                    <div
+                      key={topic}
+                      className="px-3 py-2 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs"
+                    >
+                      <span className="text-[#E5B85C] font-medium min-w-0 flex-1">{topic}</span>
+                      <div className="flex flex-wrap items-center gap-1.5 shrink-0">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            if (target.ecg500Id) openEcg500InLibrary(target.ecg500Id);
+                            else openRhythmInLibrary(target.rhythmId);
+                          }}
+                          className="px-2 py-1 bg-[#131E33] border border-[#24344D] hover:border-[#BAE6FD] text-[#BAE6FD] text-[11px] font-medium inline-flex items-center gap-1 rounded-sm"
+                        >
+                          <BookOpen className="w-3 h-3" aria-hidden="true" />
+                          <span>Estudiar</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            startFocusedPractice({
+                              rhythmIds: [target.rhythmId],
+                              ecg500Ids: target.ecg500Id ? [target.ecg500Id] : undefined,
+                              title: `Refuerzo · ${topic}`,
+                            })
+                          }
+                          className="px-2 py-1 bg-[#20D69A]/15 border border-[#20D69A]/50 hover:bg-[#20D69A]/25 text-[#20D69A] text-[11px] font-semibold inline-flex items-center gap-1 rounded-sm"
+                        >
+                          <Target className="w-3 h-3" aria-hidden="true" />
+                          <span>Practicar</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => loadEcgParamsInSimulator(target.params, target.label, true)}
+                          className="px-2 py-1 bg-[#1B2942] border border-[#24344D] hover:border-[#38BDF8] text-[#38BDF8] text-[11px] font-medium rounded-sm"
+                        >
+                          Simular
+                        </button>
+                      </div>
+                    </div>
+                  );
+                })}
               </div>
             </div>
           )}
@@ -530,14 +590,29 @@ const DiagnosticAnalysisReport: React.FC<DiagnosticAnalysisReportProps> = ({
                   </button>
                 )}
                 {act.rhythmId && (
-                  <button
-                    type="button"
-                    onClick={() => loadRhythmInSimulator(act.rhythmId!, true)}
-                    className="min-h-[34px] px-2.5 py-1.5 bg-[#0B1220] hover:bg-[#1B2942] border border-[#24344D] text-[11px] font-medium text-[#BAE6FD] inline-flex items-center gap-1.5 rounded-sm"
-                  >
-                    <Activity className="w-3 h-3 text-[#BAE6FD]" aria-hidden="true" />
-                    <span>Simular ritmo</span>
-                  </button>
+                  <>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        startFocusedPractice({
+                          rhythmIds: [act.rhythmId!],
+                          title: `Práctica · ${act.title}`,
+                        })
+                      }
+                      className="min-h-[34px] px-2.5 py-1.5 bg-[#20D69A]/15 hover:bg-[#20D69A]/25 border border-[#20D69A]/50 text-[11px] font-semibold text-[#20D69A] inline-flex items-center gap-1.5 rounded-sm"
+                    >
+                      <Target className="w-3 h-3" aria-hidden="true" />
+                      <span>Practicar</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => loadRhythmInSimulator(act.rhythmId!, true)}
+                      className="min-h-[34px] px-2.5 py-1.5 bg-[#0B1220] hover:bg-[#1B2942] border border-[#24344D] text-[11px] font-medium text-[#BAE6FD] inline-flex items-center gap-1.5 rounded-sm"
+                    >
+                      <Activity className="w-3 h-3 text-[#BAE6FD]" aria-hidden="true" />
+                      <span>Simular ritmo</span>
+                    </button>
+                  </>
                 )}
               </div>
             </div>
@@ -637,7 +712,44 @@ const DiagnosticAnalysisReport: React.FC<DiagnosticAnalysisReportProps> = ({
                           {item.index}. {item.prompt}
                         </div>
                       </div>
-                      <div className="flex flex-wrap items-center gap-2 shrink-0">
+                      <div className="flex flex-wrap items-center gap-1.5 shrink-0">
+                        {(() => {
+                          const target = item.ecgParams
+                            ? {
+                                rhythmId: { ...DEFAULT_ECG_PARAMS, ...item.ecgParams }.rhythmId,
+                                ecg500Id: undefined as string | undefined,
+                              }
+                            : resolveTopicSimulation(item.studyTopic);
+                          return (
+                            <>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  if (target.ecg500Id) openEcg500InLibrary(target.ecg500Id);
+                                  else openRhythmInLibrary(target.rhythmId);
+                                }}
+                                className="px-2 py-1 bg-[#0B1220] border border-[#24344D] hover:border-[#BAE6FD] text-[#BAE6FD] text-[11px] font-medium inline-flex items-center gap-1 rounded-sm"
+                              >
+                                <BookOpen className="w-3 h-3" aria-hidden="true" />
+                                <span>Estudiar</span>
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  startFocusedPractice({
+                                    rhythmIds: [target.rhythmId],
+                                    ecg500Ids: target.ecg500Id ? [target.ecg500Id] : undefined,
+                                    title: `Refuerzo · ${item.studyTopic}`,
+                                  })
+                                }
+                                className="px-2 py-1 bg-[#20D69A]/15 border border-[#20D69A]/50 hover:bg-[#20D69A]/25 text-[#20D69A] text-[11px] font-semibold inline-flex items-center gap-1 rounded-sm"
+                              >
+                                <Target className="w-3 h-3" aria-hidden="true" />
+                                <span>Practicar</span>
+                              </button>
+                            </>
+                          );
+                        })()}
                         {item.ecgParams && (
                           <button
                             type="button"

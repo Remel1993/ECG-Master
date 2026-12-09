@@ -59,6 +59,12 @@ export interface NavigationSnapshot {
 
 const MAX_NAV_HISTORY = 60;
 
+export interface FocusedPracticeRequest {
+  rhythmIds: RhythmId[];
+  ecg500Ids?: string[];
+  title: string;
+}
+
 interface AppState {
   activeModule: ModuleId;
   navigationHistory: NavigationSnapshot[];
@@ -79,8 +85,9 @@ interface AppState {
   librarySelectedRhythmId: RhythmId;
   librarySelectedMegaCategory: 'all' | MegaCategoryId;
 
-  // Deep-link to a specific 500 ECG training mode (e.g. Casos Clínicos)
+  // Deep-link to a specific 500 ECG training mode (e.g. Casos Clínicos or Refuerzo)
   pendingTraining500Mode: 'examen' | 'aleatorio' | 'casos' | 'emergencias' | 'experto' | 'rapido' | null;
+  pendingFocusedPractice: FocusedPracticeRequest | null;
   pendingWhiteboardAtlasId: string | null;
   pendingWhiteboardPlate: { plateKey: string; mode: 'widget' | 'background' } | null;
 
@@ -95,11 +102,14 @@ interface AppState {
   openExamFromHistory: (exam: ExamResultRecord) => void;
   openEvaluationsTab: (tab: 'nivelacion' | 'training500' | 'classic') => void;
   clearPendingTraining500Mode: () => void;
+  startFocusedPractice: (req: FocusedPracticeRequest) => void;
+  clearPendingFocusedPractice: () => void;
   openAtlasInWhiteboard: (atlasId: string) => void;
   clearPendingWhiteboardAtlasId: () => void;
   openPlateInWhiteboard: (plateKey: string, mode?: 'widget' | 'background') => void;
   clearPendingWhiteboardPlate: () => void;
   openRhythmInLibrary: (rhythmId: RhythmId) => void;
+  openEcg500InLibrary: (ecg500Id: string) => void;
   openMegaCategoryInLibrary: (megaCategory: 'all' | MegaCategoryId) => void;
   openBibliographySource: (
     sourceId: string,
@@ -218,6 +228,7 @@ export const useAppStore = create<AppState>((set, get) => ({
   librarySelectedMegaCategory: 'all',
 
   pendingTraining500Mode: null,
+  pendingFocusedPractice: null,
   pendingWhiteboardAtlasId: null,
   pendingWhiteboardPlate: null,
 
@@ -449,6 +460,33 @@ export const useAppStore = create<AppState>((set, get) => ({
 
   clearPendingTraining500Mode: () => set({ pendingTraining500Mode: null }),
 
+  startFocusedPractice: (req) => {
+    set((state) => {
+      const nextHistory = pushNavHistory(state, { module: 'evaluaciones' });
+      const nextPersisted: PersistedUserData = {
+        ...state.persisted,
+        lastModule: 'evaluaciones',
+        lastActivityLabel: `Práctica dirigida: ${req.title}`,
+      };
+      persistHelper(nextPersisted);
+      return {
+        activeModule: 'evaluaciones',
+        navigationHistory: nextHistory,
+        navTransitionToken: state.navTransitionToken + 1,
+        viewMemory: {
+          ...state.viewMemory,
+          evalTab: 'training500',
+          selectedSavedExamId: null,
+        },
+        pendingTraining500Mode: null,
+        pendingFocusedPractice: req,
+        persisted: nextPersisted,
+      };
+    });
+  },
+
+  clearPendingFocusedPractice: () => set({ pendingFocusedPractice: null }),
+
   openAtlasInWhiteboard: (atlasId) => {
     set((state) => {
       const nextHistory = pushNavHistory(state, { module: 'pizarra' });
@@ -518,6 +556,30 @@ export const useAppStore = create<AppState>((set, get) => ({
           ...state.viewMemory,
           libraryTab: 'base124',
           libraryBase124Detail: true,
+        },
+        persisted: nextPersisted,
+      };
+    });
+  },
+
+  openEcg500InLibrary: (ecg500Id) => {
+    set((state) => {
+      const nextHistory = pushNavHistory(state, { module: 'biblioteca' });
+      const nextPersisted: PersistedUserData = {
+        ...state.persisted,
+        lastModule: 'biblioteca',
+        lastActivityLabel: `Estudio en Biblioteca: ${ecg500Id}`,
+      };
+      persistHelper(nextPersisted);
+      return {
+        activeModule: 'biblioteca',
+        navigationHistory: nextHistory,
+        navTransitionToken: state.navTransitionToken + 1,
+        viewMemory: {
+          ...state.viewMemory,
+          libraryTab: 'archivo500',
+          ecg500SelectedId: ecg500Id,
+          ecg500MobileDetail: true,
         },
         persisted: nextPersisted,
       };

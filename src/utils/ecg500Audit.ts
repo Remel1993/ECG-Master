@@ -56,8 +56,8 @@ export function auditEcg500Catalog(): Ecg500AuditReport {
     emergencias: 0,
   };
 
-  if (ECG_500_CATALOG.length !== 1000) {
-    errors.push(`Se esperaban 1000 trazados ECG y se encontraron ${ECG_500_CATALOG.length}.`);
+  if (ECG_500_CATALOG.length !== 1016) {
+    errors.push(`Se esperaban 1016 trazados ECG y se encontraron ${ECG_500_CATALOG.length}.`);
   }
 
   const seenIds = new Set<string>();

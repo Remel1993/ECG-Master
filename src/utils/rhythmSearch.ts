@@ -326,6 +326,24 @@ const CLINICAL_CRITERIA: ClinicalCriterionMatcher[] = [
     boost: 14,
   },
   {
+    label: 'SCACEST con morfología cóncava, recta, meseta, punto J alto, convexa o elevación mínima',
+    patterns: [/concav/, /rect[oa]/, /meseta/, /convex/, /punto\s*j/, /elevacion\s*minim/, /sutil/, /limitrof/],
+    test: (r) =>
+      r.id === 'stemi_anterior_concave' ||
+      r.id === 'stemi_anterior_straight' ||
+      r.id === 'stemi_high_j_straight' ||
+      r.id === 'stemi_high_j_plateau' ||
+      r.id === 'stemi_high_j_concave' ||
+      r.id === 'stemi_high_j_convex' ||
+      r.id === 'stemi_anterior_minimal' ||
+      r.id === 'stemi_inferior_concave' ||
+      r.id === 'stemi_inferior_straight' ||
+      r.id === 'stemi_inferior_high_j_plateau' ||
+      r.id === 'stemi_inferior_high_j_convex' ||
+      r.id === 'stemi_inferior_minimal',
+    boost: 16,
+  },
+  {
     label: 'Taquicardia (> 100 lpm)',
     patterns: [/taquicardia/, /frecuencia\s*rapida/, /rapido/],
     test: (r) => r.defaultParams.heartRate > 100,

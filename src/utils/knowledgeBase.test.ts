@@ -27,9 +27,9 @@ function countRPeaks(series: Float32Array, sampleRate: number, thresholdMv = 0.4
   return peaks;
 }
 
-test('Automated rhythm catalog quality audit passes with zero errors across all 200 patterns', () => {
+test('Automated rhythm catalog quality audit passes with zero errors across all 212 patterns', () => {
   const report = auditRhythmCatalog(RHYTHM_CATALOG);
-  assert.equal(report.totalCount, 200, `Expected 200 rhythms, got ${report.totalCount}`);
+  assert.equal(report.totalCount, 212, `Expected 212 rhythms, got ${report.totalCount}`);
   assert.deepEqual(report.errors, [], `Quality audit found errors: ${report.errors.join(' | ')}`);
   assert.equal(report.valid, true);
 });
@@ -185,6 +185,18 @@ test('Smart clinical search resolves natural-language morphology queries accurat
 
   const kounisHits = searchRhythmsSmart('Kounis anafilaxia', RHYTHM_CATALOG);
   assert.equal(kounisHits[0]?.rhythm.id, 'kounis_syndrome');
+
+  const concaveStemiHits = searchRhythmsSmart('SCACEST concavo', RHYTHM_CATALOG);
+  assert.ok(concaveStemiHits.some((h) => h.rhythm.id === 'stemi_anterior_concave'));
+
+  const minimalStemiHits = searchRhythmsSmart('elevacion minima ST', RHYTHM_CATALOG);
+  assert.ok(minimalStemiHits.some((h) => h.rhythm.id === 'stemi_anterior_minimal'));
+
+  const plateauStemiHits = searchRhythmsSmart('punto J meseta', RHYTHM_CATALOG);
+  assert.ok(plateauStemiHits.some((h) => h.rhythm.id === 'stemi_high_j_plateau'));
+
+  const highJConvexHits = searchRhythmsSmart('punto J ascendido convexo', RHYTHM_CATALOG);
+  assert.ok(highJConvexHits.some((h) => h.rhythm.id === 'stemi_high_j_convex'));
 });
 
 test('Document extractor parses chapters, classifies ECG topics, and returns cited page snippets', () => {

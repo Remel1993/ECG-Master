@@ -68,6 +68,9 @@ export const LibraryView: React.FC = () => {
   const [exerciseStartTime, setExerciseStartTime] = useState<number>(() => Date.now());
   const listContainerRef = useRef<HTMLDivElement>(null);
   const detailContainerRef = useRef<HTMLElement>(null);
+  const stripSectionRef = useRef<HTMLDivElement>(null);
+  const bottomStepperRef = useRef<HTMLDivElement>(null);
+  const pendingAnchorRef = useRef<{ target: 'strip' | 'bottom'; top: number } | null>(null);
   const selectedItemBtnRef = useRef<HTMLButtonElement | null>(null);
   const savedListScrollYRef = useRef<number>(0);
   const prevMobileDetailRef = useRef<boolean>(mobileShowDetail);
@@ -107,6 +110,19 @@ export const LibraryView: React.FC = () => {
 
   const prevStoreMegaRef = useRef(storeMegaCategory);
   const prevStoreSelectedRef = useRef(storeSelectedId);
+  const navTransitionToken = useAppStore((s) => s.navTransitionToken);
+  const prevNavTokenRef = useRef(navTransitionToken);
+
+  useEffect(() => {
+    if (prevNavTokenRef.current === navTransitionToken) return;
+    prevNavTokenRef.current = navTransitionToken;
+    if (viewMemory.libraryTab && viewMemory.libraryTab !== workspaceTab) {
+      setWorkspaceTab(viewMemory.libraryTab);
+    }
+    if (viewMemory.libraryTab === 'base124' && viewMemory.libraryBase124Detail) {
+      setMobileShowDetail(true);
+    }
+  }, [navTransitionToken, viewMemory.libraryTab, viewMemory.libraryBase124Detail, workspaceTab]);
 
   useEffect(() => {
     if (prevStoreMegaRef.current === storeMegaCategory) return;
@@ -181,11 +197,22 @@ export const LibraryView: React.FC = () => {
       return;
     }
 
-    if (mobileShowDetail) {
-      // Stepping between rhythms while already inside detail view
-      resetScrollToTop([detailContainerRef.current]);
-    } else if (detailContainerRef.current) {
-      // Desktop side-by-side: reset only detail panel scroll without jumping page
+    const anchor = pendingAnchorRef.current;
+    pendingAnchorRef.current = null;
+    if (anchor && typeof window !== 'undefined') {
+      const targetEl = anchor.target === 'bottom' ? bottomStepperRef.current : stripSectionRef.current;
+      if (targetEl) {
+        const nextTop = targetEl.getBoundingClientRect().top;
+        const deltaY = nextTop - anchor.top;
+        if (Math.abs(deltaY) > 0.5) {
+          window.scrollBy(0, deltaY);
+        }
+      }
+      return;
+    }
+
+    if (!mobileShowDetail && detailContainerRef.current) {
+      // Desktop side-by-side: preserve page scroll while keeping internal detail scroll intact
       detailContainerRef.current.scrollTop = 0;
     }
   }, [selectedRhythmId, mobileShowDetail, workspaceTab]);
@@ -214,9 +241,21 @@ export const LibraryView: React.FC = () => {
       ? searchHits[activeHitIndex + 1]?.rhythm ?? null
       : null;
 
-  const handleSelectRhythm = (id: RhythmId) => {
+  const handleSelectRhythm = (id: RhythmId, anchorSource?: 'strip' | 'bottom') => {
     if (!mobileShowDetail && typeof window !== 'undefined') {
       savedListScrollYRef.current = window.scrollY;
+    } else if (mobileShowDetail && typeof window !== 'undefined') {
+      if (anchorSource === 'bottom' && bottomStepperRef.current) {
+        pendingAnchorRef.current = {
+          target: 'bottom',
+          top: bottomStepperRef.current.getBoundingClientRect().top,
+        };
+      } else if (anchorSource === 'strip' && window.scrollY > 20 && stripSectionRef.current) {
+        pendingAnchorRef.current = {
+          target: 'strip',
+          top: stripSectionRef.current.getBoundingClientRect().top,
+        };
+      }
     }
     const target = getRhythmById(id);
     setSelectedRhythmId(target.id);
@@ -483,7 +522,7 @@ export const LibraryView: React.FC = () => {
             {/* Full Educational Dossier */}
             <section
               ref={detailContainerRef}
-              className={`lg:col-span-7 divide-y divide-[#24344D] ${
+              className={`lg:col-span-7 divide-y divide-[#24344D] [overflow-anchor:none] ${
                 mobileShowDetail ? 'block' : 'hidden lg:block'
               }`}
             >
@@ -507,7 +546,7 @@ export const LibraryView: React.FC = () => {
                     <button
                       type="button"
                       disabled={!prevHitRhythm}
-                      onClick={() => prevHitRhythm && handleSelectRhythm(prevHitRhythm.id)}
+                      onClick={() => prevHitRhythm && handleSelectRhythm(prevHitRhythm.id, 'strip')}
                       aria-label="Ritmo anterior en la lista"
                       title="Ritmo anterior"
                       className="w-8 h-8 inline-flex items-center justify-center text-[#EDF4FC] disabled:opacity-35 hover:bg-[#1B2942]"
@@ -517,7 +556,7 @@ export const LibraryView: React.FC = () => {
                     <button
                       type="button"
                       disabled={!nextHitRhythm}
-                      onClick={() => nextHitRhythm && handleSelectRhythm(nextHitRhythm.id)}
+                      onClick={() => nextHitRhythm && handleSelectRhythm(nextHitRhythm.id, 'strip')}
                       aria-label="Siguiente ritmo en la lista"
                       title="Siguiente ritmo"
                       className="w-8 h-8 inline-flex items-center justify-center text-[#EDF4FC] disabled:opacity-35 hover:bg-[#1B2942]"
@@ -556,7 +595,7 @@ export const LibraryView: React.FC = () => {
               </div>
 
               {/* Synthetic ECG Preview + Best Leads */}
-              <div className="p-3.5 sm:p-4 bg-[#0B1220] space-y-2.5">
+              <div ref={stripSectionRef} className="p-3.5 sm:p-4 bg-[#0B1220] space-y-2.5">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="flex flex-wrap items-center gap-1.5">
                     <span className="text-[11px] font-mono-tabular text-[#889DBB]">
@@ -859,7 +898,10 @@ export const LibraryView: React.FC = () => {
               </div>
 
               {/* Mobile Bottom Back-to-List Bar */}
-              <div className="lg:hidden p-3.5 bg-[#0F172A] flex flex-wrap items-center justify-between gap-2">
+              <div
+                ref={bottomStepperRef}
+                className="lg:hidden p-3.5 bg-[#0F172A] flex flex-wrap items-center justify-between gap-2"
+              >
                 <button
                   type="button"
                   onClick={() => setMobileShowDetail(false)}
@@ -872,7 +914,7 @@ export const LibraryView: React.FC = () => {
                   <button
                     type="button"
                     disabled={!prevHitRhythm}
-                    onClick={() => prevHitRhythm && handleSelectRhythm(prevHitRhythm.id)}
+                    onClick={() => prevHitRhythm && handleSelectRhythm(prevHitRhythm.id, 'bottom')}
                     className="min-h-[38px] px-2.5 py-1.5 border border-[#24344D] bg-[#0B1220] text-xs text-[#EDF4FC] disabled:opacity-35 inline-flex items-center gap-1 rounded-md"
                   >
                     <ChevronLeft className="w-3.5 h-3.5" aria-hidden="true" />
@@ -881,7 +923,7 @@ export const LibraryView: React.FC = () => {
                   <button
                     type="button"
                     disabled={!nextHitRhythm}
-                    onClick={() => nextHitRhythm && handleSelectRhythm(nextHitRhythm.id)}
+                    onClick={() => nextHitRhythm && handleSelectRhythm(nextHitRhythm.id, 'bottom')}
                     className="min-h-[38px] px-2.5 py-1.5 border border-[#24344D] bg-[#0B1220] text-xs text-[#EDF4FC] disabled:opacity-35 inline-flex items-center gap-1 rounded-md"
                   >
                     <span>Siguiente</span>

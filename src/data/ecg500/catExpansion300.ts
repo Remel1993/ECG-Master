@@ -1271,6 +1271,175 @@ const EXPANSION_300_ITEMS: ExpansionEntry[] = [
     { heartRate: 78, noiseLevel: 0.045, baselineWander: 0.035, qrsDurationMs: 86, qtIntervalMs: 372, axisDegrees: 52, variability: 0.04 },
     'Oscilaciones basales rápidas en paciente consciente con pulso estable donde los QRS estrechos nativos marchan regularmente.',
     ['I', 'II', 'V5', 'V6'], { shockable: false }),
+
+  // 9. SCACEST CÓNCAVOS, RECTOS, DE PUNTO J MUY ASCENDIDO Y DE ELEVACIÓN MÍNIMA (ECG-1001 .. ECG-1012)
+  item('isquemia', 'SCACEST Anterior de Segmento ST Cóncavo (V2–V4 · Diagnóstico Diferencial vs Pericarditis)', 'stemi_anterior', 'IAMCEST Morfología Atípica (Cóncavo / Recto / Mínimo)', 'Avanzado',
+    { heartRate: 84, qrsDurationMs: 90, stDeviationMv: 0.24, tWaveMv: 0.48, qtIntervalMs: 382, axisDegrees: 44, variantMod: 'stemi_concave' },
+    'Varón de 56 años con dolor torácico opresivo de 45 minutos. Presenta supradesnivel ST cóncavo hacia arriba en V2–V4 que puede confundirse con pericarditis o repolarización precoz, pero localizado en territorio de DA con descenso especular en cara inferior.',
+    ['V2', 'V3', 'V4', 'II', 'III', 'aVF'],
+    {
+      stSegment: 'Elevación cóncava del ST (+2 a +3 mm) localizada en V2–V4 con descenso recíproco en III/aVF.',
+      extraFindings: [
+        'Morfología cóncava del ST en derivaciones anteriores V2–V4 (la concavidad NO excluye IAMCEST anterior).',
+        'Distribución coronaria regional (DA) acompañada de infradesnivel especular en III y aVF.',
+      ],
+      differentialDiagnoses: [
+        'Pericarditis Aguda (Estadio I)',
+        'Repolarización Precoz Benigna',
+        'SCACEST Anterior Convexo Clásico',
+      ],
+      commonPitfalls: [
+        'Descartar un infarto agudo por observar morfología cóncava del segmento ST (hasta un 40% de los SCACEST iniciales de DA tienen ST cóncavo).',
+        'Omitir la búsqueda de descenso recíproco en cara inferior (III/aVF).',
+      ],
+    }),
+  item('isquemia', 'SCACEST Inferior de Segmento ST Cóncavo (II, III, aVF con Espejo en aVL)', 'stemi_inferior', 'IAMCEST Morfología Atípica (Cóncavo / Recto / Mínimo)', 'Avanzado',
+    { heartRate: 68, qrsDurationMs: 88, stDeviationMv: 0.24, tWaveMv: 0.36, qtIntervalMs: 396, axisDegrees: 62, variantMod: 'stemi_concave' },
+    'Mujer de 61 años con epigastralgia y sudoración fría. Muestra supradesnivel ST cóncavo en II, III y aVF con sutil descenso especular en aVL que confirma oclusión de coronaria derecha.',
+    ['II', 'III', 'aVF', 'aVL', 'I'],
+    {
+      stSegment: 'Elevación cóncava hacia arriba en II, III y aVF acompañada de infradesnivel recíproco en aVL.',
+      extraFindings: [
+        'Segmento ST cóncavo en cara inferior con relación III ≥ II.',
+        'Descenso especular del ST en aVL como clave decisiva frente a pericarditis.',
+      ],
+      differentialDiagnoses: [
+        'Pericarditis Aguda Difusa',
+        'Repolarización Precoz Inferior',
+        'Espasmo Coronario Transitorio',
+      ],
+    }),
+  item('isquemia', 'SCACEST Anterolateral de Morfología Cóncava Precoz (V2–V6, I, aVL)', 'stemi_anterolateral', 'IAMCEST Morfología Atípica (Cóncavo / Recto / Mínimo)', 'Avanzado',
+    { heartRate: 92, qrsDurationMs: 92, stDeviationMv: 0.26, tWaveMv: 0.50, qtIntervalMs: 374, axisDegrees: 28, variantMod: 'stemi_concave' },
+    'Varón de 53 años con angina de reposo de 35 minutos y elevación cóncava del ST en precordiales anteriores y laterales altas.',
+    ['V2', 'V3', 'V4', 'V5', 'I', 'aVL'],
+    {
+      stSegment: 'Supradesnivel cóncavo anterolateral en V2–V6, I y aVL sin domo convexo de Pardee establecido aún.',
+    }),
+  item('isquemia', 'SCACEST Anterior de Segmento ST Recto / Horizontal (Pérdida de Concavidad Normal)', 'stemi_anterior', 'IAMCEST Morfología Atípica (Cóncavo / Recto / Mínimo)', 'Avanzado',
+    { heartRate: 88, qrsDurationMs: 88, stDeviationMv: 0.26, tWaveMv: 0.34, qtIntervalMs: 376, axisDegrees: 46, variantMod: 'stemi_straight' },
+    'Varón de 59 años con dolor torácico típico. El segmento ST en V2–V4 se observa completamente recto y horizontal (rectificación del ST) antes de curvarse hacia la onda T, signo precoz de alta especificidad para oclusión de DA.',
+    ['V2', 'V3', 'V4', 'III', 'aVF'],
+    {
+      stSegment: 'Elevación con segmento ST recto/plano horizontal en V2–V4 (sin concavidad ni domo redondeado).',
+      extraFindings: [
+        'Rectificación/horizontalización del segmento ST desde el punto J hasta la onda T.',
+        'Alta especificidad isquémica aunque no muestre todavía abombamiento convexo clásico.',
+      ],
+    }),
+  item('isquemia', 'SCACEST Inferior con Segmento ST Recto Plano en II, III y aVF', 'stemi_inferior', 'IAMCEST Morfología Atípica (Cóncavo / Recto / Mínimo)', 'Avanzado',
+    { heartRate: 72, qrsDurationMs: 90, stDeviationMv: 0.26, tWaveMv: 0.30, qtIntervalMs: 392, axisDegrees: 58, variantMod: 'stemi_straight' },
+    'Mujer de 66 años con dolor opresivo subesternal irradiado a mandíbula y segmento ST recto elevado en meseta en derivaciones inferiores.',
+    ['II', 'III', 'aVF', 'aVL'],
+    {
+      stSegment: 'Meseta rectilínea elevada del segmento ST en II, III y aVF con espejo descendente en aVL.',
+    }),
+  item('isquemia', 'SCACEST Anterior de Punto J Muy Ascendido y Segmento ST Recto (V1–V4)', 'stemi_anterior', 'IAMCEST Morfología Atípica (Cóncavo / Recto / Mínimo)', 'Experto',
+    { heartRate: 96, qrsDurationMs: 90, stDeviationMv: 0.30, tWaveMv: 0.36, qtIntervalMs: 368, axisDegrees: 38, variantMod: 'stemi_high_j_straight' },
+    'Varón de 51 años con oclusión proximal aguda de descendente anterior: despegue abrupto del punto J muy elevado (≥ 3.5–5 mm) seguido de un plano ST completamente recto sin convexidad.',
+    ['V1', 'V2', 'V3', 'V4', 'III', 'aVF'],
+    {
+      stSegment: 'Punto J marcadamente ascendido con descenso/meseta rectilínea hacia la onda T y espejo inferior en III/aVF.',
+      extraFindings: [
+        'Despegue vertical del punto J ≥ 3.5 mm directamente tras el QRS con segmento ST recto.',
+        'Equivalente agudo de lesión transmural extensa pese a ausencia de curvatura convexa.',
+      ],
+    }),
+  item('isquemia', 'SCACEST Anteroseptal de Punto J Muy Ascendido y ST Cóncavo (Simulador de RP)', 'stemi_anteroseptal', 'IAMCEST Morfología Atípica (Cóncavo / Recto / Mínimo)', 'Experto',
+    { heartRate: 86, qrsDurationMs: 90, stDeviationMv: 0.30, tWaveMv: 0.56, qtIntervalMs: 380, axisDegrees: 42, variantMod: 'stemi_high_j_concave' },
+    'Varón de 48 años con dolor precordial agudo: punto J muy elevado en V1–V3 seguido de marcada concavidad superior hasta onda T prominente, patrón frecuentemente confundido con repolarización precoz exagerada.',
+    ['V1', 'V2', 'V3', 'III', 'aVF'],
+    {
+      stSegment: 'Punto J muy elevado (≥ 3–4 mm) con segmento ST cóncavo hacia arriba y ondas T altas en V2–V3.',
+      commonPitfalls: [
+        'Atribuir un punto J muy ascendido con morfología cóncava a "variante juvenil o repolarización precoz" en paciente con dolor anginoso.',
+      ],
+    }),
+  item('isquemia', 'SCACEST Anterior con Elevación Mínima del ST (0.9–1.3 mm V2–V3 · Sutil)', 'stemi_anterior', 'IAMCEST Morfología Atípica (Cóncavo / Recto / Mínimo)', 'Experto',
+    { heartRate: 78, qrsDurationMs: 88, stDeviationMv: 0.24, tWaveMv: 0.38, qtIntervalMs: 388, axisDegrees: 50, variantMod: 'stemi_minimal' },
+    'Mujer de 62 años con angina persistente de 50 minutos y elevación mínima del segmento ST (~1 mm) en V2–V3 con discreta rectificación y mínimo descenso recíproco inferior.',
+    ['V2', 'V3', 'V4', 'III', 'aVF'],
+    {
+      stSegment: 'Elevación mínima limítrofe (~0.09–0.13 mV, ≈ 1 mm) en V2–V3 con sutil espejo inferior.',
+      extraFindings: [
+        'Supradesnivel mínimo (≈ 1 mm) en derivaciones contiguas anteriores que exige calibración cuidadosa.',
+        'Discreto descenso recíproco en III/aVF que confirma origen isquémico frente a variante normal de V2–V3.',
+      ],
+      differentialDiagnoses: [
+        'Variante Normal Masculina / Femenina V2–V3',
+        'SCASEST / Angina Inestable',
+        'Repolarización Precoz Leve',
+      ],
+      commonPitfalls: [
+        'Catalogar el ECG como "normal o inespecífico" por tener una elevación del punto J de apenas 1 mm.',
+        'No comparar con ECG previos ni medir la pendiente recta del ST y los cambios recíprocos sutiles.',
+      ],
+    }),
+  item('isquemia', 'SCACEST Inferior con Elevación Mínima del ST (~1 mm en III/aVF + Espejo Sutil aVL)', 'stemi_inferior', 'IAMCEST Morfología Atípica (Cóncavo / Recto / Mínimo)', 'Experto',
+    { heartRate: 74, qrsDurationMs: 86, stDeviationMv: 0.28, tWaveMv: 0.32, qtIntervalMs: 386, axisDegrees: 64, variantMod: 'stemi_minimal' },
+    'Varón de 64 años con molestias epigástricas y elevación sutil del ST de 0.9–1.2 mm en III y aVF; la clave diagnóstica es el sutil infradesnivel recíproco de ~0.7 mm en aVL.',
+    ['III', 'aVF', 'II', 'aVL', 'I'],
+    {
+      stSegment: 'Supradesnivel mínimo inferior (~0.09–0.12 mV en III/aVF) con descenso especular sutil pero clave en aVL.',
+      commonPitfalls: [
+        'Pasar por alto un infarto inferior oculto por QRS pequeño o elevación < 1.5 mm sin revisar aVL.',
+      ],
+    }),
+  item('isquemia', 'SCACEST Lateral Alto con Elevación Mínima en aVL/I (~1 mm + Espejo en III)', 'stemi_high_lateral', 'IAMCEST Morfología Atípica (Cóncavo / Recto / Mínimo)', 'Experto',
+    { heartRate: 82, qrsDurationMs: 88, stDeviationMv: 0.26, tWaveMv: 0.30, qtIntervalMs: 378, axisDegrees: 8, variantMod: 'stemi_minimal' },
+    'Varón de 58 años por oclusión de primera diagonal / rama obtusa marginal: elevación mínima de ~1 mm en aVL e I acompañada de depresión recíproca más visible en III.',
+    ['aVL', 'I', 'III', 'aVF'],
+    {
+      stSegment: 'Elevación mínima del ST en aVL e I (~0.08–0.11 mV) con infradesnivel recíproco evidente en III.',
+      extraFindings: [
+        'Patrón lateral alto sutil: el descenso recíproco en III suele llamar más la atención que la mínima elevación en aVL.',
+      ],
+    }),
+  item('isquemia', 'SCACEST Anteroseptal de Elevación Mínima Limítrofe (V1–V3 · ~1 mm)', 'stemi_anteroseptal', 'IAMCEST Morfología Atípica (Cóncavo / Recto / Mínimo)', 'Experto',
+    { heartRate: 80, qrsDurationMs: 90, stDeviationMv: 0.24, tWaveMv: 0.34, qtIntervalMs: 384, axisDegrees: 44, variantMod: 'stemi_minimal' },
+    'Mujer de 67 años con disnea súbita y opresión torácica: mínima elevación recta del punto J (~1 mm) confinada a V1–V3.',
+    ['V1', 'V2', 'V3', 'III'],
+    {
+      stSegment: 'Elevación mínima limítrofe del punto J/ST (~0.09–0.12 mV) en V1–V3 con discreto espejo inferior.',
+    }),
+  item('isquemia', 'SCACEST Lateral / Apical Recto de Elevación Discreta (V5–V6 · 1.2–1.6 mm)', 'stemi_low_lateral', 'IAMCEST Morfología Atípica (Cóncavo / Recto / Mínimo)', 'Avanzado',
+    { heartRate: 76, qrsDurationMs: 88, stDeviationMv: 0.22, tWaveMv: 0.32, qtIntervalMs: 390, axisDegrees: 34, variantMod: 'stemi_straight' },
+    'Varón de 60 años con oclusión de rama marginal obtusa distal mostrando elevación discreta y recta del ST en V5–V6 con sutil descenso en V1.',
+    ['V5', 'V6', 'V1', 'I'],
+    {
+      stSegment: 'Elevación discreta rectilínea en V5–V6 (~1.2–1.8 mm) con leve imagen especular en V1.',
+    }),
+  item('isquemia', 'SCACEST Anterior de Punto J Muy Ascendido en Meseta Horizontal (V1–V4)', 'stemi_high_j_plateau', 'IAMCEST Morfología Atípica (Cóncavo / Recto / Mínimo)', 'Experto',
+    { heartRate: 92, qrsDurationMs: 92, stDeviationMv: 0.31, tWaveMv: 0.36, qtIntervalMs: 362, axisDegrees: 42, variantMod: 'stemi_high_j_plateau' },
+    'Varón de 54 años con dolor torácico intenso: despegue vertical muy alto del punto J en V1–V4 seguido de meseta completamente horizontal sostenida y descenso especular en cara inferior.',
+    ['V1', 'V2', 'V3', 'V4', 'II', 'III', 'aVF'],
+    {
+      stSegment: 'Punto J muy ascendido (≥ 3–4 mm) con meseta horizontal plana sostenida y espejo inferior.',
+      extraFindings: [
+        'Plataforma ST horizontal elevada inmediatamente tras el despegue alto del punto J.',
+      ],
+    }),
+  item('isquemia', 'SCACEST Anterior de Punto J Muy Ascendido y Convexo (V1–V4)', 'stemi_high_j_convex', 'IAMCEST Morfología Atípica (Cóncavo / Recto / Mínimo)', 'Experto',
+    { heartRate: 96, qrsDurationMs: 92, stDeviationMv: 0.32, tWaveMv: 0.44, qtIntervalMs: 360, axisDegrees: 42, variantMod: 'stemi_high_j_convex' },
+    'Varón de 57 años con oclusión proximal aguda de descendente anterior: punto J muy elevado con abombamiento convexo pronunciado ("lomo de delfín alto") y depresión recíproca inferior.',
+    ['V1', 'V2', 'V3', 'V4', 'II', 'III', 'aVF'],
+    {
+      stSegment: 'Despegue muy elevado del punto J seguido de cúpula convexa prominente en V1–V4 y espejo inferior.',
+    }),
+  item('isquemia', 'SCACEST Inferior de Punto J Muy Ascendido en Meseta Horizontal (II, III, aVF)', 'stemi_inferior_high_j_plateau', 'IAMCEST Morfología Atípica (Cóncavo / Recto / Mínimo)', 'Experto',
+    { heartRate: 64, qrsDurationMs: 90, prIntervalMs: 174, stDeviationMv: 0.31, tWaveMv: 0.34, qtIntervalMs: 392, axisDegrees: 66, variantMod: 'stemi_high_j_plateau' },
+    'Mujer de 63 años con dolor epigástrico y diaforesis: punto J muy ascendido en II, III y aVF continuado por meseta horizontal plana con espejo profundo en aVL e I.',
+    ['II', 'III', 'aVF', 'aVL', 'I'],
+    {
+      stSegment: 'Punto J muy elevado en meseta horizontal en cara inferior con marcado infradesnivel en aVL.',
+    }),
+  item('isquemia', 'SCACEST Inferior de Punto J Muy Ascendido y Convexo (II, III, aVF)', 'stemi_inferior_high_j_convex', 'IAMCEST Morfología Atípica (Cóncavo / Recto / Mínimo)', 'Experto',
+    { heartRate: 62, qrsDurationMs: 90, prIntervalMs: 176, stDeviationMv: 0.32, tWaveMv: 0.38, qtIntervalMs: 394, axisDegrees: 68, variantMod: 'stemi_high_j_convex' },
+    'Varón de 65 años con oclusión proximal de coronaria derecha: punto J muy ascendido seguido de cúpula convexa marcada en II, III y aVF con espejo profundo en aVL e I.',
+    ['II', 'III', 'aVF', 'aVL', 'I'],
+    {
+      stSegment: 'Despegue J muy elevado seguido de abombamiento convexo en II, III y aVF con descenso recíproco en aVL.',
+    }),
 ];
 
 export const CAT_EXPANSION_300_RECORDS: Ecg500Record[] = EXPANSION_300_ITEMS.map(

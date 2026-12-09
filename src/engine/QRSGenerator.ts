@@ -406,15 +406,27 @@ export function synthesizeBeatQrs(
   const isPoorRProg = rId === 'poor_r_progression';
   const isCopd = rId === 'copd_emphysema';
   const isTombstone = rId === 'stemi_tombstone';
-  const isStemiAntSeptal = rId === 'stemi_anteroseptal' || rId === 'stemi_septal';
+  const isStemiAntSeptal =
+    rId === 'stemi_anteroseptal' || rId === 'stemi_septal' || rId === 'stemi_high_j_concave';
   const isStemiAnt =
     rId === 'stemi_anterior' ||
+    rId === 'stemi_anterior_concave' ||
+    rId === 'stemi_anterior_straight' ||
+    rId === 'stemi_high_j_straight' ||
+    rId === 'stemi_high_j_plateau' ||
+    rId === 'stemi_high_j_convex' ||
+    rId === 'stemi_anterior_minimal' ||
     rId === 'stemi_extensive_anterior' ||
     rId === 'stemi_anterolateral' ||
     rId === 'stemi_apical' ||
     isTombstone;
   const isStemiInf =
     rId === 'stemi_inferior' ||
+    rId === 'stemi_inferior_concave' ||
+    rId === 'stemi_inferior_straight' ||
+    rId === 'stemi_inferior_high_j_plateau' ||
+    rId === 'stemi_inferior_high_j_convex' ||
+    rId === 'stemi_inferior_minimal' ||
     rId === 'rv_infarction' ||
     rId === 'stemi_biventricular' ||
     rId === 'stemi_inferolateral' ||
