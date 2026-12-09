@@ -253,12 +253,19 @@ interface Point {
   y: number;
 }
 
+interface ErasedStroke {
+  radius: number;
+  points: Point[];
+  passId?: number;
+}
+
 interface Annotation {
   id: string;
   tool: 'pen' | 'highlighter' | 'arrow' | 'circle' | 'caliper' | 'text';
   color: string;
   width: number;
   points?: Point[];
+  erasedStrokes?: ErasedStroke[];
   start?: Point;
   end?: Point;
   text?: string;
@@ -364,6 +371,72 @@ function drawAlignedGrid(
   ctx.stroke();
 }
 
+let erasedStrokeScratchCanvas: HTMLCanvasElement | null = null;
+function getErasedStrokeScratchCanvas(wPx: number, hPx: number): HTMLCanvasElement {
+  if (!erasedStrokeScratchCanvas) {
+    erasedStrokeScratchCanvas = document.createElement('canvas');
+  }
+  const maxArea = 4_200_000;
+  const targetW = Math.min(3200, Math.max(erasedStrokeScratchCanvas.width, wPx));
+  const targetH = Math.min(3200, Math.max(erasedStrokeScratchCanvas.height, hPx));
+  if (targetW * targetH > maxArea) {
+    if (erasedStrokeScratchCanvas.width !== wPx) erasedStrokeScratchCanvas.width = wPx;
+    if (erasedStrokeScratchCanvas.height !== hPx) erasedStrokeScratchCanvas.height = hPx;
+  } else {
+    if (erasedStrokeScratchCanvas.width !== targetW) erasedStrokeScratchCanvas.width = targetW;
+    if (erasedStrokeScratchCanvas.height !== targetH) erasedStrokeScratchCanvas.height = targetH;
+  }
+  return erasedStrokeScratchCanvas;
+}
+
+function getStrokeRenderedWidth(ann: Annotation): number {
+  return ann.tool === 'highlighter' ? (ann.width ?? 4) * 4.4 : (ann.width ?? 4);
+}
+
+function drawFreehandStrokePath(ctx: CanvasRenderingContext2D, pts: Point[]) {
+  ctx.beginPath();
+  if (pts.length === 1) {
+    ctx.moveTo(pts[0].x, pts[0].y);
+    ctx.lineTo(pts[0].x + 0.1, pts[0].y + 0.1);
+  } else {
+    ctx.moveTo(pts[0].x, pts[0].y);
+    for (let i = 1; i < pts.length - 1; i++) {
+      const mx = (pts[i].x + pts[i + 1].x) / 2;
+      const my = (pts[i].y + pts[i + 1].y) / 2;
+      ctx.quadraticCurveTo(pts[i].x, pts[i].y, mx, my);
+    }
+    const last = pts[pts.length - 1];
+    ctx.lineTo(last.x, last.y);
+  }
+  ctx.stroke();
+}
+
+function punchErasedStrokes(sCtx: CanvasRenderingContext2D, erasedStrokes: ErasedStroke[]) {
+  sCtx.globalCompositeOperation = 'destination-out';
+  sCtx.fillStyle = '#000000';
+  sCtx.strokeStyle = '#000000';
+  sCtx.globalAlpha = 1;
+  sCtx.lineCap = 'round';
+  sCtx.lineJoin = 'round';
+  for (let ei = 0; ei < erasedStrokes.length; ei++) {
+    const er = erasedStrokes[ei];
+    if (!er.points || er.points.length === 0) continue;
+    if (er.points.length === 1) {
+      sCtx.beginPath();
+      sCtx.arc(er.points[0].x, er.points[0].y, er.radius, 0, Math.PI * 2);
+      sCtx.fill();
+    } else {
+      sCtx.lineWidth = er.radius * 2;
+      sCtx.beginPath();
+      sCtx.moveTo(er.points[0].x, er.points[0].y);
+      for (let pi = 1; pi < er.points.length; pi++) {
+        sCtx.lineTo(er.points[pi].x, er.points[pi].y);
+      }
+      sCtx.stroke();
+    }
+  }
+}
+
 function renderAnnotationToCtx(
   ctx: CanvasRenderingContext2D,
   ann: Annotation,
@@ -380,24 +453,65 @@ function renderAnnotationToCtx(
       ctx.restore();
       return;
     }
-    ctx.strokeStyle = ann.color;
-    ctx.lineWidth = ann.tool === 'highlighter' ? ann.width * 4.4 : ann.width;
-    ctx.globalAlpha = ann.tool === 'highlighter' ? 0.32 : 1;
-    ctx.beginPath();
-    if (pts.length === 1) {
-      ctx.moveTo(pts[0].x, pts[0].y);
-      ctx.lineTo(pts[0].x + 0.1, pts[0].y + 0.1);
-    } else {
-      ctx.moveTo(pts[0].x, pts[0].y);
-      for (let i = 1; i < pts.length - 1; i++) {
-        const mx = (pts[i].x + pts[i + 1].x) / 2;
-        const my = (pts[i].y + pts[i + 1].y) / 2;
-        ctx.quadraticCurveTo(pts[i].x, pts[i].y, mx, my);
+    const strokeW = getStrokeRenderedWidth(ann);
+    const erased = ann.erasedStrokes;
+    if (erased && erased.length > 0) {
+      const pad = strokeW * 0.5 + 4;
+      let minX = Infinity;
+      let minY = Infinity;
+      let maxX = -Infinity;
+      let maxY = -Infinity;
+      for (let i = 0; i < pts.length; i++) {
+        const p = pts[i];
+        if (p.x < minX) minX = p.x;
+        if (p.y < minY) minY = p.y;
+        if (p.x > maxX) maxX = p.x;
+        if (p.y > maxY) maxY = p.y;
       }
-      const last = pts[pts.length - 1];
-      ctx.lineTo(last.x, last.y);
+      minX -= pad;
+      minY -= pad;
+      maxX += pad;
+      maxY += pad;
+      const bw = Math.max(1, maxX - minX);
+      const bh = Math.max(1, maxY - minY);
+
+      const m = ctx.getTransform();
+      const ctxScale = Math.max(Math.hypot(m.a, m.b), Math.hypot(m.c, m.d), 1);
+      const maxArea = 4_200_000;
+      const areaScale = Math.sqrt(maxArea / Math.max(1, bw * bh));
+      const safeScale = Math.max(0.25, Math.min(ctxScale, 3200 / bw, 3200 / bh, areaScale));
+      const wPx = Math.max(1, Math.ceil(bw * safeScale));
+      const hPx = Math.max(1, Math.ceil(bh * safeScale));
+
+      const scratch = getErasedStrokeScratchCanvas(wPx, hPx);
+      const sCtx = scratch.getContext('2d');
+      if (sCtx) {
+        sCtx.save();
+        sCtx.setTransform(1, 0, 0, 1, 0, 0);
+        sCtx.clearRect(0, 0, wPx, hPx);
+        sCtx.scale(safeScale, safeScale);
+        sCtx.translate(-minX, -minY);
+        sCtx.lineCap = 'round';
+        sCtx.lineJoin = 'round';
+        sCtx.strokeStyle = ann.color;
+        sCtx.lineWidth = strokeW;
+        sCtx.globalAlpha = 1;
+        sCtx.globalCompositeOperation = 'source-over';
+        drawFreehandStrokePath(sCtx, pts);
+        punchErasedStrokes(sCtx, erased);
+        sCtx.restore();
+
+        ctx.globalAlpha = ann.tool === 'highlighter' ? 0.32 : 1;
+        ctx.drawImage(scratch, 0, 0, wPx, hPx, minX, minY, wPx / safeScale, hPx / safeScale);
+        ctx.restore();
+        return;
+      }
     }
-    ctx.stroke();
+
+    ctx.strokeStyle = ann.color;
+    ctx.lineWidth = strokeW;
+    ctx.globalAlpha = ann.tool === 'highlighter' ? 0.32 : 1;
+    drawFreehandStrokePath(ctx, pts);
   } else if (ann.tool === 'arrow' && ann.start && ann.end) {
     const { start, end } = ann;
     const angle = Math.atan2(end.y - start.y, end.x - start.x);
@@ -712,7 +826,7 @@ function hitTestAnnotationSegment(
   if (ann.tool === 'pen' || ann.tool === 'highlighter') {
     const pts = ann.points ?? [];
     if (pts.length === 0) return false;
-    const hitRadius = threshold + (ann.width ?? 4) * 0.5;
+    const hitRadius = threshold + getStrokeRenderedWidth(ann) * 0.5;
     if (pts.length === 1) {
       return pointToSegmentDist(pts[0], segStart, segEnd) <= hitRadius;
     }
@@ -791,6 +905,185 @@ function hitTestAnnotationSegment(
   }
 
   return false;
+}
+
+function isCapsuleAlreadyErased(
+  erasedStrokes: ErasedStroke[] | undefined,
+  segStart: Point,
+  segEnd: Point,
+  radius: number,
+  currentPassId: number
+): boolean {
+  if (!erasedStrokes || erasedStrokes.length === 0) return false;
+  for (let i = 0; i < erasedStrokes.length; i++) {
+    const er = erasedStrokes[i];
+    if (er.passId === currentPassId || er.radius + 0.01 < radius || er.points.length === 0) {
+      continue;
+    }
+    if (er.points.length === 1) {
+      const p = er.points[0];
+      if (
+        Math.hypot(segStart.x - p.x, segStart.y - p.y) + radius <= er.radius + 0.01 &&
+        Math.hypot(segEnd.x - p.x, segEnd.y - p.y) + radius <= er.radius + 0.01
+      ) {
+        return true;
+      }
+      continue;
+    }
+    for (let j = 0; j < er.points.length - 1; j++) {
+      const a = er.points[j];
+      const b = er.points[j + 1];
+      if (
+        pointToSegmentDist(segStart, a, b) + radius <= er.radius + 0.01 &&
+        pointToSegmentDist(segEnd, a, b) + radius <= er.radius + 0.01
+      ) {
+        return true;
+      }
+    }
+  }
+  return false;
+}
+
+function applyEraserSegmentToAnnotations(
+  list: Annotation[],
+  segStart: Point,
+  segEnd: Point,
+  radius: number,
+  passId: number,
+  touchedIds: Set<string>
+): { next: Annotation[]; changed: boolean } {
+  let changed = false;
+  const next: Annotation[] = [];
+
+  for (let i = 0; i < list.length; i++) {
+    const ann = list[i];
+    if (!hitTestAnnotationSegment(ann, segStart, segEnd, radius)) {
+      next.push(ann);
+      continue;
+    }
+
+    // Preserve exact whole-object erase behavior for arrows, circles, calipers & text
+    if (ann.tool !== 'pen' && ann.tool !== 'highlighter') {
+      changed = true;
+      continue;
+    }
+
+    if (isCapsuleAlreadyErased(ann.erasedStrokes, segStart, segEnd, radius, passId)) {
+      next.push(ann);
+      continue;
+    }
+
+    const prevErased = ann.erasedStrokes ?? [];
+    const lastEr = prevErased.length > 0 ? prevErased[prevErased.length - 1] : null;
+    const sameActivePass = Boolean(
+      lastEr &&
+        lastEr.passId === passId &&
+        Math.abs(lastEr.radius - radius) < 1e-3 &&
+        lastEr.points.length > 0
+    );
+    const lastPt = sameActivePass && lastEr ? lastEr.points[lastEr.points.length - 1] : null;
+    const isContiguous = Boolean(
+      lastPt && Math.hypot(lastPt.x - segStart.x, lastPt.y - segStart.y) < 1e-3
+    );
+
+    let nextErased: ErasedStroke[];
+    if (sameActivePass && isContiguous && lastEr && lastPt) {
+      if (Math.hypot(lastPt.x - segEnd.x, lastPt.y - segEnd.y) < 1e-3) {
+        next.push(ann);
+        continue;
+      }
+      nextErased = [
+        ...prevErased.slice(0, -1),
+        {
+          ...lastEr,
+          points: [...lastEr.points, { x: segEnd.x, y: segEnd.y }],
+        },
+      ];
+    } else {
+      const isPointOnly = Math.hypot(segEnd.x - segStart.x, segEnd.y - segStart.y) < 1e-3;
+      nextErased = [
+        ...prevErased,
+        {
+          radius,
+          passId,
+          points: isPointOnly
+            ? [{ x: segStart.x, y: segStart.y }]
+            : [
+                { x: segStart.x, y: segStart.y },
+                { x: segEnd.x, y: segEnd.y },
+              ],
+        },
+      ];
+    }
+
+    changed = true;
+    touchedIds.add(ann.id);
+    next.push({
+      ...ann,
+      erasedStrokes: nextErased,
+    });
+  }
+
+  return { next: changed ? next : list, changed };
+}
+
+function hasAnyVisibleStrokePixels(ann: Annotation): boolean {
+  if ((ann.tool !== 'pen' && ann.tool !== 'highlighter') || !ann.erasedStrokes?.length) {
+    return true;
+  }
+  const pts = ann.points ?? [];
+  if (pts.length === 0) return false;
+  const strokeW = getStrokeRenderedWidth(ann);
+  const pad = strokeW * 0.5 + 4;
+  let minX = Infinity;
+  let minY = Infinity;
+  let maxX = -Infinity;
+  let maxY = -Infinity;
+  for (let i = 0; i < pts.length; i++) {
+    const p = pts[i];
+    if (p.x < minX) minX = p.x;
+    if (p.y < minY) minY = p.y;
+    if (p.x > maxX) maxX = p.x;
+    if (p.y > maxY) maxY = p.y;
+  }
+  minX -= pad;
+  minY -= pad;
+  maxX += pad;
+  maxY += pad;
+  const bw = Math.max(1, maxX - minX);
+  const bh = Math.max(1, maxY - minY);
+  const testScale = Math.max(0.25, Math.min(1, 1024 / bw, 1024 / bh));
+  const wPx = Math.max(1, Math.ceil(bw * testScale));
+  const hPx = Math.max(1, Math.ceil(bh * testScale));
+
+  const scratch = getErasedStrokeScratchCanvas(wPx, hPx);
+  const sCtx = scratch.getContext('2d', { willReadFrequently: true }) ?? scratch.getContext('2d');
+  if (!sCtx) return true;
+
+  sCtx.save();
+  sCtx.setTransform(1, 0, 0, 1, 0, 0);
+  sCtx.clearRect(0, 0, wPx, hPx);
+  sCtx.scale(testScale, testScale);
+  sCtx.translate(-minX, -minY);
+  sCtx.lineCap = 'round';
+  sCtx.lineJoin = 'round';
+  sCtx.strokeStyle = '#000000';
+  sCtx.lineWidth = strokeW;
+  sCtx.globalAlpha = 1;
+  sCtx.globalCompositeOperation = 'source-over';
+  drawFreehandStrokePath(sCtx, pts);
+  punchErasedStrokes(sCtx, ann.erasedStrokes);
+  sCtx.restore();
+
+  try {
+    const data = sCtx.getImageData(0, 0, wPx, hPx).data;
+    for (let i = 3; i < data.length; i += 4) {
+      if (data[i] > 6) return true;
+    }
+    return false;
+  } catch {
+    return true;
+  }
 }
 
 interface BgRenderSpec {
@@ -2235,6 +2528,9 @@ export const WhiteboardView: React.FC = () => {
   const isDrawingRef = useRef(false);
   const wasPinchGestureRef = useRef(false);
   const erasePreSnapshotRef = useRef<Annotation[] | null>(null);
+  const erasePassIdRef = useRef<number>(0);
+  const eraseDidChangeRef = useRef<boolean>(false);
+  const eraseTouchedIdsRef = useRef<Set<string>>(new Set());
   const panDragStartRef = useRef<{ clientX: number; clientY: number; panX: number; panY: number } | null>(null);
   const pinnedCaliperRef = useRef<Annotation | null>(null);
   const [caliperFineMode, setCaliperFineMode] = useState<boolean>(true);
@@ -4123,6 +4419,8 @@ export const WhiteboardView: React.FC = () => {
     draggingCaliperHandleRef.current = null;
     caliperPreSnapshotRef.current = null;
     erasePreSnapshotRef.current = null;
+    eraseDidChangeRef.current = false;
+    eraseTouchedIdsRef.current.clear();
     panDragStartRef.current = null;
     panStartClientRef.current = null;
     widgetPanDragRef.current = null;
@@ -4164,6 +4462,29 @@ export const WhiteboardView: React.FC = () => {
     }, 450);
   }, []);
 
+  const finalizeEraserGesture = useCallback(
+    (pre: Annotation[]) => {
+      const touchedIds = eraseTouchedIdsRef.current;
+      const didChange = eraseDidChangeRef.current;
+      eraseDidChangeRef.current = false;
+
+      let cleaned = annotationsRef.current;
+      if (touchedIds.size > 0) {
+        cleaned = cleaned.filter(
+          (a) => !touchedIds.has(a.id) || hasAnyVisibleStrokePixels(a)
+        );
+        touchedIds.clear();
+      }
+
+      if (didChange || cleaned.length !== pre.length) {
+        commitAnnotationsWithUndo(cleaned, pre);
+      } else {
+        scheduleOverlayRedraw();
+      }
+    },
+    [commitAnnotationsWithUndo, scheduleOverlayRedraw]
+  );
+
   useEffect(() => {
     const cleanupPointer = (pointerId: number) => {
       if (activePointersRef.current.has(pointerId)) {
@@ -4202,9 +4523,7 @@ export const WhiteboardView: React.FC = () => {
         if (erasePreSnapshotRef.current) {
           const pre = erasePreSnapshotRef.current;
           erasePreSnapshotRef.current = null;
-          if (annotationsRef.current.length !== pre.length) {
-            commitAnnotationsWithUndo(annotationsRef.current, pre);
-          }
+          finalizeEraserGesture(pre);
         }
         if (wasGesture) {
           scheduleRedraw();
@@ -4235,9 +4554,7 @@ export const WhiteboardView: React.FC = () => {
       if (erasePreSnapshotRef.current) {
         const pre = erasePreSnapshotRef.current;
         erasePreSnapshotRef.current = null;
-        if (annotationsRef.current.length !== pre.length) {
-          commitAnnotationsWithUndo(annotationsRef.current, pre);
-        }
+        finalizeEraserGesture(pre);
       }
       isDrawingRef.current = false;
       if (wasGesture) {
@@ -4256,7 +4573,7 @@ export const WhiteboardView: React.FC = () => {
         window.clearTimeout(zoomFocusTimerRef.current);
       }
     };
-  }, [commitAnnotationsWithUndo, flushViewportCommit, scheduleRedraw]);
+  }, [commitAnnotationsWithUndo, finalizeEraserGesture, flushViewportCommit, scheduleRedraw]);
 
   const clampPanForView = useCallback((targetZoom: number, rawPan: Point): Point => {
     const stage = stageRef.current;
@@ -4593,7 +4910,14 @@ export const WhiteboardView: React.FC = () => {
       }
       caliperPreSnapshotRef.current = null;
       draggingCaliperHandleRef.current = null;
-      erasePreSnapshotRef.current = null;
+      if (erasePreSnapshotRef.current) {
+        const pre = erasePreSnapshotRef.current;
+        erasePreSnapshotRef.current = null;
+        finalizeEraserGesture(pre);
+      } else {
+        eraseDidChangeRef.current = false;
+        eraseTouchedIdsRef.current.clear();
+      }
       startPinchFromActivePointers();
       return;
     }
@@ -4806,12 +5130,23 @@ export const WhiteboardView: React.FC = () => {
       activeDrawPointerIdRef.current = e.pointerId;
       const pre = annotationsRef.current;
       erasePreSnapshotRef.current = pre;
+      erasePassIdRef.current += 1;
+      eraseDidChangeRef.current = false;
+      eraseTouchedIdsRef.current.clear();
       lastEraserWorldRef.current = wp;
       eraserCursorRef.current = wp;
       const radius = eraserSizeRef.current / Math.max(1, zoomRef.current * 0.6);
-      const next = pre.filter((a) => !hitTestAnnotationSegment(a, wp, wp, radius));
-      if (next.length !== pre.length) {
+      const { next, changed } = applyEraserSegmentToAnnotations(
+        pre,
+        wp,
+        wp,
+        radius,
+        erasePassIdRef.current,
+        eraseTouchedIdsRef.current
+      );
+      if (changed) {
         annotationsRef.current = next;
+        eraseDidChangeRef.current = true;
       }
       scheduleOverlayRedraw();
       return;
@@ -5140,6 +5475,7 @@ export const WhiteboardView: React.FC = () => {
           ? nativeEvt.getCoalescedEvents()
           : null;
       const radius = eraserSizeRef.current / Math.max(1, zoomRef.current * 0.6);
+      const passId = erasePassIdRef.current;
       let curr = annotationsRef.current;
       let prevPt = lastEraserWorldRef.current ?? wp;
       let changed = false;
@@ -5148,18 +5484,32 @@ export const WhiteboardView: React.FC = () => {
         for (let ci = 0; ci < coalesced.length; ci++) {
           const ce = coalesced[ci];
           const subWp = clientToWorld(ce.clientX, ce.clientY);
-          const next = curr.filter((a) => !hitTestAnnotationSegment(a, prevPt, subWp, radius));
-          if (next.length !== curr.length) {
-            curr = next;
+          const res = applyEraserSegmentToAnnotations(
+            curr,
+            prevPt,
+            subWp,
+            radius,
+            passId,
+            eraseTouchedIdsRef.current
+          );
+          if (res.changed) {
+            curr = res.next;
             changed = true;
           }
           prevPt = subWp;
         }
       }
       if (curr.length > 0) {
-        const next = curr.filter((a) => !hitTestAnnotationSegment(a, prevPt, wp, radius));
-        if (next.length !== curr.length) {
-          curr = next;
+        const res = applyEraserSegmentToAnnotations(
+          curr,
+          prevPt,
+          wp,
+          radius,
+          passId,
+          eraseTouchedIdsRef.current
+        );
+        if (res.changed) {
+          curr = res.next;
           changed = true;
         }
       }
@@ -5167,6 +5517,7 @@ export const WhiteboardView: React.FC = () => {
       eraserCursorRef.current = wp;
       if (changed) {
         annotationsRef.current = curr;
+        eraseDidChangeRef.current = true;
       }
       scheduleOverlayRedraw();
       return;
@@ -5300,11 +5651,7 @@ export const WhiteboardView: React.FC = () => {
       if (e.pointerType === 'touch' || e.type === 'pointercancel') {
         eraserCursorRef.current = null;
       }
-      if (annotationsRef.current.length !== pre.length) {
-        commitAnnotationsWithUndo(annotationsRef.current, pre);
-      } else {
-        scheduleOverlayRedraw();
-      }
+      finalizeEraserGesture(pre);
       isDrawingRef.current = false;
       activeDrawPointerIdRef.current = null;
       return;
@@ -5631,6 +5978,8 @@ export const WhiteboardView: React.FC = () => {
     draggingMarchRef.current = null;
     draggingCaliperHandleRef.current = null;
     erasePreSnapshotRef.current = null;
+    eraseDidChangeRef.current = false;
+    eraseTouchedIdsRef.current.clear();
     draftAnnRef.current = null;
     setDraftAnn(null);
     annotationsRef.current = [];
@@ -5801,6 +6150,8 @@ export const WhiteboardView: React.FC = () => {
     draggingMarchRef.current = null;
     draggingCaliperHandleRef.current = null;
     erasePreSnapshotRef.current = null;
+    eraseDidChangeRef.current = false;
+    eraseTouchedIdsRef.current.clear();
     draftAnnRef.current = null;
     setDraftAnn(null);
     undoSnapshotsRef.current = [];
@@ -5927,6 +6278,8 @@ export const WhiteboardView: React.FC = () => {
       draggingMarchRef.current = null;
       draggingCaliperHandleRef.current = null;
       erasePreSnapshotRef.current = null;
+      eraseDidChangeRef.current = false;
+      eraseTouchedIdsRef.current.clear();
       draftAnnRef.current = null;
       setDraftAnn(null);
       const nextAnns = saved ? [...saved.annotations] : [];
