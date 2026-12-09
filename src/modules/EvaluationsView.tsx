@@ -14,7 +14,10 @@ import { ExamModeId, ExamQuestion, ExamResultRecord } from '../types/ecg';
 import { resetScrollToTop } from '../utils/scrollUtils';
 import { notifySubViewPushed, useBackInterceptor } from '../utils/backNavigation';
 
+import { ECG_500_CATEGORIES } from '../data/ecg500/categories';
 import { Ecg500TrainingPane } from './Ecg500TrainingPane';
+
+const ECG_CATALOG_TOTAL = ECG_500_CATEGORIES.reduce((acc, c) => acc + c.targetCount, 0);
 
 export const EvaluationsView: React.FC = () => {
   const isMobile = useIsMobile(768);
@@ -203,7 +206,7 @@ export const EvaluationsView: React.FC = () => {
               Centro de Entrenamiento y Evaluaciones ECG
             </h2>
             <p className="text-xs text-[#8FA89F]">
-              Practica con el archivo de 500 trazados en 6 modalidades clínicas o realiza exámenes estructurados del banco clásico. Todos los intentos se guardan en tu historial local.
+              Practica con el archivo de {ECG_CATALOG_TOTAL} trazados en 6 modalidades clínicas o realiza exámenes estructurados del banco clásico. Todos los intentos se guardan en tu historial local.
             </p>
           </div>
           <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar sm:flex-wrap">
@@ -216,7 +219,7 @@ export const EvaluationsView: React.FC = () => {
                   : 'bg-[#101A18] border-[#263B35] text-[#8FA89F] hover:text-[#EAF3EF]'
               }`}
             >
-              Entrenamiento 500 ECG (6 Modos)
+              Entrenamiento {ECG_CATALOG_TOTAL} ECG (6 Modos)
             </button>
             <button
               type="button"

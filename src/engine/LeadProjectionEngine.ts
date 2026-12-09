@@ -28,6 +28,7 @@ export function projectToLead(lead: LeadName, d: DipoleSample): number {
     pWaveVal,
     pWaveV1Val,
     prSegShiftMv,
+    prAtrialInfMv,
     qrsTotal,
     rVal,
     sVal,
@@ -148,7 +149,8 @@ export function projectToLead(lead: LeadName, d: DipoleSample): number {
     case 'V1':
       return (
         pWaveV1Val -
-        0.15 * prSegShiftMv +
+        0.15 * prSegShiftMv -
+        0.70 * prAtrialInfMv +
         (rbbbV1ExtraMv !== 0
           ? rbbbV1ExtraMv
           : isRvh
@@ -182,7 +184,8 @@ export function projectToLead(lead: LeadName, d: DipoleSample): number {
     case 'V2':
       return (
         0.48 * pWaveVal +
-        0.45 * prSegShiftMv +
+        0.45 * prSegShiftMv -
+        0.35 * prAtrialInfMv +
         (rbbbV1ExtraMv !== 0
           ? rbbbV1ExtraMv * 0.68 + 0.22 * rVal
           : isRvh
@@ -294,6 +297,7 @@ export function projectToLead(lead: LeadName, d: DipoleSample): number {
       return (
         0.82 * pWaveVal +
         0.95 * prSegShiftMv +
+        0.88 * prAtrialInfMv +
         (isOldQLateral ? 1.55 * qVal : 0.95 * qVal) +
         (rvhLatSMv !== 0
           ? 0.62 * rVal
@@ -325,6 +329,7 @@ export function projectToLead(lead: LeadName, d: DipoleSample): number {
       return (
         0.78 * pWaveVal +
         0.90 * prSegShiftMv +
+        0.95 * prAtrialInfMv +
         (isOldQLateral ? 1.48 * qVal : 0.90 * qVal) +
         (rvhLatSMv !== 0 ? 0.52 * rVal : isCopd ? 0.48 * rVal : 0.92 * rVal) +
         (isCopd ? 0.95 * sVal : 0.20 * sVal) +

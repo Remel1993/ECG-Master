@@ -29,6 +29,9 @@ import { OfflineIndicator } from '../pwa/OfflineIndicator';
 import { PWAInstallButton } from '../pwa/PWAInstallButton';
 import { resetScrollToTop } from '../../utils/scrollUtils';
 import { runBackInterceptors, setBrowserBackGuardArmer } from '../../utils/backNavigation';
+import { ECG_500_CATEGORIES } from '../../data/ecg500/categories';
+
+const ECG_CATALOG_TOTAL = ECG_500_CATEGORIES.reduce((acc, c) => acc + c.targetCount, 0);
 
 export interface NavItem {
   id: ModuleId;
@@ -47,7 +50,7 @@ export const NAV_ITEMS: NavItem[] = [
     group: 'principal',
     icon: Compass,
   },
-  { id: 'biblioteca', label: 'Biblioteca 500 ECG', shortLabel: 'Biblioteca', group: 'principal', icon: Library },
+  { id: 'biblioteca', label: `Biblioteca ${ECG_CATALOG_TOTAL} ECG`, shortLabel: 'Biblioteca', group: 'principal', icon: Library },
   { id: 'simulador', label: 'Simulador ECG', shortLabel: 'Simulador', group: 'principal', icon: Activity },
   { id: 'academia', label: 'Modo Aprendizaje', shortLabel: 'Academia', group: 'entrenamiento', icon: BookOpen },
   { id: 'pizarra', label: 'Pizarra Clínica', shortLabel: 'Pizarra', group: 'entrenamiento', icon: PenTool },
@@ -641,7 +644,7 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
                   <Stethoscope className="w-4 h-4 shrink-0" aria-hidden="true" />
                   <span>Casos Clínicos</span>
                 </span>
-                <span className="text-[11px] font-mono-tabular text-[#8FA89F]">500 ECG</span>
+                <span className="text-[11px] font-mono-tabular text-[#8FA89F]">{ECG_CATALOG_TOTAL} ECG</span>
               </button>
               {NAV_ITEMS.map((item) => {
                 const Icon = item.icon;

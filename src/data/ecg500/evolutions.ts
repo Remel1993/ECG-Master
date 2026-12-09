@@ -258,4 +258,173 @@ export const ECG_TEMPORAL_SEQUENCES: EcgTemporalSequence[] = [
       },
     ],
   },
+  {
+    id: 'evo_pericarditis_stages',
+    title: 'Estadios Clásicos I–IV de la Pericarditis Aguda y Miopericarditis',
+    pathology: 'Inflamación Pericárdica Evolutiva',
+    description:
+      'Secuencia temporal descrita por Spodick desde la elevación cóncava difusa del ST con descenso del PR (Estadio I) hasta la normalización completa del trazado (Estadio IV), diferenciando la extensión subepicárdica en miopericarditis.',
+    stages: [
+      {
+        stageLabel: 'Estadio I · Lesión Subepicárdica Difusa (Horas–Días 1–3)',
+        timeOffsetLabel: 'Día 1',
+        ecgId: 'ECG-681',
+        clinicalNote:
+          'Elevación cóncava del ST ("en guirnalda") en la mayoría de derivaciones con descenso del segmento PR (elevación recíproca en aVR).',
+      },
+      {
+        stageLabel: 'Estadio II · Pseudonormalización y Aplanamiento de T',
+        timeOffsetLabel: 'Día 4–7',
+        ecgId: 'ECG-656',
+        clinicalNote:
+          'El segmento ST retorna hacia la línea isoeléctrica mientras las ondas T pierden amplitud y se aplanan de forma generalizada.',
+      },
+      {
+        stageLabel: 'Estadio III · Inversión Difusa de la Onda T',
+        timeOffsetLabel: 'Semana 2–3',
+        ecgId: 'ECG-661',
+        clinicalNote:
+          'Inversión simétrica difusa de la onda T sin ondas Q patológicas ni pérdida de onda R; puede persistir semanas antes de resolverse.',
+      },
+      {
+        stageLabel: 'Estadio IV · Resolución y Normalización Basal',
+        timeOffsetLabel: 'Semana 6',
+        ecgId: 'ECG-666',
+        clinicalNote:
+          'Recuperación completa de la polaridad positiva de las ondas T con retorno al trazado basal sin secuelas de necrosis.',
+      },
+      {
+        stageLabel: 'Variante · Miopericarditis con Afectación Miocárdica',
+        timeOffsetLabel: 'Con elevación de troponina',
+        ecgId: 'ECG-670',
+        clinicalNote:
+          'Elevación cóncava del ST asociada a taquicardia sinusal y ectopia ventricular frecuente por compromiso inflamatorio miocárdico.',
+      },
+    ],
+  },
+  {
+    id: 'evo_accessory_pathways',
+    title: 'Espectro Electrofisiológico de las Vías Accesorias (WPW, TRAV y Coumel)',
+    pathology: 'Circuitos de Macro-Reentrada Auriculoventricular',
+    description:
+      'Comparación del patrón basal de preexcitación con las distintas taquicardias mediadas por vía accesoria: ortodrómica típica, taquicardia incesante de Coumel (PJRT), antidrómica de QRS ancho y fibrilación auricular preexcitada.',
+    stages: [
+      {
+        stageLabel: 'Basal · Preexcitación Manifiesta (WPW)',
+        timeOffsetLabel: 'Ritmo sinusal',
+        ecgId: 'ECG-584',
+        clinicalNote:
+          'Intervalo PR corto (< 120 ms), onda delta de empastamiento inicial y QRS ensanchado por fusión ventricular.',
+      },
+      {
+        stageLabel: 'TRAV Ortodrómica Típica',
+        timeOffsetLabel: 'RP\' corto (> 70 ms)',
+        ecgId: 'ECG-535',
+        clinicalNote:
+          'Conducción anterógrada por el nodo AV (QRS estrecho) y retrógrada por la vía accesoria con P\' negativa inferior claramente separada del QRS.',
+      },
+      {
+        stageLabel: 'PJRT de Coumel (Vía Lenta Decremental)',
+        timeOffsetLabel: 'RP\' largo (incesante)',
+        ecgId: 'ECG-520',
+        clinicalNote:
+          'Conducción retrógrada lenta posteroseptal que origina RP\' > P\'R con ondas P\' profundas y negativas en II, III y aVF.',
+      },
+      {
+        stageLabel: 'TRAV Antidrómica',
+        timeOffsetLabel: 'QRS ancho regular',
+        ecgId: 'ECG-524',
+        clinicalNote:
+          'Conducción anterógrada por la vía accesoria (preexcitación máxima) y retrógrada por el nodo AV, indistinguible a simple vista de una TV.',
+      },
+      {
+        stageLabel: 'Fibrilación Auricular Preexcitada (Alto Riesgo)',
+        timeOffsetLabel: 'Emergencia (FBI)',
+        ecgId: 'ECG-544',
+        clinicalNote:
+          'Ritmo irregularmente irregular, rápido y con QRS de anchura variable; los bloqueadores del nodo AV están estrictamente contraindicados.',
+      },
+    ],
+  },
+  {
+    id: 'evo_extensive_atrial_mi',
+    title: 'Extensión Territorial del Infarto Anterior y Compromiso Auricular',
+    pathology: 'Oclusión Proximal de Descendente Anterior y Ramas Auriculares',
+    description:
+      'Espectro anatómico desde el compromiso septal localizado hasta el IAMCEST anterior extenso, el infarto auricular acompañante y la morfología extrema en lápida ("tombstoning").',
+    stages: [
+      {
+        stageLabel: 'Territorio Septal Focal (V1–V2)',
+        timeOffsetLabel: 'Oclusión rama septal',
+        ecgId: 'ECG-591',
+        clinicalNote:
+          'Elevación del segmento ST limitada a V1–V2 con preservación relativa de derivaciones laterales altas.',
+      },
+      {
+        stageLabel: 'IAMCEST Anterior Extenso (V1–V6, I, aVL)',
+        timeOffsetLabel: 'Oclusión DA proximal',
+        ecgId: 'ECG-597',
+        clinicalNote:
+          'Supradesnivel del ST extenso en todo el plano anterior y lateral alto acompañado de descenso especular marcado en cara inferior.',
+      },
+      {
+        stageLabel: 'Infarto Auricular Concomitante (Signos de Liu)',
+        timeOffsetLabel: 'Lesión auricular',
+        ecgId: 'ECG-612',
+        clinicalNote:
+          'Desviación del segmento PR/PTa (> 0.5 mm en I/II/III), ondas P melladas y propensión a arritmias supraventriculares.',
+      },
+      {
+        stageLabel: 'Patrón en Lápida ("Tombstoning")',
+        timeOffsetLabel: 'Máximo riesgo transmural',
+        ecgId: 'ECG-627',
+        clinicalNote:
+          'Fusión masiva del segmento ST con la porción terminal de la onda R formando un domo convexo de altísima mortalidad sin reperfusión inmediata.',
+      },
+    ],
+  },
+  {
+    id: 'evo_metabolic_electrolyte_shifts',
+    title: 'Descompensación Metabólica e Hiperpotasemia Progresiva hasta Paro',
+    pathology: 'Acidosis Metabólica e Intoxicación Potásica Crítica',
+    description:
+      'Transición clínica desde la acidosis metabólica severa con redistribución extracelular de potasio hasta los estadios leve, moderado, sinusoidal premortem y fibrilación ventricular terminal.',
+    stages: [
+      {
+        stageLabel: 'Fase 1 · Acidosis Metabólica Severa',
+        timeOffsetLabel: 'pH 7.04',
+        ecgId: 'ECG-653',
+        clinicalNote:
+          'Taquicardia sinusal compensadora, acortamiento relativo del umbral de repolarización y ondas T acuminadas incipientes por salida celular de K+.',
+      },
+      {
+        stageLabel: 'Fase 2 · Hiperpotasemia Leve',
+        timeOffsetLabel: 'K+ 5.7 mEq/L',
+        ecgId: 'ECG-631',
+        clinicalNote:
+          'Ondas T simétricas, estrechas y picudas ("en tienda de campaña") manteniendo onda P normal y QRS estrecho.',
+      },
+      {
+        stageLabel: 'Fase 3 · Hiperpotasemia Moderada',
+        timeOffsetLabel: 'K+ 6.6 mEq/L',
+        ecgId: 'ECG-635',
+        clinicalNote:
+          'Aplanamiento marcado de la onda P, prolongación del intervalo PR y ensanchamiento progresivo del complejo QRS.',
+      },
+      {
+        stageLabel: 'Fase 4 · Patrón Sinusoidal Premortem',
+        timeOffsetLabel: 'K+ 9.1 mEq/L',
+        ecgId: 'ECG-693',
+        clinicalNote:
+          'Fusión completa QRS-ST-T en una oscilación sinusoidal continua que anuncia asistolia o FV inminente.',
+      },
+      {
+        stageLabel: 'Fase 5 · Fibrilación Ventricular Gruesa',
+        timeOffsetLabel: 'Paro cardíaco',
+        ecgId: 'ECG-698',
+        clinicalNote:
+          'Actividad eléctrica ventricular caótica desfibrilable que requiere RCP inmediata, descarga y estabilización de membrana con calcio IV.',
+      },
+    ],
+  },
 ];

@@ -23,6 +23,8 @@ import {
   validateEcgCoherence,
 } from './ecgMath';
 import { analyzeSignal } from '../audit/signalAnalyzer';
+import { auditEcg500Catalog } from '../utils/ecg500Audit';
+import { CAT_EXPANSION_200_RECORDS } from '../data/ecg500/catExpansion200';
 
 test('Einthoven and Goldberger mathematical identities hold across all 12 leads and all rhythms', () => {
   for (const r of RHYTHM_CATALOG) {
@@ -208,7 +210,7 @@ test('Pacemaker rhythms (AAI, DDD, failure to capture, undersensing) synthesize 
 });
 
 test('Expanded A-J patterns exhibit distinct textbook electrophysiological signatures', () => {
-  assert.equal(RHYTHM_CATALOG.length, 144, 'Catalog must contain all 144 rhythms across sections A-J');
+  assert.equal(RHYTHM_CATALOG.length, 168, 'Catalog must contain all 168 rhythms across sections A-J');
 
   // LA/RA lead reversal flips Lead I negative while keeping V5 upright
   const reversal = RHYTHM_CATALOG.find((r) => r.id === 'lead_reversal_la_ra')!.defaultParams;
@@ -496,7 +498,7 @@ test('ClinicalValidationEngine and ECGCalibrationEngine enforce 8-point physiolo
   const badLbbb = sanitizeClinicalEcgParams({ ...DEFAULT_ECG_PARAMS, rhythmId: 'lbbb', qrsDurationMs: 80 });
   assert.ok(badLbbb.correctedParams.qrsDurationMs >= 120);
 
-  // All 144 catalog rhythms pass the 8-point clinical validation report cleanly
+  // All 168 catalog rhythms pass the 8-point clinical validation report cleanly
   for (const r of RHYTHM_CATALOG) {
     const report = validateClinicalEcg(r.defaultParams);
     assert.equal(report.valid, true, `Clinical validation failed for ${r.id}: ${report.checks.filter((c) => !c.passed).map((c) => c.id).join(', ')}`);
@@ -947,7 +949,7 @@ test('Master Electrophysiology Contract enforces Fridericia primary QTc, PR vs R
   const afibAlt = suggestCoherentAlternative(afibWithP);
   assert.ok(afibAlt !== null && afibAlt.alternativeParams.pWaveMv === 0);
 
-  // 6. Full 144-rhythm Output Contract & 6-point self-check sweep
+  // 6. Full 168-rhythm Output Contract & 6-point self-check sweep
   for (const r of RHYTHM_CATALOG) {
     const c = analyzeAndLabelGeneratedEcg(r.defaultParams);
     assert.ok(c.ritmo.length > 0 && c.mecanismo.length > 0, `Empty contract fields for ${r.id}`);
@@ -1029,6 +1031,85 @@ test('Fase 2: analyzeSignal accurately extracts R peaks, QRS duration, RR CV, P/
   const stemiV2 = analyzeSignal(generateSignal(stemiP, 'V2', 10, fs), fs, 'V2');
   assert.ok((stemiV2.stDeviation.meanMv ?? 0) >= 0.15, `STEMI V2 ST=${stemiV2.stDeviation.meanMv}`);
 });
+
+test('Expanded electrophysiology rhythms (Coumel PJRT, antidromic AVRT, Spiked Helmet, atrial infarction, pericarditis III, mild hyperkalemia, fascicular VT, digitalis toxicity) render authentic waveforms', () => {
+  const clean = (id: Parameters<typeof generateTwelveLeadChunk>[0]['rhythmId']) => {
+    const p = RHYTHM_CATALOG.find((r) => r.id === id)!.defaultParams;
+    return { ...p, noiseLevel: 0, baselineWander: 0 };
+  };
+
+  // 1. Coumel PJRT: narrow regular tachycardia with deep negative long-RP' P' in II/III/aVF (sits post-T, pre-next-QRS)
+  const pjrt = clean('pjrt_coumel');
+  const pjrtRes = analyzeSignal(generateSignal(pjrt, 'II', 10, 500), 500, 'II');
+  assert.equal(pjrtRes.regularityLabel, 'regular');
+  assert.ok((pjrtRes.meanQrsDurationMs ?? 999) < 120, `Expected narrow QRS in PJRT, got ${pjrtRes.meanQrsDurationMs}`);
+  assert.equal(pjrtRes.anterogradeP.polarity, 'negative', `Expected negative inferior P' in Coumel PJRT, got ${pjrtRes.anterogradeP.polarity}`);
+  assert.ok(pjrtRes.anterogradeP.presenceRatio >= 0.7, `Expected consistent negative P' in Coumel PJRT, ratio=${pjrtRes.anterogradeP.presenceRatio}`);
+
+  // 2. Antidromic AVRT: fast regular wide-complex tachycardia (>= 120 ms)
+  const anti = clean('avrt_antidromic');
+  const antiRes = analyzeSignal(generateSignal(anti, 'II', 10, 500), 500, 'II');
+  assert.equal(antiRes.regularityLabel, 'regular');
+  assert.ok((antiRes.meanQrsDurationMs ?? 0) >= 120, `Expected wide QRS in antidromic AVRT, got ${antiRes.meanQrsDurationMs}`);
+  assert.ok((antiRes.heartRateBpm ?? 0) >= 150, `Expected rapid HR in antidromic AVRT, got ${antiRes.heartRateBpm}`);
+
+  // 3. Spiked Helmet Sign: apparent pre-QRS dome elevation merging into ST elevation
+  const helmet = clean('spiked_helmet_sign');
+  const helmetV3 = Array.from(generateLeadSeries('V3', helmet, 1.0, 500, 0));
+  assert.ok(Math.max(...helmetV3) > 0.45 && helmetV3.every((v) => Number.isFinite(v)), 'Expected finite prominent QRS/dome in spiked_helmet_sign');
+
+  // 4. Atrial infarction: finite PR/PTa deviation with preserved ventricular conduction
+  const atrialMi = clean('atrial_infarction');
+  const atrialMiII = Array.from(generateLeadSeries('II', atrialMi, 1.5, 500, 0));
+  assert.ok(atrialMiII.every((v) => Number.isFinite(v)) && Math.max(...atrialMiII) > 0.5, 'Expected valid signal for atrial_infarction');
+
+  // 5. Pericarditis Stage III: diffuse T-wave inversion without ST elevation
+  const peri3 = clean('pericarditis_stage3');
+  const peri3Res = analyzeSignal(generateSignal(peri3, 'V4', 10, 500), 500, 'V4');
+  assert.equal(peri3Res.tWave.polarity, 'negative');
+  assert.ok(Math.abs(peri3Res.stDeviation.meanMv ?? 1) < 0.08, `Expected near-isoelectric ST in pericarditis stage III, got ${peri3Res.stDeviation.meanMv}`);
+
+  // 6. Mild Hyperkalemia: peaked upright T wave in V3 with preserved sinus P wave and narrow QRS in Lead II
+  const hkMild = clean('hyperkalemia_mild');
+  const hkMildV3 = analyzeSignal(generateSignal(hkMild, 'V3', 10, 500), 500, 'V3');
+  const hkMildII = analyzeSignal(generateSignal(hkMild, 'II', 10, 500), 500, 'II');
+  assert.equal(hkMildV3.tWave.polarity, 'positive');
+  assert.ok((hkMildV3.tWave.meanAmplitudeMv ?? 0) >= 0.35, `Expected tall peaked T in hyperkalemia_mild V3, got ${hkMildV3.tWave.meanAmplitudeMv}`);
+  assert.equal(hkMildII.anterogradeP.polarity, 'positive');
+  assert.ok((hkMildII.meanQrsDurationMs ?? 999) < 120, `Expected narrow QRS in mild hyperkalemia Lead II, got ${hkMildII.meanQrsDurationMs}`);
+
+  // 7. Belhassen fascicular VT: wide RBBB-like QRS (>= 120 ms across II/V1/V6) with superior/left axis & RBBB V1
+  const fascVt = clean('vt_fascicular_verapamil');
+  const fascDurs = (['II', 'V1', 'V6'] as const).map(
+    (lead) => analyzeSignal(generateSignal(fascVt, lead, 10, 500), 500, lead).meanQrsDurationMs ?? 0
+  );
+  assert.ok(Math.max(...fascDurs) >= 120, `Expected wide QRS >= 120 ms across II/V1/V6 in fascicular VT, got ${fascDurs.join(', ')}`);
+  const fascV1 = Array.from(generateLeadSeries('V1', fascVt, 0.8, 500, 0));
+  assert.ok(Math.max(...fascV1) > 0.45, 'Expected positive RBBB R\' deflection in V1 for Belhassen fascicular VT');
+
+  // 8. Digitalis toxicity: scoped ST depression / negative T morphology with finite samples
+  const digTox = clean('digitalis_toxicity');
+  const digSeries = Array.from(generateLeadSeries('V5', digTox, 2.0, 500, 0));
+  assert.ok(digSeries.every((v) => Number.isFinite(v)) && Math.min(...digSeries) < -0.10, 'Expected scooped ST/negative excursion in digitalis_toxicity');
+});
+
+test('Expanded 700-ECG catalog passes full structural, bibliography, unique signature, and clinical validation audits', () => {
+  assert.equal(CAT_EXPANSION_200_RECORDS.length, 200, 'Expansion module must contain 200 records (ECG-501..ECG-700)');
+  for (const rec of CAT_EXPANSION_200_RECORDS) {
+    const val = validateClinicalEcg(rec.params);
+    assert.equal(
+      val.valid,
+      true,
+      `Clinical validation failed for ${rec.id} (${rec.diagnosisName}): ${val.checks.filter((c) => !c.passed).map((c) => c.id).join(', ')}`
+    );
+  }
+
+  const report = auditEcg500Catalog();
+  assert.equal(report.totalCount, 700);
+  assert.equal(report.uniqueParamSignatures, 700, `Expected 700 unique parameter signatures, errors: ${report.errors.join(' | ')}`);
+  assert.equal(report.valid, true, `Catalog audit errors: ${report.errors.join(' | ')}`);
+});
+
 
 
 

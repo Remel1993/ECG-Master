@@ -12,6 +12,7 @@ import { CAT5_ISCHEMIA_RECORDS } from './cat5Ischemia';
 import { CAT6_ELECTROLYTES_RECORDS } from './cat6Electrolytes';
 import { CAT7_SYNDROMES_RECORDS } from './cat7Syndromes';
 import { CAT8_EMERGENCIES_RECORDS } from './cat8Emergencies';
+import { CAT_EXPANSION_200_RECORDS } from './catExpansion200';
 import { ECG_500_CATEGORIES, getEcg500CategoryMeta } from './categories';
 import { ECG_TEMPORAL_SEQUENCES } from './evolutions';
 
@@ -26,6 +27,7 @@ export const ECG_500_CATALOG: Ecg500Record[] = [
   ...CAT6_ELECTROLYTES_RECORDS,
   ...CAT7_SYNDROMES_RECORDS,
   ...CAT8_EMERGENCIES_RECORDS,
+  ...CAT_EXPANSION_200_RECORDS,
 ];
 
 const ECG_500_BY_ID = new Map<string, Ecg500Record>(
@@ -144,7 +146,7 @@ function pickDistractors(target: Ecg500Record, pool: Ecg500Record[]): string[] {
     tryAdd(cand.diagnosisName);
   }
 
-  // 3. Fallback across the full 500-ECG catalog
+  // 3. Fallback across the full ECG catalog
   const fallbackPool = shuffleArray(ECG_500_CATALOG.filter((r) => r.id !== target.id));
   for (const cand of fallbackPool) {
     if (chosen.length >= 3) break;

@@ -41,10 +41,12 @@ interface ModeDescriptor {
   accentClass: string;
 }
 
+const ECG_CATALOG_TOTAL = ECG_500_CATEGORIES.reduce((acc, c) => acc + c.targetCount, 0);
+
 const TRAINING_MODES: ModeDescriptor[] = [
   {
     id: 'examen',
-    title: 'Modo Examen 500',
+    title: `Modo Examen ${ECG_CATALOG_TOTAL}`,
     description:
       'Evaluación sistemática estructurada con trazado ciego, mediciones ocultas y retroalimentación clínica completa.',
     badge: 'Estructurado',
@@ -56,8 +58,8 @@ const TRAINING_MODES: ModeDescriptor[] = [
     id: 'aleatorio',
     title: 'Modo Aleatorio',
     description:
-      'Muestreo libre e impredecible entre los 500 trazados de las 8 categorías clínicas para consolidar reflejos diagnósticos.',
-    badge: '500 trazados',
+      `Muestreo libre e impredecible entre los ${ECG_CATALOG_TOTAL} trazados de las 8 categorías clínicas para consolidar reflejos diagnósticos.`,
+    badge: `${ECG_CATALOG_TOTAL} trazados`,
     defaultCount: 10,
     icon: Sparkles,
     accentClass: 'text-[#B8F3D9]',
@@ -259,7 +261,7 @@ export const Ecg500TrainingPane: React.FC = () => {
       timestamp: Date.now(),
       mode: 'casos_clinicos',
       modeKey,
-      modeLabel: `${modeInfo?.title ?? 'Entrenamiento 500 ECG'} (${total} trazados)`,
+      modeLabel: `${modeInfo?.title ?? `Entrenamiento ${ECG_CATALOG_TOTAL} ECG`} (${total} trazados)`,
       totalQuestions: total,
       correctCount,
       incorrectCount: total - correctCount,
@@ -300,13 +302,13 @@ export const Ecg500TrainingPane: React.FC = () => {
         <section className="border border-[#263B35] bg-[#192824] p-3.5 sm:p-4 space-y-3">
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
             <div className="space-y-1">
-              <span className="text-[11px] font-mono-tabular text-[#8FA89F]">CATEGORÍA (500 ECG)</span>
+              <span className="text-[11px] font-mono-tabular text-[#8FA89F]">CATEGORÍA ({ECG_CATALOG_TOTAL} ECG)</span>
               <ClinicalSelect<Ecg500CategoryId | 'todas'>
                 value={categoryFilter}
                 onChange={(val) => setCategoryFilter(val)}
-                title="Categoría del Archivo (500 ECG)"
+                title={`Categoría del Archivo (${ECG_CATALOG_TOTAL} ECG)`}
                 options={[
-                  { value: 'todas', label: 'Todas las categorías (500)' },
+                  { value: 'todas', label: `Todas las categorías (${ECG_CATALOG_TOTAL})` },
                   ...ECG_500_CATEGORIES.map((c) => ({
                     value: c.id,
                     label: `${c.code}. ${c.shortTitle} (${c.targetCount})`,
@@ -431,7 +433,7 @@ export const Ecg500TrainingPane: React.FC = () => {
                 </span>
               </div>
               <h3 className="text-lg sm:text-xl font-bold text-[#EAF3EF]">
-                Resumen de Entrenamiento (500 ECG)
+                Resumen de Entrenamiento ({ECG_CATALOG_TOTAL} ECG)
               </h3>
             </div>
             <div className="flex flex-wrap gap-2 w-full sm:w-auto">

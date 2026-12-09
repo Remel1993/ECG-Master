@@ -36,12 +36,12 @@ export function synthesizeBeatAtrialActivity(
   ) {
     let pShape = 1.0;
     let pShift = 0;
-    if (rId === 'atach' || rId === 'atach_variable') {
-      pShape = -0.82;
+    if (rId === 'atach' || rId === 'atach_variable' || rId === 'ectopic_atrial_rhythm') {
+      pShape = rId === 'ectopic_atrial_rhythm' ? -0.76 : -0.82;
     } else if (params.variantMod === 'ectopic_atrial') {
       pShape = -0.64;
       pShift = -0.008;
-    } else if (rId === 'pat_with_block') {
+    } else if (rId === 'pat_with_block' || rId === 'digitalis_toxicity') {
       pShape = 0.85;
     } else if (rId === 'mat' || rId === 'wandering_pacemaker') {
       const morphIdx = ((beat.index % 3) + 3) % 3;
@@ -60,16 +60,24 @@ export function synthesizeBeatAtrialActivity(
     }
 
     const pAmp =
-      (rId === 'hyperkalemia' ? Math.min(params.pWaveMv, 0.028) : params.pWaveMv) * beatPJitter;
+      (rId === 'hyperkalemia'
+        ? Math.min(params.pWaveMv, 0.028)
+        : rId === 'hyperkalemia_moderate'
+        ? Math.min(params.pWaveMv, 0.052)
+        : params.pWaveMv) * beatPJitter;
 
-    if (rId === 'lae') {
+    if (rId === 'lae' || rId === 'interatrial_block_partial') {
       const pFirst = 0.86 * pAmp * gaussian(localT, pCenter - 0.025, 0.013);
       const pSecond = 0.94 * pAmp * gaussian(localT, pCenter + 0.025, 0.014);
       acc.pWaveVal += pFirst + pSecond;
       acc.pWaveV1Val +=
-        pAmp *
-        (0.45 * gaussian(localT, pCenter - 0.022, 0.014) -
-          0.95 * gaussian(localT, pCenter + 0.022, 0.020));
+        rId === 'interatrial_block_partial'
+          ? pAmp *
+            (0.45 * gaussian(localT, pCenter - 0.020, 0.014) -
+              0.42 * gaussian(localT, pCenter + 0.020, 0.016))
+          : pAmp *
+            (0.45 * gaussian(localT, pCenter - 0.022, 0.014) -
+              0.95 * gaussian(localT, pCenter + 0.022, 0.020));
     } else if (rId === 'bayes_syndrome') {
       const pFirst = 0.96 * pAmp * gaussian(localT, pCenter - 0.026, 0.014);
       const pSecondMag = 0.90 * pAmp * gaussian(localT, pCenter + 0.026, 0.015);
@@ -84,6 +92,19 @@ export function synthesizeBeatAtrialActivity(
       const pPeak = Math.max(minPeak, Math.min(0.34, pAmp * mult));
       acc.pWaveVal += pPeak * peakedTWave(localT, pCenter, 0.017);
       acc.pWaveV1Val += pPeak * 0.64 * peakedTWave(localT, pCenter - 0.005, 0.014);
+    } else if (rId === 'atrial_infarction') {
+      const pFirst = 0.90 * pAmp * gaussian(localT, pCenter - 0.018, 0.013);
+      const pSecond = 0.82 * pAmp * gaussian(localT, pCenter + 0.018, 0.014);
+      acc.pWaveVal += pFirst + pSecond;
+      acc.pWaveV1Val += 0.55 * pFirst - 0.48 * pSecond;
+      const prStart = pCenter + 0.022;
+      const prEnd = qrsCenter - 0.020;
+      if (prEnd > prStart) {
+        const prIn = smoothstep(prStart - 0.008, prStart + 0.010, localT);
+        const prOut = 1 - smoothstep(prEnd - 0.010, prEnd + 0.006, localT);
+        // Liu criteria: PR elevation in I & V5-V6 with reciprocal PR depression in II, III, V1-V2
+        acc.prAtrialInfMv += 0.095 * prIn * prOut;
+      }
     } else {
       const pWave = pAmp * pShape * skewWave(localT, pCenter + pShift, 0.024, 0.020);
       const taWave =
@@ -97,13 +118,14 @@ export function synthesizeBeatAtrialActivity(
           0.44 * gaussian(localT, pCenter + pShift + 0.015, 0.014));
     }
 
-    if (rId === 'pericarditis') {
+    if (rId === 'pericarditis' || rId === 'pericarditis_stage2' || rId === 'myopericarditis') {
       const prStart = pCenter + 0.026;
       const prEnd = qrsCenter - 0.024;
       if (prEnd > prStart) {
         const prIn = smoothstep(prStart - 0.01, prStart + 0.012, localT);
         const prOut = 1 - smoothstep(prEnd - 0.012, prEnd + 0.006, localT);
-        acc.prSegShiftMv += -0.105 * prIn * prOut;
+        const prDepth = rId === 'pericarditis' ? -0.105 : rId === 'myopericarditis' ? -0.072 : -0.036;
+        acc.prSegShiftMv += prDepth * prIn * prOut;
       }
     }
     return;
@@ -139,6 +161,17 @@ export function synthesizeBeatAtrialActivity(
     const retroP = -0.125 * beatPJitter * skewWave(localT, qrsCenter + 0.076, 0.014, 0.014);
     acc.pWaveVal += retroP;
     acc.pWaveV1Val += -retroP * 0.78;
+  } else if (rId === 'avrt_antidromic') {
+    const retroP = -0.115 * beatPJitter * skewWave(localT, qrsCenter + 0.084, 0.015, 0.015);
+    acc.pWaveVal += retroP;
+    acc.pWaveV1Val += -retroP * 0.78;
+  } else if (rId === 'pjrt_coumel') {
+    // Coumel's PJRT: slow decremental posteroseptal accessory pathway -> long RP' (> PR),
+    // deeply negative retrograde P' in II, III, aVF and V4-V6, upright in V1/aVR
+    const retroOffset = Math.max(0.145, Math.min(beat.durationSec * 0.62, beat.durationSec - 0.145));
+    const retroP = -0.135 * beatPJitter * skewWave(localT, qrsCenter + retroOffset, 0.019, 0.017);
+    acc.pWaveVal += retroP;
+    acc.pWaveV1Val += -retroP * 0.65;
   }
 }
 
@@ -158,8 +191,13 @@ export function synthesizeContinuousAtrialActivity(
   let pWaveLeadI =
     rId === 'bayes_syndrome'
       ? acc.pBayesIExtraMv + acc.prSegShiftMv * 0.65
-      : acc.pWaveVal * 0.72 + acc.prSegShiftMv * 0.65;
-  let pWaveLeadII = acc.pWaveVal * 1.0 + acc.prSegShiftMv;
+      : rId === 'pjrt_coumel'
+      ? acc.pWaveVal * 0.15
+      : acc.pWaveVal * 0.72 + acc.prSegShiftMv * 0.65 + acc.prAtrialInfMv * 0.85;
+  let pWaveLeadII =
+    rId === 'pjrt_coumel'
+      ? acc.pWaveVal * 1.15
+      : acc.pWaveVal * 1.0 + acc.prSegShiftMv - acc.prAtrialInfMv * 0.95;
   let pWavePrecordial = acc.pWaveVal;
   let pWaveV1 = acc.pWaveV1Val;
 
@@ -201,18 +239,24 @@ export function synthesizeContinuousAtrialActivity(
     rId === 'avb_3' ||
     rId === 'av_dissociation_isorhythmic' ||
     rId === 'vt_mono' ||
+    rId === 'vt_fascicular_verapamil' ||
+    rId === 'vt_outflow_tract' ||
     (rId === 'ventricular_escape' && params.pWaveMv > 0.02)
   ) {
     const period =
       rId === 'vt_mono'
         ? 0.79
+        : rId === 'vt_fascicular_verapamil'
+        ? 0.82
+        : rId === 'vt_outflow_tract'
+        ? 0.84
         : rId === 'ventricular_escape'
         ? 0.94
         : rId === 'av_dissociation_isorhythmic'
         ? 60 / Math.max(30, params.heartRate - 3.5)
         : 0.769;
     const pScale =
-      rId === 'vt_mono'
+      rId === 'vt_mono' || rId === 'vt_fascicular_verapamil' || rId === 'vt_outflow_tract'
         ? Math.max(0.08, params.pWaveMv || 0.10)
         : params.pWaveMv;
     const k = Math.floor(tSec / period);

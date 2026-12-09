@@ -166,16 +166,22 @@ const WIDE_QRS_RHYTHMS = new Set([
   'tca_toxicity',
   'wpw_afib',
   'hyperkalemia_sine_wave',
+  'avrt_antidromic',
+  'vt_fascicular_verapamil',
+  'vt_outflow_tract',
+  'mahaim_preexcitation',
 ]);
 
 const NARROW_QRS_RHYTHMS = new Set([
   'nsr',
   'sinus_brady',
   'sinus_tachy',
+  'inappropriate_sinus_tachy',
   'sinus_arrhythmia',
   'sinus_pause',
   'sinoatrial_block',
   'wandering_pacemaker',
+  'ectopic_atrial_rhythm',
   'pac',
   'blocked_pac',
   'atach',
@@ -189,6 +195,7 @@ const NARROW_QRS_RHYTHMS = new Set([
   'ashman_phenomenon',
   'avnrt',
   'avrt',
+  'pjrt_coumel',
   'svt',
   'narrow_regular_tachy',
   'junctional_escape',
@@ -197,10 +204,15 @@ const NARROW_QRS_RHYTHMS = new Set([
   'pjc',
   'av_dissociation_isorhythmic',
   'incomplete_rbbb',
+  'interatrial_block_partial',
   'stemi_anteroseptal',
+  'stemi_septal',
+  'stemi_extensive_anterior',
   'stemi_apical',
   'stemi_low_lateral',
   'stemi_inferoposterior',
+  'stemi_posterolateral',
+  'atrial_infarction',
   'aslanger_pattern',
   'old_q_inferior',
   'old_q_lateral',
@@ -220,6 +232,15 @@ const NARROW_QRS_RHYTHMS = new Set([
   'kounis_syndrome',
   'andersen_tawil',
   'cerebral_t_waves',
+  'pericarditis_stage2',
+  'pericarditis_stage3',
+  'pericarditis_stage4',
+  'myopericarditis',
+  'spiked_helmet_sign',
+  'hyperkalemia_mild',
+  'hypocalcemia_severe',
+  'digitalis_toxicity',
+  'metabolic_acidosis',
 ]);
 
 const NO_ORGANIZED_SINUS_P_RHYTHMS = new Set([
@@ -243,19 +264,36 @@ const NO_ORGANIZED_SINUS_P_RHYTHMS = new Set([
   'junctional_escape',
   'accelerated_junctional',
   'junctional_tachy',
+  'pjrt_coumel',
+  'avrt_antidromic',
+  'vt_fascicular_verapamil',
+  'vt_outflow_tract',
 ]);
 
 const SINUS_P_REQUIRED_RHYTHMS = new Set([
   'nsr',
   'sinus_brady',
   'sinus_tachy',
+  'inappropriate_sinus_tachy',
   'sinus_arrhythmia',
   'avb_1',
   'lgl_syndrome',
   'bayes_syndrome',
+  'interatrial_block_partial',
+  'mahaim_preexcitation',
+  'stemi_septal',
+  'stemi_extensive_anterior',
+  'stemi_posterolateral',
+  'atrial_infarction',
+  'pericarditis_stage2',
+  'pericarditis_stage3',
+  'pericarditis_stage4',
+  'myopericarditis',
+  'spiked_helmet_sign',
   'haissaguerre_syndrome',
   'kounis_syndrome',
   'cerebral_t_waves',
+  'metabolic_acidosis',
 ]);
 
 const SEVERITY_RANK: Record<EqualizerSeverity, number> = {
@@ -411,14 +449,19 @@ export function analyzeEqualizerParameters(
       );
     } else if (
       (rId === 'sinus_tachy' ||
+        rId === 'inappropriate_sinus_tachy' ||
         rId === 'svt' ||
         rId === 'avnrt' ||
         rId === 'avrt' ||
+        rId === 'pjrt_coumel' ||
+        rId === 'avrt_antidromic' ||
         rId === 'atach' ||
         rId === 'mat' ||
         rId === 'narrow_regular_tachy' ||
         rId === 'junctional_tachy' ||
         rId === 'vt_mono' ||
+        rId === 'vt_fascicular_verapamil' ||
+        rId === 'vt_outflow_tract' ||
         rId === 'vt_poly' ||
         rId === 'bidirectional_vt' ||
         rId === 'torsades' ||
@@ -1280,6 +1323,8 @@ const FIXED_AXIS_RHYTHMS = new Set([
   'rvh',
   's1q3t3',
   'copd_emphysema',
+  'vt_fascicular_verapamil',
+  'vt_outflow_tract',
 ]);
 
 /**
@@ -1400,11 +1445,16 @@ export function applyClinicalConstitutionProfile(
       maxHr = 58;
     } else if (
       rId === 'sinus_tachy' ||
+      rId === 'inappropriate_sinus_tachy' ||
       rId === 'svt' ||
       rId === 'avnrt' ||
       rId === 'avrt' ||
+      rId === 'pjrt_coumel' ||
+      rId === 'avrt_antidromic' ||
       rId === 'atach' ||
-      rId === 'vt_mono'
+      rId === 'vt_mono' ||
+      rId === 'vt_fascicular_verapamil' ||
+      rId === 'vt_outflow_tract'
     ) {
       minHr = 104;
       maxHr = 220;
@@ -1455,7 +1505,18 @@ export function sanitizeClinicalEcgParams(params: EcgParameters): {
     if (rId === 'sinus_brady' && next.heartRate >= 60) {
       next.heartRate = 48;
       correctionsApplied.push('Frecuencia ajustada a < 60 lpm para bradicardia sinusal.');
-    } else if ((rId === 'sinus_tachy' || rId === 'svt' || rId === 'avnrt' || rId === 'avrt') && next.heartRate <= 100) {
+    } else if (
+      (rId === 'sinus_tachy' ||
+        rId === 'inappropriate_sinus_tachy' ||
+        rId === 'svt' ||
+        rId === 'avnrt' ||
+        rId === 'avrt' ||
+        rId === 'pjrt_coumel' ||
+        rId === 'avrt_antidromic' ||
+        rId === 'vt_fascicular_verapamil' ||
+        rId === 'vt_outflow_tract') &&
+      next.heartRate <= 100
+    ) {
       next.heartRate = 150;
       correctionsApplied.push('Frecuencia ajustada a > 100 lpm para taquiarritmia.');
     } else if ((rId === 'idioventricular' || rId === 'ventricular_escape') && (next.heartRate < 15 || next.heartRate > 45)) {
@@ -1516,7 +1577,16 @@ export function validateClinicalEcg(params: EcgParameters): ClinicalValidationRe
   let freqOk = true;
   if (rId === 'asystole' || rId === 'vfib') freqOk = p.heartRate === 0;
   else if (rId === 'sinus_brady') freqOk = effectiveHr > 0 && effectiveHr < 60;
-  else if (rId === 'sinus_tachy' || rId === 'vt_mono' || rId === 'svt') freqOk = effectiveHr > 100;
+  else if (
+    rId === 'sinus_tachy' ||
+    rId === 'inappropriate_sinus_tachy' ||
+    rId === 'vt_mono' ||
+    rId === 'vt_fascicular_verapamil' ||
+    rId === 'vt_outflow_tract' ||
+    rId === 'svt' ||
+    rId === 'pjrt_coumel' ||
+    rId === 'avrt_antidromic'
+  ) freqOk = effectiveHr > 100;
   else if (rId === 'idioventricular' || rId === 'ventricular_escape') freqOk = effectiveHr >= 15 && effectiveHr <= 45;
   checks.push({
     id: 'frequency_matches_rhythm',
@@ -1536,6 +1606,8 @@ export function validateClinicalEcg(params: EcgParameters): ClinicalValidationRe
     rId === 'aflutter_variable' ||
     rId === 'aflutter_atypical' ||
     rId === 'vt_mono' ||
+    rId === 'vt_fascicular_verapamil' ||
+    rId === 'vt_outflow_tract' ||
     rId === 'vt_poly' ||
     rId === 'bidirectional_vt' ||
     rId === 'wide_tachy' ||
@@ -1543,6 +1615,8 @@ export function validateClinicalEcg(params: EcgParameters): ClinicalValidationRe
     rId === 'svt' ||
     rId === 'avnrt' ||
     rId === 'avrt' ||
+    rId === 'pjrt_coumel' ||
+    rId === 'avrt_antidromic' ||
     rId === 'narrow_regular_tachy' ||
     rId === 'junctional_escape' ||
     rId === 'accelerated_junctional' ||
@@ -1555,7 +1629,9 @@ export function validateClinicalEcg(params: EcgParameters): ClinicalValidationRe
     rId === 'avb_3' ||
     rId === 'av_dissociation_isorhythmic' ||
     rId === 'hyperkalemia' ||
+    rId === 'hyperkalemia_moderate' ||
     rId === 'hyperkalemia_sine_wave' ||
+    rId === 'ccb_bb_toxicity' ||
     p.pWaveMv > 0.01 ||
     rId.startsWith('pacemaker');
   checks.push({

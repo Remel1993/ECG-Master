@@ -110,13 +110,15 @@ const CLINICAL_CRITERIA: ClinicalCriterionMatcher[] = [
   },
   {
     label: 'Elevación del segmento ST',
-    patterns: [/elevacion\s*(del\s*)?st/, /supradesnivel\s*(del\s*)?st/, /stemi/, /iamcest/, /scacest/, /sgarbossa/, /brugada/],
+    patterns: [/elevacion\s*(del\s*)?st/, /supradesnivel\s*(del\s*)?st/, /stemi/, /iamcest/, /scacest/, /sgarbossa/, /brugada/, /pericarditis/, /helmet/, /casco\s*prusiano/],
     test: (r, blob) =>
       r.defaultParams.stDeviationMv >= 0.12 ||
       r.id === 'sgarbossa_lbbb' ||
       r.id === 'brugada_type1' ||
       r.id === 'brugada_type2' ||
       r.id === 'lmca_avr_pattern' ||
+      r.id === 'spiked_helmet_sign' ||
+      r.id === 'myopericarditis' ||
       blob.includes('elevacion') ||
       blob.includes('supradesnivel'),
     boost: 11,
@@ -189,6 +191,11 @@ const CLINICAL_CRITERIA: ClinicalCriterionMatcher[] = [
       /anterolateral/,
       /inferolateral/,
       /inferoposterior/,
+      /posterolateral/,
+      /anterior\s*extenso/,
+      /septal/,
+      /infarto\s*auricular/,
+      /\bliu\b/,
       /aslanger/,
       /apical/,
       /lateral\s*bajo/,
@@ -201,7 +208,7 @@ const CLINICAL_CRITERIA: ClinicalCriterionMatcher[] = [
   },
   {
     label: 'Trastorno electrolítico / endocrino / fármaco / tóxico',
-    patterns: [/hiperpotasemia/, /sinusoidal/, /hipopotasemia/, /hipercalcemia/, /hipocalcemia/, /hipomagnesemia/, /hipotermia/, /hipotiroidismo/, /mixedema/, /osborn/, /digital/, /triciclic/, /amitriptilina/, /bicarbonato/],
+    patterns: [/hiperpotasemia/, /hiperkalemia/, /sinusoidal/, /hipopotasemia/, /hipercalcemia/, /hipocalcemia/, /hipomagnesemia/, /hipermagnesemia/, /acidosis/, /cetoacidosis/, /hipotermia/, /hipotiroidismo/, /mixedema/, /osborn/, /digital/, /digoxina/, /betabloqueant/, /calcioantagonista/, /triciclic/, /amitriptilina/, /bicarbonato/],
     test: (r) => r.megaCategory === 'electrolitos_metabolicos' || r.id === 'bidirectional_vt',
     boost: 12,
   },
@@ -243,9 +250,33 @@ const CLINICAL_CRITERIA: ClinicalCriterionMatcher[] = [
     boost: 16,
   },
   {
-    label: 'Síndrome de Bayés (Bloqueo interauricular avanzado)',
+    label: 'Síndrome de Bayés / Bloqueo interauricular (Bachmann)',
     patterns: [/bayes/, /interauricular/, /bachmann/],
-    test: (r) => r.id === 'bayes_syndrome',
+    test: (r) => r.id === 'bayes_syndrome' || r.id === 'interatrial_block_partial',
+    boost: 16,
+  },
+  {
+    label: 'Taquicardia de Coumel / PJRT y TRAV antidrómica',
+    patterns: [/coumel/, /\bpjrt\b/, /reciprocante/, /antidromic/, /rp\s*largo/, /mahaim/, /atriofascicular/],
+    test: (r) => r.id === 'pjrt_coumel' || r.id === 'avrt_antidromic' || r.id === 'mahaim_preexcitation',
+    boost: 16,
+  },
+  {
+    label: 'TV Idiopática (Belhassen / Tracto de salida VD)',
+    patterns: [/belhassen/, /fascicular/, /verapamil/, /tracto\s*de\s*salida/, /\btsvd\b/, /\brvot\b/],
+    test: (r) => r.id === 'vt_fascicular_verapamil' || r.id === 'vt_outflow_tract',
+    boost: 16,
+  },
+  {
+    label: 'Pericarditis (estadios I–IV), Miopericarditis y Signo del Casco Prusiano',
+    patterns: [/pericarditis/, /spodick/, /miopericarditis/, /helmet/, /casco\s*prusiano/, /pickelhaube/],
+    test: (r) =>
+      r.id === 'pericarditis' ||
+      r.id === 'pericarditis_stage2' ||
+      r.id === 'pericarditis_stage3' ||
+      r.id === 'pericarditis_stage4' ||
+      r.id === 'myopericarditis' ||
+      r.id === 'spiked_helmet_sign',
     boost: 16,
   },
   {

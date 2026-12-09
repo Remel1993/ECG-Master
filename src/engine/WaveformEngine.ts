@@ -136,14 +136,21 @@ function accumulateBeatContribution(
   const jPoint = sCenter + halfQrs * 0.34;
   const qtSec = Math.min(params.qtIntervalMs / 1000, Math.max(0.22, beat.durationSec * 0.85));
   const tFraction =
-    rId === 'hyperkalemia'
+    rId === 'hyperkalemia' ||
+    rId === 'hyperkalemia_mild' ||
+    rId === 'hyperkalemia_moderate' ||
+    rId === 'metabolic_acidosis'
       ? 0.56
       : rId === 'hypokalemia'
       ? 0.56
-      : rId === 'avrt'
+      : rId === 'avrt' || rId === 'avrt_antidromic'
       ? 0.72
+      : rId === 'pjrt_coumel'
+      ? 0.52
       : rId === 'hypocalcemia'
       ? 0.80
+      : rId === 'hypocalcemia_severe'
+      ? 0.83
       : rId === 'short_qt' || rId === 'hypercalcemia'
       ? 0.50
       : 0.67;
@@ -186,6 +193,7 @@ function emptyDipoleSample(precordialNoise: [number, number, number, number, num
     pWaveVal: 0,
     pWaveV1Val: 0,
     prSegShiftMv: 0,
+    prAtrialInfMv: 0,
     qrsTotal: 0,
     rVal: 0,
     sVal: 0,
@@ -384,6 +392,7 @@ export function sampleDipoleAtTime(
     qLateralMv: 0,
     t3InvExtraMv: 0,
     pBayesIExtraMv: 0,
+    prAtrialInfMv: 0,
     limbScale: 1,
     axisBeatShiftDeg: 0,
     isVentricularBeat: false,
@@ -461,6 +470,8 @@ export function sampleDipoleAtTime(
     acc.isVentricularBeat ||
     rId === 'lbbb' ||
     rId === 'sgarbossa_lbbb' ||
+    rId === 'vt_outflow_tract' ||
+    rId === 'mahaim_preexcitation' ||
     rId === 'pacemaker' ||
     rId === 'pacemaker_ddd' ||
     rId === 'pacemaker_failure_capture' ||
@@ -541,6 +552,7 @@ export function sampleDipoleAtTime(
     pWaveVal: pWavePrecordial,
     pWaveV1Val: pWaveV1,
     prSegShiftMv: acc.prSegShiftMv,
+    prAtrialInfMv: acc.prAtrialInfMv,
     qrsTotal,
     rVal: acc.rVal,
     sVal: acc.sVal,
@@ -594,11 +606,16 @@ export function sampleDipoleAtTime(
     isLbbbPrecordial:
       rId === 'lbbb' ||
       rId === 'sgarbossa_lbbb' ||
+      rId === 'vt_outflow_tract' ||
+      rId === 'mahaim_preexcitation' ||
       rId === 'pacemaker' ||
       rId === 'pacemaker_ddd' ||
       rId === 'pacemaker_failure_capture' ||
       rId === 'pacemaker_oversensing',
-    isPosteriorMirror: rId === 'stemi_posterior' || rId === 'stemi_inferoposterior',
+    isPosteriorMirror:
+      rId === 'stemi_posterior' ||
+      rId === 'stemi_inferoposterior' ||
+      rId === 'stemi_posterolateral',
     isRvh: rId === 'rvh',
     isOldQ:
       rId === 'old_q_infarct' ||

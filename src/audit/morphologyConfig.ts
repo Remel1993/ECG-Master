@@ -122,6 +122,101 @@ export interface MorphologyThresholdsConfig {
     /** Minimum flutter peak-to-peak excursion (mV) */
     flutterMinPeakToPeakMv: number;
   };
+
+  /** Fase 3: Per-pathology specification & common rule thresholds (editable) */
+  spec: {
+    /** Default signal duration (s) and sampling rate (Hz) used when evaluating specs */
+    defaultDurationSec: number;
+    defaultFs: number;
+    /** NSR: acceptable P:QRS ratio range and minimum anterograde P presence ratio */
+    nsr: {
+      minPToQrsRatio: number;
+      maxPToQrsRatio: number;
+      minPPresenceRatio: number;
+    };
+    /** AVNRT: max RP' beyond QRS onset and terminal deflection diff vs NSR baseline */
+    avnrt: {
+      maxRpFromQrsOnsetMs: number;
+      maxRetroPPresenceBeyondCutoff: number;
+      terminalWindowStartBeforeJMs: number;
+      terminalWindowEndAfterJMs: number;
+      pseudoRPrimeV1MinDiffMv: number;
+      pseudoSInferiorMinDiffMv: number;
+      nsrReferenceHeartRateBpm: number;
+    };
+    /** AVRT: retrograde P' timing, alternans warning & high-HR ST depression */
+    avrt: {
+      minRpFromQrsOnsetMs: number;
+      minRpFromJMs: number;
+      minRetroPPresenceRatio: number;
+      highHrThresholdBpm: number;
+      stDepressionThresholdMv: number;
+    };
+    /** AFib: max organized P presence ratio */
+    afib: {
+      minRrCv: number;
+      maxOrganizedPPresenceRatio: number;
+    };
+    /** AFlutter: F-wave rate range (/min), negative dominance & 2:1 ventricular rate */
+    aflutter: {
+      minFlutterRatePerMin: number;
+      maxFlutterRatePerMin: number;
+      minNegativeFraction: number;
+      minInferiorLeadsPassing: number;
+      twoToOneTargetHrBpm: number;
+      twoToOneHrToleranceBpm: number;
+      twoToOneMaxRrCv: number;
+    };
+    /** AVB 3rd degree: PP regular, RR regular & slower, P > QRS, variable PR */
+    avb3: {
+      maxPpCv: number;
+      maxRrCv: number;
+      minPToQrsRatio: number;
+      minPrStdMs: number;
+    };
+    /** AVB 2nd degree Mobitz I: Wenckebach PR progression, pause, PR recovery */
+    avb2Mobitz1: {
+      pauseRrMultiplier: number;
+      minPrIncrementBeforePauseMs: number;
+      minPrRecoveryDropAfterPauseMs: number;
+    };
+    /** VT monomorphic: wide regular QRS, HR > 100, AV dissociation when P detectable */
+    vtMono: {
+      minQrsDurationMs: number;
+      minHeartRateBpm: number;
+      maxRrCv: number;
+      maxPToQrsRatioWhenDissociated: number;
+      minDissociationPrStdMs: number;
+    };
+    /** VFib: no identifiable QRS, variable amplitude envelope */
+    vfib: {
+      maxIdentifiableQrsCount: number;
+      maxOrganizationScore: number;
+      minAmplitudeVariationRatio: number;
+    };
+    /** Asystole: isoelectric in all 12 leads */
+    asystole: {
+      maxPeakToPeakMv: number;
+    };
+  };
+
+  /** Fase 3: Common morphology rules applied across rhythms */
+  common: {
+    minSinusPPresenceRatio: number;
+    narrowQrsMaxMs: number;
+    wideQrsMinMs: number;
+    minNetQrsForAxisMv: number;
+    axisToleranceDeg: number;
+    maxImpossibleLeadAmplitudeMv: number;
+    einthovenMaxResidualMv: number;
+    goldbergerMaxResidualMv: number;
+    frontalLeadPolarityToleranceDeg: number;
+    /** Rhythm lists controlling which common rules apply */
+    sinusPRhythms: RhythmId[];
+    narrowQrsRhythms: RhythmId[];
+    wideQrsRhythms: RhythmId[];
+    axisExemptRhythms: RhythmId[];
+  };
 }
 
 export const DEFAULT_MORPHOLOGY_CONFIG: MorphologyThresholdsConfig = {
@@ -185,6 +280,334 @@ export const DEFAULT_MORPHOLOGY_CONFIG: MorphologyThresholdsConfig = {
     flutterMinHz: 4.0,
     flutterMaxHz: 6.0,
     flutterMinPeakToPeakMv: 0.075,
+  },
+  spec: {
+    defaultDurationSec: 10,
+    defaultFs: 500,
+    nsr: {
+      minPToQrsRatio: 0.85,
+      maxPToQrsRatio: 1.15,
+      minPPresenceRatio: 0.75,
+    },
+    avnrt: {
+      maxRpFromQrsOnsetMs: 70,
+      maxRetroPPresenceBeyondCutoff: 0.35,
+      terminalWindowStartBeforeJMs: 18,
+      terminalWindowEndAfterJMs: 42,
+      pseudoRPrimeV1MinDiffMv: 0.022,
+      pseudoSInferiorMinDiffMv: 0.022,
+      nsrReferenceHeartRateBpm: 75,
+    },
+    avrt: {
+      minRpFromQrsOnsetMs: 70,
+      minRpFromJMs: 10,
+      minRetroPPresenceRatio: 0.5,
+      highHrThresholdBpm: 150,
+      stDepressionThresholdMv: -0.05,
+    },
+    afib: {
+      minRrCv: 0.09,
+      maxOrganizedPPresenceRatio: 0.35,
+    },
+    aflutter: {
+      minFlutterRatePerMin: 250,
+      maxFlutterRatePerMin: 350,
+      minNegativeFraction: 0.50,
+      minInferiorLeadsPassing: 2,
+      twoToOneTargetHrBpm: 150,
+      twoToOneHrToleranceBpm: 25,
+      twoToOneMaxRrCv: 0.075,
+    },
+    avb3: {
+      maxPpCv: 0.075,
+      maxRrCv: 0.075,
+      minPToQrsRatio: 1.05,
+      minPrStdMs: 25,
+    },
+    avb2Mobitz1: {
+      pauseRrMultiplier: 1.4,
+      minPrIncrementBeforePauseMs: 25,
+      minPrRecoveryDropAfterPauseMs: 20,
+    },
+    vtMono: {
+      minQrsDurationMs: 120,
+      minHeartRateBpm: 100,
+      maxRrCv: 0.075,
+      maxPToQrsRatioWhenDissociated: 0.92,
+      minDissociationPrStdMs: 25,
+    },
+    vfib: {
+      maxIdentifiableQrsCount: 0,
+      maxOrganizationScore: 0.36,
+      minAmplitudeVariationRatio: 0.25,
+    },
+    asystole: {
+      maxPeakToPeakMv: 0.15,
+    },
+  },
+  common: {
+    minSinusPPresenceRatio: 0.65,
+    narrowQrsMaxMs: 120,
+    wideQrsMinMs: 120,
+    minNetQrsForAxisMv: 0.08,
+    axisToleranceDeg: 35,
+    maxImpossibleLeadAmplitudeMv: 5.5,
+    einthovenMaxResidualMv: 0.15,
+    goldbergerMaxResidualMv: 0.15,
+    frontalLeadPolarityToleranceDeg: 102,
+    sinusPRhythms: [
+      'nsr',
+      'sinus_brady',
+      'sinus_tachy',
+      'sinus_arrhythmia',
+      'sinus_pause',
+      'sinoatrial_block',
+      'sick_sinus',
+      'inappropriate_sinus_tachy',
+      'avb_1',
+      'avb_2_mobitz1',
+      'avb_2_mobitz2',
+      'avb_2_2to1',
+      'avb_2_advanced',
+      'rbbb',
+      'incomplete_rbbb',
+      'lbbb',
+      'lafb',
+      'lpfb',
+      'bifascicular_block',
+      'trifascicular_block',
+      'ivcd',
+      'wpw',
+      'interatrial_block_partial',
+      'mahaim_preexcitation',
+      'subendocardial_ischemia',
+      'lmca_avr_pattern',
+      'stemi_anteroseptal',
+      'stemi_septal',
+      'stemi_anterior',
+      'stemi_extensive_anterior',
+      'stemi_tombstone',
+      'stemi_anterolateral',
+      'stemi_high_lateral',
+      'stemi_low_lateral',
+      'stemi_inferior',
+      'stemi_inferolateral',
+      'stemi_lateral',
+      'stemi_apical',
+      'stemi_posterior',
+      'stemi_inferoposterior',
+      'stemi_posterolateral',
+      'atrial_infarction',
+      'aslanger_pattern',
+      'rv_infarction',
+      'sgarbossa_lbbb',
+      'nstemi',
+      'nonspecific_st_t',
+      'subacute_stemi_qs',
+      'old_q_infarct',
+      'old_q_inferior',
+      'old_q_lateral',
+      'ventricular_aneurysm',
+      'wellens_type_a',
+      'wellens_type_b',
+      'de_winter',
+      'hyperacute_t',
+      'prinzmetal_vasospasm',
+      'reperfusion_t_inversion',
+      'pericarditis',
+      'pericarditis_stage2',
+      'pericarditis_stage3',
+      'pericarditis_stage4',
+      'myopericarditis',
+      'spiked_helmet_sign',
+      'brugada_type1',
+      'brugada_type2',
+      'long_qt',
+      'short_qt',
+      'early_repolarization',
+      'takotsubo',
+      's1q3t3',
+      'isolated_q3',
+      'poor_r_progression',
+      'electrical_alternans',
+      'low_voltage_qrs',
+      'low_voltage_limb',
+      'amyloidosis_low_voltage',
+      'copd_emphysema',
+      'juvenile_t_wave',
+      'epsilon_waves',
+      'lvh_strain',
+      'rvh',
+      'lae',
+      'rae',
+      'lgl_syndrome',
+      'haissaguerre_syndrome',
+      'kounis_syndrome',
+      'andersen_tawil',
+      'cerebral_t_waves',
+      'hyperkalemia_mild',
+      'hypokalemia',
+      'hypercalcemia',
+      'hypocalcemia',
+      'hypocalcemia_severe',
+      'hypomagnesemia',
+      'hypothermia',
+      'hypothyroidism',
+      'digitalis_effect',
+      'tca_toxicity',
+      'metabolic_acidosis',
+      'pacemaker_aai',
+      'pacemaker_ddd',
+      'pacemaker_crt',
+    ],
+    narrowQrsRhythms: [
+      'nsr',
+      'sinus_brady',
+      'sinus_tachy',
+      'sinus_arrhythmia',
+      'sinus_pause',
+      'sinoatrial_block',
+      'sick_sinus',
+      'wandering_pacemaker',
+      'inappropriate_sinus_tachy',
+      'ectopic_atrial_rhythm',
+      'pac',
+      'blocked_pac',
+      'atach',
+      'atach_variable',
+      'pat_with_block',
+      'mat',
+      'aflutter',
+      'aflutter_variable',
+      'aflutter_atypical',
+      'afib',
+      'avnrt',
+      'avrt',
+      'pjrt_coumel',
+      'svt',
+      'narrow_regular_tachy',
+      'junctional_escape',
+      'accelerated_junctional',
+      'junctional_tachy',
+      'pjc',
+      'avb_1',
+      'avb_2_mobitz1',
+      'av_dissociation_isorhythmic',
+      'incomplete_rbbb',
+      'lafb',
+      'lpfb',
+      'interatrial_block_partial',
+      'subendocardial_ischemia',
+      'lmca_avr_pattern',
+      'stemi_anteroseptal',
+      'stemi_septal',
+      'stemi_anterior',
+      'stemi_extensive_anterior',
+      'stemi_tombstone',
+      'stemi_anterolateral',
+      'stemi_high_lateral',
+      'stemi_inferior',
+      'stemi_inferolateral',
+      'stemi_lateral',
+      'stemi_low_lateral',
+      'stemi_apical',
+      'stemi_posterior',
+      'stemi_inferoposterior',
+      'stemi_posterolateral',
+      'atrial_infarction',
+      'aslanger_pattern',
+      'rv_infarction',
+      'nstemi',
+      'nonspecific_st_t',
+      'subacute_stemi_qs',
+      'old_q_infarct',
+      'old_q_inferior',
+      'old_q_lateral',
+      'ventricular_aneurysm',
+      'wellens_type_a',
+      'wellens_type_b',
+      'de_winter',
+      'hyperacute_t',
+      'prinzmetal_vasospasm',
+      'reperfusion_t_inversion',
+      'pericarditis',
+      'pericarditis_stage2',
+      'pericarditis_stage3',
+      'pericarditis_stage4',
+      'myopericarditis',
+      'spiked_helmet_sign',
+      'long_qt',
+      'short_qt',
+      'early_repolarization',
+      'takotsubo',
+      's1q3t3',
+      'isolated_q3',
+      'poor_r_progression',
+      'electrical_alternans',
+      'low_voltage_qrs',
+      'low_voltage_limb',
+      'amyloidosis_low_voltage',
+      'copd_emphysema',
+      'juvenile_t_wave',
+      'dextrocardia',
+      'lvh_strain',
+      'rvh',
+      'lae',
+      'rae',
+      'lgl_syndrome',
+      'bayes_syndrome',
+      'haissaguerre_syndrome',
+      'kounis_syndrome',
+      'andersen_tawil',
+      'cerebral_t_waves',
+      'hyperkalemia_mild',
+      'hypokalemia',
+      'hypercalcemia',
+      'hypocalcemia',
+      'hypocalcemia_severe',
+      'hypomagnesemia',
+      'hypothyroidism',
+      'digitalis_effect',
+      'digitalis_toxicity',
+      'metabolic_acidosis',
+      'pacemaker_aai',
+      'lead_reversal_la_ra',
+    ],
+    wideQrsRhythms: [
+      'vt_mono',
+      'vt_fascicular_verapamil',
+      'vt_outflow_tract',
+      'vt_poly',
+      'bidirectional_vt',
+      'torsades',
+      'wide_tachy',
+      'idioventricular',
+      'ventricular_escape',
+      'riva',
+      'agonal_rhythm',
+      'rbbb',
+      'lbbb',
+      'sgarbossa_lbbb',
+      'bifascicular_block',
+      'trifascicular_block',
+      'ivcd',
+      'mahaim_preexcitation',
+      'avrt_antidromic',
+      'tca_toxicity',
+      'wpw_afib',
+      'hyperkalemia_sine_wave',
+      'pacemaker',
+      'pacemaker_ddd',
+      'pacemaker_failure_capture',
+      'pacemaker_oversensing',
+    ],
+    axisExemptRhythms: [
+      'asystole',
+      'vfib',
+      'artifact_motion',
+      'artifact_ac_60hz',
+      'artifact_loose_lead',
+    ],
   },
 };
 

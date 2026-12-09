@@ -425,7 +425,7 @@ export const Ecg500ArchivePane: React.FC<Ecg500ArchivePaneProps> = ({ subMode })
           Simulación sintética educativa parametrizada — no corresponde a registro clínico real de paciente.
         </span>
         <span className="text-[11px] font-mono-tabular text-[#20D69A]">
-          500 trazados · 8 categorías clínicas
+          {ECG_500_CATALOG.length} trazados · 8 categorías clínicas
         </span>
       </div>
 
@@ -438,7 +438,7 @@ export const Ecg500ArchivePane: React.FC<Ecg500ArchivePaneProps> = ({ subMode })
         <div className="p-3.5 sm:p-4 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
           <div>
             <h2 className="text-sm sm:text-base font-semibold text-[#EAF3EF]">
-              Archivo Maestro de 500 Electrocardiogramas (ECG-001 a ECG-500)
+              Archivo Maestro de {ECG_500_CATALOG.length} Electrocardiogramas (ECG-001 a ECG-{String(ECG_500_CATALOG.length).padStart(3, '0')})
             </h2>
             <p className="text-xs text-[#8FA89F]">
               Biblioteca progresiva de nivel básico a experto con síntesis fisiológica en 12 derivaciones, mediciones completas y bibliografía clínica.
@@ -452,7 +452,7 @@ export const Ecg500ArchivePane: React.FC<Ecg500ArchivePaneProps> = ({ subMode })
               />
               <input
                 type="search"
-                aria-label="Buscar en los 500 ECG"
+                aria-label={`Buscar en los ${ECG_500_CATALOG.length} ECG`}
                 value={query}
                 onChange={(e) => {
                   setQuery(e.target.value);

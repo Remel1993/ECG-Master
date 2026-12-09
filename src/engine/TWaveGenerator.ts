@@ -27,7 +27,12 @@ export function synthesizeBeatTWaveAndU(
 ): number {
   const rId = params.rhythmId;
 
-  const isHyperK = rId === 'hyperkalemia';
+  const isHyperK =
+    rId === 'hyperkalemia' ||
+    rId === 'hyperkalemia_mild' ||
+    rId === 'hyperkalemia_moderate' ||
+    rId === 'metabolic_acidosis';
+  const isHyperMg = rId === 'hypermagnesemia';
   const isHypokalemia = rId === 'hypokalemia';
   const isHypomagnesemia = rId === 'hypomagnesemia';
   const isHypoK = isHypokalemia || isHypomagnesemia;
@@ -37,14 +42,17 @@ export function synthesizeBeatTWaveAndU(
   const isSubacuteQs = rId === 'subacute_stemi_qs';
   const isAneurysm = rId === 'ventricular_aneurysm';
   const isOldQInf = rId === 'old_q_inferior';
-  const isNonspecificFlat = rId === 'nonspecific_st_t' || rId === 'hypothyroidism';
+  const isNonspecificFlat =
+    rId === 'nonspecific_st_t' || rId === 'hypothyroidism' || rId === 'pericarditis_stage2';
+  const isPericarditisStage3 = rId === 'pericarditis_stage3';
+  const isMyopericarditis = rId === 'myopericarditis';
   const isLvh = rId === 'lvh_strain';
   const isWellens = rId === 'wellens_type_a';
   const isWellensB = rId === 'wellens_type_b';
   const isTakotsubo = rId === 'takotsubo';
   const isCerebralT = rId === 'cerebral_t_waves';
   const isAndersenTawil = rId === 'andersen_tawil';
-  const isHypocalcemia = rId === 'hypocalcemia';
+  const isHypocalcemia = rId === 'hypocalcemia' || rId === 'hypocalcemia_severe';
   const isEarlyRepol = rId === 'early_repolarization' || rId === 'haissaguerre_syndrome';
   const isRvh = rId === 'rvh';
   const isEpsilon = rId === 'epsilon_waves';
@@ -53,9 +61,11 @@ export function synthesizeBeatTWaveAndU(
 
   const isStemiAnt =
     rId === 'stemi_anterior' ||
+    rId === 'stemi_extensive_anterior' ||
     rId === 'stemi_anterolateral' ||
     rId === 'stemi_tombstone' ||
     rId === 'stemi_anteroseptal' ||
+    rId === 'stemi_septal' ||
     rId === 'stemi_apical';
 
   let tWave = 0;
@@ -75,15 +85,32 @@ export function synthesizeBeatTWaveAndU(
     tWave = -0.26 * beatTJitter * respAmp * skewWave(localT, tPeakCenter, 0.044, 0.040);
     acc.tAnteriorInvMv += -0.78 * beatTJitter * respAmp * skewWave(localT, tPeakCenter, 0.046, 0.044);
     acc.tWellensV23Mv += -0.88 * beatTJitter * respAmp * skewWave(localT, tPeakCenter, 0.046, 0.044);
+  } else if (isMyopericarditis) {
+    tWave =
+      beatTJitter *
+      respAmp *
+      (0.10 * gaussian(localT, tPeakCenter - 0.022, 0.020) -
+        0.24 * skewWave(localT, tPeakCenter + 0.020, 0.034, 0.032));
+    acc.tAnteriorInvMv += -0.20 * beatTJitter * respAmp * skewWave(localT, tPeakCenter + 0.018, 0.036, 0.034);
   } else if (isMyocarditis) {
     tWave = -0.09 * beatTJitter * respAmp * skewWave(localT, tPeakCenter, 0.040, 0.032);
     acc.tAnteriorInvMv += -0.15 * beatTJitter * respAmp * skewWave(localT, tPeakCenter, 0.040, 0.034);
+  } else if (isPericarditisStage3) {
+    tWave =
+      Math.min(-0.18, params.tWaveMv) *
+      beatTJitter *
+      respAmp *
+      skewWave(localT, tPeakCenter, 0.044, 0.044);
   } else if (isStemiResolving) {
     tWave = -0.18 * beatTJitter * respAmp * skewWave(localT, tPeakCenter + 0.01, 0.038, 0.038);
     acc.tAnteriorInvMv += -0.42 * beatTJitter * respAmp * skewWave(localT, tPeakCenter + 0.01, 0.038, 0.038);
   } else if (isHyperK) {
-    const tPeak = Math.min(1.25, Math.max(0.75, params.tWaveMv * 1.15)) * beatTJitter * respAmp;
-    tWave = tPeak * peakedTWave(localT, tPeakCenter, 0.027);
+    const minFloor = rId === 'hyperkalemia' ? 0.75 : rId === 'hyperkalemia_moderate' ? 0.68 : 0.56;
+    const tPeak = Math.min(1.25, Math.max(minFloor, params.tWaveMv * 1.12)) * beatTJitter * respAmp;
+    tWave = tPeak * peakedTWave(localT, tPeakCenter, rId === 'hyperkalemia' ? 0.027 : 0.029);
+  } else if (isHyperMg) {
+    const tPeak = Math.min(0.75, Math.max(0.38, params.tWaveMv * 1.05)) * beatTJitter * respAmp;
+    tWave = tPeak * peakedTWave(localT, tPeakCenter, 0.033);
   } else if (isHyperacuteT) {
     const baseT = Math.min(0.32, Math.max(0.18, params.tWaveMv * 0.85)) * beatTJitter * respAmp;
     tWave = baseT * skewWave(localT, tPeakCenter - 0.012, 0.052, 0.046);
@@ -155,7 +182,7 @@ export function synthesizeBeatTWaveAndU(
     acc.uWaveVal += 0.11 * beatTJitter * respAmp * skewWave(localT, tPeakCenter + 0.155, 0.040, 0.048);
   } else {
     const tLeft = isHypocalcemia
-      ? 0.034
+      ? 0.032
       : isNonspecificFlat
       ? Math.max(0.052, qtSec * 0.15)
       : isHypokalemia
@@ -166,7 +193,7 @@ export function synthesizeBeatTWaveAndU(
       ? Math.max(0.036, qtSec * 0.16)
       : Math.max(0.040, qtSec * 0.21);
     const tRight = isHypocalcemia
-      ? 0.024
+      ? 0.022
       : isNonspecificFlat
       ? Math.max(0.038, qtSec * 0.11)
       : isHypokalemia

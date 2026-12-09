@@ -258,7 +258,7 @@ export function buildBeatDescriptor(
     if (cyclePos === cycleLen - 1) {
       isDroppedQrs = true;
     }
-  } else if (rId === 'avb_2_2to1' || rId === 'pat_with_block') {
+  } else if (rId === 'avb_2_2to1' || rId === 'pat_with_block' || rId === 'digitalis_toxicity') {
     if (((beatIdx % 2) + 2) % 2 === 1) {
       isDroppedQrs = true;
     }
@@ -462,8 +462,12 @@ export function hasNoPrecedingSinusP(
     rId === 'svt' ||
     rId === 'avnrt' ||
     rId === 'avrt' ||
+    rId === 'pjrt_coumel' ||
+    rId === 'avrt_antidromic' ||
     rId === 'narrow_regular_tachy' ||
     rId === 'vt_mono' ||
+    rId === 'vt_fascicular_verapamil' ||
+    rId === 'vt_outflow_tract' ||
     rId === 'bidirectional_vt' ||
     rId === 'wide_tachy' ||
     rId === 'idioventricular' ||
@@ -576,6 +580,8 @@ export function getRhythmDisplayLabel(id: RhythmId): string {
     sinoatrial_block: 'Bloqueo Sinoauricular (Salida)',
     sick_sinus: 'Síndrome del Nodo Sinusal Enfermo',
     wandering_pacemaker: 'Marcapasos Auricular Migratorio',
+    inappropriate_sinus_tachy: 'Taquicardia Sinusal Inapropiada (TSI)',
+    ectopic_atrial_rhythm: 'Ritmo Auricular Ectópico (Foco Auricular Bajo)',
     // B. Supraventriculares
     pac: 'Extrasístoles Auriculares (EA)',
     blocked_pac: 'Extrasístole Auricular Bloqueada',
@@ -590,7 +596,9 @@ export function getRhythmDisplayLabel(id: RhythmId): string {
     ashman_phenomenon: 'Fenómeno de Ashman (FA con Aberrancia de BRD)',
     wpw_afib: 'Fibrilación Auricular Preexcitada (WPW)',
     avnrt: 'Taquicardia por Reentrada Nodal AV (TRNAV)',
-    avrt: 'Taquicardia por Reentrada AV (TRAV)',
+    avrt: 'Taquicardia por Reentrada AV Ortodrómica (TRAV)',
+    pjrt_coumel: 'Taquicardia Reciprocante Permanente de la Unión (Coumel / PJRT)',
+    avrt_antidromic: 'Taquicardia por Reentrada AV Antidrómica (TRAV Preexcitada)',
     svt: 'Taquicardia Supraventricular Paroxística',
     narrow_regular_tachy: 'Taquicardia Regular de QRS Estrecho',
     junctional_escape: 'Ritmo de Escape de la Unión',
@@ -606,6 +614,8 @@ export function getRhythmDisplayLabel(id: RhythmId): string {
     ventricular_trigeminy: 'Trigeminismo Ventricular',
     ventricular_couplet: 'Parejas Ventriculares (Dupleta)',
     vt_mono: 'Taquicardia Ventricular Monomórfica',
+    vt_fascicular_verapamil: 'TV Fascicular Idiopática (Belhassen Sensible a Verapamilo)',
+    vt_outflow_tract: 'Taquicardia Ventricular del Tracto de Salida del VD (TSVD)',
     nsvt: 'Taquicardia Ventricular No Sostenida (TVNS)',
     vt_poly: 'Taquicardia Ventricular Polimórfica',
     bidirectional_vt: 'Taquicardia Ventricular Bidireccional',
@@ -633,11 +643,15 @@ export function getRhythmDisplayLabel(id: RhythmId): string {
     trifascicular_block: 'Bloqueo Trifascicular',
     ivcd: 'Retraso Inespecífico de Conducción Intraventricular',
     wpw: 'Patrón / Síndrome de Wolff-Parkinson-White',
+    interatrial_block_partial: 'Bloqueo Interauricular Parcial (1.er Grado · Bachmann)',
+    mahaim_preexcitation: 'Preexcitación por Vía Atriofascicular (Fibras de Mahaim)',
     // F. Síndromes Coronarios e Isquemia
     subendocardial_ischemia: 'Isquemia Subendocárdica Difusa',
     lmca_avr_pattern: 'Patrón de Tronco Común Izquierdo (ST↑ aVR)',
     stemi_anteroseptal: 'IAMCEST Anteroseptal (Elevación ST V1–V3)',
+    stemi_septal: 'IAMCEST Septal Aislado (Elevación ST V1–V2)',
     stemi_anterior: 'IAMCEST Anterior (Elevación ST V1–V4)',
+    stemi_extensive_anterior: 'IAMCEST Anterior Extenso (V1–V6, I, aVL + Recíproco Inferior)',
     stemi_tombstone: 'IAMCEST en Lápida ("Tombstoning" Anterior)',
     stemi_anterolateral: 'IAMCEST Anterolateral Extenso (V1–V6, I, aVL)',
     stemi_high_lateral: 'IAMCEST Lateral Alto (I, aVL, V2)',
@@ -648,6 +662,8 @@ export function getRhythmDisplayLabel(id: RhythmId): string {
     stemi_apical: 'IAMCEST Apical / Anterior Distal (V3–V6)',
     stemi_posterior: 'Infarto Posterior (Espejo en V1–V3)',
     stemi_inferoposterior: 'IAMCEST Inferoposterior (II, III, aVF + Espejo V1–V3)',
+    stemi_posterolateral: 'IAMCEST Posterolateral (I, aVL, V5–V6 + Espejo V1–V3)',
+    atrial_infarction: 'Infarto Auricular Agudo (Criterios de Liu)',
     aslanger_pattern: 'Patrón de Aslanger (IAM Inferior + Multivaso)',
     rv_infarction: 'Infarto del Ventrículo Derecho',
     sgarbossa_lbbb: 'IAM sobre BRIHH (Criterios de Sgarbossa)',
@@ -665,7 +681,12 @@ export function getRhythmDisplayLabel(id: RhythmId): string {
     prinzmetal_vasospasm: 'Angina Vasospástica de Prinzmetal',
     reperfusion_t_inversion: 'Isquemia Subepicárdica / Reperfusión (T Invertida)',
     // G. Síndromes y Patrones Especiales
-    pericarditis: 'Pericarditis Aguda (Elevación Cóncava Difusa)',
+    pericarditis: 'Pericarditis Aguda Estadio I (ST Cóncavo Difuso + Descenso PR)',
+    pericarditis_stage2: 'Pericarditis Aguda Estadio II (ST Isoeléctrico + Aplanamiento T)',
+    pericarditis_stage3: 'Pericarditis Aguda Estadio III (Inversión Difusa de Onda T)',
+    pericarditis_stage4: 'Pericarditis Aguda Estadio IV (Resolución / Normalización T)',
+    myopericarditis: 'Miopericarditis Aguda (Lesión Pericárdica + Compromiso Miocárdico)',
+    spiked_helmet_sign: 'Signo del Casco Prusiano ("Spiked Helmet Sign")',
     brugada_type1: 'Patrón de Brugada Tipo 1',
     brugada_type2: 'Patrón de Brugada Tipo 2 (Silla de Montar)',
     long_qt: 'Síndrome de QT Largo',
@@ -694,16 +715,23 @@ export function getRhythmDisplayLabel(id: RhythmId): string {
     andersen_tawil: 'Síndrome de Andersen-Tawil (LQT7)',
     cerebral_t_waves: 'Síndrome Neurocardíaco (Ondas T Cerebrales)',
     // H. Electrolitos, Metabólicas y Fármacos
+    hyperkalemia_mild: 'Hiperpotasemia Leve (Ondas T Picudas de Base Estrecha)',
+    hyperkalemia_moderate: 'Hiperpotasemia Moderada (P Aplanada + PR Largo + QRS Limítrofe)',
     hyperkalemia: 'Hiperpotasemia Severa',
     hyperkalemia_sine_wave: 'Hiperpotasemia Extrema (Patrón Sinusoidal)',
     hypokalemia: 'Hipopotasemia (Onda U Prominente)',
     hypercalcemia: 'Hipercalcemia (Acortamiento QT)',
     hypocalcemia: 'Hipocalcemia (Prolongación ST/QT)',
+    hypocalcemia_severe: 'Hipocalcemia Grave (QTc > 520 ms + Segmento ST Plano Prolongado)',
     hypomagnesemia: 'Hipomagnesemia',
+    hypermagnesemia: 'Hipermagnesemia (Bloqueo AV + Ensanchamiento QRS)',
     hypothermia: 'Hipotermia (Onda J de Osborn)',
     hypothyroidism: 'Hipotiroidismo / Mixedema (Bradicardia + Bajo Voltaje + T Plana)',
     digitalis_effect: 'Efecto Digitálico (Cubeta Digitálica)',
+    digitalis_toxicity: 'Intoxicación Digitálica (TA con Bloqueo 2:1 + Cubeta)',
     tca_toxicity: 'Toxicidad por Antidepresivos Tricíclicos (ATC)',
+    ccb_bb_toxicity: 'Intoxicación por Betabloqueadores / Calcioantagonistas',
+    metabolic_acidosis: 'Acidosis Metabólica Severa (Taquicardia + T Picuda)',
     // I. Paro y Marcapasos
     pacemaker: 'Marcapasos Ventricular (Modo VVI)',
     pacemaker_aai: 'Marcapasos Auricular (Modo AAI)',
@@ -734,6 +762,7 @@ export function getDisplayedHeartRate(
   switch (params.rhythmId) {
     case 'avb_2_2to1':
     case 'pat_with_block':
+    case 'digitalis_toxicity':
       return Math.max(1, Math.round(params.heartRate * 0.5));
     case 'avb_2_advanced':
       return Math.max(1, Math.round(params.heartRate / 3));

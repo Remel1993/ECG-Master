@@ -99,7 +99,7 @@ export const DashboardView: React.FC = () => {
         key: 'biblioteca',
         id: 'biblioteca',
         code: '02',
-        title: 'Biblioteca 500 ECG',
+        title: `Biblioteca ${ECG_500_CATEGORIES.reduce((acc, c) => acc + c.targetCount, 0)} ECG`,
         metric: `${ECG_500_CATEGORIES.reduce((acc, c) => acc + c.targetCount, 0)} ECG + ${RHYTHM_CATALOG.length} base`,
         description: 'Archivo con buscador y filtros avanzados, evolución temporal y citas.',
         icon: Library,

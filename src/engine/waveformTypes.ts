@@ -61,6 +61,7 @@ export interface BeatContribution {
   qLateralMv: number;
   t3InvExtraMv: number;
   pBayesIExtraMv: number;
+  prAtrialInfMv: number;
   limbScale: number;
   axisBeatShiftDeg: number;
   isVentricularBeat: boolean;
@@ -73,6 +74,7 @@ export interface DipoleSample {
   pWaveVal: number;
   pWaveV1Val: number;
   prSegShiftMv: number;
+  prAtrialInfMv: number;
   qrsTotal: number;
   rVal: number;
   sVal: number;

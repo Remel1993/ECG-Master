@@ -285,7 +285,7 @@ export const ProfileView: React.FC = () => {
             {topScores.length === 0 ? (
               <div className="bg-[#101A18] border border-[#263B35] p-4 space-y-3 text-xs text-[#8FA89F]">
                 <p className="leading-relaxed">
-                  Todavía no has registrado puntuaciones. Completa una evaluación, una serie de 500 ECG o un escenario de emergencia para guardar tus marcas aquí.
+                  Todavía no has registrado puntuaciones. Completa una evaluación, una serie del Archivo ECG o un escenario de emergencia para guardar tus marcas aquí.
                 </p>
                 <div className="flex flex-wrap gap-2">
                   <button
@@ -310,7 +310,7 @@ export const ProfileView: React.FC = () => {
                 {topScores.map((ms) => {
                   const groupLabel =
                     ms.group === 'ecg500'
-                      ? '500 ECG'
+                      ? 'Archivo ECG'
                       : ms.group === 'emergency'
                       ? 'Emergencia'
                       : 'Clásico';

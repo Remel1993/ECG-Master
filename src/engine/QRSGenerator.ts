@@ -173,6 +173,50 @@ export function synthesizeBeatQrs(
     return { handledFullBeat: true };
   }
 
+  // Antidromic AVRT (maximally preexcited wide QRS via accessory pathway + retrograde P' in PWaveGenerator)
+  if (rId === 'avrt_antidromic') {
+    const w = Math.max(0.142, qrsWidthSec);
+    const hw = w * 0.5;
+    const deltaUp = 0.62 * skewWave(localT, qrsCenter - hw * 0.36, hw * 0.44, hw * 0.26) * ampScale;
+    const mainR =
+      1.18 *
+      crispQrsDeflection(localT, qrsCenter + hw * 0.10, Math.max(0.015, hw * 0.25), Math.max(0.018, hw * 0.30)) *
+      ampScale;
+    const termS = -0.26 * crispQrsDeflection(localT, qrsCenter + hw * 0.44, 0.013, 0.016) * ampScale;
+    acc.rVal += deltaUp + mainR;
+    acc.sVal += termS;
+    acc.antR += 0.34 * (deltaUp + mainR);
+    acc.postS += -0.88 * skewWave(localT, qrsCenter + hw * 0.05, hw * 0.26, hw * 0.32) * ampScale;
+
+    const qtSec = Math.min(params.qtIntervalMs / 1000, Math.max(0.22, beat.durationSec * 0.80));
+    const tCenter = qrsCenter + qtSec * 0.60 + beatTShift;
+    acc.stTVal += -0.44 * ampScale * beatTJitter * skewWave(localT, tCenter, 0.052, 0.036);
+    acc.stDiscordantV1Mv += 0.48 * ampScale * beatTJitter * skewWave(localT, tCenter - 0.01, 0.052, 0.036);
+    return { handledFullBeat: true };
+  }
+
+  // Idiopathic LV Posterior Fascicular VT (Belhassen): RBBB + LAFB pattern + AV dissociation
+  if (rId === 'vt_fascicular_verapamil') {
+    const w = Math.max(0.128, qrsWidthSec);
+    acc.qVal += -0.18 * crispQrsDeflection(localT, qrsCenter - w * 0.30, 0.012, 0.013) * ampScale;
+    acc.rVal += 0.94 * crispQrsDeflection(localT, qrsCenter - w * 0.04, 0.019, 0.023) * ampScale;
+    const slurredS = -0.52 * skewWave(localT, qrsCenter + w * 0.30, 0.017, 0.025) * ampScale;
+    acc.sVal += slurredS * 0.55;
+    acc.rbbbLatSExtraMv += slurredS;
+    const initR = 0.28 * crispQrsDeflection(localT, qrsCenter - w * 0.28, 0.011, 0.012) * ampScale;
+    const midDip = -0.32 * crispQrsDeflection(localT, qrsCenter - w * 0.03, 0.012, 0.013) * ampScale;
+    const tallRPrime = 0.88 * skewWave(localT, qrsCenter + w * 0.28, 0.015, 0.023) * ampScale;
+    acc.antR += 0.32 * crispQrsDeflection(localT, qrsCenter - w * 0.18, 0.012, 0.014) * ampScale;
+    acc.postS += -0.44 * crispQrsDeflection(localT, qrsCenter + w * 0.04, 0.014, 0.016) * ampScale;
+    acc.rbbbV1ExtraMv += initR + midDip + tallRPrime;
+
+    const qtSec = Math.min(params.qtIntervalMs / 1000, Math.max(0.22, beat.durationSec * 0.80));
+    const tCenter = qrsCenter + qtSec * 0.60 + beatTShift;
+    acc.stTVal += -0.26 * ampScale * beatTJitter * skewWave(localT, tCenter, 0.048, 0.034);
+    acc.stDiscordantV1Mv += -0.42 * beatTJitter * skewWave(localT, tCenter - 0.01, 0.048, 0.034);
+    return { handledFullBeat: true };
+  }
+
   // Right Bundle Branch Block, Incomplete RBBB (<120ms), Bifascicular (RBBB+LAFB), Trifascicular, Ashman Aberrancy
   if (
     beat.isAshmanAberrant ||
@@ -234,17 +278,19 @@ export function synthesizeBeatQrs(
     return { handledFullBeat: true };
   }
 
-  // Left Bundle Branch Block, Sgarbossa AMI in LBBB, & Right-Ventricular Pacemaker capture
+  // Left Bundle Branch Block, Sgarbossa AMI in LBBB, RVOT VT (LBBB+Inf axis), Mahaim preexcitation, & RV Pacemaker
   if (
     rId === 'lbbb' ||
     rId === 'sgarbossa_lbbb' ||
+    rId === 'vt_outflow_tract' ||
+    rId === 'mahaim_preexcitation' ||
     rId === 'pacemaker' ||
     rId === 'pacemaker_ddd' ||
     (rId === 'pacemaker_fusion' && beat.pacemakerBeatMode === 'paced') ||
     rId === 'pacemaker_failure_capture' ||
     rId === 'pacemaker_oversensing'
   ) {
-    const w = Math.max(0.138, qrsWidthSec);
+    const w = Math.max(rId === 'mahaim_preexcitation' ? 0.122 : 0.138, qrsWidthSec);
     const notch1 = 0.80 * skewWave(localT, qrsCenter - w * 0.15, w * 0.14, w * 0.18);
     const notch2 = 0.82 * skewWave(localT, qrsCenter + w * 0.16, w * 0.16, w * 0.20);
     acc.rVal += (notch1 + notch2) * ampScale;
@@ -320,7 +366,7 @@ export function synthesizeBeatQrs(
   const sRise = Math.max(0.0095, halfQrs * 0.22);
   const sFall = Math.max(0.0115, halfQrs * 0.29);
 
-  const isHyperK = rId === 'hyperkalemia';
+  const isHyperK = rId === 'hyperkalemia' || rId === 'hyperkalemia_moderate' || rId === 'hypermagnesemia';
   const isTca = rId === 'tca_toxicity';
   const isWpw = rId === 'wpw' || rId === 'wpw_afib';
   const isOldQ =
@@ -334,9 +380,10 @@ export function synthesizeBeatQrs(
   const isPoorRProg = rId === 'poor_r_progression';
   const isCopd = rId === 'copd_emphysema';
   const isTombstone = rId === 'stemi_tombstone';
-  const isStemiAntSeptal = rId === 'stemi_anteroseptal';
+  const isStemiAntSeptal = rId === 'stemi_anteroseptal' || rId === 'stemi_septal';
   const isStemiAnt =
     rId === 'stemi_anterior' ||
+    rId === 'stemi_extensive_anterior' ||
     rId === 'stemi_anterolateral' ||
     rId === 'stemi_apical' ||
     isTombstone;
@@ -346,8 +393,15 @@ export function synthesizeBeatQrs(
     rId === 'stemi_inferolateral' ||
     rId === 'stemi_inferoposterior';
   const isStemiLat =
-    rId === 'stemi_lateral' || rId === 'stemi_anterolateral' || rId === 'stemi_low_lateral';
-  const isStemiPost = rId === 'stemi_posterior' || rId === 'stemi_inferoposterior';
+    rId === 'stemi_lateral' ||
+    rId === 'stemi_anterolateral' ||
+    rId === 'stemi_extensive_anterior' ||
+    rId === 'stemi_posterolateral' ||
+    rId === 'stemi_low_lateral';
+  const isStemiPost =
+    rId === 'stemi_posterior' ||
+    rId === 'stemi_inferoposterior' ||
+    rId === 'stemi_posterolateral';
   const isEarlyRepol = rId === 'early_repolarization';
   const isHaissaguerre = rId === 'haissaguerre_syndrome';
   const isS1Q3T3 = rId === 's1q3t3';
@@ -358,14 +412,15 @@ export function synthesizeBeatQrs(
   const isBrugada = rId === 'brugada_type1' || rId === 'brugada_type2';
 
   if (isHyperK) {
+    const modFactor = rId === 'hyperkalemia' ? 1.0 : 0.72;
     acc.qVal += -0.06 * gaussian(localT, qCenter, halfQrs * 0.28) * ampScale;
     acc.rVal +=
       0.96 * crispQrsDeflection(localT, qrsCenter - halfQrs * 0.06, halfQrs * 0.28, halfQrs * 0.34) * ampScale;
     acc.sVal +=
-      -0.36 * skewWave(localT, sCenter + halfQrs * 0.08, halfQrs * 0.26, halfQrs * 0.44) * ampScale;
+      -0.36 * modFactor * skewWave(localT, sCenter + halfQrs * 0.08, halfQrs * 0.26, halfQrs * 0.44) * ampScale;
     acc.antR += 0.72 * gaussian(localT, qrsCenter - halfQrs * 0.30, halfQrs * 0.27) * ampScale;
     acc.postS +=
-      -0.98 * skewWave(localT, qrsCenter + halfQrs * 0.14, halfQrs * 0.26, halfQrs * 0.42) * ampScale;
+      -0.98 * modFactor * skewWave(localT, qrsCenter + halfQrs * 0.14, halfQrs * 0.26, halfQrs * 0.42) * ampScale;
   } else if (isTca) {
     acc.qVal += -0.10 * gaussian(localT, qCenter, halfQrs * 0.26) * ampScale;
     acc.rVal +=

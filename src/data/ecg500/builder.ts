@@ -54,6 +54,7 @@ function inferDefaultUrgency(
     baseRhythmId === 'vt_mono' ||
     baseRhythmId === 'vt_poly' ||
     baseRhythmId === 'torsades' ||
+    baseRhythmId === 'bidirectional_vt' ||
     baseRhythmId === 'pea' ||
     baseRhythmId === 'agonal_rhythm' ||
     baseRhythmId === 'hyperkalemia_sine_wave'
@@ -68,6 +69,16 @@ function inferDefaultUrgency(
     baseRhythmId === 'wpw_afib' ||
     baseRhythmId === 'brugada_type1' ||
     baseRhythmId === 'hyperkalemia' ||
+    baseRhythmId === 'spiked_helmet_sign' ||
+    baseRhythmId === 'ccb_bb_toxicity' ||
+    baseRhythmId === 'digitalis_toxicity' ||
+    baseRhythmId === 'avrt_antidromic' ||
+    baseRhythmId === 'vt_fascicular_verapamil' ||
+    baseRhythmId === 'vt_outflow_tract' ||
+    baseRhythmId === 'myopericarditis' ||
+    baseRhythmId === 'hyperkalemia_moderate' ||
+    baseRhythmId === 'hypocalcemia_severe' ||
+    baseRhythmId === 'hypermagnesemia' ||
     hr > 165 ||
     (hr > 0 && hr < 35)
   ) {

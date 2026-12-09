@@ -183,14 +183,14 @@ export const ProgressView: React.FC = () => {
         </div>
         {savedModeScores.length === 0 ? (
           <p className="text-xs text-[#8FA89F]">
-            Aún no tienes puntuaciones guardadas. Completa cualquier modo de Entrenamiento 500, Evaluaciones Clásicas o Emergencias para registrar tu mejor marca.
+            Aún no tienes puntuaciones guardadas. Completa cualquier modo del Archivo ECG, Evaluaciones Clásicas o Emergencias para registrar tu mejor marca.
           </p>
         ) : (
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2 max-h-56 overflow-y-auto overscroll-contain pr-0.5">
             {savedModeScores.map((ms) => {
               const groupLabel =
                 ms.group === 'ecg500'
-                  ? '500 ECG'
+                  ? 'Archivo ECG'
                   : ms.group === 'emergency'
                   ? 'Emergencia'
                   : 'Clásico';
