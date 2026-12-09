@@ -34,19 +34,21 @@ export function synthesizeBeatTWaveAndU(
     rId === 'metabolic_acidosis';
   const isHyperMg = rId === 'hypermagnesemia';
   const isHypokalemia = rId === 'hypokalemia';
+  const isHypokalemiaSevere = rId === 'hypokalemia_severe';
   const isHypomagnesemia = rId === 'hypomagnesemia';
-  const isHypoK = isHypokalemia || isHypomagnesemia;
+  const isHypoK = isHypokalemia || isHypokalemiaSevere || isHypomagnesemia;
   const isHyperacuteT = rId === 'hyperacute_t';
   const isPrinzmetal = rId === 'prinzmetal_vasospasm';
   const isReperfusionT = rId === 'reperfusion_t_inversion';
+  const isCardiacMemory = rId === 'cardiac_memory';
   const isSubacuteQs = rId === 'subacute_stemi_qs';
   const isAneurysm = rId === 'ventricular_aneurysm';
-  const isOldQInf = rId === 'old_q_inferior';
+  const isOldQInf = rId === 'old_q_inferior' || rId === 'ventricular_aneurysm_inferior';
   const isNonspecificFlat =
     rId === 'nonspecific_st_t' || rId === 'hypothyroidism' || rId === 'pericarditis_stage2';
   const isPericarditisStage3 = rId === 'pericarditis_stage3';
   const isMyopericarditis = rId === 'myopericarditis';
-  const isLvh = rId === 'lvh_strain';
+  const isLvh = rId === 'lvh_strain' || rId === 'hcm_septal';
   const isWellens = rId === 'wellens_type_a';
   const isWellensB = rId === 'wellens_type_b';
   const isTakotsubo = rId === 'takotsubo';
@@ -136,6 +138,12 @@ export function synthesizeBeatTWaveAndU(
   } else if (isPrinzmetal) {
     const tPeak = Math.max(0.58, params.tWaveMv) * beatTJitter * respAmp;
     tWave = tPeak * skewWave(localT, tPeakCenter - 0.016, 0.048, 0.044);
+  } else if (isCardiacMemory) {
+    // Chatterjee cardiac memory: positive T in aVL/I paired with deep negative T in V2-V4 & II/III/aVF
+    const wave = beatTJitter * respAmp * skewWave(localT, tPeakCenter, 0.044, 0.040);
+    tWave = -0.26 * wave;
+    acc.tAnteriorInvMv += -0.62 * wave;
+    acc.cardiacMemoryTLeadIMv += 0.05 * wave;
   } else if (isReperfusionT) {
     tWave = -0.34 * beatTJitter * respAmp * skewWave(localT, tPeakCenter, 0.038, 0.038);
     acc.tAnteriorInvMv += -0.38 * beatTJitter * respAmp * skewWave(localT, tPeakCenter, 0.036, 0.036);
@@ -229,9 +237,17 @@ export function synthesizeBeatTWaveAndU(
   }
 
   if (isHypoK || isAndersenTawil) {
-    const uCenter = tPeakCenter + (isAndersenTawil ? 0.132 : isHypomagnesemia ? 0.124 : 0.142);
+    const uCenter =
+      tPeakCenter +
+      (isHypokalemiaSevere
+        ? 0.132
+        : isAndersenTawil
+        ? 0.132
+        : isHypomagnesemia
+        ? 0.124
+        : 0.142);
     acc.uWaveVal +=
-      (isAndersenTawil ? 0.27 : isHypomagnesemia ? 0.13 : 0.21) *
+      (isHypokalemiaSevere ? 0.39 : isAndersenTawil ? 0.27 : isHypomagnesemia ? 0.13 : 0.21) *
       beatTJitter *
       respAmp *
       skewWave(localT, uCenter, 0.044, 0.054);

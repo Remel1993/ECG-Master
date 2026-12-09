@@ -9,26 +9,26 @@ import {
   getEcg500ById,
 } from '../data/ecg500';
 
-test('500-ECG Master Library passes full structural, clinical, bibliography, and signal synthesis audit', () => {
+test('1000-ECG Master Library passes full structural, clinical, bibliography, and signal synthesis audit', () => {
   const report = auditEcg500Catalog();
-  assert.equal(report.totalCount, 500, `Expected 500 ECGs, got ${report.totalCount}`);
-  assert.equal(report.uniqueParamSignatures, 500, `Expected 500 unique parameterized traces, got ${report.uniqueParamSignatures}`);
+  assert.equal(report.totalCount, 1000, `Expected 1000 ECGs, got ${report.totalCount}`);
+  assert.equal(report.uniqueParamSignatures, 1000, `Expected 1000 unique parameterized traces, got ${report.uniqueParamSignatures}`);
   assert.deepEqual(report.categoryCounts, {
-    sinusales: 45,
-    supraventriculares: 75,
-    ventriculares: 75,
-    conduccion: 55,
-    isquemia: 90,
-    electrolitos: 45,
-    sindromes: 55,
-    emergencias: 60,
+    sinusales: 85,
+    supraventriculares: 150,
+    ventriculares: 140,
+    conduccion: 110,
+    isquemia: 190,
+    electrolitos: 100,
+    sindromes: 125,
+    emergencias: 100,
   });
   assert.deepEqual(report.errors, [], `Audit errors: ${report.errors.slice(0, 10).join(' | ')}`);
   assert.equal(report.valid, true);
 });
 
-test('500-ECG filtering and lookup resolve categories, difficulty levels, and clinical text accurately', () => {
-  assert.equal(filterEcg500Catalog({ categoryId: 'todas', level: 'todos', query: '' }).length, 500);
+test('1000-ECG filtering and lookup resolve categories, difficulty levels, and clinical text accurately', () => {
+  assert.equal(filterEcg500Catalog({ categoryId: 'todas', level: 'todos', query: '' }).length, 1000);
 
   const wellens = filterEcg500Catalog({ query: 'Wellens' });
   assert.ok(wellens.length >= 4);
@@ -50,7 +50,7 @@ test('500-ECG filtering and lookup resolve categories, difficulty levels, and cl
   }
 });
 
-test('6-mode 500-ECG training quiz builder produces valid randomized questions with unique options and shockable checks', () => {
+test('6-mode 1000-ECG training quiz builder produces valid randomized questions with unique options and shockable checks', () => {
   const modes = ['examen', 'aleatorio', 'casos', 'emergencias', 'experto', 'rapido'] as const;
   for (const mode of modes) {
     const questions = buildEcg500ExamQuestions(mode, 10, 'todas', 'todos');
@@ -69,6 +69,6 @@ test('6-mode 500-ECG training quiz builder produces valid randomized questions w
   assert.equal(
     ECG_500_CATALOG.filter((r) => r.categoryId === 'emergencias' && typeof r.shockable === 'boolean')
       .length,
-    60
+    93
   );
 });

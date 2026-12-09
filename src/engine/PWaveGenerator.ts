@@ -28,9 +28,16 @@ export function synthesizeBeatAtrialActivity(
 ): void {
   const rId = params.rhythmId;
 
+  if (beat.isDoubleFireSecond) {
+    // Second QRS of a 1:2 dual AV nodal response has no second preceding P wave
+    return;
+  }
+
   if (
     !noPrecedingSinusP &&
     rId !== 'pacemaker' &&
+    rId !== 'pacemaker_pmt' &&
+    rId !== 'pacemaker_runaway' &&
     rId !== 'pacemaker_failure_capture' &&
     rId !== 'pacemaker_oversensing'
   ) {
@@ -86,13 +93,18 @@ export function synthesizeBeatAtrialActivity(
       // Lead I remains positive/widened; difference applied in continuous atrial projection
       acc.pBayesIExtraMv += 0.58 * pFirst + 0.34 * pSecondMag;
       acc.pWaveV1Val += 0.42 * pFirst - 0.88 * pSecondMag;
+    } else if (rId === 'ebstein_anomaly') {
+      // Giant "Himalayan" peaked P-wave (> 0.30-0.45 mV in II/V1) from severe RA enlargement
+      const pPeak = Math.max(0.38, Math.min(0.55, pAmp * 1.16));
+      acc.pWaveVal += pPeak * peakedTWave(localT, pCenter, 0.020);
+      acc.pWaveV1Val += pPeak * 0.72 * peakedTWave(localT, pCenter - 0.004, 0.016);
     } else if (rId === 'rae' || rId === 'copd_emphysema') {
       const mult = rId === 'copd_emphysema' ? 1.05 : 1.15;
       const minPeak = rId === 'copd_emphysema' ? 0.22 : 0.26;
       const pPeak = Math.max(minPeak, Math.min(0.34, pAmp * mult));
       acc.pWaveVal += pPeak * peakedTWave(localT, pCenter, 0.017);
       acc.pWaveV1Val += pPeak * 0.64 * peakedTWave(localT, pCenter - 0.005, 0.014);
-    } else if (rId === 'atrial_infarction') {
+    } else if (rId === 'atrial_infarction' || rId === 'atrial_infarction_isolated') {
       const pFirst = 0.90 * pAmp * gaussian(localT, pCenter - 0.018, 0.013);
       const pSecond = 0.82 * pAmp * gaussian(localT, pCenter + 0.018, 0.014);
       acc.pWaveVal += pFirst + pSecond;
@@ -103,7 +115,7 @@ export function synthesizeBeatAtrialActivity(
         const prIn = smoothstep(prStart - 0.008, prStart + 0.010, localT);
         const prOut = 1 - smoothstep(prEnd - 0.010, prEnd + 0.006, localT);
         // Liu criteria: PR elevation in I & V5-V6 with reciprocal PR depression in II, III, V1-V2
-        acc.prAtrialInfMv += 0.095 * prIn * prOut;
+        acc.prAtrialInfMv += (rId === 'atrial_infarction_isolated' ? 0.115 : 0.095) * prIn * prOut;
       }
     } else {
       const pWave = pAmp * pShape * skewWave(localT, pCenter + pShift, 0.024, 0.020);
@@ -118,20 +130,37 @@ export function synthesizeBeatAtrialActivity(
           0.44 * gaussian(localT, pCenter + pShift + 0.015, 0.014));
     }
 
-    if (rId === 'pericarditis' || rId === 'pericarditis_stage2' || rId === 'myopericarditis') {
+    if (
+      rId === 'pericarditis' ||
+      rId === 'pericarditis_stage2' ||
+      rId === 'myopericarditis' ||
+      rId === 'dressler_syndrome'
+    ) {
       const prStart = pCenter + 0.026;
       const prEnd = qrsCenter - 0.024;
       if (prEnd > prStart) {
         const prIn = smoothstep(prStart - 0.01, prStart + 0.012, localT);
         const prOut = 1 - smoothstep(prEnd - 0.012, prEnd + 0.006, localT);
-        const prDepth = rId === 'pericarditis' ? -0.105 : rId === 'myopericarditis' ? -0.072 : -0.036;
+        const prDepth =
+          rId === 'pericarditis'
+            ? -0.105
+            : rId === 'dressler_syndrome'
+            ? -0.090
+            : rId === 'myopericarditis'
+            ? -0.072
+            : -0.036;
         acc.prSegShiftMv += prDepth * prIn * prOut;
       }
     }
     return;
   }
 
-  if (
+  if (rId === 'pacemaker_pmt') {
+    // Endless-loop pacemaker-mediated tachycardia: retrograde P' sensed before next VP spike
+    const retroP = -0.072 * beatPJitter * skewWave(localT, pCenter, 0.019, 0.017);
+    acc.pWaveVal += retroP;
+    acc.pWaveV1Val += -retroP * 0.55;
+  } else if (
     (rId === 'pacemaker' || rId === 'pacemaker_failure_capture' || rId === 'pacemaker_oversensing') &&
     params.pWaveMv > 0.005
   ) {
@@ -201,7 +230,12 @@ export function synthesizeContinuousAtrialActivity(
   let pWavePrecordial = acc.pWaveVal;
   let pWaveV1 = acc.pWaveV1Val;
 
-  if (rId === 'afib' || rId === 'wpw_afib' || rId === 'ashman_phenomenon') {
+  if (
+    rId === 'afib' ||
+    rId === 'wpw_afib' ||
+    rId === 'ashman_phenomenon' ||
+    rId === 'frederick_syndrome'
+  ) {
     const fBurst = 0.28 + 0.72 * Math.abs(chaoticSpline(tSec, 1.25, 881));
     const fWaveBase =
       fBurst *
@@ -237,17 +271,22 @@ export function synthesizeContinuousAtrialActivity(
     pWaveV1 = fAtyp * 1.25;
   } else if (
     rId === 'avb_3' ||
+    rId === 'trifascicular_complete' ||
     rId === 'av_dissociation_isorhythmic' ||
+    rId === 'junctional_ectopic_tachy' ||
     rId === 'vt_mono' ||
     rId === 'vt_fascicular_verapamil' ||
+    rId === 'fascicular_vt_anterior' ||
     rId === 'vt_outflow_tract' ||
     (rId === 'ventricular_escape' && params.pWaveMv > 0.02)
   ) {
     const period =
       rId === 'vt_mono'
         ? 0.79
-        : rId === 'vt_fascicular_verapamil'
+        : rId === 'vt_fascicular_verapamil' || rId === 'fascicular_vt_anterior'
         ? 0.82
+        : rId === 'junctional_ectopic_tachy'
+        ? 0.80
         : rId === 'vt_outflow_tract'
         ? 0.84
         : rId === 'ventricular_escape'
@@ -256,7 +295,11 @@ export function synthesizeContinuousAtrialActivity(
         ? 60 / Math.max(30, params.heartRate - 3.5)
         : 0.769;
     const pScale =
-      rId === 'vt_mono' || rId === 'vt_fascicular_verapamil' || rId === 'vt_outflow_tract'
+      rId === 'vt_mono' ||
+      rId === 'vt_fascicular_verapamil' ||
+      rId === 'fascicular_vt_anterior' ||
+      rId === 'vt_outflow_tract' ||
+      rId === 'junctional_ectopic_tachy'
         ? Math.max(0.08, params.pWaveMv || 0.10)
         : params.pWaveMv;
     const k = Math.floor(tSec / period);

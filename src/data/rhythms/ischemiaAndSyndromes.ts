@@ -5316,7 +5316,7 @@ export const ISCHEMIA_AND_SYNDROME_RHYTHMS: RhythmDefinition[] = [
       severitySigns: ['Historia de síncope inexplicado, TV no sostenida en Holter o grosor parietal ≥ 30 mm'],
       educationalManagement: 'Solicitar ecocardiograma y RM cardíaca, estratificación de riesgo de muerte súbita (HCM Risk-SCD ESC), betabloqueadores o mavacamten/miectomía si obstructiva y restricción de competición intensa.',
       commonPitfalls: ['Diagnosticar "infarto lateral antiguo" en un joven deportista por ver ondas Q profundas en I, aVL y V5–V6 sin medir que su anchura es < 40 ms.'],
-      relatedRhythmIds: ['yamaguchi_hcm', 'lvh_strain', 'old_q_lateral'],
+      relatedRhythmIds: ['lvh_strain', 'old_q_lateral', 'wellens_type_b'],
     }
   ),
 

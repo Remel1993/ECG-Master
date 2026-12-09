@@ -55,8 +55,10 @@ export function buildBeatDescriptor(
       ? Math.max(0.45, Math.min(0.75, params.rrRegularity || 0.56))
       : rId === 'afib' || rId === 'ashman_phenomenon'
       ? Math.max(0.34, Math.min(0.65, params.rrRegularity || 0.44))
-      : rId === 'vt_poly' || rId === 'torsades'
+      : rId === 'vt_poly' || rId === 'torsades' || rId === 'cpvt'
       ? Math.max(0.14, params.rrRegularity || 0.20)
+      : rId === 'frederick_syndrome'
+      ? 0
       : params.rrRegularity;
 
   const jitter =
@@ -110,10 +112,18 @@ export function buildBeatDescriptor(
   const isNsvtBurst = rId === 'nsvt' && pos10 >= nsvtStart && pos10 < nsvtStart + nsvtLen;
 
   const isIsoPvcRhythm =
-    rId === 'pvc' || rId === 'pvc_polymorphic' || rId === 'pvc_r_on_t' || rId === 'andersen_tawil';
+    rId === 'pvc' ||
+    rId === 'pvc_polymorphic' ||
+    rId === 'pvc_r_on_t' ||
+    rId === 'andersen_tawil' ||
+    rId === 'chagas_cardiomyopathy';
   const isIsoPacRhythm = rId === 'pac' || rId === 'blocked_pac';
   const isIsoPjcRhythm = rId === 'pjc';
   const isAshmanAberrant = rId === 'ashman_phenomenon' && pos6 === 3;
+  const isDoubleFireSecond = rId === 'dual_av_nodal_double_fire' && ((beatIdx % 2) + 2) % 2 === 1;
+  const isPhase3Aberrant = rId === 'phase3_aberrancy' && (pos6 === 2 || pos6 === 3);
+  const isPhase4Aberrant = rId === 'phase4_aberrancy' && pos6 === 3;
+  const isWpwPreexcited = rId === 'wpw_intermittent' && ((beatIdx % 2) + 2) % 2 === 0;
   const isInterpolatedPre = rId === 'interpolated_pvc' && pos6 === 1;
   const isInterpolatedPvc = rId === 'interpolated_pvc' && pos6 === 2;
 
@@ -208,16 +218,26 @@ export function buildBeatDescriptor(
     rr = baseRr * 0.51;
   } else if (rId === 'sinus_pause' && pos6 === pauseSlot6) {
     rr = baseRr * (2.18 + 0.42 * Math.abs(hashNoise(epoch6 * 17)));
-  } else if (rId === 'sinoatrial_block' && pos6 === pauseSlot6) {
+  } else if ((rId === 'sinoatrial_block' || rId === 'sinoatrial_block_type2') && pos6 === pauseSlot6) {
     // Exact 2x exit block pause
     rr = baseRr * 2.0;
+  } else if (rId === 'dual_av_nodal_double_fire') {
+    // Paired 1 P : 2 QRS response (fast pathway beat -> slow pathway beat -> longer pause before next sinus P)
+    rr = isDoubleFireSecond ? Math.max(0.56, baseRr * 0.62) : Math.max(0.36, baseRr * 0.38);
+  } else if (rId === 'phase3_aberrancy') {
+    if (pos6 === 1 || pos6 === 2) rr = Math.max(0.32, baseRr * 0.68);
+    else rr = baseRr * 1.12;
+  } else if (rId === 'phase4_aberrancy' && pos6 === 2) {
+    rr = baseRr * 1.56;
   } else if (rId === 'pacemaker_oversensing' && pos5 === slot5) {
     rr = baseRr * (1.92 + 0.25 * Math.abs(rNoise2));
-  } else if (rId === 'sick_sinus') {
+  } else if (rId === 'sick_sinus' || rId === 'sick_sinus_tachy_brady') {
     const sCycle = ((beatIdx % 7) + 7) % 7;
-    if (sCycle <= 2) rr = Math.max(0.36, baseRr * (0.50 + 0.06 * rNoise1));
-    else if (sCycle === 3) rr = baseRr * (2.08 + 0.22 * Math.abs(rNoise2));
-    else rr = baseRr * (1.16 + 0.08 * rNoise1);
+    if (sCycle <= 2) rr = Math.max(0.36, baseRr * (rId === 'sick_sinus_tachy_brady' ? 0.46 : 0.50) + baseRr * 0.06 * rNoise1);
+    else if (sCycle === 3) rr = baseRr * ((rId === 'sick_sinus_tachy_brady' ? 2.22 : 2.08) + 0.22 * Math.abs(rNoise2));
+    else rr = baseRr * ((rId === 'sick_sinus_tachy_brady' ? 1.24 : 1.16) + 0.08 * rNoise1);
+  } else if (rId === 'frederick_syndrome') {
+    rr = baseRr;
   } else if (rId === 'agonal_rhythm') {
     rr = baseRr * (1 + rNoise1 * 0.28);
   } else if (rId === 'pea') {
@@ -283,6 +303,8 @@ export function buildBeatDescriptor(
   } else if (rId === 'interpolated_pvc' && pos6 === 3) {
     // Concealed retrograde AV conduction slightly prolongs post-interpolated PR
     prMs = Math.min(280, params.prIntervalMs + 36);
+  } else if (rId === 'wpw_intermittent') {
+    prMs = isWpwPreexcited ? Math.min(114, params.prIntervalMs) : Math.max(156, params.prIntervalMs + 48);
   }
 
   let pacemakerBeatMode: BeatEvent['pacemakerBeatMode'];
@@ -317,6 +339,8 @@ export function buildBeatDescriptor(
     rId === 'pacemaker_aai' ||
     rId === 'pacemaker_ddd' ||
     rId === 'pacemaker_crt' ||
+    rId === 'pacemaker_pmt' ||
+    rId === 'pacemaker_runaway' ||
     rId === 'pacemaker_failure_capture' ||
     (rId === 'pacemaker_fusion' && pacemakerBeatMode !== 'intrinsic') ||
     (rId === 'pacemaker_oversensing' && pos5 !== slot5);
@@ -347,6 +371,10 @@ export function buildBeatDescriptor(
     isPac: isEctopicPac,
     isPjc: isEctopicPjc,
     isAshmanAberrant,
+    isDoubleFireSecond,
+    isPhase3Aberrant,
+    isPhase4Aberrant,
+    isWpwPreexcited,
     isPostEctopic,
     ectopicFocusIndex,
     prMs,
@@ -454,10 +482,12 @@ export function hasNoPrecedingSinusP(
     rId === 'afib' ||
     rId === 'wpw_afib' ||
     rId === 'ashman_phenomenon' ||
+    rId === 'frederick_syndrome' ||
     rId === 'aflutter' ||
     rId === 'aflutter_variable' ||
     rId === 'aflutter_atypical' ||
     rId === 'avb_3' ||
+    rId === 'trifascicular_complete' ||
     rId === 'av_dissociation_isorhythmic' ||
     rId === 'svt' ||
     rId === 'avnrt' ||
@@ -467,8 +497,10 @@ export function hasNoPrecedingSinusP(
     rId === 'narrow_regular_tachy' ||
     rId === 'vt_mono' ||
     rId === 'vt_fascicular_verapamil' ||
+    rId === 'fascicular_vt_anterior' ||
     rId === 'vt_outflow_tract' ||
     rId === 'bidirectional_vt' ||
+    rId === 'cpvt' ||
     rId === 'wide_tachy' ||
     rId === 'idioventricular' ||
     rId === 'ventricular_escape' ||
@@ -477,6 +509,8 @@ export function hasNoPrecedingSinusP(
     rId === 'junctional_escape' ||
     rId === 'accelerated_junctional' ||
     rId === 'junctional_tachy' ||
+    rId === 'junctional_ectopic_tachy' ||
+    rId === 'pacemaker_runaway' ||
     rId === 'vt_poly' ||
     rId === 'torsades' ||
     rId === 'hyperkalemia_sine_wave' ||
@@ -491,7 +525,8 @@ export function computeBeatQrsCenterOffsetSec(beat: BeatEvent, params: EcgParame
     const hShift = hashNoise(beat.index * 91 + 29);
     return beat.durationSec * (0.34 + 0.06 * hShift);
   }
-  const noPrecedingSinusP = hasNoPrecedingSinusP(rId, beat.isPvc, Boolean(beat.isPjc));
+  const noPrecedingSinusP =
+    hasNoPrecedingSinusP(rId, beat.isPvc, Boolean(beat.isPjc)) || Boolean(beat.isDoubleFireSecond);
   const pOnset = 0.045;
   const prSec = Math.min(beat.prMs / 1000, Math.max(0.085, beat.durationSec * 0.48));
   return noPrecedingSinusP ? Math.min(0.11, beat.durationSec * 0.28) : pOnset + prSec + 0.024;
@@ -748,7 +783,40 @@ export function getRhythmDisplayLabel(id: RhythmId): string {
     artifact_motion: 'Artefacto por Movimiento / Temblor Muscular',
     artifact_ac_60hz: 'Interferencia Eléctrica de Red (60 Hz)',
     lead_reversal_la_ra: 'Inversión de Electrodos (Brazo Izq. / Brazo Der.)',
+    lead_reversal_la_ll: 'Inversión de Electrodos (Brazo Izquierdo / Pierna Izquierda: LA ↔ LL)',
+    lead_reversal_rl_flatline: 'Intercambio de Electrodo Neutro con Brazo Derecho (RA ↔ RL · Línea Plana en II)',
     artifact_loose_lead: 'Artefacto por Electrodo Suelto / Mal Contacto',
+    // K. Ritmos y Patrones Adicionales
+    atrial_infarction_isolated: 'Infarto Auricular Aislado (Signos de Liu)',
+    brugada_phenocopy: 'Fenocopia de Brugada (Patrón Tipo 1 Reversible Extrínseco)',
+    cabrera_chapman_lbbb: 'Signo de Cabrera y Chapman sobre BRIHH',
+    cardiac_memory: 'Memoria Cardíaca (T Invertidas Profundas de Chatterjee)',
+    chagas_cardiomyopathy: 'Miocardiopatía Chagásica Crónica',
+    cpvt: 'Taquicardia Ventricular Polimórfica Catecolaminérgica (TVPC)',
+    dressler_syndrome: 'Síndrome de Dressler (Pericarditis Tardía Post-Infarto)',
+    dual_av_nodal_double_fire: 'Doble Respuesta Ventricular por Doble Vía Nodal AV',
+    ebstein_anomaly: 'Anomalía de Ebstein (Ondas P del Himalaya + BRDHH Atípico)',
+    fascicular_vt_anterior: 'Taquicardia Ventricular Fascicular Anterior Izquierda',
+    frederick_syndrome: 'Síndrome de Frederick (FA + Bloqueo AV Completo)',
+    hcm_septal: 'Miocardiopatía Hipertrófica Septal Asimétrica',
+    hypercalcemia_severe: 'Hipercalcemia Severa (QT Corto + Onda J de Osborn)',
+    hypokalemia_severe: 'Hipopotasemia Severa (Onda U Gigante y Descenso ST)',
+    ischemia_circumferential_nstemi: 'SCASEST con Isquemia Subendocárdica Circunferencial Difusa',
+    junctional_ectopic_tachy: 'Taquicardia Ectópica de la Unión (JET)',
+    katz_wachtel: 'Signo de Katz-Wachtel (Hipertrofia Biventricular)',
+    lbbb_incomplete: 'Bloqueo Incompleto de Rama Izquierda (BIRIHH)',
+    pacemaker_pmt: 'Taquicardia Mediada por Marcapasos (PMT)',
+    pacemaker_runaway: 'Marcapasos Desbocado ("Runaway Pacemaker")',
+    phase3_aberrancy: 'Aberrancia de Conducción Fase 3 (Taquicardia-Dependiente)',
+    phase4_aberrancy: 'Aberrancia de Conducción Fase 4 (Bradicardia-Dependiente)',
+    sick_sinus_tachy_brady: 'Síndrome Bradicardia-Taquicardia (Nodo Sinusal Enfermo)',
+    sinoatrial_block_type2: 'Bloqueo Sinoauricular de 2.º Grado Tipo II',
+    sodium_channel_blocker_toxicity: 'Toxicidad por Bloqueadores de Canales de Sodio',
+    stemi_biventricular: 'IAMCEST Biventricular (Inferior + Ventrículo Derecho)',
+    stemi_circumflex_lateral: 'IAMCEST Lateral Aislado por Oclusión de Circunfleja',
+    trifascicular_complete: 'Bloqueo Trifascicular Completo',
+    ventricular_aneurysm_inferior: 'Aneurisma Ventricular Inferior Post-Infarto',
+    wpw_intermittent: 'Preexcitación de Wolff-Parkinson-White Intermitente',
   };
   return labels[id] ?? id;
 }

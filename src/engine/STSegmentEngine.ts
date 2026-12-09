@@ -28,12 +28,13 @@ export function synthesizeBeatStSegment(
 ): number {
   const rId = params.rhythmId;
 
-  const isHypokalemia = rId === 'hypokalemia';
+  const isHypokalemia = rId === 'hypokalemia' || rId === 'hypokalemia_severe';
   const isHypoK = isHypokalemia || rId === 'hypomagnesemia';
   const isTombstone = rId === 'stemi_tombstone';
   const isStemiAntSeptal = rId === 'stemi_anteroseptal' || rId === 'stemi_septal';
   const isStemiApical = rId === 'stemi_apical';
   const isAneurysm = rId === 'ventricular_aneurysm';
+  const isAneurysmInf = rId === 'ventricular_aneurysm_inferior';
   const isStemiExtAnt = rId === 'stemi_extensive_anterior';
   const isStemiAnt =
     rId === 'stemi_anterior' || rId === 'stemi_anterolateral' || isStemiExtAnt || isTombstone;
@@ -42,11 +43,16 @@ export function synthesizeBeatStSegment(
   const isStemiInf =
     rId === 'stemi_inferior' ||
     rId === 'rv_infarction' ||
+    rId === 'stemi_biventricular' ||
     rId === 'stemi_inferolateral' ||
     rId === 'stemi_inferoposterior';
   const isStemiInfLat = rId === 'stemi_inferolateral';
   const isStemiLat =
-    rId === 'stemi_lateral' || rId === 'stemi_anterolateral' || isStemiExtAnt || rId === 'stemi_posterolateral';
+    rId === 'stemi_lateral' ||
+    rId === 'stemi_circumflex_lateral' ||
+    rId === 'stemi_anterolateral' ||
+    isStemiExtAnt ||
+    rId === 'stemi_posterolateral';
   const isStemiLowLat = rId === 'stemi_low_lateral';
   const isStemiPost =
     rId === 'stemi_posterior' || rId === 'stemi_inferoposterior' || rId === 'stemi_posterolateral';
@@ -59,21 +65,25 @@ export function synthesizeBeatStSegment(
   const isWellensB = rId === 'wellens_type_b';
   const isDeWinter = rId === 'de_winter';
   const isSubendoIschemia =
-    rId === 'subendocardial_ischemia' || rId === 'nstemi' || rId === 'lmca_avr_pattern';
+    rId === 'subendocardial_ischemia' ||
+    rId === 'ischemia_circumferential_nstemi' ||
+    rId === 'nstemi' ||
+    rId === 'lmca_avr_pattern';
   const isNonspecificStT =
     rId === 'nonspecific_st_t' || rId === 'pericarditis_stage2' || rId === 'pericarditis_stage3';
-  const isPericarditis = rId === 'pericarditis' || rId === 'myopericarditis';
+  const isPericarditis =
+    rId === 'pericarditis' || rId === 'myopericarditis' || rId === 'dressler_syndrome';
   const isHelmet = rId === 'spiked_helmet_sign';
   const isEarlyRepol = rId === 'early_repolarization';
   const isHaissaguerre = rId === 'haissaguerre_syndrome';
   const isTakotsubo = rId === 'takotsubo';
   const isS1Q3T3 = rId === 's1q3t3';
   const isEpsilon = rId === 'epsilon_waves';
-  const isLvh = rId === 'lvh_strain';
+  const isLvh = rId === 'lvh_strain' || rId === 'hcm_septal';
   const isRvh = rId === 'rvh';
-  const isBrugada = rId === 'brugada_type1';
+  const isBrugada = rId === 'brugada_type1' || rId === 'brugada_phenocopy';
   const isBrugada2 = rId === 'brugada_type2';
-  const isHypothermia = rId === 'hypothermia';
+  const isHypothermia = rId === 'hypothermia' || rId === 'hypercalcemia_severe';
   const isHypothyroidism = rId === 'hypothyroidism';
   const isDigitalis = rId === 'digitalis_effect' || rId === 'digitalis_toxicity';
   const isJuvenileT = rId === 'juvenile_t_wave';
@@ -85,7 +95,8 @@ export function synthesizeBeatStSegment(
   const isOldQuiet = rId === 'old_q_infarct' || rId === 'old_q_inferior' || rId === 'old_q_lateral';
 
   if (isHypothermia) {
-    acc.osbornJMv += 0.45 * respAmp * gaussian(localT, jPoint - 0.002, 0.014);
+    acc.osbornJMv +=
+      (rId === 'hypercalcemia_severe' ? 0.24 : 0.45) * respAmp * gaussian(localT, jPoint - 0.002, 0.014);
   }
   if (isEpsilon) {
     acc.epsilonNotchMv += 0.16 * respAmp * gaussian(localT, jPoint + 0.018, 0.0085);
@@ -216,6 +227,12 @@ export function synthesizeBeatStSegment(
     // Persistent coved ST elevation in V1-V4 without acute reciprocal inferior depression
     acc.stAnteriorMv += 0.30 * stemiScale * inBlend * dome;
   }
+  if (isAneurysmInf) {
+    const stemiScale = Math.max(0.4, (params.stDeviationMv || 0.18) / 0.18) * respAmp;
+    const inBlend = smoothstep(qrsCenter - 0.002, jPoint + 0.008, localT);
+    const dome = skewWave(localT, jPoint + 0.046, 0.038, 0.044);
+    acc.stInferiorMv += 0.28 * stemiScale * inBlend * dome;
+  }
   if (isStemiAntSeptal) {
     const stemiScale = Math.max(0.4, (params.stDeviationMv || 0.30) / 0.30) * respAmp;
     const inBlend = smoothstep(qrsCenter - 0.002, jPoint + 0.006, localT);
@@ -237,7 +254,7 @@ export function synthesizeBeatStSegment(
     const inBlend = smoothstep(qrsCenter - 0.002, jPoint + 0.008, localT);
     const dome = skewWave(localT, jPoint + 0.064, 0.058, 0.068);
     acc.stInferiorMv += 0.44 * stemiScale * inBlend * dome;
-    if (rId === 'rv_infarction') {
+    if (rId === 'rv_infarction' || rId === 'stemi_biventricular') {
       acc.stRvV1Mv += 0.29 * stemiScale * inBlend * dome;
     } else if (isStemiInfLat) {
       acc.stPrecordialLatMv += 0.40 * stemiScale * inBlend * dome;
@@ -257,8 +274,8 @@ export function synthesizeBeatStSegment(
     const inBlend = smoothstep(qrsCenter - 0.002, jPoint + 0.008, localT);
     const dome = skewWave(localT, jPoint + 0.064, 0.058, 0.068);
     acc.stLateralMv += 0.44 * stemiScale * inBlend * dome;
-    if (rId === 'stemi_posterolateral') {
-      acc.stPrecordialLatMv += 0.32 * stemiScale * inBlend * dome;
+    if (rId === 'stemi_posterolateral' || rId === 'stemi_circumflex_lateral') {
+      acc.stPrecordialLatMv += 0.34 * stemiScale * inBlend * dome;
     }
   } else if (isHelmet) {
     // Spiked Helmet Sign: smooth upward baseline dome starting BEFORE QRS onset (50-90 ms pre-QRS)
@@ -306,10 +323,15 @@ export function synthesizeBeatStSegment(
   } else if (isSubendoIschemia) {
     const inBlend = smoothstep(jPoint - 0.014, jPoint + 0.016, localT);
     const outBlend = 1 - smoothstep(tPeakCenter - 0.02, tPeakCenter + 0.045, localT);
-    const depth = rId === 'lmca_avr_pattern' ? -0.32 : rId === 'nstemi' ? -0.22 : -0.23;
+    const depth =
+      rId === 'lmca_avr_pattern' || rId === 'ischemia_circumferential_nstemi'
+        ? -0.32
+        : rId === 'nstemi'
+        ? -0.22
+        : -0.23;
     acc.stStrainLatMv += depth * respAmp * inBlend * outBlend;
-    if (rId === 'lmca_avr_pattern') {
-      acc.stReciprocalMv += -0.14 * respAmp * inBlend * outBlend;
+    if (rId === 'lmca_avr_pattern' || rId === 'ischemia_circumferential_nstemi') {
+      acc.stReciprocalMv += -0.16 * respAmp * inBlend * outBlend;
     }
   } else if (isHaissaguerre) {
     const inBlend = smoothstep(jPoint - 0.008, jPoint + 0.010, localT);

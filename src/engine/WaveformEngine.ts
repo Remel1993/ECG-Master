@@ -59,7 +59,8 @@ function accumulateBeatContribution(
   if (localT < -0.15 || localT > beat.durationSec + 0.72) return;
 
   const rId = params.rhythmId;
-  const noPrecedingSinusP = hasNoPrecedingSinusP(rId, beat.isPvc, Boolean(beat.isPjc));
+  const noPrecedingSinusP =
+    hasNoPrecedingSinusP(rId, beat.isPvc, Boolean(beat.isPjc)) || Boolean(beat.isDoubleFireSecond);
 
   const pOnset = 0.045;
   const prSec = Math.min(beat.prMs / 1000, Math.max(0.085, beat.durationSec * 0.48));
@@ -100,8 +101,16 @@ function accumulateBeatContribution(
   const qrsWidthSec =
     ((beat.isPvc
       ? Math.max(150, params.qrsDurationMs)
-      : beat.isAshmanAberrant
-      ? Math.max(134, params.qrsDurationMs + 42)
+      : beat.isAshmanAberrant || beat.isPhase3Aberrant
+      ? Math.max(134, params.qrsDurationMs)
+      : rId === 'phase3_aberrancy' && !beat.isPhase3Aberrant
+      ? 86
+      : beat.isPhase4Aberrant
+      ? Math.max(138, params.qrsDurationMs)
+      : rId === 'phase4_aberrancy' && !beat.isPhase4Aberrant
+      ? 88
+      : rId === 'wpw_intermittent' && !beat.isWpwPreexcited
+      ? 86
       : rId === 'pacemaker_fusion' && beat.pacemakerBeatMode === 'paced'
       ? Math.max(148, params.qrsDurationMs)
       : rId === 'pacemaker_fusion' && beat.pacemakerBeatMode === 'fusion'
@@ -143,6 +152,8 @@ function accumulateBeatContribution(
       ? 0.56
       : rId === 'hypokalemia'
       ? 0.56
+      : rId === 'hypokalemia_severe'
+      ? 0.52
       : rId === 'avrt' || rId === 'avrt_antidromic'
       ? 0.72
       : rId === 'pjrt_coumel'
@@ -151,7 +162,7 @@ function accumulateBeatContribution(
       ? 0.80
       : rId === 'hypocalcemia_severe'
       ? 0.83
-      : rId === 'short_qt' || rId === 'hypercalcemia'
+      : rId === 'short_qt' || rId === 'hypercalcemia' || rId === 'hypercalcemia_severe'
       ? 0.50
       : 0.67;
   const tPeakCenter = qrsCenter - halfQrs * 0.45 + qtSec * tFraction + varProfile.beatTShift;
@@ -393,6 +404,7 @@ export function sampleDipoleAtTime(
     t3InvExtraMv: 0,
     pBayesIExtraMv: 0,
     prAtrialInfMv: 0,
+    cardiacMemoryTLeadIMv: 0,
     limbScale: 1,
     axisBeatShiftDeg: 0,
     isVentricularBeat: false,
@@ -469,11 +481,15 @@ export function sampleDipoleAtTime(
   const isPureSingleVector =
     acc.isVentricularBeat ||
     rId === 'lbbb' ||
+    rId === 'lbbb_incomplete' ||
+    rId === 'cabrera_chapman_lbbb' ||
     rId === 'sgarbossa_lbbb' ||
     rId === 'vt_outflow_tract' ||
     rId === 'mahaim_preexcitation' ||
     rId === 'pacemaker' ||
     rId === 'pacemaker_ddd' ||
+    rId === 'pacemaker_pmt' ||
+    rId === 'pacemaker_runaway' ||
     rId === 'pacemaker_failure_capture' ||
     rId === 'pacemaker_oversensing';
 
@@ -506,7 +522,7 @@ export function sampleDipoleAtTime(
   const stTI =
     rId === 'wpw_afib'
       ? acc.stTVal * projI
-      : acc.stTVal * 0.78 +
+      : (rId === 'cardiac_memory' ? acc.cardiacMemoryTLeadIMv : acc.stTVal * 0.78) +
         acc.uWaveVal * 0.55 +
         acc.osbornJMv * 0.45 +
         infStI +
@@ -544,6 +560,14 @@ export function sampleDipoleAtTime(
     const origII = rawLeadII;
     rawLeadI = -origI;
     rawLeadII = origII - origI;
+  } else if (rId === 'lead_reversal_la_ll') {
+    const origI = rawLeadI;
+    const origII = rawLeadII;
+    rawLeadI = origII;
+    rawLeadII = origI;
+  } else if (rId === 'lead_reversal_rl_flatline') {
+    // RA <-> RL swap places both reference electrodes on legs: Lead II collapses near flatline while precordials stay active
+    rawLeadII = rawLeadII * 0.015 + noise.wanderNoise;
   }
 
   const standardSample: DipoleSample = {
@@ -597,6 +621,7 @@ export function sampleDipoleAtTime(
       (rId === 'vt_mono' ||
         rId === 'vt_poly' ||
         rId === 'bidirectional_vt' ||
+        rId === 'cpvt' ||
         rId === 'torsades' ||
         rId === 'wide_tachy' ||
         rId === 'idioventricular' ||
@@ -605,11 +630,15 @@ export function sampleDipoleAtTime(
         rId === 'agonal_rhythm'),
     isLbbbPrecordial:
       rId === 'lbbb' ||
+      rId === 'lbbb_incomplete' ||
+      rId === 'cabrera_chapman_lbbb' ||
       rId === 'sgarbossa_lbbb' ||
       rId === 'vt_outflow_tract' ||
       rId === 'mahaim_preexcitation' ||
       rId === 'pacemaker' ||
       rId === 'pacemaker_ddd' ||
+      rId === 'pacemaker_pmt' ||
+      rId === 'pacemaker_runaway' ||
       rId === 'pacemaker_failure_capture' ||
       rId === 'pacemaker_oversensing',
     isPosteriorMirror:
@@ -621,6 +650,7 @@ export function sampleDipoleAtTime(
       rId === 'old_q_infarct' ||
       rId === 'subacute_stemi_qs' ||
       rId === 'ventricular_aneurysm' ||
+      rId === 'dressler_syndrome' ||
       rId === 'amyloidosis_low_voltage',
     isOldQLateral: rId === 'old_q_lateral',
     isPoorRProg: rId === 'poor_r_progression',

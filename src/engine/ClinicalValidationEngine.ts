@@ -170,6 +170,12 @@ const WIDE_QRS_RHYTHMS = new Set([
   'vt_fascicular_verapamil',
   'vt_outflow_tract',
   'mahaim_preexcitation',
+  'frederick_syndrome',
+  'fascicular_vt_anterior',
+  'cpvt',
+  'trifascicular_complete',
+  'cabrera_chapman_lbbb',
+  'sodium_channel_blocker_toxicity',
 ]);
 
 const NARROW_QRS_RHYTHMS = new Set([
@@ -268,6 +274,8 @@ const NO_ORGANIZED_SINUS_P_RHYTHMS = new Set([
   'avrt_antidromic',
   'vt_fascicular_verapamil',
   'vt_outflow_tract',
+  'frederick_syndrome',
+  'cpvt',
 ]);
 
 const SINUS_P_REQUIRED_RHYTHMS = new Set([
@@ -1320,11 +1328,15 @@ const FIXED_AXIS_RHYTHMS = new Set([
   'trifascicular_block',
   'dextrocardia',
   'lead_reversal_la_ra',
+  'lead_reversal_la_ll',
+  'lead_reversal_rl_flatline',
   'rvh',
   's1q3t3',
   'copd_emphysema',
   'vt_fascicular_verapamil',
   'vt_outflow_tract',
+  'fascicular_vt_anterior',
+  'trifascicular_complete',
 ]);
 
 /**
@@ -1632,6 +1644,11 @@ export function validateClinicalEcg(params: EcgParameters): ClinicalValidationRe
     rId === 'hyperkalemia_moderate' ||
     rId === 'hyperkalemia_sine_wave' ||
     rId === 'ccb_bb_toxicity' ||
+    rId === 'frederick_syndrome' ||
+    rId === 'cpvt' ||
+    rId === 'fascicular_vt_anterior' ||
+    rId === 'junctional_ectopic_tachy' ||
+    rId === 'trifascicular_complete' ||
     p.pWaveMv > 0.01 ||
     rId.startsWith('pacemaker');
   checks.push({

@@ -8,6 +8,10 @@ export interface BeatEvent {
   isPjc?: boolean;
   isPostEctopic?: boolean;
   isAshmanAberrant?: boolean;
+  isDoubleFireSecond?: boolean;
+  isPhase3Aberrant?: boolean;
+  isPhase4Aberrant?: boolean;
+  isWpwPreexcited?: boolean;
   ectopicFocusIndex?: number;
   prMs: number;
   pacemakerSpike: boolean;
@@ -62,6 +66,7 @@ export interface BeatContribution {
   t3InvExtraMv: number;
   pBayesIExtraMv: number;
   prAtrialInfMv: number;
+  cardiacMemoryTLeadIMv: number;
   limbScale: number;
   axisBeatShiftDeg: number;
   isVentricularBeat: boolean;

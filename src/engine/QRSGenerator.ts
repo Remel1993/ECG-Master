@@ -38,6 +38,8 @@ export function synthesizeBeatQrs(
     (rId === 'pacemaker' ||
       rId === 'pacemaker_ddd' ||
       rId === 'pacemaker_crt' ||
+      rId === 'pacemaker_pmt' ||
+      rId === 'pacemaker_runaway' ||
       rId === 'pacemaker_fusion' ||
       rId === 'pacemaker_failure_capture' ||
       rId === 'pacemaker_oversensing')
@@ -118,12 +120,13 @@ export function synthesizeBeatQrs(
     beat.isPvc ||
     rId === 'vt_mono' ||
     rId === 'bidirectional_vt' ||
+    rId === 'cpvt' ||
     rId === 'wide_tachy' ||
     rId === 'idioventricular' ||
     rId === 'ventricular_escape' ||
     rId === 'riva' ||
     rId === 'agonal_rhythm' ||
-    (rId === 'avb_3' && params.qrsDurationMs >= 120)
+    ((rId === 'avb_3' || rId === 'frederick_syndrome') && params.qrsDurationMs >= 120)
   ) {
     acc.isVentricularBeat = true;
     const focusIdx = beat.ectopicFocusIndex ?? 0;
@@ -135,7 +138,7 @@ export function synthesizeBeatQrs(
         : 0.09 * hashNoise(beat.index * 71 + 3);
 
     const biDir =
-      rId === 'bidirectional_vt'
+      rId === 'bidirectional_vt' || rId === 'cpvt'
         ? beat.index % 2 === 0
           ? 1
           : -1
@@ -195,8 +198,8 @@ export function synthesizeBeatQrs(
     return { handledFullBeat: true };
   }
 
-  // Idiopathic LV Posterior Fascicular VT (Belhassen): RBBB + LAFB pattern + AV dissociation
-  if (rId === 'vt_fascicular_verapamil') {
+  // Idiopathic LV Posterior/Anterior Fascicular VT: RBBB + LAFB/LPFB pattern + AV dissociation
+  if (rId === 'vt_fascicular_verapamil' || rId === 'fascicular_vt_anterior') {
     const w = Math.max(0.128, qrsWidthSec);
     acc.qVal += -0.18 * crispQrsDeflection(localT, qrsCenter - w * 0.30, 0.012, 0.013) * ampScale;
     acc.rVal += 0.94 * crispQrsDeflection(localT, qrsCenter - w * 0.04, 0.019, 0.023) * ampScale;
@@ -217,13 +220,17 @@ export function synthesizeBeatQrs(
     return { handledFullBeat: true };
   }
 
-  // Right Bundle Branch Block, Incomplete RBBB (<120ms), Bifascicular (RBBB+LAFB), Trifascicular, Ashman Aberrancy
+  // Right Bundle Branch Block, Incomplete RBBB (<120ms), Bifascicular, Trifascicular, Ebstein, Chagas, Ashman & Phase 3 Aberrancy
   if (
     beat.isAshmanAberrant ||
+    beat.isPhase3Aberrant ||
     rId === 'rbbb' ||
     rId === 'incomplete_rbbb' ||
     rId === 'bifascicular_block' ||
-    rId === 'trifascicular_block'
+    rId === 'trifascicular_block' ||
+    rId === 'trifascicular_complete' ||
+    rId === 'ebstein_anomaly' ||
+    rId === 'chagas_cardiomyopathy'
   ) {
     const w =
       rId === 'incomplete_rbbb'
@@ -278,28 +285,46 @@ export function synthesizeBeatQrs(
     return { handledFullBeat: true };
   }
 
-  // Left Bundle Branch Block, Sgarbossa AMI in LBBB, RVOT VT (LBBB+Inf axis), Mahaim preexcitation, & RV Pacemaker
+  // Left Bundle Branch Block, Incomplete LBBB, Cabrera/Chapman LBBB, Sgarbossa AMI in LBBB, Phase 4 aberrancy, RVOT VT, Mahaim, & RV Pacemaker
   if (
+    beat.isPhase4Aberrant ||
     rId === 'lbbb' ||
+    rId === 'lbbb_incomplete' ||
+    rId === 'cabrera_chapman_lbbb' ||
     rId === 'sgarbossa_lbbb' ||
     rId === 'vt_outflow_tract' ||
     rId === 'mahaim_preexcitation' ||
     rId === 'pacemaker' ||
     rId === 'pacemaker_ddd' ||
+    rId === 'pacemaker_pmt' ||
+    rId === 'pacemaker_runaway' ||
     (rId === 'pacemaker_fusion' && beat.pacemakerBeatMode === 'paced') ||
     rId === 'pacemaker_failure_capture' ||
     rId === 'pacemaker_oversensing'
   ) {
-    const w = Math.max(rId === 'mahaim_preexcitation' ? 0.122 : 0.138, qrsWidthSec);
+    const w =
+      rId === 'lbbb_incomplete'
+        ? Math.min(0.118, Math.max(0.106, qrsWidthSec))
+        : Math.max(rId === 'mahaim_preexcitation' ? 0.122 : 0.138, qrsWidthSec);
     const notch1 = 0.80 * skewWave(localT, qrsCenter - w * 0.15, w * 0.14, w * 0.18);
     const notch2 = 0.82 * skewWave(localT, qrsCenter + w * 0.16, w * 0.16, w * 0.20);
-    acc.rVal += (notch1 + notch2) * ampScale;
-    if (rId === 'pacemaker_fusion') {
-      // Ensure V3 projects deep negative paced S without requiring global isLbbbPrecordial flag
+    const chapmanDip =
+      rId === 'cabrera_chapman_lbbb'
+        ? -0.26 * gaussian(localT, qrsCenter - w * 0.22, w * 0.08)
+        : 0;
+    acc.rVal += (notch1 + notch2 + chapmanDip) * ampScale;
+    if (rId === 'pacemaker_fusion' || beat.isPhase4Aberrant) {
+      // Ensure V3 projects deep negative paced/aberrant S without requiring global isLbbbPrecordial flag
       acc.sVal += -0.68 * skewWave(localT, qrsCenter - w * 0.06, w * 0.14, w * 0.20) * ampScale;
     }
     acc.antR += 0.10 * (notch1 + notch2) * ampScale;
-    acc.postS += -1.12 * skewWave(localT, qrsCenter - w * 0.08, w * 0.15, w * 0.22) * ampScale;
+    const cabreraNotch =
+      rId === 'cabrera_chapman_lbbb'
+        ? 0.28 * gaussian(localT, qrsCenter + w * 0.18, w * 0.09)
+        : 0;
+    acc.postS +=
+      (-1.12 * skewWave(localT, qrsCenter - w * 0.08, w * 0.15, w * 0.22) + cabreraNotch) *
+      ampScale;
     acc.precordialBias += -0.24 * gaussian(localT, qrsCenter, w * 0.21) * ampScale;
 
     const qtSec = params.qtIntervalMs / 1000;
@@ -367,14 +392,15 @@ export function synthesizeBeatQrs(
   const sFall = Math.max(0.0115, halfQrs * 0.29);
 
   const isHyperK = rId === 'hyperkalemia' || rId === 'hyperkalemia_moderate' || rId === 'hypermagnesemia';
-  const isTca = rId === 'tca_toxicity';
-  const isWpw = rId === 'wpw' || rId === 'wpw_afib';
+  const isTca = rId === 'tca_toxicity' || rId === 'sodium_channel_blocker_toxicity';
+  const isWpw = rId === 'wpw' || rId === 'wpw_afib' || (rId === 'wpw_intermittent' && Boolean(beat.isWpwPreexcited));
   const isOldQ =
     rId === 'old_q_infarct' ||
     rId === 'subacute_stemi_qs' ||
     rId === 'ventricular_aneurysm' ||
+    rId === 'dressler_syndrome' ||
     rId === 'amyloidosis_low_voltage';
-  const isOldQInf = rId === 'old_q_inferior';
+  const isOldQInf = rId === 'old_q_inferior' || rId === 'ventricular_aneurysm_inferior';
   const isOldQLat = rId === 'old_q_lateral';
   const isIsolatedQ3 = rId === 'isolated_q3';
   const isPoorRProg = rId === 'poor_r_progression';
@@ -390,10 +416,12 @@ export function synthesizeBeatQrs(
   const isStemiInf =
     rId === 'stemi_inferior' ||
     rId === 'rv_infarction' ||
+    rId === 'stemi_biventricular' ||
     rId === 'stemi_inferolateral' ||
     rId === 'stemi_inferoposterior';
   const isStemiLat =
     rId === 'stemi_lateral' ||
+    rId === 'stemi_circumflex_lateral' ||
     rId === 'stemi_anterolateral' ||
     rId === 'stemi_extensive_anterior' ||
     rId === 'stemi_posterolateral' ||
@@ -406,10 +434,12 @@ export function synthesizeBeatQrs(
   const isHaissaguerre = rId === 'haissaguerre_syndrome';
   const isS1Q3T3 = rId === 's1q3t3';
   const isEpsilon = rId === 'epsilon_waves';
-  const isLvh = rId === 'lvh_strain';
+  const isLvh = rId === 'lvh_strain' || rId === 'hcm_septal';
+  const isKatzWachtel = rId === 'katz_wachtel';
+  const isHcmSeptal = rId === 'hcm_septal' && params.variantMod !== 'hcm_apical';
   const isRvh = rId === 'rvh';
   const isLafB = rId === 'lafb';
-  const isBrugada = rId === 'brugada_type1' || rId === 'brugada_type2';
+  const isBrugada = rId === 'brugada_type1' || rId === 'brugada_type2' || rId === 'brugada_phenocopy';
 
   if (isHyperK) {
     const modFactor = rId === 'hyperkalemia' ? 1.0 : 0.72;
@@ -426,9 +456,15 @@ export function synthesizeBeatQrs(
     acc.rVal +=
       0.88 * crispQrsDeflection(localT, qrsCenter - halfQrs * 0.12, halfQrs * 0.26, halfQrs * 0.32) * ampScale;
     const tcaTerminalS =
-      -0.56 * skewWave(localT, sCenter + halfQrs * 0.16, halfQrs * 0.26, halfQrs * 0.42) * ampScale;
+      (rId === 'sodium_channel_blocker_toxicity' ? -0.78 : -0.56) *
+      skewWave(localT, sCenter + halfQrs * 0.16, halfQrs * 0.26, halfQrs * 0.42) *
+      ampScale;
     acc.sVal += tcaTerminalS * 0.7;
     acc.rbbbLatSExtraMv += tcaTerminalS;
+    if (rId === 'sodium_channel_blocker_toxicity') {
+      // Prominent terminal R in aVR = -(I + II)/2 via strong terminal negative deflection in I and II
+      acc.q3ExtraMv += tcaTerminalS * 0.45;
+    }
     acc.antR += 0.56 * crispQrsDeflection(localT, qrsCenter - halfQrs * 0.2, rRise, rFall) * ampScale;
     acc.postS += -0.82 * skewWave(localT, qrsCenter + halfQrs * 0.14, halfQrs * 0.25, halfQrs * 0.38) * ampScale;
   } else if (rId === 'wpw_afib') {
@@ -495,7 +531,15 @@ export function synthesizeBeatQrs(
       : -0.10;
     const isHcmApical = params.variantMod === 'hcm_apical';
     const isDcm = params.variantMod === 'dcm';
-    const lvhBoost = isHcmApical ? 1.48 : isLvh ? 1.28 : isDcm ? 0.78 : 1.0;
+    const lvhBoost = isKatzWachtel
+      ? 0.84
+      : isHcmApical
+      ? 1.48
+      : isLvh
+      ? 1.28
+      : isDcm
+      ? 0.78
+      : 1.0;
     acc.qVal +=
       qScale *
       crispQrsDeflection(
@@ -509,7 +553,15 @@ export function synthesizeBeatQrs(
       (isTombstone ? 0.56 : 1.15 * lvhBoost) *
       crispQrsDeflection(localT, qrsCenter, rRise, rFall) *
       ampScale;
-    const sScale = isTombstone ? -0.10 : isStemiAnt ? -0.22 : isCopd ? -0.34 : -0.26;
+    const sScale = isKatzWachtel
+      ? -0.58
+      : isTombstone
+      ? -0.10
+      : isStemiAnt
+      ? -0.22
+      : isCopd
+      ? -0.34
+      : -0.26;
     acc.sVal += sScale * crispQrsDeflection(localT, sCenter, sRise, sFall) * ampScale;
 
     if (isStemiPost) {
@@ -593,6 +645,11 @@ export function synthesizeBeatQrs(
     if (isOldQLat) {
       acc.qLateralMv += -0.32 * skewWave(localT, qCenter - 0.004, 0.016, 0.015) * ampScale;
       acc.q3ExtraMv += 0.05 * skewWave(localT, qCenter - 0.004, 0.014, 0.014) * ampScale;
+    }
+    if (isHcmSeptal) {
+      // Deep narrow septal "dagger" Q waves in I, aVL, V5-V6 and inferior leads
+      acc.qLateralMv += -0.38 * crispQrsDeflection(localT, qCenter - 0.002, 0.007, 0.007) * ampScale;
+      acc.qInferiorMv += -0.24 * crispQrsDeflection(localT, qCenter - 0.002, 0.007, 0.007) * ampScale;
     }
   }
 

@@ -69,8 +69,7 @@ const CLINICAL_CRITERIA: ClinicalCriterionMatcher[] = [
     patterns: [/pr\s*corto/, /intervalo\s*pr\s*corto/],
     test: (r, blob) =>
       (r.defaultParams.pWaveMv > 0.01 && r.defaultParams.prIntervalMs < 120) ||
-      blob.includes('pr corto') ||
-      blob.includes('pr < 120 ms'),
+      (r.id !== 'mahaim_preexcitation' && (blob.includes('pr corto') || blob.includes('pr < 120 ms'))),
     boost: 10,
   },
   {
@@ -468,6 +467,10 @@ export function searchRhythmsSmart(
     // If structured criteria were clearly requested and none matched, skip weak incidental hits
     if (activeMatchers.length >= 2 && matchedCriteriaCount === 0 && !normName.includes(normQuery)) {
       continue;
+    }
+
+    if (rhythm.id === 'wpw' && activeMatchers.some((m) => m.label.includes('Onda delta')) && activeMatchers.some((m) => m.label.includes('PR corto'))) {
+      score += 10;
     }
 
     if (score > 0) {
