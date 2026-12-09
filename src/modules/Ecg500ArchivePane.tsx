@@ -360,12 +360,12 @@ export const Ecg500ArchivePane: React.FC<Ecg500ArchivePaneProps> = ({ subMode })
               </div>
 
               <div className="flex flex-wrap items-center gap-2">
-                <div className="inline-flex border border-[#24344D] bg-[#131E33] rounded-sm overflow-hidden">
+                <div className="inline-flex flex-wrap max-w-full border border-[#24344D] bg-[#24344D] gap-px rounded-sm overflow-hidden">
                   <button
                     type="button"
                     onClick={() => setEvoLeadMode('single')}
-                    className={`px-2.5 py-1 text-[11px] font-medium ${
-                      evoLeadMode === 'single' ? 'bg-[#38BDF8]/15 text-[#38BDF8]' : 'text-[#889DBB]'
+                    className={`px-2.5 py-1.5 text-[11px] font-medium leading-tight ${
+                      evoLeadMode === 'single' ? 'bg-[#38BDF8]/15 text-[#38BDF8]' : 'bg-[#131E33] text-[#889DBB]'
                     }`}
                   >
                     1 Derivación
@@ -373,8 +373,8 @@ export const Ecg500ArchivePane: React.FC<Ecg500ArchivePaneProps> = ({ subMode })
                   <button
                     type="button"
                     onClick={() => setEvoLeadMode('twelve')}
-                    className={`px-2.5 py-1 text-[11px] font-medium ${
-                      evoLeadMode === 'twelve' ? 'bg-[#38BDF8]/15 text-[#38BDF8]' : 'text-[#889DBB]'
+                    className={`px-2.5 py-1.5 text-[11px] font-medium leading-tight ${
+                      evoLeadMode === 'twelve' ? 'bg-[#38BDF8]/15 text-[#38BDF8]' : 'bg-[#131E33] text-[#889DBB]'
                     }`}
                   >
                     12 Derivaciones
@@ -815,12 +815,12 @@ export const Ecg500ArchivePane: React.FC<Ecg500ArchivePaneProps> = ({ subMode })
               </div>
 
               <div className="flex flex-wrap items-center gap-2">
-                <div className="inline-flex border border-[#24344D] bg-[#131E33] rounded-sm overflow-hidden">
+                <div className="inline-flex flex-wrap max-w-full border border-[#24344D] bg-[#24344D] gap-px rounded-sm overflow-hidden">
                   <button
                     type="button"
                     onClick={() => setLeadMode('single')}
-                    className={`px-2.5 py-1 text-[11px] font-medium ${
-                      leadMode === 'single' ? 'bg-[#38BDF8]/15 text-[#38BDF8]' : 'text-[#889DBB]'
+                    className={`px-2.5 py-1.5 text-[11px] font-medium leading-tight ${
+                      leadMode === 'single' ? 'bg-[#38BDF8]/15 text-[#38BDF8]' : 'bg-[#131E33] text-[#889DBB]'
                     }`}
                   >
                     1 Derivación
@@ -828,11 +828,11 @@ export const Ecg500ArchivePane: React.FC<Ecg500ArchivePaneProps> = ({ subMode })
                   <button
                     type="button"
                     onClick={() => setLeadMode('twelve')}
-                    className={`px-2.5 py-1 text-[11px] font-medium inline-flex items-center gap-1 ${
-                      leadMode === 'twelve' ? 'bg-[#38BDF8]/15 text-[#38BDF8]' : 'text-[#889DBB]'
+                    className={`px-2.5 py-1.5 text-[11px] font-medium leading-tight inline-flex items-center gap-1 ${
+                      leadMode === 'twelve' ? 'bg-[#38BDF8]/15 text-[#38BDF8]' : 'bg-[#131E33] text-[#889DBB]'
                     }`}
                   >
-                    <Layers className="w-3 h-3" />
+                    <Layers className="w-3 h-3 shrink-0" />
                     12 Derivaciones
                   </button>
                 </div>

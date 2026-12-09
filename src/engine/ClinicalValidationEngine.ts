@@ -1298,7 +1298,7 @@ export const CLINICAL_CONSTITUTION_PROFILES: ClinicalConstitutionProfile[] = [
   {
     id: 'leptosomic',
     label: 'Leptosómico (corazón vertical)',
-    shortLabel: 'Leptos.',
+    shortLabel: 'Leptosómico',
     description: 'Tórax delgado: eje más vertical (+16°), QRS y P ligeramente mayores.',
   },
   {
@@ -1316,7 +1316,7 @@ export const CLINICAL_CONSTITUTION_PROFILES: ClinicalConstitutionProfile[] = [
   {
     id: 'elderly',
     label: 'Adulto mayor',
-    shortLabel: 'Mayor',
+    shortLabel: 'Adulto mayor',
     description: 'Eje más izquierdo (−20°), PR levemente más largo y voltajes más discretos.',
   },
 ];

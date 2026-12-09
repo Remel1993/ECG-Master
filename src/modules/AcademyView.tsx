@@ -213,7 +213,7 @@ export const AcademyView: React.FC = () => {
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2.5">
-            <div className="flex items-center border border-[#24344D] bg-[#0B1220] divide-x divide-[#24344D]">
+            <div className="grid grid-cols-2 sm:inline-flex border border-[#24344D] bg-[#24344D] gap-px">
               {(
                 [
                   { id: 'all', label: 'Todos', targetLvl: 1 },
@@ -229,10 +229,10 @@ export const AcademyView: React.FC = () => {
                     setLearningTrack(track.id);
                     handleSelectLevel(track.targetLvl);
                   }}
-                  className={`px-2.5 py-1.5 text-[11px] font-medium transition-colors ${
+                  className={`px-2.5 py-1.5 text-[11px] font-medium text-center transition-colors ${
                     learningTrack === track.id
                       ? 'bg-[#1B2942] text-[#BAE6FD]'
-                      : 'text-[#889DBB] hover:text-[#EDF4FC]'
+                      : 'bg-[#0B1220] text-[#889DBB] hover:text-[#EDF4FC]'
                   }`}
                 >
                   {track.label}
@@ -245,7 +245,7 @@ export const AcademyView: React.FC = () => {
           </div>
         </div>
 
-        <div className="flex overflow-x-auto no-scrollbar sm:grid sm:grid-cols-5 divide-x divide-[#24344D] bg-[#0F172A]">
+        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-5 gap-px bg-[#24344D]">
           {LEVELS.map((lvl) => {
             const labelMap: Record<number, string> = {
               1: 'Nivel 1 · Fundamentos',
@@ -262,14 +262,14 @@ export const AcademyView: React.FC = () => {
                 key={lvl}
                 type="button"
                 onClick={() => handleSelectLevel(lvl)}
-                className={`min-h-[42px] px-3.5 py-2.5 text-xs font-medium text-left transition-colors whitespace-nowrap shrink-0 flex items-center justify-between gap-2 ${
+                className={`min-h-[42px] px-3 py-2 text-xs font-medium text-left transition-colors flex items-center justify-between gap-2 ${
                   active
                     ? 'bg-[#1B2942] text-[#38BDF8] border-b-2 border-b-[#38BDF8]'
-                    : 'text-[#889DBB] hover:text-[#EDF4FC] hover:bg-[#131E33]'
+                    : 'bg-[#0F172A] text-[#889DBB] hover:text-[#EDF4FC] hover:bg-[#131E33]'
                 }`}
               >
-                <span>{labelMap[lvl]}</span>
-                <span className="text-[10px] font-mono-tabular opacity-80">
+                <span className="leading-snug">{labelMap[lvl]}</span>
+                <span className="text-[10px] font-mono-tabular opacity-80 shrink-0">
                   {lvlDone}/{lvlLessons.length}
                 </span>
               </button>
@@ -354,9 +354,9 @@ export const AcademyView: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => openRhythmInLibrary(displayedParams.rhythmId!)}
-                  className="flex-1 sm:flex-initial min-h-[40px] px-3 py-2 bg-[#0B1220] hover:bg-[#1B2942] border border-[#24344D] text-xs font-medium text-[#BAE6FD] inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-sm"
+                  className="flex-1 sm:flex-initial min-h-[40px] px-3 py-2 bg-[#0B1220] hover:bg-[#1B2942] border border-[#24344D] text-xs font-medium text-[#BAE6FD] inline-flex items-center justify-center gap-1.5 text-center leading-tight rounded-sm"
                 >
-                  <BookOpen className="w-3.5 h-3.5" aria-hidden="true" />
+                  <BookOpen className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                   <span>Ficha en Biblioteca</span>
                 </button>
                 <button
@@ -365,9 +365,9 @@ export const AcademyView: React.FC = () => {
                     updateMonitorSettings({ activeLead: displayedLead });
                     loadRhythmInSimulator(displayedParams.rhythmId!, true);
                   }}
-                  className="flex-1 sm:flex-initial min-h-[40px] px-3.5 py-2 bg-[#1B2942] hover:bg-[#233452] border border-[#24344D] text-xs font-medium text-[#38BDF8] inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-sm"
+                  className="flex-1 sm:flex-initial min-h-[40px] px-3.5 py-2 bg-[#1B2942] hover:bg-[#233452] border border-[#24344D] text-xs font-medium text-[#38BDF8] inline-flex items-center justify-center gap-1.5 text-center leading-tight rounded-sm"
                 >
-                  <Activity className="w-3.5 h-3.5" aria-hidden="true" />
+                  <Activity className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                   <span>Practicar en Simulador</span>
                 </button>
               </div>

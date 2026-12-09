@@ -265,14 +265,14 @@ export const SimulatorView: React.FC = () => {
       {/* Consolidated Session Header: Mode Switch + Pattern Quick Nav + Global Tools */}
       <div className="w-full max-w-full overflow-hidden rounded-lg border border-[#24344D] bg-[#131E33] px-3 sm:px-4 py-2.5 flex flex-wrap items-center justify-between gap-2.5">
         <div className="w-full xl:w-auto min-w-0 max-w-full flex flex-wrap items-center gap-2">
-          <div className="max-w-full flex items-center rounded-md border border-[#24344D] bg-[#0B1220] divide-x divide-[#24344D] overflow-hidden">
+          <div className="max-w-full flex flex-wrap items-center rounded-md border border-[#24344D] bg-[#24344D] gap-px overflow-hidden">
             <button
               type="button"
               onClick={() => setSimulatorMode('monitor')}
-              className={`min-h-[36px] px-2.5 sm:px-3 py-1.5 text-xs font-semibold inline-flex items-center gap-1.5 transition-colors whitespace-nowrap ${
+              className={`min-h-[36px] px-2.5 sm:px-3 py-1.5 text-xs font-semibold inline-flex items-center justify-center gap-1.5 text-center leading-tight transition-colors ${
                 simulatorMode === 'monitor'
                   ? 'bg-[#1B2942] text-[#38BDF8]'
-                  : 'text-[#889DBB] hover:text-[#EDF4FC]'
+                  : 'bg-[#0B1220] text-[#889DBB] hover:text-[#EDF4FC]'
               }`}
             >
               <Activity className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
@@ -281,10 +281,10 @@ export const SimulatorView: React.FC = () => {
             <button
               type="button"
               onClick={() => setSimulatorMode('lab')}
-              className={`min-h-[36px] px-2.5 sm:px-3 py-1.5 text-xs font-semibold inline-flex items-center gap-1.5 transition-colors whitespace-nowrap ${
+              className={`min-h-[36px] px-2.5 sm:px-3 py-1.5 text-xs font-semibold inline-flex items-center justify-center gap-1.5 text-center leading-tight transition-colors ${
                 simulatorMode === 'lab'
                   ? 'bg-[#1B2942] text-[#BAE6FD]'
-                  : 'text-[#889DBB] hover:text-[#EDF4FC]'
+                  : 'bg-[#0B1220] text-[#889DBB] hover:text-[#EDF4FC]'
               }`}
             >
               <FlaskConical className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
@@ -602,39 +602,39 @@ export const SimulatorView: React.FC = () => {
                       <span className="hidden sm:inline">Reiniciar</span>
                     </button>
 
-                    <div className="flex items-center rounded-md border border-[#24344D] bg-[#0B1220] divide-x divide-[#24344D] min-h-[36px] overflow-hidden">
+                    <div className="flex flex-wrap items-center rounded-md border border-[#24344D] bg-[#24344D] gap-px min-h-[36px] overflow-hidden">
                       <button
                         type="button"
                         onClick={() => updateMonitorSettings({ viewMode: 'single' })}
-                        className={`px-2 sm:px-2.5 h-9 text-xs font-medium transition-colors whitespace-nowrap ${
+                        className={`px-2.5 min-h-[36px] py-1.5 text-xs font-medium leading-tight transition-colors ${
                           monitorSettings.viewMode === 'single'
                             ? 'bg-[#1B2942] text-[#38BDF8]'
-                            : 'text-[#889DBB] hover:text-[#EDF4FC]'
+                            : 'bg-[#0B1220] text-[#889DBB] hover:text-[#EDF4FC]'
                         }`}
                       >
-                        1 Deriv.
+                        1 Derivación
                       </button>
                       <button
                         type="button"
                         onClick={() => updateMonitorSettings({ viewMode: 'six' })}
-                        className={`px-2 sm:px-2.5 h-9 text-xs font-medium transition-colors whitespace-nowrap ${
+                        className={`px-2.5 min-h-[36px] py-1.5 text-xs font-medium leading-tight transition-colors ${
                           monitorSettings.viewMode === 'six'
                             ? 'bg-[#1B2942] text-[#38BDF8]'
-                            : 'text-[#889DBB] hover:text-[#EDF4FC]'
+                            : 'bg-[#0B1220] text-[#889DBB] hover:text-[#EDF4FC]'
                         }`}
                       >
-                        6 Deriv.
+                        6 Derivaciones
                       </button>
                       <button
                         type="button"
                         onClick={() => updateMonitorSettings({ viewMode: 'twelve' })}
-                        className={`px-2 sm:px-2.5 h-9 text-xs font-medium transition-colors whitespace-nowrap ${
+                        className={`px-2.5 min-h-[36px] py-1.5 text-xs font-medium leading-tight transition-colors ${
                           monitorSettings.viewMode === 'twelve'
                             ? 'bg-[#1B2942] text-[#38BDF8]'
-                            : 'text-[#889DBB] hover:text-[#EDF4FC]'
+                            : 'bg-[#0B1220] text-[#889DBB] hover:text-[#EDF4FC]'
                         }`}
                       >
-                        12 Deriv.
+                        12 Derivaciones
                       </button>
                     </div>
                   </div>
@@ -1236,7 +1236,7 @@ export const SimulatorView: React.FC = () => {
                           )?.shortLabel ?? 'Personalizado'}
                         </span>
                       </div>
-                      <div className="grid grid-cols-3 sm:grid-cols-5 gap-1 p-1 rounded-md border border-[#24344D] bg-[#0B1220]">
+                      <div className="grid grid-cols-2 sm:grid-cols-3 gap-1 p-1 rounded-md border border-[#24344D] bg-[#0B1220]">
                         {CLINICAL_CONSTITUTION_PROFILES.map((prof) => {
                           const selected = isConstitutionMatched(prof.id);
                           return (
@@ -1253,7 +1253,7 @@ export const SimulatorView: React.FC = () => {
                                   );
                                 }
                               }}
-                              className={`py-1.5 px-1.5 rounded-sm text-[10px] font-medium leading-tight text-center transition-colors ${
+                              className={`py-1.5 px-2 rounded-sm text-[11px] font-medium leading-tight text-center transition-colors ${
                                 selected
                                   ? 'bg-[#38BDF8]/15 text-[#38BDF8] font-semibold'
                                   : 'text-[#889DBB] hover:text-[#EDF4FC]'
@@ -1273,7 +1273,7 @@ export const SimulatorView: React.FC = () => {
               )}
 
               {/* Categorized Parameter Tabs (Desktop & Mobile) */}
-              <div className="grid grid-cols-4 rounded-md border border-[#24344D] bg-[#0B1220] divide-x divide-[#24344D] overflow-hidden">
+              <div className="grid grid-cols-4 rounded-md border border-[#24344D] bg-[#0B1220] divide-x divide-[#24344D]">
                 {([
                   { id: 'rhythm', label: 'Ritmo' },
                   { id: 'waves', label: 'Ondas' },
@@ -1284,7 +1284,7 @@ export const SimulatorView: React.FC = () => {
                     key={tab.id}
                     type="button"
                     onClick={() => setParamTab(tab.id)}
-                    className={`py-2 text-xs font-medium transition-colors ${
+                    className={`py-2 px-1 text-xs font-medium leading-tight transition-colors ${
                       paramTab === tab.id
                         ? 'bg-[#1B2942] text-[#38BDF8] font-semibold'
                         : 'text-[#889DBB] hover:text-[#EDF4FC]'
@@ -1368,7 +1368,7 @@ export const SimulatorView: React.FC = () => {
                           : `${ecgParams.ectopicType.toUpperCase()} (${Math.round(ecgParams.ectopicRate * 100)}%)`}
                       </span>
                     </div>
-                    <div className="grid grid-cols-3 rounded-md border border-[#24344D] bg-[#0B1220] divide-x divide-[#24344D] overflow-hidden">
+                    <div className="grid grid-cols-3 rounded-md border border-[#24344D] bg-[#0B1220] divide-x divide-[#24344D]">
                       {([
                         { id: 'none', label: 'Sin ectopia' },
                         { id: 'pac', label: 'EA (PAC)' },
@@ -1383,7 +1383,7 @@ export const SimulatorView: React.FC = () => {
                               ectopicRate: opt.id === 'none' ? 0 : Math.max(0.2, ecgParams.ectopicRate),
                             })
                           }
-                          className={`py-1.5 text-[11px] font-medium transition-colors ${
+                          className={`py-1.5 px-1 text-[11px] font-medium leading-tight transition-colors ${
                             ecgParams.ectopicType === opt.id
                               ? 'bg-[#38BDF8]/15 text-[#38BDF8]'
                               : 'text-[#889DBB] hover:text-[#EDF4FC]'

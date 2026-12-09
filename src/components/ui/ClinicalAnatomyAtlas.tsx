@@ -816,25 +816,21 @@ export const ClinicalAnatomyAtlas: React.FC<ClinicalAnatomyAtlasProps> = ({
           [
             {
               id: 'electrodes' as const,
-              shortLabel: 'Electrodos (12D)',
-              fullLabel: 'Electrodos (12 Deriv.)',
+              fullLabel: 'Electrodos (12 Derivaciones)',
               icon: Stethoscope,
             },
             {
               id: 'conduction' as const,
-              shortLabel: 'Conducción',
               fullLabel: 'Sistema de Conducción',
               icon: HeartPulse,
             },
             {
               id: 'measurements' as const,
-              shortLabel: 'Medidas P–QRS–T',
               fullLabel: 'Medidas P–QRS–T',
               icon: Ruler,
             },
             {
               id: 'hexaxial' as const,
-              shortLabel: 'Eje Hexaxial',
               fullLabel: 'Sistema Hexaxial',
               icon: Compass,
             },
@@ -861,8 +857,7 @@ export const ClinicalAnatomyAtlas: React.FC<ClinicalAnatomyAtlasProps> = ({
               }`}
             >
               <Icon className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-              <span className="leading-tight md:hidden">{item.shortLabel}</span>
-              <span className="leading-tight hidden md:inline">{item.fullLabel}</span>
+              <span className="leading-tight">{item.fullLabel}</span>
             </button>
           );
         })}

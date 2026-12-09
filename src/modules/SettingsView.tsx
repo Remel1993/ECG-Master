@@ -243,7 +243,7 @@ export const SettingsView: React.FC = () => {
                   key={spd}
                   type="button"
                   onClick={() => updateAppSettings({ defaultSpeed: spd })}
-                  className={`py-2 font-mono-tabular transition-colors ${
+                  className={`py-2 px-1 font-mono-tabular leading-tight transition-colors ${
                     persisted.settings.defaultSpeed === spd
                       ? 'bg-[#38BDF8]/15 text-[#38BDF8] font-semibold'
                       : 'text-[#889DBB] hover:text-[#EDF4FC]'
@@ -263,7 +263,7 @@ export const SettingsView: React.FC = () => {
                   key={g}
                   type="button"
                   onClick={() => updateAppSettings({ defaultGain: g })}
-                  className={`py-2 font-mono-tabular transition-colors ${
+                  className={`py-2 px-1 font-mono-tabular leading-tight transition-colors ${
                     persisted.settings.defaultGain === g
                       ? 'bg-[#38BDF8]/15 text-[#38BDF8] font-semibold'
                       : 'text-[#889DBB] hover:text-[#EDF4FC]'
@@ -283,7 +283,7 @@ export const SettingsView: React.FC = () => {
                   key={hz}
                   type="button"
                   onClick={() => updateAppSettings({ defaultSamplingHz: hz })}
-                  className={`py-2 font-mono-tabular transition-colors ${
+                  className={`py-2 px-1 font-mono-tabular leading-tight transition-colors ${
                     persisted.settings.defaultSamplingHz === hz
                       ? 'bg-[#BAE6FD]/15 text-[#BAE6FD] font-semibold'
                       : 'text-[#889DBB] hover:text-[#EDF4FC]'

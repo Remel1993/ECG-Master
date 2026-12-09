@@ -586,12 +586,12 @@ export const Ecg500TrainingPane: React.FC = () => {
             <span className="text-xs font-mono-tabular text-[#BAE6FD]">
               {isAnswered ? `${rec.id} · ${rec.categoryLabel}` : `Trazo Ciego · Nivel ${rec.level}`}
             </span>
-            <div className="inline-flex border border-[#24344D] bg-[#0B1220] rounded-sm overflow-hidden">
+            <div className="inline-flex flex-wrap max-w-full border border-[#24344D] bg-[#24344D] gap-px rounded-sm overflow-hidden">
               <button
                 type="button"
                 onClick={() => setView12Leads(false)}
-                className={`px-2.5 py-1 text-[11px] font-medium ${
-                  !view12Leads ? 'bg-[#38BDF8]/15 text-[#38BDF8]' : 'text-[#889DBB]'
+                className={`px-2.5 py-1.5 text-[11px] font-medium leading-tight ${
+                  !view12Leads ? 'bg-[#38BDF8]/15 text-[#38BDF8]' : 'bg-[#0B1220] text-[#889DBB]'
                 }`}
               >
                 Derivación {currentQ.lead}
@@ -599,11 +599,11 @@ export const Ecg500TrainingPane: React.FC = () => {
               <button
                 type="button"
                 onClick={() => setView12Leads(true)}
-                className={`px-2.5 py-1 text-[11px] font-medium inline-flex items-center gap-1 ${
-                  view12Leads ? 'bg-[#38BDF8]/15 text-[#38BDF8]' : 'text-[#889DBB]'
+                className={`px-2.5 py-1.5 text-[11px] font-medium leading-tight inline-flex items-center gap-1 ${
+                  view12Leads ? 'bg-[#38BDF8]/15 text-[#38BDF8]' : 'bg-[#0B1220] text-[#889DBB]'
                 }`}
               >
-                <Layers className="w-3 h-3" />
+                <Layers className="w-3 h-3 shrink-0" />
                 12 Derivaciones
               </button>
             </div>

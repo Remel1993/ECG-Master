@@ -461,22 +461,22 @@ export const EmergenciesView: React.FC = () => {
         <section className="xl:col-span-7 divide-y divide-[#24344D]">
           {/* Bedside Monitor Header + 12-Lead Request + Audio/Paper Toggles */}
           <div className="px-3 sm:px-4 py-2 bg-[#0F172A] flex flex-wrap items-center justify-between gap-2">
-            <div className="flex items-center border border-[#24344D] bg-[#0B1220] divide-x divide-[#24344D]">
+            <div className="grid grid-cols-2 sm:inline-flex w-full sm:w-auto border border-[#24344D] bg-[#24344D] gap-px">
               <button
                 type="button"
                 onClick={() => setShow12Lead(false)}
-                className={`min-h-[34px] px-2.5 py-1 text-xs font-medium inline-flex items-center gap-1.5 transition-colors ${
-                  !show12Lead ? 'bg-[#1B2942] text-[#38BDF8]' : 'text-[#889DBB] hover:text-[#EDF4FC]'
+                className={`min-h-[34px] px-2.5 py-1.5 text-xs font-medium inline-flex items-center justify-center gap-1.5 text-center leading-tight transition-colors ${
+                  !show12Lead ? 'bg-[#1B2942] text-[#38BDF8]' : 'bg-[#0B1220] text-[#889DBB] hover:text-[#EDF4FC]'
                 }`}
               >
-                <Activity className="w-3.5 h-3.5" aria-hidden="true" />
+                <Activity className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                 <span>Monitor Deriv. II</span>
               </button>
               <button
                 type="button"
                 onClick={() => setShow12Lead(true)}
-                className={`min-h-[34px] px-2.5 py-1 text-xs font-medium inline-flex items-center gap-1.5 transition-colors ${
-                  show12Lead ? 'bg-[#1B2942] text-[#BAE6FD]' : 'text-[#889DBB] hover:text-[#EDF4FC]'
+                className={`min-h-[34px] px-2.5 py-1.5 text-xs font-medium inline-flex items-center justify-center gap-1.5 text-center leading-tight transition-colors ${
+                  show12Lead ? 'bg-[#1B2942] text-[#BAE6FD]' : 'bg-[#0B1220] text-[#889DBB] hover:text-[#EDF4FC]'
                 }`}
               >
                 <span>Solicitar ECG 12 Derivaciones</span>

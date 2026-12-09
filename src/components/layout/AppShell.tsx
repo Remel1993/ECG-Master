@@ -730,14 +730,14 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
               type="button"
               onClick={() => handleSelect(id)}
               aria-current={isActive ? 'page' : undefined}
-              className={`flex flex-col items-center justify-center gap-0.5 font-medium transition-colors border-t-2 ${
+              className={`min-w-0 px-0.5 flex flex-col items-center justify-center gap-0.5 font-medium transition-colors border-t-2 ${
                 isActive
                   ? 'text-[#38BDF8] border-t-[#38BDF8] bg-[#131E33]'
                   : 'text-[#889DBB] border-t-transparent active:bg-[#131E33]'
               }`}
             >
               <Icon className="w-4 h-4 shrink-0" aria-hidden="true" />
-              <span className="mobile-landscape-nav-label text-[11px] leading-tight text-center whitespace-nowrap">
+              <span className="mobile-landscape-nav-label text-[10px] sm:text-[11px] leading-tight text-center max-w-full break-words">
                 {item.shortLabel}
               </span>
             </button>
@@ -747,14 +747,14 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
           type="button"
           onClick={() => setMobileMenuOpen(true)}
           aria-label="Más módulos"
-          className={`flex flex-col items-center justify-center gap-0.5 font-medium transition-colors border-t-2 ${
+          className={`min-w-0 px-0.5 flex flex-col items-center justify-center gap-0.5 font-medium transition-colors border-t-2 ${
             !MOBILE_PRIMARY_IDS.includes(activeModule)
               ? 'text-[#BAE6FD] border-t-[#BAE6FD] bg-[#131E33]'
               : 'text-[#889DBB] border-t-transparent active:bg-[#131E33]'
           }`}
         >
           <Menu className="w-4 h-4 shrink-0" aria-hidden="true" />
-          <span className="mobile-landscape-nav-label text-[11px] leading-tight text-center whitespace-nowrap">
+          <span className="mobile-landscape-nav-label text-[10px] sm:text-[11px] leading-tight text-center max-w-full break-words">
             Más
           </span>
         </button>

@@ -524,14 +524,14 @@ export const BibliographyView: React.FC = () => {
               {BIBLIOGRAPHY_SOURCES.length} tratados y guías internacionales + {BIBLIOGRAPHY_ATLAS_PLATES.length} láminas médicas en alta resolución vinculadas a los {RHYTHM_CATALOG.length} patrones del catálogo.
             </p>
           </div>
-          <div className="flex flex-wrap items-center border border-[#24344D] bg-[#0B1220] divide-x divide-[#24344D]">
+          <div className="flex flex-wrap items-center border border-[#24344D] bg-[#24344D] gap-px">
             <button
               type="button"
               onClick={() => setActiveTab('fuentes')}
               className={`px-3 py-2 text-xs font-medium inline-flex items-center gap-1.5 transition-colors cursor-pointer ${
                 activeTab === 'fuentes'
                   ? 'bg-[#1B2942] text-[#38BDF8]'
-                  : 'text-[#889DBB] hover:text-[#EDF4FC]'
+                  : 'bg-[#0B1220] text-[#889DBB] hover:text-[#EDF4FC]'
               }`}
             >
               <BookMarked className="w-3.5 h-3.5" aria-hidden="true" />
@@ -543,7 +543,7 @@ export const BibliographyView: React.FC = () => {
               className={`px-3 py-2 text-xs font-medium inline-flex items-center gap-1.5 transition-colors cursor-pointer ${
                 activeTab === 'atlas'
                   ? 'bg-[#1B2942] text-[#38BDF8]'
-                  : 'text-[#889DBB] hover:text-[#EDF4FC]'
+                  : 'bg-[#0B1220] text-[#889DBB] hover:text-[#EDF4FC]'
               }`}
             >
               <Images className="w-3.5 h-3.5" aria-hidden="true" />
@@ -555,7 +555,7 @@ export const BibliographyView: React.FC = () => {
               className={`px-3 py-2 text-xs font-medium inline-flex items-center gap-1.5 transition-colors cursor-pointer ${
                 activeTab === 'reglas'
                   ? 'bg-[#1B2942] text-[#38BDF8]'
-                  : 'text-[#889DBB] hover:text-[#EDF4FC]'
+                  : 'bg-[#0B1220] text-[#889DBB] hover:text-[#EDF4FC]'
               }`}
             >
               <Calculator className="w-3.5 h-3.5" aria-hidden="true" />
@@ -567,7 +567,7 @@ export const BibliographyView: React.FC = () => {
               className={`px-3 py-2 text-xs font-medium inline-flex items-center gap-1.5 transition-colors cursor-pointer ${
                 activeTab === 'documentos'
                   ? 'bg-[#1B2942] text-[#38BDF8]'
-                  : 'text-[#889DBB] hover:text-[#EDF4FC]'
+                  : 'bg-[#0B1220] text-[#889DBB] hover:text-[#EDF4FC]'
               }`}
             >
               <FolderOpen className="w-3.5 h-3.5" aria-hidden="true" />
@@ -763,13 +763,13 @@ export const BibliographyView: React.FC = () => {
                               key={pl.key}
                               type="button"
                               onClick={() => setSelectedSourcePlateKey(pl.key)}
-                              className={`px-2.5 py-1 text-[11px] font-medium border rounded-sm transition-colors cursor-pointer ${
+                              className={`px-2.5 py-1.5 text-[11px] font-medium border rounded-sm text-left leading-snug transition-colors cursor-pointer ${
                                 isCurr
                                   ? 'bg-[#38BDF8]/15 border-[#38BDF8] text-[#38BDF8]'
                                   : 'bg-[#0B1220] border-[#24344D] text-[#889DBB] hover:text-[#EDF4FC]'
                               }`}
                             >
-                              {idx + 1}. {pl.title.split(':')[0].split('(')[0].trim().slice(0, 24)}
+                              {idx + 1}. {pl.title}
                             </button>
                           );
                         })}
