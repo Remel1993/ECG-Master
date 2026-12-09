@@ -484,7 +484,7 @@ const MiniWaveformDiagram: React.FC<{ kind: NonNullable<CriteriaCardItem['diagra
   kind,
 }) => {
   return (
-    <div className="bg-[#101A18] border border-[#263B35] p-2">
+    <div className="bg-[#0B1220] border border-[#24344D] p-2">
       <svg
         viewBox="0 0 260 54"
         className="w-full h-11 overflow-visible"
@@ -492,20 +492,20 @@ const MiniWaveformDiagram: React.FC<{ kind: NonNullable<CriteriaCardItem['diagra
         aria-label={`Esquema de ${kind}`}
       >
         {/* Subtle horizontal baseline */}
-        <line x1="0" y1="34" x2="260" y2="34" stroke="#263B35" strokeWidth="1" strokeDasharray="3 3" />
+        <line x1="0" y1="34" x2="260" y2="34" stroke="#24344D" strokeWidth="1" strokeDasharray="3 3" />
 
         {kind === 'brdhh' && (
           <>
-            <text x="6" y="11" fill="#8FA89F" fontSize="8" fontFamily="monospace">V1 (rSR’)</text>
+            <text x="6" y="11" fill="#889DBB" fontSize="8" fontFamily="monospace">V1 (rSR’)</text>
             <path
               d="M12 34 L28 34 L34 22 L40 42 L48 10 L57 38 Q68 46 80 34 L108 34"
               fill="none"
-              stroke="#20D69A"
+              stroke="#38BDF8"
               strokeWidth="2.2"
               strokeLinecap="round"
               strokeLinejoin="round"
             />
-            <text x="136" y="11" fill="#8FA89F" fontSize="8" fontFamily="monospace">I / V6 (S ancha)</text>
+            <text x="136" y="11" fill="#889DBB" fontSize="8" fontFamily="monospace">I / V6 (S ancha)</text>
             <path
               d="M140 34 L158 34 L164 12 L171 44 L190 44 L196 34 Q210 24 224 34 L248 34"
               fill="none"
@@ -519,7 +519,7 @@ const MiniWaveformDiagram: React.FC<{ kind: NonNullable<CriteriaCardItem['diagra
 
         {kind === 'brihh' && (
           <>
-            <text x="6" y="11" fill="#8FA89F" fontSize="8" fontFamily="monospace">V1 (rS / QS)</text>
+            <text x="6" y="11" fill="#889DBB" fontSize="8" fontFamily="monospace">V1 (rS / QS)</text>
             <path
               d="M12 34 L28 34 L32 30 L39 50 L54 48 L60 28 Q74 18 88 34 L112 34"
               fill="none"
@@ -528,11 +528,11 @@ const MiniWaveformDiagram: React.FC<{ kind: NonNullable<CriteriaCardItem['diagra
               strokeLinecap="round"
               strokeLinejoin="round"
             />
-            <text x="136" y="11" fill="#8FA89F" fontSize="8" fontFamily="monospace">I / V6 (R mellada)</text>
+            <text x="136" y="11" fill="#889DBB" fontSize="8" fontFamily="monospace">I / V6 (R mellada)</text>
             <path
               d="M140 34 L156 34 L164 12 L173 17 L182 11 L192 38 Q206 49 220 34 L248 34"
               fill="none"
-              stroke="#20D69A"
+              stroke="#38BDF8"
               strokeWidth="2.2"
               strokeLinecap="round"
               strokeLinejoin="round"
@@ -542,16 +542,16 @@ const MiniWaveformDiagram: React.FC<{ kind: NonNullable<CriteriaCardItem['diagra
 
         {kind === 'hbai' && (
           <>
-            <text x="6" y="11" fill="#8FA89F" fontSize="8" fontFamily="monospace">I / aVL (qR)</text>
+            <text x="6" y="11" fill="#889DBB" fontSize="8" fontFamily="monospace">I / aVL (qR)</text>
             <path
               d="M14 34 L34 34 L38 39 L45 11 L52 34 Q66 26 78 34 L106 34"
               fill="none"
-              stroke="#20D69A"
+              stroke="#38BDF8"
               strokeWidth="2.2"
               strokeLinecap="round"
               strokeLinejoin="round"
             />
-            <text x="136" y="11" fill="#8FA89F" fontSize="8" fontFamily="monospace">II, III, aVF (rS)</text>
+            <text x="136" y="11" fill="#889DBB" fontSize="8" fontFamily="monospace">II, III, aVF (rS)</text>
             <path
               d="M142 34 L162 34 L166 25 L173 50 L182 34 Q196 26 210 34 L246 34"
               fill="none"
@@ -565,7 +565,7 @@ const MiniWaveformDiagram: React.FC<{ kind: NonNullable<CriteriaCardItem['diagra
 
         {kind === 'hbpi' && (
           <>
-            <text x="6" y="11" fill="#8FA89F" fontSize="8" fontFamily="monospace">I / aVL (rS)</text>
+            <text x="6" y="11" fill="#889DBB" fontSize="8" fontFamily="monospace">I / aVL (rS)</text>
             <path
               d="M14 34 L34 34 L38 25 L45 50 L54 34 Q68 26 80 34 L106 34"
               fill="none"
@@ -574,11 +574,11 @@ const MiniWaveformDiagram: React.FC<{ kind: NonNullable<CriteriaCardItem['diagra
               strokeLinecap="round"
               strokeLinejoin="round"
             />
-            <text x="136" y="11" fill="#8FA89F" fontSize="8" fontFamily="monospace">II, III, aVF (qR)</text>
+            <text x="136" y="11" fill="#889DBB" fontSize="8" fontFamily="monospace">II, III, aVF (qR)</text>
             <path
               d="M142 34 L162 34 L166 39 L173 11 L180 34 Q194 26 208 34 L246 34"
               fill="none"
-              stroke="#20D69A"
+              stroke="#38BDF8"
               strokeWidth="2.2"
               strokeLinecap="round"
               strokeLinejoin="round"
@@ -591,7 +591,7 @@ const MiniWaveformDiagram: React.FC<{ kind: NonNullable<CriteriaCardItem['diagra
             <path
               d="M6 34 Q12 26 18 34 L24 34 L28 12 L33 40 L37 34 Q46 27 54 34 L66 34 Q72 26 78 34 L94 34 L98 12 L103 40 L107 34 Q116 27 124 34 L132 34 Q138 26 144 34 L168 34 L172 12 L177 40 L181 34 Q190 27 198 34 L204 34 Q210 26 216 34 L254 34"
               fill="none"
-              stroke="#20D69A"
+              stroke="#38BDF8"
               strokeWidth="2"
               strokeLinecap="round"
               strokeLinejoin="round"
@@ -608,7 +608,7 @@ const MiniWaveformDiagram: React.FC<{ kind: NonNullable<CriteriaCardItem['diagra
             <path
               d="M8 34 Q14 26 20 34 L29 34 L33 12 L38 40 L42 34 Q52 27 60 34 L78 34 Q84 26 90 34 L99 34 L103 12 L108 40 L112 34 Q122 27 130 34 L148 34 Q154 26 160 34 L214 34 Q220 26 226 34 L235 34 L239 12 L244 40 L248 34"
               fill="none"
-              stroke="#20D69A"
+              stroke="#38BDF8"
               strokeWidth="2"
               strokeLinecap="round"
               strokeLinejoin="round"
@@ -624,7 +624,7 @@ const MiniWaveformDiagram: React.FC<{ kind: NonNullable<CriteriaCardItem['diagra
             <path
               d="M4 34 Q10 26 16 34 L36 34 L42 10 L49 44 L55 34 Q63 26 69 34 L108 34 Q114 26 120 34 L146 34 L152 10 L159 44 L165 34 Q173 26 179 34 L212 34 Q218 26 224 34 L256 34"
               fill="none"
-              stroke="#20D69A"
+              stroke="#38BDF8"
               strokeWidth="2"
               strokeLinecap="round"
               strokeLinejoin="round"
@@ -640,11 +640,11 @@ const MiniWaveformDiagram: React.FC<{ kind: NonNullable<CriteriaCardItem['diagra
 
         {kind === 'wpw' && (
           <>
-            <text x="8" y="11" fill="#8FA89F" fontSize="8" fontFamily="monospace">PR &lt; 120 ms · Onda δ</text>
+            <text x="8" y="11" fill="#889DBB" fontSize="8" fontFamily="monospace">PR &lt; 120 ms · Onda δ</text>
             <path
               d="M28 34 L56 34 Q65 24 74 34 L88 22 L95 9 L103 40 L110 34 Q126 44 142 34 L232 34"
               fill="none"
-              stroke="#20D69A"
+              stroke="#38BDF8"
               strokeWidth="2.2"
               strokeLinecap="round"
               strokeLinejoin="round"
@@ -669,13 +669,13 @@ export const PinnedCriteriaWidget: React.FC<{ criteriaId: string }> = ({ criteri
   if (!card) return null;
 
   return (
-    <div className="bg-[#13201D] p-3 space-y-2 text-left">
+    <div className="bg-[#0F172A] p-3 space-y-2 text-left">
       <div>
-        <div className="text-[10px] font-mono-tabular text-[#8FA89F]">
+        <div className="text-[10px] font-mono-tabular text-[#889DBB]">
           {card.categoryLabel} · {card.leads}
         </div>
-        <div className="text-sm font-semibold text-[#EAF3EF] leading-snug">{card.title}</div>
-        <div className="text-[11px] font-mono-tabular text-[#20D69A]">{card.keyMetric}</div>
+        <div className="text-sm font-semibold text-[#EDF4FC] leading-snug">{card.title}</div>
+        <div className="text-[11px] font-mono-tabular text-[#38BDF8]">{card.keyMetric}</div>
       </div>
 
       {card.diagram && <MiniWaveformDiagram kind={card.diagram} />}
@@ -692,16 +692,16 @@ export const PinnedCriteriaWidget: React.FC<{ criteriaId: string }> = ({ criteri
               >
                 {isChecked ? (
                   <CheckSquare
-                    className="w-3.5 h-3.5 text-[#20D69A] shrink-0 mt-0.5"
+                    className="w-3.5 h-3.5 text-[#38BDF8] shrink-0 mt-0.5"
                     aria-hidden="true"
                   />
                 ) : (
                   <Square
-                    className="w-3.5 h-3.5 text-[#6D857C] shrink-0 mt-0.5"
+                    className="w-3.5 h-3.5 text-[#647A99] shrink-0 mt-0.5"
                     aria-hidden="true"
                   />
                 )}
-                <span className={isChecked ? 'text-[#B8F3D9] font-medium' : 'text-[#CFE0D9]'}>
+                <span className={isChecked ? 'text-[#BAE6FD] font-medium' : 'text-[#CBD9EC]'}>
                   {line}
                 </span>
               </button>
@@ -710,7 +710,7 @@ export const PinnedCriteriaWidget: React.FC<{ criteriaId: string }> = ({ criteri
         })}
       </ul>
 
-      <div className="border-l-2 border-[#F59E0B] pl-2.5 py-1 text-[11px] text-[#CFE0D9] bg-[#101A18]/60">
+      <div className="border-l-2 border-[#F59E0B] pl-2.5 py-1 text-[11px] text-[#CBD9EC] bg-[#0B1220]/60">
         <span className="text-[#F59E0B] font-semibold">Perla: </span>
         {card.pearl}
       </div>
@@ -826,15 +826,15 @@ export const WhiteboardReferencePanel: React.FC<WhiteboardReferencePanelProps> =
   return (
     <aside
       aria-label="Panel de referencia clínica interactivo"
-      className="bg-[#13201D] flex flex-col overflow-hidden h-full w-full min-w-0"
+      className="bg-[#0F172A] flex flex-col overflow-hidden h-full w-full min-w-0"
     >
       {/* Header */}
-      <div className="px-2.5 py-1.5 bg-[#192824] border-b border-[#263B35] flex items-center justify-between gap-1.5 shrink-0">
+      <div className="px-2.5 py-1.5 bg-[#131E33] border-b border-[#24344D] flex items-center justify-between gap-1.5 shrink-0">
         <div className="min-w-0">
-          <div className="text-xs font-semibold text-[#EAF3EF] truncate">
+          <div className="text-xs font-semibold text-[#EDF4FC] truncate">
             Panel interactivo
           </div>
-          <div className="text-[10px] text-[#8FA89F] truncate hidden sm:block">
+          <div className="text-[10px] text-[#889DBB] truncate hidden sm:block">
             Arrastra el divisor para deslizar
           </div>
         </div>
@@ -847,8 +847,8 @@ export const WhiteboardReferencePanel: React.FC<WhiteboardReferencePanelProps> =
               title={`Ajustar panel al ${pct}%`}
               className={`hidden sm:inline-flex min-h-[26px] px-1.5 border text-[10px] font-mono-tabular items-center transition-colors ${
                 Math.abs(splitPercent - pct) <= 4
-                  ? 'bg-[#20D69A]/15 border-[#20D69A] text-[#20D69A]'
-                  : 'bg-[#101A18] border-[#263B35] text-[#8FA89F] hover:text-[#EAF3EF]'
+                  ? 'bg-[#38BDF8]/15 border-[#38BDF8] text-[#38BDF8]'
+                  : 'bg-[#0B1220] border-[#24344D] text-[#889DBB] hover:text-[#EDF4FC]'
               }`}
             >
               {pct}%
@@ -859,7 +859,7 @@ export const WhiteboardReferencePanel: React.FC<WhiteboardReferencePanelProps> =
             onClick={() => onSetSplitPercent(splitPercent >= 62 ? 42 : 76)}
             aria-label={splitPercent >= 62 ? 'Reducir panel' : 'Ampliar panel'}
             title={splitPercent >= 62 ? 'Reducir panel' : 'Ampliar panel'}
-            className="sm:hidden min-h-[28px] px-1.5 border border-[#263B35] bg-[#101A18] text-[#8FA89F] hover:text-[#EAF3EF] inline-flex items-center"
+            className="sm:hidden min-h-[28px] px-1.5 border border-[#24344D] bg-[#0B1220] text-[#889DBB] hover:text-[#EDF4FC] inline-flex items-center"
           >
             {splitPercent >= 62 ? (
               <Minimize2 className="w-3.5 h-3.5" aria-hidden="true" />
@@ -871,7 +871,7 @@ export const WhiteboardReferencePanel: React.FC<WhiteboardReferencePanelProps> =
             type="button"
             onClick={onClose}
             aria-label="Cerrar panel de referencia"
-            className="min-h-[28px] px-1.5 border border-[#263B35] bg-[#101A18] hover:border-[#E34F55] text-[#8FA89F] hover:text-[#E34F55] inline-flex items-center"
+            className="min-h-[28px] px-1.5 border border-[#24344D] bg-[#0B1220] hover:border-[#E34F55] text-[#889DBB] hover:text-[#E34F55] inline-flex items-center"
           >
             <X className="w-3.5 h-3.5" aria-hidden="true" />
           </button>
@@ -879,7 +879,7 @@ export const WhiteboardReferencePanel: React.FC<WhiteboardReferencePanelProps> =
       </div>
 
       {/* Mode tabs (compact icon-above-label on narrow widths so text never clips!) */}
-      <div className="grid grid-cols-4 border-b border-[#263B35] bg-[#101A18] shrink-0">
+      <div className="grid grid-cols-4 border-b border-[#24344D] bg-[#0B1220] shrink-0">
         {(
           [
             { id: 'criteria', label: 'Criterios', icon: BookOpen },
@@ -899,8 +899,8 @@ export const WhiteboardReferencePanel: React.FC<WhiteboardReferencePanelProps> =
               title={t.label}
               className={`min-h-[40px] px-0.5 py-1 text-[9px] sm:text-[10px] font-medium flex flex-col sm:flex-row items-center justify-center gap-0.5 sm:gap-1 border-b-2 transition-colors min-w-0 ${
                 active
-                  ? 'border-[#20D69A] bg-[#192824] text-[#20D69A]'
-                  : 'border-transparent text-[#8FA89F] hover:text-[#EAF3EF] hover:bg-[#13201D]'
+                  ? 'border-[#38BDF8] bg-[#131E33] text-[#38BDF8]'
+                  : 'border-transparent text-[#889DBB] hover:text-[#EDF4FC] hover:bg-[#0F172A]'
               }`}
             >
               <Icon className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
@@ -939,7 +939,7 @@ export const WhiteboardReferencePanel: React.FC<WhiteboardReferencePanelProps> =
             {/* Search input */}
             <div className="relative">
               <Search
-                className="w-3.5 h-3.5 text-[#8FA89F] absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none"
+                className="w-3.5 h-3.5 text-[#889DBB] absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none"
                 aria-hidden="true"
               />
               <input
@@ -947,14 +947,14 @@ export const WhiteboardReferencePanel: React.FC<WhiteboardReferencePanelProps> =
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
                 placeholder="Buscar: HBAI, BRDHH, Mobitz, Sgarbossa, WPW..."
-                className="w-full min-h-[34px] pl-8 pr-8 bg-[#101A18] border border-[#263B35] text-xs text-[#EAF3EF] placeholder:text-[#6D857C] focus:outline-none focus:border-[#20D69A]"
+                className="w-full min-h-[34px] pl-8 pr-8 bg-[#0B1220] border border-[#24344D] text-xs text-[#EDF4FC] placeholder:text-[#647A99] focus:outline-none focus:border-[#38BDF8]"
               />
               {query && (
                 <button
                   type="button"
                   onClick={() => setQuery('')}
                   aria-label="Limpiar búsqueda"
-                  className="absolute right-2 top-1/2 -translate-y-1/2 text-[#8FA89F] hover:text-[#EAF3EF]"
+                  className="absolute right-2 top-1/2 -translate-y-1/2 text-[#889DBB] hover:text-[#EDF4FC]"
                 >
                   <X className="w-3.5 h-3.5" aria-hidden="true" />
                 </button>
@@ -973,8 +973,8 @@ export const WhiteboardReferencePanel: React.FC<WhiteboardReferencePanelProps> =
                     aria-pressed={active}
                     className={`min-h-[28px] px-2 py-0.5 border text-[10px] font-medium transition-colors ${
                       active
-                        ? 'bg-[#20D69A]/15 border-[#20D69A] text-[#20D69A]'
-                        : 'bg-[#101A18] border-[#263B35] text-[#8FA89F] hover:text-[#EAF3EF]'
+                        ? 'bg-[#38BDF8]/15 border-[#38BDF8] text-[#38BDF8]'
+                        : 'bg-[#0B1220] border-[#24344D] text-[#889DBB] hover:text-[#EDF4FC]'
                     }`}
                   >
                     {opt.label}
@@ -984,7 +984,7 @@ export const WhiteboardReferencePanel: React.FC<WhiteboardReferencePanelProps> =
             </div>
 
             {/* Result count & checklist reset */}
-            <div className="flex items-center justify-between text-[10px] text-[#8FA89F] px-0.5">
+            <div className="flex items-center justify-between text-[10px] text-[#889DBB] px-0.5">
               <span>
                 {filteredCards.length}{' '}
                 {filteredCards.length === 1 ? 'cuadro clínico' : 'cuadros clínicos'}
@@ -994,7 +994,7 @@ export const WhiteboardReferencePanel: React.FC<WhiteboardReferencePanelProps> =
                 <button
                   type="button"
                   onClick={() => setCheckedItems({})}
-                  className="inline-flex items-center gap-1 text-[#20D69A] hover:underline"
+                  className="inline-flex items-center gap-1 text-[#38BDF8] hover:underline"
                 >
                   <RotateCcw className="w-3 h-3" aria-hidden="true" />
                   Reiniciar check
@@ -1013,36 +1013,36 @@ export const WhiteboardReferencePanel: React.FC<WhiteboardReferencePanelProps> =
                 return (
                   <div
                     key={card.id}
-                    className="border border-[#263B35] bg-[#192824] overflow-hidden"
+                    className="border border-[#24344D] bg-[#131E33] overflow-hidden"
                   >
                     <button
                       type="button"
                       onClick={() => toggleExpand(card.id)}
                       aria-expanded={isOpen}
-                      className="w-full px-3 py-2 text-left flex items-start justify-between gap-2 hover:bg-[#1F322D] transition-colors"
+                      className="w-full px-3 py-2 text-left flex items-start justify-between gap-2 hover:bg-[#1B2942] transition-colors"
                     >
                       <div className="min-w-0">
-                        <div className="text-[10px] text-[#8FA89F] font-mono-tabular truncate">
+                        <div className="text-[10px] text-[#889DBB] font-mono-tabular truncate">
                           {card.categoryLabel} · {card.leads}
                           {cardChecked > 0 ? ` · ${cardChecked}/${card.criteria.length}` : ''}
                         </div>
-                        <div className="text-xs font-semibold text-[#EAF3EF] leading-snug">
+                        <div className="text-xs font-semibold text-[#EDF4FC] leading-snug">
                           {card.title}
                         </div>
-                        <div className="text-[11px] font-mono-tabular text-[#20D69A] mt-0.5">
+                        <div className="text-[11px] font-mono-tabular text-[#38BDF8] mt-0.5">
                           {card.keyMetric}
                         </div>
                       </div>
                       {isOpen ? (
-                        <ChevronDown className="w-4 h-4 text-[#8FA89F] shrink-0 mt-1" aria-hidden="true" />
+                        <ChevronDown className="w-4 h-4 text-[#889DBB] shrink-0 mt-1" aria-hidden="true" />
                       ) : (
-                        <ChevronRight className="w-4 h-4 text-[#8FA89F] shrink-0 mt-1" aria-hidden="true" />
+                        <ChevronRight className="w-4 h-4 text-[#889DBB] shrink-0 mt-1" aria-hidden="true" />
                       )}
                     </button>
 
                     {isOpen && (
-                      <div className="px-3 pb-3 pt-1.5 border-t border-[#263B35] space-y-2 bg-[#13201D]">
-                        <div className="text-[11px] text-[#8FA89F]">{card.subtitle}</div>
+                      <div className="px-3 pb-3 pt-1.5 border-t border-[#24344D] space-y-2 bg-[#0F172A]">
+                        <div className="text-[11px] text-[#889DBB]">{card.subtitle}</div>
                         {card.diagram && <MiniWaveformDiagram kind={card.diagram} />}
 
                         <ul className="space-y-1.5">
@@ -1058,20 +1058,20 @@ export const WhiteboardReferencePanel: React.FC<WhiteboardReferencePanelProps> =
                                 >
                                   {checked ? (
                                     <CheckSquare
-                                      className="w-3.5 h-3.5 text-[#20D69A] shrink-0 mt-0.5"
+                                      className="w-3.5 h-3.5 text-[#38BDF8] shrink-0 mt-0.5"
                                       aria-hidden="true"
                                     />
                                   ) : (
                                     <Square
-                                      className="w-3.5 h-3.5 text-[#6D857C] group-hover:text-[#CFE0D9] shrink-0 mt-0.5"
+                                      className="w-3.5 h-3.5 text-[#647A99] group-hover:text-[#CBD9EC] shrink-0 mt-0.5"
                                       aria-hidden="true"
                                     />
                                   )}
                                   <span
                                     className={
                                       checked
-                                        ? 'text-[#B8F3D9] font-medium'
-                                        : 'text-[#CFE0D9]'
+                                        ? 'text-[#BAE6FD] font-medium'
+                                        : 'text-[#CBD9EC]'
                                     }
                                   >
                                     {line}
@@ -1082,7 +1082,7 @@ export const WhiteboardReferencePanel: React.FC<WhiteboardReferencePanelProps> =
                           })}
                         </ul>
 
-                        <div className="border-l-2 border-[#F59E0B] pl-2.5 py-1 text-[11px] text-[#CFE0D9] bg-[#101A18]/60">
+                        <div className="border-l-2 border-[#F59E0B] pl-2.5 py-1 text-[11px] text-[#CBD9EC] bg-[#0B1220]/60">
                           <span className="text-[#F59E0B] font-semibold">Perla: </span>
                           {card.pearl}
                         </div>
@@ -1097,7 +1097,7 @@ export const WhiteboardReferencePanel: React.FC<WhiteboardReferencePanelProps> =
                                 criteriaId: card.id,
                               })
                             }
-                            className="w-full min-h-[30px] px-2.5 border border-[#20D69A]/70 bg-[#20D69A]/12 hover:bg-[#20D69A]/22 text-[#20D69A] text-[11px] font-semibold inline-flex items-center justify-center gap-1.5 transition-colors"
+                            className="w-full min-h-[30px] px-2.5 border border-[#38BDF8]/70 bg-[#38BDF8]/12 hover:bg-[#38BDF8]/22 text-[#38BDF8] text-[11px] font-semibold inline-flex items-center justify-center gap-1.5 transition-colors"
                           >
                             <Pin className="w-3 h-3" aria-hidden="true" />
                             <span>Sacar a la pizarra</span>
@@ -1110,7 +1110,7 @@ export const WhiteboardReferencePanel: React.FC<WhiteboardReferencePanelProps> =
               })}
 
               {filteredCards.length === 0 && (
-                <div className="border border-[#263B35] bg-[#101A18] p-4 text-center text-xs text-[#8FA89F]">
+                <div className="border border-[#24344D] bg-[#0B1220] p-4 text-center text-xs text-[#889DBB]">
                   No se encontraron criterios para "{query}".
                 </div>
               )}
@@ -1131,7 +1131,7 @@ export const WhiteboardReferencePanel: React.FC<WhiteboardReferencePanelProps> =
                         title: 'Sistema Hexaxial (Bailey)',
                       })
                     }
-                    className="flex-1 min-h-[34px] px-2.5 bg-[#20D69A] hover:bg-[#19BD87] text-[#08110F] text-xs font-semibold inline-flex items-center justify-center gap-1.5 shadow-sm transition-colors"
+                    className="flex-1 min-h-[34px] px-2.5 bg-[#38BDF8] hover:bg-[#0EA5E9] text-[#061221] text-xs font-semibold inline-flex items-center justify-center gap-1.5 shadow-sm transition-colors"
                   >
                     <Pin className="w-3.5 h-3.5" aria-hidden="true" />
                     <span className="truncate">Sacar Hexaxial</span>
@@ -1141,7 +1141,7 @@ export const WhiteboardReferencePanel: React.FC<WhiteboardReferencePanelProps> =
                   <button
                     type="button"
                     onClick={() => onSelectBoardBg('atlas_hexaxial')}
-                    className="min-h-[34px] px-2.5 border border-[#20D69A]/70 bg-[#20D69A]/12 hover:bg-[#20D69A]/22 text-[#20D69A] text-[11px] font-semibold inline-flex items-center justify-center gap-1 shrink-0 transition-colors"
+                    className="min-h-[34px] px-2.5 border border-[#38BDF8]/70 bg-[#38BDF8]/12 hover:bg-[#38BDF8]/22 text-[#38BDF8] text-[11px] font-semibold inline-flex items-center justify-center gap-1 shrink-0 transition-colors"
                   >
                     <span>Fondo completo</span>
                   </button>
@@ -1164,7 +1164,7 @@ export const WhiteboardReferencePanel: React.FC<WhiteboardReferencePanelProps> =
                       title: 'Atlas · Electrodos 12D',
                     })
                   }
-                  className="min-h-[32px] px-2.5 bg-[#20D69A] hover:bg-[#19BD87] text-[#08110F] text-[11px] font-semibold inline-flex items-center justify-center gap-1 transition-colors"
+                  className="min-h-[32px] px-2.5 bg-[#38BDF8] hover:bg-[#0EA5E9] text-[#061221] text-[11px] font-semibold inline-flex items-center justify-center gap-1 transition-colors"
                 >
                   <Pin className="w-3 h-3 shrink-0" aria-hidden="true" />
                   <span className="truncate">Sacar Electrodos</span>
@@ -1177,7 +1177,7 @@ export const WhiteboardReferencePanel: React.FC<WhiteboardReferencePanelProps> =
                       title: 'Atlas · Conducción',
                     })
                   }
-                  className="min-h-[32px] px-2.5 border border-[#20D69A] bg-[#20D69A]/15 hover:bg-[#20D69A]/25 text-[#20D69A] text-[11px] font-semibold inline-flex items-center justify-center gap-1 transition-colors"
+                  className="min-h-[32px] px-2.5 border border-[#38BDF8] bg-[#38BDF8]/15 hover:bg-[#38BDF8]/25 text-[#38BDF8] text-[11px] font-semibold inline-flex items-center justify-center gap-1 transition-colors"
                 >
                   <Pin className="w-3 h-3 shrink-0" aria-hidden="true" />
                   <span className="truncate">Sacar Conducción</span>
@@ -1186,36 +1186,36 @@ export const WhiteboardReferencePanel: React.FC<WhiteboardReferencePanelProps> =
             )}
 
             {onSelectBoardBg && (
-              <div className="border border-[#263B35] bg-[#101A18] p-2 space-y-1.5">
-                <div className="text-[10px] font-semibold text-[#8FA89F]">
+              <div className="border border-[#24344D] bg-[#0B1220] p-2 space-y-1.5">
+                <div className="text-[10px] font-semibold text-[#889DBB]">
                   O usar lámina como fondo completo de la pizarra:
                 </div>
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-1">
                   <button
                     type="button"
                     onClick={() => onSelectBoardBg('atlas_electrodes')}
-                    className="min-h-[28px] px-2 border border-[#263B35] bg-[#192824] hover:border-[#20D69A] text-[10px] font-medium text-[#CFE0D9] hover:text-[#20D69A] truncate"
+                    className="min-h-[28px] px-2 border border-[#24344D] bg-[#131E33] hover:border-[#38BDF8] text-[10px] font-medium text-[#CBD9EC] hover:text-[#38BDF8] truncate"
                   >
                     Electrodos
                   </button>
                   <button
                     type="button"
                     onClick={() => onSelectBoardBg('atlas_conduction')}
-                    className="min-h-[28px] px-2 border border-[#263B35] bg-[#192824] hover:border-[#20D69A] text-[10px] font-medium text-[#CFE0D9] hover:text-[#20D69A] truncate"
+                    className="min-h-[28px] px-2 border border-[#24344D] bg-[#131E33] hover:border-[#38BDF8] text-[10px] font-medium text-[#CBD9EC] hover:text-[#38BDF8] truncate"
                   >
                     Conducción
                   </button>
                   <button
                     type="button"
                     onClick={() => onSelectBoardBg('atlas_hexaxial')}
-                    className="min-h-[28px] px-2 border border-[#263B35] bg-[#192824] hover:border-[#20D69A] text-[10px] font-medium text-[#CFE0D9] hover:text-[#20D69A] truncate"
+                    className="min-h-[28px] px-2 border border-[#24344D] bg-[#131E33] hover:border-[#38BDF8] text-[10px] font-medium text-[#CBD9EC] hover:text-[#38BDF8] truncate"
                   >
                     Hexaxial 360°
                   </button>
                   <button
                     type="button"
                     onClick={() => onSelectBoardBg('upload')}
-                    className="min-h-[28px] px-2 border border-[#263B35] bg-[#192824] hover:border-[#20D69A] text-[10px] font-medium text-[#B8F3D9] inline-flex items-center justify-center gap-1 truncate"
+                    className="min-h-[28px] px-2 border border-[#24344D] bg-[#131E33] hover:border-[#38BDF8] text-[10px] font-medium text-[#BAE6FD] inline-flex items-center justify-center gap-1 truncate"
                   >
                     <Upload className="w-3 h-3 shrink-0" aria-hidden="true" />
                     <span>Subir img</span>
@@ -1225,27 +1225,27 @@ export const WhiteboardReferencePanel: React.FC<WhiteboardReferencePanelProps> =
             )}
 
             {/* Catalog of all 24 High-Resolution Medical & Pathology Plates */}
-            <div className="border border-[#20D69A]/40 bg-[#192824] p-2.5 space-y-2">
+            <div className="border border-[#38BDF8]/40 bg-[#131E33] p-2.5 space-y-2">
               <div className="flex items-center justify-between gap-2">
                 <div className="min-w-0">
-                  <div className="text-[11px] font-semibold text-[#EAF3EF] inline-flex items-center gap-1.5">
-                    <Images className="w-3.5 h-3.5 text-[#20D69A] shrink-0" aria-hidden="true" />
+                  <div className="text-[11px] font-semibold text-[#EDF4FC] inline-flex items-center gap-1.5">
+                    <Images className="w-3.5 h-3.5 text-[#38BDF8] shrink-0" aria-hidden="true" />
                     <span className="truncate">
                       {BIBLIOGRAPHY_ATLAS_PLATES.length} Láminas Médicas HD y Patologías
                     </span>
                   </div>
-                  <div className="text-[10px] text-[#8FA89F]">
+                  <div className="text-[10px] text-[#889DBB]">
                     Úsalas como tarjeta flotante o fondo completo para dibujar en vivo
                   </div>
                 </div>
-                <span className="px-1.5 py-0.5 bg-[#101A18] border border-[#263B35] text-[10px] font-mono-tabular text-[#20D69A] shrink-0">
+                <span className="px-1.5 py-0.5 bg-[#0B1220] border border-[#24344D] text-[10px] font-mono-tabular text-[#38BDF8] shrink-0">
                   {filteredPlates.length}/{BIBLIOGRAPHY_ATLAS_PLATES.length}
                 </span>
               </div>
 
               <div className="relative">
                 <Search
-                  className="w-3.5 h-3.5 text-[#8FA89F] absolute left-2 top-1/2 -translate-y-1/2 pointer-events-none"
+                  className="w-3.5 h-3.5 text-[#889DBB] absolute left-2 top-1/2 -translate-y-1/2 pointer-events-none"
                   aria-hidden="true"
                 />
                 <input
@@ -1253,14 +1253,14 @@ export const WhiteboardReferencePanel: React.FC<WhiteboardReferencePanelProps> =
                   value={plateQuery}
                   onChange={(e) => setPlateQuery(e.target.value)}
                   placeholder="Buscar lámina: pericarditis, TEP, WPW, Brugada, hiperK..."
-                  className="w-full min-h-[30px] pl-7 pr-7 bg-[#101A18] border border-[#263B35] text-[11px] text-[#EAF3EF] placeholder:text-[#6D857C] focus:outline-none focus:border-[#20D69A]"
+                  className="w-full min-h-[30px] pl-7 pr-7 bg-[#0B1220] border border-[#24344D] text-[11px] text-[#EDF4FC] placeholder:text-[#647A99] focus:outline-none focus:border-[#38BDF8]"
                 />
                 {plateQuery && (
                   <button
                     type="button"
                     onClick={() => setPlateQuery('')}
                     aria-label="Limpiar búsqueda de láminas"
-                    className="absolute right-2 top-1/2 -translate-y-1/2 text-[#8FA89F] hover:text-[#EAF3EF]"
+                    className="absolute right-2 top-1/2 -translate-y-1/2 text-[#889DBB] hover:text-[#EDF4FC]"
                   >
                     <X className="w-3 h-3" aria-hidden="true" />
                   </button>
@@ -1273,8 +1273,8 @@ export const WhiteboardReferencePanel: React.FC<WhiteboardReferencePanelProps> =
                   onClick={() => setPlateFilter('all')}
                   className={`min-h-[24px] px-2 border text-[10px] font-medium transition-colors ${
                     plateFilter === 'all'
-                      ? 'bg-[#20D69A]/15 border-[#20D69A] text-[#20D69A]'
-                      : 'bg-[#101A18] border-[#263B35] text-[#8FA89F] hover:text-[#EAF3EF]'
+                      ? 'bg-[#38BDF8]/15 border-[#38BDF8] text-[#38BDF8]'
+                      : 'bg-[#0B1220] border-[#24344D] text-[#889DBB] hover:text-[#EDF4FC]'
                   }`}
                 >
                   Todas ({BIBLIOGRAPHY_ATLAS_PLATES.length})
@@ -1284,8 +1284,8 @@ export const WhiteboardReferencePanel: React.FC<WhiteboardReferencePanelProps> =
                   onClick={() => setPlateFilter('pathology')}
                   className={`min-h-[24px] px-2 border text-[10px] font-medium transition-colors ${
                     plateFilter === 'pathology'
-                      ? 'bg-[#20D69A]/15 border-[#20D69A] text-[#20D69A]'
-                      : 'bg-[#101A18] border-[#263B35] text-[#8FA89F] hover:text-[#EAF3EF]'
+                      ? 'bg-[#38BDF8]/15 border-[#38BDF8] text-[#38BDF8]'
+                      : 'bg-[#0B1220] border-[#24344D] text-[#889DBB] hover:text-[#EDF4FC]'
                   }`}
                 >
                   Patologías ({BIBLIOGRAPHY_ATLAS_PLATES.filter((p) => p.isPathology).length})
@@ -1296,9 +1296,9 @@ export const WhiteboardReferencePanel: React.FC<WhiteboardReferencePanelProps> =
                 {filteredPlates.map((plate) => (
                   <div
                     key={plate.key}
-                    className="border border-[#263B35] bg-[#101A18] p-1.5 flex items-center gap-2 hover:border-[#20D69A]/60 transition-colors"
+                    className="border border-[#24344D] bg-[#0B1220] p-1.5 flex items-center gap-2 hover:border-[#38BDF8]/60 transition-colors"
                   >
-                    <div className="w-20 aspect-video shrink-0 border border-[#263B35] bg-[#08100E] overflow-hidden">
+                    <div className="w-20 aspect-video shrink-0 border border-[#24344D] bg-[#08100E] overflow-hidden">
                       <MedicalPlateVisual
                         plateKey={plate.key}
                         alt={plate.title}
@@ -1307,19 +1307,19 @@ export const WhiteboardReferencePanel: React.FC<WhiteboardReferencePanelProps> =
                     </div>
                     <div className="min-w-0 flex-1">
                       <div className="flex items-center gap-1 flex-wrap">
-                        <span className="text-[9px] font-mono-tabular uppercase tracking-wide text-[#20D69A] truncate">
+                        <span className="text-[9px] font-mono-tabular uppercase tracking-wide text-[#38BDF8] truncate">
                           {plate.category}
                         </span>
                         {plate.format === 'vector' && (
-                          <span className="px-1 bg-[#192824] border border-[#263B35] text-[8px] font-mono-tabular text-[#B8F3D9]">
+                          <span className="px-1 bg-[#131E33] border border-[#24344D] text-[8px] font-mono-tabular text-[#BAE6FD]">
                             SVG HD
                           </span>
                         )}
                       </div>
-                      <div className="text-[11px] font-semibold text-[#EAF3EF] leading-tight line-clamp-1">
+                      <div className="text-[11px] font-semibold text-[#EDF4FC] leading-tight line-clamp-1">
                         {plate.title}
                       </div>
-                      <div className="text-[9px] text-[#8FA89F] line-clamp-1">
+                      <div className="text-[9px] text-[#889DBB] line-clamp-1">
                         {plate.ecgHallmarks ?? plate.subtitle}
                       </div>
                     </div>
@@ -1335,7 +1335,7 @@ export const WhiteboardReferencePanel: React.FC<WhiteboardReferencePanelProps> =
                             })
                           }
                           title={`Sacar "${plate.title}" como tarjeta flotante`}
-                          className="min-h-[24px] px-2 bg-[#20D69A] hover:bg-[#19BD87] text-[#08110F] text-[10px] font-semibold inline-flex items-center justify-center gap-1 transition-colors"
+                          className="min-h-[24px] px-2 bg-[#38BDF8] hover:bg-[#0EA5E9] text-[#061221] text-[10px] font-semibold inline-flex items-center justify-center gap-1 transition-colors"
                         >
                           <Pin className="w-2.5 h-2.5" aria-hidden="true" />
                           <span>Sacar</span>
@@ -1346,7 +1346,7 @@ export const WhiteboardReferencePanel: React.FC<WhiteboardReferencePanelProps> =
                           type="button"
                           onClick={() => onSelectPlateBg(plate.key)}
                           title={`Usar "${plate.title}" como fondo completo de la pizarra`}
-                          className="min-h-[24px] px-2 border border-[#263B35] bg-[#192824] hover:border-[#20D69A] text-[#B8F3D9] hover:text-[#20D69A] text-[10px] font-medium inline-flex items-center justify-center gap-1 transition-colors"
+                          className="min-h-[24px] px-2 border border-[#24344D] bg-[#131E33] hover:border-[#38BDF8] text-[#BAE6FD] hover:text-[#38BDF8] text-[10px] font-medium inline-flex items-center justify-center gap-1 transition-colors"
                         >
                           <Layers className="w-2.5 h-2.5" aria-hidden="true" />
                           <span>Fondo</span>
@@ -1356,7 +1356,7 @@ export const WhiteboardReferencePanel: React.FC<WhiteboardReferencePanelProps> =
                   </div>
                 ))}
                 {filteredPlates.length === 0 && (
-                  <div className="py-4 text-center text-[11px] text-[#8FA89F]">
+                  <div className="py-4 text-center text-[11px] text-[#889DBB]">
                     No se encontraron láminas con &ldquo;{plateQuery}&rdquo;.
                   </div>
                 )}
@@ -1364,24 +1364,24 @@ export const WhiteboardReferencePanel: React.FC<WhiteboardReferencePanelProps> =
             </div>
 
             {/* Catalog of all 20 Fundamentos Visuales Atlases */}
-            <div className="border border-[#263B35] bg-[#192824] p-2.5 space-y-2">
+            <div className="border border-[#24344D] bg-[#131E33] p-2.5 space-y-2">
               <div className="flex items-center justify-between gap-2">
                 <div>
-                  <div className="text-[11px] font-semibold text-[#EAF3EF]">
+                  <div className="text-[11px] font-semibold text-[#EDF4FC]">
                     20 Atlas Visuales de Electrocardiografía
                   </div>
-                  <div className="text-[10px] text-[#8FA89F]">
+                  <div className="text-[10px] text-[#889DBB]">
                     Anatomía, trazado, eje, vectores, ondas y errores técnicos
                   </div>
                 </div>
-                <span className="px-1.5 py-0.5 bg-[#101A18] border border-[#263B35] text-[10px] font-mono-tabular text-[#20D69A] shrink-0">
+                <span className="px-1.5 py-0.5 bg-[#0B1220] border border-[#24344D] text-[10px] font-mono-tabular text-[#38BDF8] shrink-0">
                   {filteredAtlases.length}/20
                 </span>
               </div>
 
               <div className="relative">
                 <Search
-                  className="w-3.5 h-3.5 text-[#8FA89F] absolute left-2 top-1/2 -translate-y-1/2 pointer-events-none"
+                  className="w-3.5 h-3.5 text-[#889DBB] absolute left-2 top-1/2 -translate-y-1/2 pointer-events-none"
                   aria-hidden="true"
                 />
                 <input
@@ -1389,14 +1389,14 @@ export const WhiteboardReferencePanel: React.FC<WhiteboardReferencePanelProps> =
                   value={atlasQuery}
                   onChange={(e) => setAtlasQuery(e.target.value)}
                   placeholder="Buscar atlas: Wiggers, coronarias, hexaxial, P, QRS..."
-                  className="w-full min-h-[30px] pl-7 pr-7 bg-[#101A18] border border-[#263B35] text-[11px] text-[#EAF3EF] placeholder:text-[#6D857C] focus:outline-none focus:border-[#20D69A]"
+                  className="w-full min-h-[30px] pl-7 pr-7 bg-[#0B1220] border border-[#24344D] text-[11px] text-[#EDF4FC] placeholder:text-[#647A99] focus:outline-none focus:border-[#38BDF8]"
                 />
                 {atlasQuery && (
                   <button
                     type="button"
                     onClick={() => setAtlasQuery('')}
                     aria-label="Limpiar búsqueda de atlas"
-                    className="absolute right-2 top-1/2 -translate-y-1/2 text-[#8FA89F] hover:text-[#EAF3EF]"
+                    className="absolute right-2 top-1/2 -translate-y-1/2 text-[#889DBB] hover:text-[#EDF4FC]"
                   >
                     <X className="w-3 h-3" aria-hidden="true" />
                   </button>
@@ -1409,8 +1409,8 @@ export const WhiteboardReferencePanel: React.FC<WhiteboardReferencePanelProps> =
                   onClick={() => setAtlasSection('all')}
                   className={`min-h-[24px] px-2 border text-[10px] font-medium transition-colors ${
                     atlasSection === 'all'
-                      ? 'bg-[#20D69A]/15 border-[#20D69A] text-[#20D69A]'
-                      : 'bg-[#101A18] border-[#263B35] text-[#8FA89F] hover:text-[#EAF3EF]'
+                      ? 'bg-[#38BDF8]/15 border-[#38BDF8] text-[#38BDF8]'
+                      : 'bg-[#0B1220] border-[#24344D] text-[#889DBB] hover:text-[#EDF4FC]'
                   }`}
                 >
                   Todos
@@ -1422,8 +1422,8 @@ export const WhiteboardReferencePanel: React.FC<WhiteboardReferencePanelProps> =
                     onClick={() => setAtlasSection(sec.id)}
                     className={`min-h-[24px] px-2 border text-[10px] font-medium transition-colors ${
                       atlasSection === sec.id
-                        ? 'bg-[#20D69A]/15 border-[#20D69A] text-[#20D69A]'
-                        : 'bg-[#101A18] border-[#263B35] text-[#8FA89F] hover:text-[#EAF3EF]'
+                        ? 'bg-[#38BDF8]/15 border-[#38BDF8] text-[#38BDF8]'
+                        : 'bg-[#0B1220] border-[#24344D] text-[#889DBB] hover:text-[#EDF4FC]'
                     }`}
                   >
                     {sec.id}. {sec.shortTitle}
@@ -1435,22 +1435,22 @@ export const WhiteboardReferencePanel: React.FC<WhiteboardReferencePanelProps> =
                 {filteredAtlases.map((atlas) => (
                   <div
                     key={atlas.id}
-                    className="border border-[#263B35] bg-[#101A18] p-2 flex items-start justify-between gap-2"
+                    className="border border-[#24344D] bg-[#0B1220] p-2 flex items-start justify-between gap-2"
                   >
                     <div className="min-w-0">
                       <div className="flex items-center gap-1.5 flex-wrap">
-                        <span className="text-[10px] font-mono-tabular font-bold text-[#20D69A]">
+                        <span className="text-[10px] font-mono-tabular font-bold text-[#38BDF8]">
                           #{atlas.number.toString().padStart(2, '0')}
                         </span>
-                        <span className="text-[11px] font-semibold text-[#EAF3EF] leading-tight">
+                        <span className="text-[11px] font-semibold text-[#EDF4FC] leading-tight">
                           {atlas.title}
                         </span>
                       </div>
-                      <p className="text-[10px] text-[#8FA89F] mt-0.5 line-clamp-2">
+                      <p className="text-[10px] text-[#889DBB] mt-0.5 line-clamp-2">
                         {atlas.subtitle}
                       </p>
                       <div className="flex items-center gap-1.5 mt-1 flex-wrap">
-                        <span className="px-1.5 py-0.5 border border-[#263B35] bg-[#13201D] text-[9px] font-mono-tabular text-[#CFE0D9]">
+                        <span className="px-1.5 py-0.5 border border-[#24344D] bg-[#0F172A] text-[9px] font-mono-tabular text-[#CBD9EC]">
                           {atlas.difficulty}
                         </span>
                         <span className="text-[9px] font-mono-tabular text-[#E5B85C] truncate">
@@ -1469,7 +1469,7 @@ export const WhiteboardReferencePanel: React.FC<WhiteboardReferencePanelProps> =
                           })
                         }
                         title={`Sacar "${atlas.title}" a la pizarra`}
-                        className="shrink-0 min-h-[28px] px-2 bg-[#20D69A] hover:bg-[#19BD87] text-[#08110F] text-[10px] font-semibold inline-flex items-center gap-1 transition-colors"
+                        className="shrink-0 min-h-[28px] px-2 bg-[#38BDF8] hover:bg-[#0EA5E9] text-[#061221] text-[10px] font-semibold inline-flex items-center gap-1 transition-colors"
                       >
                         <Pin className="w-3 h-3" aria-hidden="true" />
                         Sacar
@@ -1478,7 +1478,7 @@ export const WhiteboardReferencePanel: React.FC<WhiteboardReferencePanelProps> =
                   </div>
                 ))}
                 {filteredAtlases.length === 0 && (
-                  <div className="py-4 text-center text-[11px] text-[#8FA89F]">
+                  <div className="py-4 text-center text-[11px] text-[#889DBB]">
                     No se encontraron atlas con "{atlasQuery}".
                   </div>
                 )}
@@ -1514,7 +1514,7 @@ export const WhiteboardReferencePanel: React.FC<WhiteboardReferencePanelProps> =
                       title: 'Medidas P–QRS–T',
                     })
                   }
-                  className="w-full min-h-[34px] px-3 bg-[#20D69A] hover:bg-[#19BD87] text-[#08110F] text-xs font-semibold inline-flex items-center justify-center gap-1.5 shadow-sm transition-colors"
+                  className="w-full min-h-[34px] px-3 bg-[#38BDF8] hover:bg-[#0EA5E9] text-[#061221] text-xs font-semibold inline-flex items-center justify-center gap-1.5 shadow-sm transition-colors"
                 >
                   <Pin className="w-3.5 h-3.5" aria-hidden="true" />
                   <span>Sacar Medidas a la pizarra</span>

@@ -394,23 +394,23 @@ export const BibliographyView: React.FC = () => {
     };
 
     return (
-      <div className="bg-[#0D1614] border border-[#263B35] min-h-[75vh]">
+      <div className="bg-[#080E1A] border border-[#24344D] min-h-[75vh]">
         {/* Top Classroom Bar */}
-        <div className="px-4 sm:px-8 py-3.5 bg-[#13201D] border-b border-[#263B35] flex flex-wrap items-center justify-between gap-3">
+        <div className="px-4 sm:px-8 py-3.5 bg-[#0F172A] border-b border-[#24344D] flex flex-wrap items-center justify-between gap-3">
           <div className="flex flex-wrap items-center gap-3 min-w-0">
             <button
               type="button"
               onClick={() => setLightboxPlate(null)}
-              className="px-3.5 py-2 bg-[#192824] border border-[#263B35] hover:border-[#20D69A] text-xs font-semibold text-[#EAF3EF] hover:text-[#20D69A] inline-flex items-center gap-1.5 rounded-sm transition-colors cursor-pointer"
+              className="px-3.5 py-2 bg-[#131E33] border border-[#24344D] hover:border-[#38BDF8] text-xs font-semibold text-[#EDF4FC] hover:text-[#38BDF8] inline-flex items-center gap-1.5 rounded-sm transition-colors cursor-pointer"
             >
               <ArrowLeft className="w-3.5 h-3.5" aria-hidden="true" />
               <span>Volver a {activeTab === 'fuentes' ? 'Fuentes' : 'Atlas Visual'}</span>
             </button>
             <div className="min-w-0">
-              <div className="text-[11px] font-mono-tabular uppercase tracking-wider text-[#20D69A]">
+              <div className="text-[11px] font-mono-tabular uppercase tracking-wider text-[#38BDF8]">
                 Clase Magistral · Lámina {currentIndex + 1} de {totalPlates} · {lightboxPlate.category}
               </div>
-              <h2 className="text-sm sm:text-base font-bold text-[#EAF3EF] truncate">
+              <h2 className="text-sm sm:text-base font-bold text-[#EDF4FC] truncate">
                 {lightboxPlate.title}
               </h2>
             </div>
@@ -421,7 +421,7 @@ export const BibliographyView: React.FC = () => {
               type="button"
               onClick={goPrev}
               aria-label="Lámina anterior"
-              className="px-3 py-1.5 bg-[#192824] border border-[#263B35] hover:border-[#20D69A] text-xs font-medium text-[#EAF3EF] inline-flex items-center gap-1 rounded-sm cursor-pointer"
+              className="px-3 py-1.5 bg-[#131E33] border border-[#24344D] hover:border-[#38BDF8] text-xs font-medium text-[#EDF4FC] inline-flex items-center gap-1 rounded-sm cursor-pointer"
             >
               <ChevronLeft className="w-4 h-4" />
               <span className="hidden sm:inline">Anterior</span>
@@ -430,7 +430,7 @@ export const BibliographyView: React.FC = () => {
               type="button"
               onClick={goNext}
               aria-label="Siguiente lámina"
-              className="px-3 py-1.5 bg-[#192824] border border-[#263B35] hover:border-[#20D69A] text-xs font-medium text-[#EAF3EF] inline-flex items-center gap-1 rounded-sm cursor-pointer"
+              className="px-3 py-1.5 bg-[#131E33] border border-[#24344D] hover:border-[#38BDF8] text-xs font-medium text-[#EDF4FC] inline-flex items-center gap-1 rounded-sm cursor-pointer"
             >
               <span className="hidden sm:inline">Siguiente</span>
               <ChevronRight className="w-4 h-4" />
@@ -459,7 +459,7 @@ export const BibliographyView: React.FC = () => {
             <div className="space-y-4 pt-4">
               {lightboxPlate.rhythmIds.length > 0 && (
                 <div className="space-y-2.5">
-                  <div className="text-xs font-mono-tabular uppercase tracking-wider text-[#20D69A]">
+                  <div className="text-xs font-mono-tabular uppercase tracking-wider text-[#38BDF8]">
                     Practicar trazados relacionados en el Simulador
                   </div>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
@@ -473,10 +473,10 @@ export const BibliographyView: React.FC = () => {
                             setLightboxPlate(null);
                             loadRhythmInSimulator(rid, true);
                           }}
-                          className="px-3.5 py-2.5 bg-[#13201D] border border-[#263B35] hover:border-[#20D69A] text-xs sm:text-[13px] font-medium text-[#EAF3EF] hover:text-[#20D69A] inline-flex items-center justify-between gap-2 rounded-sm cursor-pointer text-left"
+                          className="px-3.5 py-2.5 bg-[#0F172A] border border-[#24344D] hover:border-[#38BDF8] text-xs sm:text-[13px] font-medium text-[#EDF4FC] hover:text-[#38BDF8] inline-flex items-center justify-between gap-2 rounded-sm cursor-pointer text-left"
                         >
                           <span className="truncate">{r.name}</span>
-                          <Activity className="w-4 h-4 text-[#20D69A] shrink-0" />
+                          <Activity className="w-4 h-4 text-[#38BDF8] shrink-0" />
                         </button>
                       );
                     })}
@@ -495,7 +495,7 @@ export const BibliographyView: React.FC = () => {
                       setActiveTab('fuentes');
                       setLightboxPlate(null);
                     }}
-                    className="px-4 py-2.5 border border-[#263B35] hover:border-[#B8F3D9] text-xs sm:text-[13px] font-medium text-[#B8F3D9] inline-flex items-center gap-2 rounded-sm cursor-pointer"
+                    className="px-4 py-2.5 border border-[#24344D] hover:border-[#BAE6FD] text-xs sm:text-[13px] font-medium text-[#BAE6FD] inline-flex items-center gap-2 rounded-sm cursor-pointer"
                   >
                     <BookMarked className="w-4 h-4" />
                     <span>
@@ -514,24 +514,24 @@ export const BibliographyView: React.FC = () => {
   return (
     <div className="space-y-3 sm:space-y-4">
       {/* Header & Mode Switch */}
-      <section className="border border-[#263B35] bg-[#192824] divide-y divide-[#263B35]">
+      <section className="border border-[#24344D] bg-[#131E33] divide-y divide-[#24344D]">
         <div className="p-3.5 sm:p-4 flex flex-wrap items-center justify-between gap-3">
           <div>
-            <h2 className="text-sm sm:text-base font-semibold text-[#EAF3EF]">
+            <h2 className="text-sm sm:text-base font-semibold text-[#EDF4FC]">
               Biblioteca Bibliográfica, Atlas Visual y Gestor Documental ECG
             </h2>
-            <p className="text-xs text-[#8FA89F] leading-relaxed">
+            <p className="text-xs text-[#889DBB] leading-relaxed">
               {BIBLIOGRAPHY_SOURCES.length} tratados y guías internacionales + {BIBLIOGRAPHY_ATLAS_PLATES.length} láminas médicas en alta resolución vinculadas a los {RHYTHM_CATALOG.length} patrones del catálogo.
             </p>
           </div>
-          <div className="flex flex-wrap items-center border border-[#263B35] bg-[#101A18] divide-x divide-[#263B35]">
+          <div className="flex flex-wrap items-center border border-[#24344D] bg-[#0B1220] divide-x divide-[#24344D]">
             <button
               type="button"
               onClick={() => setActiveTab('fuentes')}
               className={`px-3 py-2 text-xs font-medium inline-flex items-center gap-1.5 transition-colors cursor-pointer ${
                 activeTab === 'fuentes'
-                  ? 'bg-[#1F322D] text-[#20D69A]'
-                  : 'text-[#8FA89F] hover:text-[#EAF3EF]'
+                  ? 'bg-[#1B2942] text-[#38BDF8]'
+                  : 'text-[#889DBB] hover:text-[#EDF4FC]'
               }`}
             >
               <BookMarked className="w-3.5 h-3.5" aria-hidden="true" />
@@ -542,8 +542,8 @@ export const BibliographyView: React.FC = () => {
               onClick={() => setActiveTab('atlas')}
               className={`px-3 py-2 text-xs font-medium inline-flex items-center gap-1.5 transition-colors cursor-pointer ${
                 activeTab === 'atlas'
-                  ? 'bg-[#1F322D] text-[#20D69A]'
-                  : 'text-[#8FA89F] hover:text-[#EAF3EF]'
+                  ? 'bg-[#1B2942] text-[#38BDF8]'
+                  : 'text-[#889DBB] hover:text-[#EDF4FC]'
               }`}
             >
               <Images className="w-3.5 h-3.5" aria-hidden="true" />
@@ -554,8 +554,8 @@ export const BibliographyView: React.FC = () => {
               onClick={() => setActiveTab('reglas')}
               className={`px-3 py-2 text-xs font-medium inline-flex items-center gap-1.5 transition-colors cursor-pointer ${
                 activeTab === 'reglas'
-                  ? 'bg-[#1F322D] text-[#20D69A]'
-                  : 'text-[#8FA89F] hover:text-[#EAF3EF]'
+                  ? 'bg-[#1B2942] text-[#38BDF8]'
+                  : 'text-[#889DBB] hover:text-[#EDF4FC]'
               }`}
             >
               <Calculator className="w-3.5 h-3.5" aria-hidden="true" />
@@ -566,8 +566,8 @@ export const BibliographyView: React.FC = () => {
               onClick={() => setActiveTab('documentos')}
               className={`px-3 py-2 text-xs font-medium inline-flex items-center gap-1.5 transition-colors cursor-pointer ${
                 activeTab === 'documentos'
-                  ? 'bg-[#1F322D] text-[#20D69A]'
-                  : 'text-[#8FA89F] hover:text-[#EAF3EF]'
+                  ? 'bg-[#1B2942] text-[#38BDF8]'
+                  : 'text-[#889DBB] hover:text-[#EDF4FC]'
               }`}
             >
               <FolderOpen className="w-3.5 h-3.5" aria-hidden="true" />
@@ -576,19 +576,19 @@ export const BibliographyView: React.FC = () => {
           </div>
         </div>
 
-        <div className="px-3.5 sm:px-4 py-2 bg-[#13201D] text-[11px] text-[#8FA89F] leading-relaxed">
+        <div className="px-3.5 sm:px-4 py-2 bg-[#0F172A] text-[11px] text-[#889DBB] leading-relaxed">
           Rigor científico y derechos de autor: todas las referencias están vinculadas a trazados interactivos y láminas anatómico-electrofisiológicas sin inventar páginas no consultadas. Tus archivos PDF/TXT/MD/JSON se procesan localmente en tu dispositivo (IndexedDB).
         </div>
       </section>
 
       {activeTab === 'fuentes' ? (
-        <div className="border border-[#263B35] bg-[#192824] grid grid-cols-1 lg:grid-cols-12 divide-y lg:divide-y-0 lg:divide-x divide-[#263B35]">
+        <div className="border border-[#24344D] bg-[#131E33] grid grid-cols-1 lg:grid-cols-12 divide-y lg:divide-y-0 lg:divide-x divide-[#24344D]">
           {/* Source List with HD Thumbnails */}
-          <div className={`lg:col-span-5 bg-[#13201D] divide-y divide-[#263B35] ${mobileShowSource ? 'hidden lg:block' : 'block'}`}>
+          <div className={`lg:col-span-5 bg-[#0F172A] divide-y divide-[#24344D] ${mobileShowSource ? 'hidden lg:block' : 'block'}`}>
             <div className="p-3 space-y-2">
               <div className="relative">
                 <Search
-                  className="w-3.5 h-3.5 text-[#8FA89F] absolute left-2.5 top-1/2 -translate-y-1/2"
+                  className="w-3.5 h-3.5 text-[#889DBB] absolute left-2.5 top-1/2 -translate-y-1/2"
                   aria-hidden="true"
                 />
                 <input
@@ -597,16 +597,16 @@ export const BibliographyView: React.FC = () => {
                   onChange={(e) => setSourceQuery(e.target.value)}
                   placeholder="Filtrar libros, autores, capítulos o temas..."
                   aria-label="Filtrar fuentes bibliográficas"
-                  className="w-full min-h-[38px] pl-8 pr-3 py-1.5 bg-[#101A18] border border-[#263B35] text-xs text-[#EAF3EF] focus:outline-none focus:border-[#B8F3D9] rounded-sm"
+                  className="w-full min-h-[38px] pl-8 pr-3 py-1.5 bg-[#0B1220] border border-[#24344D] text-xs text-[#EDF4FC] focus:outline-none focus:border-[#BAE6FD] rounded-sm"
                 />
               </div>
               {sourceQuery.trim() && (
-                <div className="flex items-center justify-between text-[11px] text-[#8FA89F]">
+                <div className="flex items-center justify-between text-[11px] text-[#889DBB]">
                   <span>{filteredSources.length} fuentes coinciden con &ldquo;{sourceQuery}&rdquo;</span>
                   <button
                     type="button"
                     onClick={() => setSourceQuery('')}
-                    className="text-[#20D69A] hover:underline cursor-pointer"
+                    className="text-[#38BDF8] hover:underline cursor-pointer"
                   >
                     Limpiar filtro
                   </button>
@@ -614,7 +614,7 @@ export const BibliographyView: React.FC = () => {
               )}
             </div>
 
-            <div className="divide-y divide-[#263B35] lg:max-h-[820px] lg:overflow-y-auto">
+            <div className="divide-y divide-[#24344D] lg:max-h-[820px] lg:overflow-y-auto">
               {filteredSources.map((src) => {
                 const isSelected = src.id === activeSource.id;
                 const citedIds = new Set(
@@ -639,12 +639,12 @@ export const BibliographyView: React.FC = () => {
                     }}
                     className={`w-full text-left p-3 transition-colors flex items-center gap-3 cursor-pointer ${
                       isSelected
-                        ? 'bg-[#1F322D] lg:border-l-2 lg:border-l-[#20D69A]'
-                        : 'hover:bg-[#192824]'
+                        ? 'bg-[#1B2942] lg:border-l-2 lg:border-l-[#38BDF8]'
+                        : 'hover:bg-[#131E33]'
                     }`}
                   >
                     {thumb && (
-                      <div className="w-16 h-11 shrink-0 border border-[#263B35] bg-[#0D1614] overflow-hidden rounded-sm">
+                      <div className="w-16 h-11 shrink-0 border border-[#24344D] bg-[#080E1A] overflow-hidden rounded-sm">
                         <img
                           src={thumb}
                           alt={src.plateTitle ?? src.title}
@@ -655,21 +655,21 @@ export const BibliographyView: React.FC = () => {
                     )}
                     <div className="min-w-0 flex-1 space-y-0.5">
                       <div className="flex items-center justify-between gap-2 text-[10px] font-mono-tabular">
-                        <span className="text-[#B8F3D9] truncate">{src.type}</span>
-                        <span className="text-[#20D69A] shrink-0">{linkedCount} ritmos</span>
+                        <span className="text-[#BAE6FD] truncate">{src.type}</span>
+                        <span className="text-[#38BDF8] shrink-0">{linkedCount} ritmos</span>
                       </div>
                       <div
                         className={`text-xs sm:text-sm font-semibold leading-snug line-clamp-2 ${
-                          isSelected ? 'text-[#20D69A]' : 'text-[#EAF3EF]'
+                          isSelected ? 'text-[#38BDF8]' : 'text-[#EDF4FC]'
                         }`}
                       >
                         {src.title}
                       </div>
-                      <div className="text-[11px] text-[#8FA89F] truncate">
+                      <div className="text-[11px] text-[#889DBB] truncate">
                         {src.author} · {src.year}
                       </div>
                     </div>
-                    <ChevronRight className="w-4 h-4 text-[#8FA89F] shrink-0 lg:hidden" aria-hidden="true" />
+                    <ChevronRight className="w-4 h-4 text-[#889DBB] shrink-0 lg:hidden" aria-hidden="true" />
                   </button>
                 );
               })}
@@ -677,32 +677,32 @@ export const BibliographyView: React.FC = () => {
           </div>
 
           {/* Source Detail + High-Res Hero Plate + Linked Rhythms */}
-          <div className={`lg:col-span-7 divide-y divide-[#263B35] ${mobileShowSource ? 'block' : 'hidden lg:block'}`}>
-            <div className="lg:hidden px-3 py-2.5 bg-[#13201D] flex items-center justify-between gap-2">
+          <div className={`lg:col-span-7 divide-y divide-[#24344D] ${mobileShowSource ? 'block' : 'hidden lg:block'}`}>
+            <div className="lg:hidden px-3 py-2.5 bg-[#0F172A] flex items-center justify-between gap-2">
               <button
                 type="button"
                 onClick={() => setMobileShowSource(false)}
-                className="min-h-[36px] px-2.5 py-1 bg-[#1F322D] border border-[#263B35] text-xs font-medium text-[#EAF3EF] inline-flex items-center gap-1.5 rounded-sm cursor-pointer"
+                className="min-h-[36px] px-2.5 py-1 bg-[#1B2942] border border-[#24344D] text-xs font-medium text-[#EDF4FC] inline-flex items-center gap-1.5 rounded-sm cursor-pointer"
               >
-                <ArrowLeft className="w-3.5 h-3.5 text-[#B8F3D9]" />
+                <ArrowLeft className="w-3.5 h-3.5 text-[#BAE6FD]" />
                 <span>Fuentes ({filteredSources.length})</span>
               </button>
-              <span className="text-[11px] font-mono-tabular text-[#8FA89F]">{activeSource.type}</span>
+              <span className="text-[11px] font-mono-tabular text-[#889DBB]">{activeSource.type}</span>
             </div>
 
             <div className="p-5 sm:p-7 space-y-3">
               <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-mono-tabular">
-                <span className="text-[#B8F3D9]">
+                <span className="text-[#BAE6FD]">
                   {activeSource.type} · {activeSource.year}
                 </span>
                 {activeSource.isbnOrRef && (
-                  <span className="text-[11px] text-[#8FA89F]">{activeSource.isbnOrRef}</span>
+                  <span className="text-[11px] text-[#889DBB]">{activeSource.isbnOrRef}</span>
                 )}
               </div>
-              <h3 className="text-lg sm:text-xl font-bold text-[#EAF3EF] leading-snug">
+              <h3 className="text-lg sm:text-xl font-bold text-[#EDF4FC] leading-snug">
                 {activeSource.title}
               </h3>
-              <div className="text-xs sm:text-sm text-[#CFE0D9]">
+              <div className="text-xs sm:text-sm text-[#CBD9EC]">
                 <strong>Autoría:</strong> {activeSource.author} · <strong>Edición:</strong>{' '}
                 {activeSource.edition}
               </div>
@@ -712,7 +712,7 @@ export const BibliographyView: React.FC = () => {
 
               {/* Clickable topic tags to filter bibliography */}
               <div className="flex flex-wrap items-center gap-1.5 pt-1">
-                <Tag className="w-3 h-3 text-[#8FA89F]" aria-hidden="true" />
+                <Tag className="w-3 h-3 text-[#889DBB]" aria-hidden="true" />
                 {activeSource.topics.map((topic) => (
                   <button
                     key={topic}
@@ -723,8 +723,8 @@ export const BibliographyView: React.FC = () => {
                     }}
                     className={`px-2 py-0.5 text-[10px] font-mono-tabular border rounded-sm transition-colors cursor-pointer ${
                       sourceQuery === topic
-                        ? 'bg-[#20D69A]/15 border-[#20D69A] text-[#20D69A]'
-                        : 'bg-[#13201D] border-[#263B35] text-[#8FA89F] hover:border-[#B8F3D9] hover:text-[#EAF3EF]'
+                        ? 'bg-[#38BDF8]/15 border-[#38BDF8] text-[#38BDF8]'
+                        : 'bg-[#0F172A] border-[#24344D] text-[#889DBB] hover:border-[#BAE6FD] hover:text-[#EDF4FC]'
                     }`}
                   >
                     #{topic}
@@ -746,9 +746,9 @@ export const BibliographyView: React.FC = () => {
                   : activeSourcePlate.caption,
               ];
               return (
-                <div className="p-5 sm:p-7 bg-[#13201D] space-y-5">
+                <div className="p-5 sm:p-7 bg-[#0F172A] space-y-5">
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div className="text-xs font-mono-tabular uppercase tracking-wider text-[#20D69A]">
+                    <div className="text-xs font-mono-tabular uppercase tracking-wider text-[#38BDF8]">
                       Lámina y clase clínica asociada
                       {platesForSource.length > 1
                         ? ` (${platesForSource.length} láminas)`
@@ -765,8 +765,8 @@ export const BibliographyView: React.FC = () => {
                               onClick={() => setSelectedSourcePlateKey(pl.key)}
                               className={`px-2.5 py-1 text-[11px] font-medium border rounded-sm transition-colors cursor-pointer ${
                                 isCurr
-                                  ? 'bg-[#20D69A]/15 border-[#20D69A] text-[#20D69A]'
-                                  : 'bg-[#101A18] border-[#263B35] text-[#8FA89F] hover:text-[#EAF3EF]'
+                                  ? 'bg-[#38BDF8]/15 border-[#38BDF8] text-[#38BDF8]'
+                                  : 'bg-[#0B1220] border-[#24344D] text-[#889DBB] hover:text-[#EDF4FC]'
                               }`}
                             >
                               {idx + 1}. {pl.title.split(':')[0].split('(')[0].trim().slice(0, 24)}
@@ -782,24 +782,24 @@ export const BibliographyView: React.FC = () => {
                     type="button"
                     onClick={openSourcePlateInLightbox}
                     aria-label={`Abrir clase magistral completa: ${plateTitle}`}
-                    className="block w-full aspect-video bg-[#070E0C] overflow-hidden cursor-pointer rounded-sm focus:outline-none"
+                    className="block w-full aspect-video bg-[#060B14] overflow-hidden cursor-pointer rounded-sm focus:outline-none"
                   >
                     <MedicalPlateVisual
                       plateKey={activeSourcePlate.key}
                       alt={plateTitle}
-                      className="w-full h-full object-contain bg-[#070E0C]"
+                      className="w-full h-full object-contain bg-[#060B14]"
                     />
                   </button>
 
                   {/* Open, unboxed editorial prose */}
                   <div className="space-y-4 text-left">
-                    <h4 className="text-base sm:text-lg font-bold text-[#EAF3EF] leading-snug">
+                    <h4 className="text-base sm:text-lg font-bold text-[#EDF4FC] leading-snug">
                       {plateTitle}
                     </h4>
 
                     {activeSourcePlate.ecgHallmarks && (
-                      <div className="border-l-2 border-[#20D69A] pl-3.5 py-0.5 text-xs sm:text-[13px] font-mono-tabular text-[#B8F3D9] leading-relaxed">
-                        <span className="text-[#20D69A] font-bold">ECG clave: </span>
+                      <div className="border-l-2 border-[#38BDF8] pl-3.5 py-0.5 text-xs sm:text-[13px] font-mono-tabular text-[#BAE6FD] leading-relaxed">
+                        <span className="text-[#38BDF8] font-bold">ECG clave: </span>
                         {activeSourcePlate.ecgHallmarks}
                       </div>
                     )}
@@ -814,7 +814,7 @@ export const BibliographyView: React.FC = () => {
                       <button
                         type="button"
                         onClick={openSourcePlateInLightbox}
-                        className="px-4 py-2.5 bg-[#20D69A] hover:bg-[#19BD87] text-[#08110F] text-xs font-semibold inline-flex items-center gap-1.5 rounded-sm transition-colors cursor-pointer"
+                        className="px-4 py-2.5 bg-[#38BDF8] hover:bg-[#0EA5E9] text-[#061221] text-xs font-semibold inline-flex items-center gap-1.5 rounded-sm transition-colors cursor-pointer"
                       >
                         <BookOpen className="w-3.5 h-3.5" aria-hidden="true" />
                         <span>Abrir clase magistral completa</span>
@@ -822,7 +822,7 @@ export const BibliographyView: React.FC = () => {
                       <button
                         type="button"
                         onClick={() => openPlateInWhiteboard(activeSourcePlate.key, 'widget')}
-                        className="px-3.5 py-2.5 border border-[#263B35] hover:border-[#20D69A] text-xs font-medium text-[#EAF3EF] hover:text-[#20D69A] inline-flex items-center gap-1.5 rounded-sm transition-colors cursor-pointer"
+                        className="px-3.5 py-2.5 border border-[#24344D] hover:border-[#38BDF8] text-xs font-medium text-[#EDF4FC] hover:text-[#38BDF8] inline-flex items-center gap-1.5 rounded-sm transition-colors cursor-pointer"
                       >
                         <Pin className="w-3.5 h-3.5" aria-hidden="true" />
                         <span>Pizarra / Live</span>
@@ -830,7 +830,7 @@ export const BibliographyView: React.FC = () => {
                       <button
                         type="button"
                         onClick={() => openPlateInWhiteboard(activeSourcePlate.key, 'background')}
-                        className="px-3.5 py-2.5 border border-[#263B35] hover:border-[#20D69A] text-xs font-medium text-[#B8F3D9] hover:text-[#20D69A] inline-flex items-center gap-1.5 rounded-sm transition-colors cursor-pointer"
+                        className="px-3.5 py-2.5 border border-[#24344D] hover:border-[#38BDF8] text-xs font-medium text-[#BAE6FD] hover:text-[#38BDF8] inline-flex items-center gap-1.5 rounded-sm transition-colors cursor-pointer"
                       >
                         <Layers className="w-3.5 h-3.5" aria-hidden="true" />
                         <span>Fondo</span>
@@ -843,8 +843,8 @@ export const BibliographyView: React.FC = () => {
 
             {/* Key Takeaways */}
             {activeSource.keyTakeaways && activeSource.keyTakeaways.length > 0 && (
-              <div className="p-4 sm:p-5 bg-[#13201D] space-y-2">
-                <h4 className="text-xs font-semibold uppercase tracking-wider text-[#20D69A] inline-flex items-center gap-1.5">
+              <div className="p-4 sm:p-5 bg-[#0F172A] space-y-2">
+                <h4 className="text-xs font-semibold uppercase tracking-wider text-[#38BDF8] inline-flex items-center gap-1.5">
                   <Sparkles className="w-3.5 h-3.5" aria-hidden="true" />
                   <span>Perlas y Aportes Clínicos Clave</span>
                 </h4>
@@ -852,9 +852,9 @@ export const BibliographyView: React.FC = () => {
                   {activeSource.keyTakeaways.map((point) => (
                     <li
                       key={point}
-                      className="text-xs text-[#CFE0D9] leading-relaxed flex items-start gap-2"
+                      className="text-xs text-[#CBD9EC] leading-relaxed flex items-start gap-2"
                     >
-                      <CheckCircle2 className="w-3.5 h-3.5 text-[#20D69A] shrink-0 mt-0.5" aria-hidden="true" />
+                      <CheckCircle2 className="w-3.5 h-3.5 text-[#38BDF8] shrink-0 mt-0.5" aria-hidden="true" />
                       <span>{point}</span>
                     </li>
                   ))}
@@ -865,19 +865,19 @@ export const BibliographyView: React.FC = () => {
             {/* Interactive Chapters (click to filter linked rhythms below) */}
             <div className="p-4 sm:p-5 space-y-2.5">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <h4 className="text-xs font-semibold uppercase tracking-wider text-[#EAF3EF]">
+                <h4 className="text-xs font-semibold uppercase tracking-wider text-[#EDF4FC]">
                   Capítulos / Secciones Indexadas
                 </h4>
                 {selectedChapterFilter ? (
                   <button
                     type="button"
                     onClick={() => setSelectedChapterFilter(null)}
-                    className="text-[11px] text-[#20D69A] hover:underline cursor-pointer"
+                    className="text-[11px] text-[#38BDF8] hover:underline cursor-pointer"
                   >
                     Mostrar todos los ritmos ({rhythmsForSource.length})
                   </button>
                 ) : (
-                  <span className="text-[10px] font-mono-tabular text-[#8FA89F]">
+                  <span className="text-[10px] font-mono-tabular text-[#889DBB]">
                     Toca un capítulo para filtrar trazados
                   </span>
                 )}
@@ -892,14 +892,14 @@ export const BibliographyView: React.FC = () => {
                       onClick={() => setSelectedChapterFilter(active ? null : ch)}
                       className={`text-left border px-2.5 py-2 transition-colors flex items-center justify-between gap-2 cursor-pointer rounded-sm ${
                         active
-                          ? 'border-[#20D69A] bg-[#20D69A]/12 text-[#EAF3EF]'
-                          : 'border-[#263B35] bg-[#13201D] text-[#CFE0D9] hover:border-[#B8F3D9]'
+                          ? 'border-[#38BDF8] bg-[#38BDF8]/12 text-[#EDF4FC]'
+                          : 'border-[#24344D] bg-[#0F172A] text-[#CBD9EC] hover:border-[#BAE6FD]'
                       }`}
                     >
                       <span className="leading-snug">{ch}</span>
                       <ChevronRight
                         className={`w-3.5 h-3.5 shrink-0 ${
-                          active ? 'text-[#20D69A]' : 'text-[#8FA89F]'
+                          active ? 'text-[#38BDF8]' : 'text-[#889DBB]'
                         }`}
                         aria-hidden="true"
                       />
@@ -914,7 +914,7 @@ export const BibliographyView: React.FC = () => {
                       key={rule.id}
                       type="button"
                       onClick={() => setActiveTab('reglas')}
-                      className="px-3 py-1.5 bg-[#13201D] border border-[#263B35] hover:border-[#20D69A] text-[11px] font-medium text-[#20D69A] inline-flex items-center gap-1.5 rounded-sm transition-colors cursor-pointer"
+                      className="px-3 py-1.5 bg-[#0F172A] border border-[#24344D] hover:border-[#38BDF8] text-[11px] font-medium text-[#38BDF8] inline-flex items-center gap-1.5 rounded-sm transition-colors cursor-pointer"
                     >
                       <Calculator className="w-3.5 h-3.5" aria-hidden="true" />
                       <span>Ver regla documentada: {rule.title}</span>
@@ -927,36 +927,36 @@ export const BibliographyView: React.FC = () => {
             {/* Linked Rhythms */}
             <div className="p-4 sm:p-5 space-y-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <h4 className="text-xs font-semibold uppercase tracking-wider text-[#EAF3EF]">
+                <h4 className="text-xs font-semibold uppercase tracking-wider text-[#EDF4FC]">
                   Trazados y Ritmos Vinculados ({displayedRhythmsForSource.length}
                   {selectedChapterFilter ? ` de ${rhythmsForSource.length}` : ''})
                 </h4>
                 <button
                   type="button"
                   onClick={() => setActiveTab('atlas')}
-                  className="text-[11px] font-mono-tabular text-[#B8F3D9] hover:text-[#20D69A] hover:underline cursor-pointer"
+                  className="text-[11px] font-mono-tabular text-[#BAE6FD] hover:text-[#38BDF8] hover:underline cursor-pointer"
                 >
                   Explorar Atlas Visual →
                 </button>
               </div>
 
-              <div className="divide-y divide-[#263B35] border border-[#263B35] max-h-[380px] overflow-y-auto bg-[#101A18]">
+              <div className="divide-y divide-[#24344D] border border-[#24344D] max-h-[380px] overflow-y-auto bg-[#0B1220]">
                 {displayedRhythmsForSource.map((r) => {
                   const cite = r.citations?.find((c) => c.sourceId === activeSource.id);
                   return (
                     <div
                       key={r.id}
-                      className="p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 hover:bg-[#13201D] transition-colors"
+                      className="p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 hover:bg-[#0F172A] transition-colors"
                     >
                       <button
                         type="button"
                         onClick={() => openRhythmInLibrary(r.id)}
                         className="min-w-0 text-left space-y-0.5 cursor-pointer group"
                       >
-                        <div className="text-xs font-semibold text-[#EAF3EF] group-hover:text-[#20D69A] transition-colors">
+                        <div className="text-xs font-semibold text-[#EDF4FC] group-hover:text-[#38BDF8] transition-colors">
                           {r.name}
                         </div>
-                        <div className="text-[11px] text-[#8FA89F]">
+                        <div className="text-[11px] text-[#889DBB]">
                           {cite?.chapter
                             ? `Capítulo: ${cite.chapter}`
                             : `Patrón destacado · ${r.category}`}
@@ -966,7 +966,7 @@ export const BibliographyView: React.FC = () => {
                         <button
                           type="button"
                           onClick={() => openRhythmInLibrary(r.id)}
-                          className="px-2.5 py-1.5 bg-[#192824] border border-[#263B35] hover:border-[#B8F3D9] text-[11px] font-medium text-[#B8F3D9] inline-flex items-center gap-1 rounded-sm cursor-pointer"
+                          className="px-2.5 py-1.5 bg-[#131E33] border border-[#24344D] hover:border-[#BAE6FD] text-[11px] font-medium text-[#BAE6FD] inline-flex items-center gap-1 rounded-sm cursor-pointer"
                         >
                           <BookOpen className="w-3 h-3" />
                           <span>Ficha</span>
@@ -974,7 +974,7 @@ export const BibliographyView: React.FC = () => {
                         <button
                           type="button"
                           onClick={() => loadRhythmInSimulator(r.id, true)}
-                          className="px-2.5 py-1.5 bg-[#20D69A]/12 border border-[#20D69A]/40 hover:border-[#20D69A] text-[11px] font-medium text-[#20D69A] inline-flex items-center gap-1 rounded-sm cursor-pointer"
+                          className="px-2.5 py-1.5 bg-[#38BDF8]/12 border border-[#38BDF8]/40 hover:border-[#38BDF8] text-[11px] font-medium text-[#38BDF8] inline-flex items-center gap-1 rounded-sm cursor-pointer"
                         >
                           <Activity className="w-3 h-3" />
                           <span>Simular</span>
@@ -989,23 +989,23 @@ export const BibliographyView: React.FC = () => {
         </div>
       ) : activeTab === 'atlas' ? (
         <div className="space-y-3">
-          <div className="border border-[#263B35] bg-[#192824] px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+          <div className="border border-[#24344D] bg-[#131E33] px-4 py-3 flex flex-wrap items-center justify-between gap-3">
             <div>
-              <h3 className="text-sm font-semibold text-[#EAF3EF]">
+              <h3 className="text-sm font-semibold text-[#EDF4FC]">
                 Atlas Científico y Láminas Electrocardiográficas HD
               </h3>
-              <p className="text-xs text-[#8FA89F]">
+              <p className="text-xs text-[#889DBB]">
                 Toca cualquier lámina para abrir el visor de alta resolución con acceso directo a la fuente bibliográfica y al simulador.
               </p>
             </div>
-            <div className="flex flex-wrap items-center border border-[#263B35] bg-[#101A18] divide-x divide-[#263B35] text-xs">
+            <div className="flex flex-wrap items-center border border-[#24344D] bg-[#0B1220] divide-x divide-[#24344D] text-xs">
               <button
                 type="button"
                 onClick={() => setAtlasFilter('all')}
                 className={`px-3 py-1.5 font-medium transition-colors cursor-pointer ${
                   atlasFilter === 'all'
-                    ? 'bg-[#1F322D] text-[#20D69A]'
-                    : 'text-[#8FA89F] hover:text-[#EAF3EF]'
+                    ? 'bg-[#1B2942] text-[#38BDF8]'
+                    : 'text-[#889DBB] hover:text-[#EDF4FC]'
                 }`}
               >
                 Todas ({BIBLIOGRAPHY_ATLAS_PLATES.length})
@@ -1015,8 +1015,8 @@ export const BibliographyView: React.FC = () => {
                 onClick={() => setAtlasFilter('pathology')}
                 className={`px-3 py-1.5 font-medium transition-colors cursor-pointer ${
                   atlasFilter === 'pathology'
-                    ? 'bg-[#1F322D] text-[#20D69A]'
-                    : 'text-[#8FA89F] hover:text-[#EAF3EF]'
+                    ? 'bg-[#1B2942] text-[#38BDF8]'
+                    : 'text-[#889DBB] hover:text-[#EDF4FC]'
                 }`}
               >
                 Patologías ({BIBLIOGRAPHY_ATLAS_PLATES.filter((p) => p.isPathology).length})
@@ -1030,13 +1030,13 @@ export const BibliographyView: React.FC = () => {
               return (
                 <article
                   key={plate.key}
-                  className="border border-[#263B35] bg-[#192824] flex flex-col overflow-hidden hover:border-[#20D69A]/70 transition-colors"
+                  className="border border-[#24344D] bg-[#131E33] flex flex-col overflow-hidden hover:border-[#38BDF8]/70 transition-colors"
                 >
                   {/* 100% pure unobstructed image — zero badges, buttons, or gradients on top */}
                   <button
                     type="button"
                     onClick={() => setLightboxPlate(plate)}
-                    className="group block aspect-video w-full bg-[#070E0C] overflow-hidden cursor-pointer border-b border-[#263B35] focus:outline-none"
+                    className="group block aspect-video w-full bg-[#060B14] overflow-hidden cursor-pointer border-b border-[#24344D] focus:outline-none"
                     aria-label={`Abrir clase magistral: ${plate.title}`}
                   >
                     <MedicalPlateVisual
@@ -1048,14 +1048,14 @@ export const BibliographyView: React.FC = () => {
 
                   <div className="p-5 sm:p-6 flex-1 flex flex-col justify-between gap-4 text-left">
                     <div className="space-y-3">
-                      <div className="text-[11px] font-mono-tabular uppercase tracking-wider text-[#20D69A]">
+                      <div className="text-[11px] font-mono-tabular uppercase tracking-wider text-[#38BDF8]">
                         {plate.category}
                       </div>
-                      <h4 className="text-base sm:text-lg font-bold text-[#EAF3EF] leading-snug">
+                      <h4 className="text-base sm:text-lg font-bold text-[#EDF4FC] leading-snug">
                         {plate.title}
                       </h4>
                       {plate.ecgHallmarks && (
-                        <div className="border-l-2 border-[#20D69A] pl-3 py-0.5 text-xs font-mono-tabular text-[#B8F3D9] leading-relaxed">
+                        <div className="border-l-2 border-[#38BDF8] pl-3 py-0.5 text-xs font-mono-tabular text-[#BAE6FD] leading-relaxed">
                           {plate.ecgHallmarks}
                         </div>
                       )}
@@ -1064,11 +1064,11 @@ export const BibliographyView: React.FC = () => {
                       </p>
                     </div>
 
-                    <div className="flex flex-wrap items-center gap-2 pt-3 border-t border-[#263B35]/70">
+                    <div className="flex flex-wrap items-center gap-2 pt-3 border-t border-[#24344D]/70">
                       <button
                         type="button"
                         onClick={() => setLightboxPlate(plate)}
-                        className="px-4 py-2 bg-[#20D69A] hover:bg-[#19BD87] text-[#08110F] text-xs font-semibold inline-flex items-center gap-1.5 rounded-sm transition-colors cursor-pointer"
+                        className="px-4 py-2 bg-[#38BDF8] hover:bg-[#0EA5E9] text-[#061221] text-xs font-semibold inline-flex items-center gap-1.5 rounded-sm transition-colors cursor-pointer"
                       >
                         <BookOpen className="w-3.5 h-3.5" aria-hidden="true" />
                         <span>Abrir clase magistral</span>
@@ -1076,7 +1076,7 @@ export const BibliographyView: React.FC = () => {
                       <button
                         type="button"
                         onClick={() => openPlateInWhiteboard(plate.key, 'widget')}
-                        className="px-3.5 py-2 border border-[#263B35] hover:border-[#20D69A] text-[#EAF3EF] hover:text-[#20D69A] text-xs font-medium inline-flex items-center gap-1.5 rounded-sm transition-colors cursor-pointer"
+                        className="px-3.5 py-2 border border-[#24344D] hover:border-[#38BDF8] text-[#EDF4FC] hover:text-[#38BDF8] text-xs font-medium inline-flex items-center gap-1.5 rounded-sm transition-colors cursor-pointer"
                       >
                         <Pin className="w-3.5 h-3.5" aria-hidden="true" />
                         <span>Pizarra / Live</span>
@@ -1084,7 +1084,7 @@ export const BibliographyView: React.FC = () => {
                       <button
                         type="button"
                         onClick={() => openPlateInWhiteboard(plate.key, 'background')}
-                        className="px-3.5 py-2 border border-[#263B35] hover:border-[#20D69A] text-[#B8F3D9] hover:text-[#20D69A] text-xs font-medium inline-flex items-center gap-1.5 rounded-sm transition-colors cursor-pointer"
+                        className="px-3.5 py-2 border border-[#24344D] hover:border-[#38BDF8] text-[#BAE6FD] hover:text-[#38BDF8] text-xs font-medium inline-flex items-center gap-1.5 rounded-sm transition-colors cursor-pointer"
                       >
                         <Layers className="w-3.5 h-3.5" aria-hidden="true" />
                         <span>Fondo</span>
@@ -1106,11 +1106,11 @@ export const BibliographyView: React.FC = () => {
             return (
               <section
                 key={rule.id}
-                className="border border-[#263B35] bg-[#192824] divide-y divide-[#263B35]"
+                className="border border-[#24344D] bg-[#131E33] divide-y divide-[#24344D]"
               >
                 <div className="p-4 sm:p-5 space-y-2">
                   <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono-tabular">
-                    <span className="text-[#20D69A] uppercase tracking-wider">{rule.category}</span>
+                    <span className="text-[#38BDF8] uppercase tracking-wider">{rule.category}</span>
                     {src && (
                       <button
                         type="button"
@@ -1120,27 +1120,27 @@ export const BibliographyView: React.FC = () => {
                           setMobileShowSource(true);
                           setActiveTab('fuentes');
                         }}
-                        className="text-[#B8F3D9] hover:text-[#20D69A] hover:underline cursor-pointer"
+                        className="text-[#BAE6FD] hover:text-[#38BDF8] hover:underline cursor-pointer"
                       >
                         {src.author} · {src.title}
                       </button>
                     )}
                   </div>
-                  <h3 className="text-base sm:text-lg font-bold text-[#EAF3EF]">{rule.title}</h3>
-                  <div className="text-[11px] text-[#8FA89F]">Sección: {rule.chapterRef}</div>
-                  <p className="text-xs text-[#CFE0D9] leading-relaxed pt-1">{rule.summary}</p>
+                  <h3 className="text-base sm:text-lg font-bold text-[#EDF4FC]">{rule.title}</h3>
+                  <div className="text-[11px] text-[#889DBB]">Sección: {rule.chapterRef}</div>
+                  <p className="text-xs text-[#CBD9EC] leading-relaxed pt-1">{rule.summary}</p>
                 </div>
 
-                <div className="p-4 sm:p-5 grid grid-cols-1 lg:grid-cols-12 gap-4 bg-[#13201D]">
+                <div className="p-4 sm:p-5 grid grid-cols-1 lg:grid-cols-12 gap-4 bg-[#0F172A]">
                   <div className="lg:col-span-6 space-y-2">
-                    <h4 className="text-xs font-semibold uppercase tracking-wider text-[#EAF3EF]">
+                    <h4 className="text-xs font-semibold uppercase tracking-wider text-[#EDF4FC]">
                       Procedimiento paso a paso
                     </h4>
-                    <ul className="space-y-1.5 text-xs text-[#CFE0D9] leading-relaxed">
+                    <ul className="space-y-1.5 text-xs text-[#CBD9EC] leading-relaxed">
                       {rule.steps.map((step) => (
                         <li
                           key={step}
-                          className="border border-[#263B35] bg-[#101A18] px-3 py-2"
+                          className="border border-[#24344D] bg-[#0B1220] px-3 py-2"
                         >
                           {step}
                         </li>
@@ -1149,21 +1149,21 @@ export const BibliographyView: React.FC = () => {
                   </div>
 
                   <div className="lg:col-span-6 space-y-2">
-                    <h4 className="text-xs font-semibold uppercase tracking-wider text-[#EAF3EF]">
+                    <h4 className="text-xs font-semibold uppercase tracking-wider text-[#EDF4FC]">
                       Tabla de referencia rápida (25 mm/s)
                     </h4>
-                    <div className="border border-[#263B35] bg-[#101A18] divide-y divide-[#263B35]">
+                    <div className="border border-[#24344D] bg-[#0B1220] divide-y divide-[#24344D]">
                       {rule.table.map((row) => (
                         <div
                           key={row.marker}
                           className="px-3 py-2 flex flex-wrap items-center justify-between gap-2 text-xs font-mono-tabular"
                         >
-                          <span className="text-[#CFE0D9]">{row.marker}</span>
+                          <span className="text-[#CBD9EC]">{row.marker}</span>
                           <div className="flex items-center gap-3">
                             {row.detail && (
-                              <span className="text-[11px] text-[#8FA89F]">{row.detail}</span>
+                              <span className="text-[11px] text-[#889DBB]">{row.detail}</span>
                             )}
-                            <span className="text-[#20D69A] font-bold">{row.value}</span>
+                            <span className="text-[#38BDF8] font-bold">{row.value}</span>
                           </div>
                         </div>
                       ))}
@@ -1171,7 +1171,7 @@ export const BibliographyView: React.FC = () => {
                   </div>
                 </div>
 
-                <div className="px-4 sm:px-5 py-3 bg-[#101A18] flex flex-wrap items-center justify-between gap-3">
+                <div className="px-4 sm:px-5 py-3 bg-[#0B1220] flex flex-wrap items-center justify-between gap-3">
                   <div className="text-xs text-[#ECC778] leading-relaxed flex-1 min-w-[240px]">
                     <strong>Nota clínica y calibración:</strong> {rule.clinicalCaveat}
                   </div>
@@ -1180,7 +1180,7 @@ export const BibliographyView: React.FC = () => {
                       <button
                         type="button"
                         onClick={() => loadRhythmInSimulator(practiceRhythm.id, true)}
-                        className="px-3 py-1.5 bg-[#20D69A]/12 border border-[#20D69A]/40 hover:border-[#20D69A] text-[11px] font-medium text-[#20D69A] inline-flex items-center gap-1.5 rounded-sm cursor-pointer"
+                        className="px-3 py-1.5 bg-[#38BDF8]/12 border border-[#38BDF8]/40 hover:border-[#38BDF8] text-[11px] font-medium text-[#38BDF8] inline-flex items-center gap-1.5 rounded-sm cursor-pointer"
                       >
                         <Activity className="w-3.5 h-3.5" />
                         <span>Practicar: {practiceRhythm.name}</span>
@@ -1189,7 +1189,7 @@ export const BibliographyView: React.FC = () => {
                     <button
                       type="button"
                       onClick={() => setActiveModule('evaluaciones')}
-                      className="px-3 py-1.5 bg-[#192824] border border-[#263B35] hover:border-[#B8F3D9] text-[11px] font-medium text-[#B8F3D9] rounded-sm cursor-pointer"
+                      className="px-3 py-1.5 bg-[#131E33] border border-[#24344D] hover:border-[#BAE6FD] text-[11px] font-medium text-[#BAE6FD] rounded-sm cursor-pointer"
                     >
                       Ir a Evaluaciones
                     </button>
@@ -1202,13 +1202,13 @@ export const BibliographyView: React.FC = () => {
       ) : (
         <div className="space-y-4">
           {/* Uploader & Metadata Console */}
-          <section className="border border-[#263B35] bg-[#192824] p-4 sm:p-5 space-y-4">
+          <section className="border border-[#24344D] bg-[#131E33] p-4 sm:p-5 space-y-4">
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div>
-                <h3 className="text-sm font-semibold text-[#EAF3EF]">
+                <h3 className="text-sm font-semibold text-[#EDF4FC]">
                   Cargar Libros, Atlas o Guías Clínicas (PDF, TXT, MD, JSON)
                 </h3>
-                <p className="text-xs text-[#8FA89F] mt-0.5">
+                <p className="text-xs text-[#889DBB] mt-0.5">
                   Extrae páginas, detecta capítulos automáticamente, clasifica temas electrocardiográficos e indexa texto completo para búsqueda instantánea.
                 </p>
               </div>
@@ -1216,37 +1216,37 @@ export const BibliographyView: React.FC = () => {
 
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
               <label className="space-y-1 block">
-                <span className="text-[#8FA89F]">Título del libro o guía (opcional)</span>
+                <span className="text-[#889DBB]">Título del libro o guía (opcional)</span>
                 <input
                   type="text"
                   value={metaTitle}
                   onChange={(e) => setMetaTitle(e.target.value)}
                   placeholder="Ej. Manual de Arritmias Urgentes"
-                  className="w-full min-h-[38px] px-3 py-1.5 bg-[#101A18] border border-[#263B35] text-[#EAF3EF] focus:outline-none focus:border-[#B8F3D9] rounded-sm"
+                  className="w-full min-h-[38px] px-3 py-1.5 bg-[#0B1220] border border-[#24344D] text-[#EDF4FC] focus:outline-none focus:border-[#BAE6FD] rounded-sm"
                 />
               </label>
               <label className="space-y-1 block">
-                <span className="text-[#8FA89F]">Autor / Institución</span>
+                <span className="text-[#889DBB]">Autor / Institución</span>
                 <input
                   type="text"
                   value={metaAuthor}
                   onChange={(e) => setMetaAuthor(e.target.value)}
                   placeholder="Ej. Bayes de Luna / AHA / ESC"
-                  className="w-full min-h-[38px] px-3 py-1.5 bg-[#101A18] border border-[#263B35] text-[#EAF3EF] focus:outline-none focus:border-[#B8F3D9] rounded-sm"
+                  className="w-full min-h-[38px] px-3 py-1.5 bg-[#0B1220] border border-[#24344D] text-[#EDF4FC] focus:outline-none focus:border-[#BAE6FD] rounded-sm"
                 />
               </label>
               <label className="space-y-1 block">
-                <span className="text-[#8FA89F]">Edición / Año</span>
+                <span className="text-[#889DBB]">Edición / Año</span>
                 <input
                   type="text"
                   value={metaEdition}
                   onChange={(e) => setMetaEdition(e.target.value)}
                   placeholder="Ej. 5.ª Ed. 2024"
-                  className="w-full min-h-[38px] px-3 py-1.5 bg-[#101A18] border border-[#263B35] text-[#EAF3EF] focus:outline-none focus:border-[#B8F3D9] rounded-sm"
+                  className="w-full min-h-[38px] px-3 py-1.5 bg-[#0B1220] border border-[#24344D] text-[#EDF4FC] focus:outline-none focus:border-[#BAE6FD] rounded-sm"
                 />
               </label>
               <div className="space-y-1 block">
-                <span className="text-[#8FA89F]">Clasificación documental</span>
+                <span className="text-[#889DBB]">Clasificación documental</span>
                 <ClinicalSelect<BibliographySourceType>
                   value={metaSourceType}
                   onChange={(val) => setMetaSourceType(val)}
@@ -1269,13 +1269,13 @@ export const BibliographyView: React.FC = () => {
                 type="button"
                 disabled={isUploading}
                 onClick={() => fileInputRef.current?.click()}
-                className="min-h-[40px] px-4 py-2 bg-[#20D69A] hover:bg-[#2CE2A6] disabled:opacity-50 text-[#071611] text-xs font-semibold inline-flex items-center gap-2 rounded-sm transition-colors cursor-pointer"
+                className="min-h-[40px] px-4 py-2 bg-[#38BDF8] hover:bg-[#60CFFF] disabled:opacity-50 text-[#061221] text-xs font-semibold inline-flex items-center gap-2 rounded-sm transition-colors cursor-pointer"
               >
                 <Upload className="w-4 h-4" aria-hidden="true" />
                 <span>{isUploading ? 'Procesando documento...' : 'Seleccionar e indexar documento'}</span>
               </button>
               {uploadProgressText && (
-                <span className="text-xs font-mono-tabular text-[#B8F3D9]">{uploadProgressText}</span>
+                <span className="text-xs font-mono-tabular text-[#BAE6FD]">{uploadProgressText}</span>
               )}
             </div>
 
@@ -1288,18 +1288,18 @@ export const BibliographyView: React.FC = () => {
 
           {/* Full-text Document Search Across Uploaded Books */}
           {uploadedDocs.length > 0 && (
-            <section className="border border-[#263B35] bg-[#192824] p-4 space-y-3">
+            <section className="border border-[#24344D] bg-[#131E33] p-4 space-y-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <h3 className="text-xs font-semibold uppercase tracking-wider text-[#EAF3EF]">
+                <h3 className="text-xs font-semibold uppercase tracking-wider text-[#EDF4FC]">
                   Búsqueda Semántica y por Términos en tus Documentos Cargados
                 </h3>
-                <span className="text-[11px] font-mono-tabular text-[#8FA89F]">
+                <span className="text-[11px] font-mono-tabular text-[#889DBB]">
                   Cita exacta de libro, capítulo y número de página
                 </span>
               </div>
               <div className="relative">
                 <Search
-                  className="w-4 h-4 text-[#8FA89F] absolute left-3 top-1/2 -translate-y-1/2"
+                  className="w-4 h-4 text-[#889DBB] absolute left-3 top-1/2 -translate-y-1/2"
                   aria-hidden="true"
                 />
                 <input
@@ -1307,14 +1307,14 @@ export const BibliographyView: React.FC = () => {
                   value={docSearchQuery}
                   onChange={(e) => setDocSearchQuery(e.target.value)}
                   placeholder="Buscar criterio o patología dentro de tus archivos (ej. Brugada, onda delta, Sgarbossa, QT largo)..."
-                  className="w-full min-h-[40px] pl-9 pr-3 py-2 bg-[#101A18] border border-[#263B35] text-xs text-[#EAF3EF] focus:outline-none focus:border-[#B8F3D9] rounded-sm"
+                  className="w-full min-h-[40px] pl-9 pr-3 py-2 bg-[#0B1220] border border-[#24344D] text-xs text-[#EDF4FC] focus:outline-none focus:border-[#BAE6FD] rounded-sm"
                 />
               </div>
 
               {docSearchQuery.trim().length > 0 && (
-                <div className="divide-y divide-[#263B35] border border-[#263B35] bg-[#101A18] max-h-[320px] overflow-y-auto">
+                <div className="divide-y divide-[#24344D] border border-[#24344D] bg-[#0B1220] max-h-[320px] overflow-y-auto">
                   {docSearchHits.length === 0 ? (
-                    <div className="p-4 text-xs text-[#8FA89F]">
+                    <div className="p-4 text-xs text-[#889DBB]">
                       No se encontraron coincidencias en los documentos cargados para &ldquo;{docSearchQuery}&rdquo;.
                     </div>
                   ) : (
@@ -1332,17 +1332,17 @@ export const BibliographyView: React.FC = () => {
                             if (pIdx >= 0) setActivePageIndex(pIdx);
                           }
                         }}
-                        className="w-full text-left p-3 hover:bg-[#192824] space-y-1 transition-colors cursor-pointer"
+                        className="w-full text-left p-3 hover:bg-[#131E33] space-y-1 transition-colors cursor-pointer"
                       >
                         <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono-tabular">
-                          <span className="text-[#20D69A] font-semibold">
+                          <span className="text-[#38BDF8] font-semibold">
                             {hit.title} · {hit.author} ({hit.edition})
                           </span>
-                          <span className="text-[#B8F3D9]">
+                          <span className="text-[#BAE6FD]">
                             {hit.chapter} · Pág. {hit.pageNumber}
                           </span>
                         </div>
-                        <p className="text-xs text-[#CFE0D9] leading-relaxed">{hit.snippet}</p>
+                        <p className="text-xs text-[#CBD9EC] leading-relaxed">{hit.snippet}</p>
                       </button>
                     ))
                   )}
@@ -1353,25 +1353,25 @@ export const BibliographyView: React.FC = () => {
 
           {/* Uploaded Document List + Page Reader */}
           {uploadedDocs.length === 0 ? (
-            <div className="border border-[#263B35] bg-[#13201D] p-6 text-center space-y-1.5">
-              <FileText className="w-6 h-6 text-[#8FA89F] mx-auto" aria-hidden="true" />
-              <div className="text-xs font-semibold text-[#EAF3EF]">
+            <div className="border border-[#24344D] bg-[#0F172A] p-6 text-center space-y-1.5">
+              <FileText className="w-6 h-6 text-[#889DBB] mx-auto" aria-hidden="true" />
+              <div className="text-xs font-semibold text-[#EDF4FC]">
                 Aún no has cargado documentos personales
               </div>
-              <p className="text-xs text-[#8FA89F] max-w-xl mx-auto">
+              <p className="text-xs text-[#889DBB] max-w-xl mx-auto">
                 Sube libros de electrocardiografía, manuales o guías en formato PDF, TXT, Markdown o JSON para indexarlos por páginas, detectar temas y consultar citas exactas sin conexión.
               </p>
             </div>
           ) : (
-            <div className="border border-[#263B35] bg-[#192824] grid grid-cols-1 lg:grid-cols-12 divide-y lg:divide-y-0 lg:divide-x divide-[#263B35]">
-              <div className="lg:col-span-4 bg-[#13201D] divide-y divide-[#263B35]">
+            <div className="border border-[#24344D] bg-[#131E33] grid grid-cols-1 lg:grid-cols-12 divide-y lg:divide-y-0 lg:divide-x divide-[#24344D]">
+              <div className="lg:col-span-4 bg-[#0F172A] divide-y divide-[#24344D]">
                 {uploadedDocs.map((doc) => {
                   const active = selectedDoc?.id === doc.id;
                   return (
                     <div
                       key={doc.id}
                       className={`p-3.5 space-y-2 ${
-                        active ? 'bg-[#1F322D] border-l-2 border-l-[#20D69A]' : ''
+                        active ? 'bg-[#1B2942] border-l-2 border-l-[#38BDF8]' : ''
                       }`}
                     >
                       <div className="flex items-start justify-between gap-2">
@@ -1383,13 +1383,13 @@ export const BibliographyView: React.FC = () => {
                           }}
                           className="text-left min-w-0 flex-1 space-y-0.5 cursor-pointer"
                         >
-                          <div className="text-xs font-semibold text-[#EAF3EF] break-words">
+                          <div className="text-xs font-semibold text-[#EDF4FC] break-words">
                             {doc.title}
                           </div>
-                          <div className="text-[11px] text-[#8FA89F]">
+                          <div className="text-[11px] text-[#889DBB]">
                             {doc.author} · {doc.edition}
                           </div>
-                          <div className="text-[11px] font-mono-tabular text-[#B8F3D9]">
+                          <div className="text-[11px] font-mono-tabular text-[#BAE6FD]">
                             {doc.fileFormat.toUpperCase()} · {doc.totalPages} págs.
                           </div>
                         </button>
@@ -1397,7 +1397,7 @@ export const BibliographyView: React.FC = () => {
                           type="button"
                           onClick={() => void handleDeleteDoc(doc.id)}
                           aria-label={`Eliminar ${doc.title}`}
-                          className="p-1.5 text-[#8FA89F] hover:text-[#E34F55] cursor-pointer"
+                          className="p-1.5 text-[#889DBB] hover:text-[#E34F55] cursor-pointer"
                         >
                           <Trash2 className="w-3.5 h-3.5" />
                         </button>
@@ -1408,7 +1408,7 @@ export const BibliographyView: React.FC = () => {
                             key={topic}
                             type="button"
                             onClick={() => setDocSearchQuery(topic)}
-                            className="px-1.5 py-0.5 bg-[#101A18] border border-[#263B35] hover:border-[#20D69A] text-[10px] text-[#8FA89F] hover:text-[#20D69A] cursor-pointer"
+                            className="px-1.5 py-0.5 bg-[#0B1220] border border-[#24344D] hover:border-[#38BDF8] text-[10px] text-[#889DBB] hover:text-[#38BDF8] cursor-pointer"
                           >
                             {topic}
                           </button>
@@ -1421,23 +1421,23 @@ export const BibliographyView: React.FC = () => {
 
               {selectedDoc && (
                 <div className="lg:col-span-8 p-4 sm:p-5 space-y-3">
-                  <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#263B35] pb-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#24344D] pb-3">
                     <div>
-                      <div className="text-xs font-mono-tabular text-[#B8F3D9]">
+                      <div className="text-xs font-mono-tabular text-[#BAE6FD]">
                         {selectedDoc.sourceType} · {selectedDoc.detectedChapters.length} secciones detectadas
                       </div>
-                      <h4 className="text-base font-bold text-[#EAF3EF]">{selectedDoc.title}</h4>
+                      <h4 className="text-base font-bold text-[#EDF4FC]">{selectedDoc.title}</h4>
                     </div>
                     <div className="flex items-center gap-2 text-xs font-mono-tabular">
                       <button
                         type="button"
                         disabled={activePageIndex <= 0}
                         onClick={() => setActivePageIndex((i) => Math.max(0, i - 1))}
-                        className="px-2.5 py-1.5 bg-[#101A18] border border-[#263B35] disabled:opacity-40 text-[#EAF3EF] rounded-sm cursor-pointer"
+                        className="px-2.5 py-1.5 bg-[#0B1220] border border-[#24344D] disabled:opacity-40 text-[#EDF4FC] rounded-sm cursor-pointer"
                       >
                         Anterior
                       </button>
-                      <span className="text-[#8FA89F]">
+                      <span className="text-[#889DBB]">
                         Pág. {selectedDoc.pages[activePageIndex]?.pageNumber ?? 1} / {selectedDoc.totalPages}
                       </span>
                       <button
@@ -1446,7 +1446,7 @@ export const BibliographyView: React.FC = () => {
                         onClick={() =>
                           setActivePageIndex((i) => Math.min(selectedDoc.pages.length - 1, i + 1))
                         }
-                        className="px-2.5 py-1.5 bg-[#101A18] border border-[#263B35] disabled:opacity-40 text-[#EAF3EF] rounded-sm cursor-pointer"
+                        className="px-2.5 py-1.5 bg-[#0B1220] border border-[#24344D] disabled:opacity-40 text-[#EDF4FC] rounded-sm cursor-pointer"
                       >
                         Siguiente
                       </button>
@@ -1455,10 +1455,10 @@ export const BibliographyView: React.FC = () => {
 
                   {selectedDoc.pages[activePageIndex] && (
                     <div className="space-y-2">
-                      <div className="text-xs font-semibold text-[#20D69A]">
+                      <div className="text-xs font-semibold text-[#38BDF8]">
                         {selectedDoc.pages[activePageIndex].chapter}
                       </div>
-                      <div className="border border-[#263B35] bg-[#101A18] p-3.5 text-xs text-[#CFE0D9] leading-relaxed whitespace-pre-wrap max-h-[420px] overflow-y-auto">
+                      <div className="border border-[#24344D] bg-[#0B1220] p-3.5 text-xs text-[#CBD9EC] leading-relaxed whitespace-pre-wrap max-h-[420px] overflow-y-auto">
                         {selectedDoc.pages[activePageIndex].text}
                       </div>
                     </div>

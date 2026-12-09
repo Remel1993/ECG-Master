@@ -77,10 +77,10 @@ export const SettingsView: React.FC = () => {
   };
 
   return (
-    <div className="max-w-4xl border border-[#263B35] bg-[#192824] divide-y divide-[#263B35]">
+    <div className="max-w-4xl border border-[#24344D] bg-[#131E33] divide-y divide-[#24344D]">
       {/* Native PWA Installation */}
       <section className="p-5 space-y-3">
-        <h2 className="text-sm font-semibold uppercase tracking-wider text-[#8FA89F]">
+        <h2 className="text-sm font-semibold uppercase tracking-wider text-[#889DBB]">
           Instalación como App Nativa
         </h2>
         <PWAInstallButton variant="card" />
@@ -90,16 +90,16 @@ export const SettingsView: React.FC = () => {
       <section className="p-5 space-y-3 text-xs">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
-            <h2 className="text-sm font-semibold uppercase tracking-wider text-[#8FA89F]">
+            <h2 className="text-sm font-semibold uppercase tracking-wider text-[#889DBB]">
               Actualizaciones de la App (APK)
             </h2>
-            <p className="text-[#8FA89F] mt-1">
+            <p className="text-[#889DBB] mt-1">
               Versión instalada:{' '}
-              <span className="font-mono-tabular text-[#EAF3EF] font-semibold">
+              <span className="font-mono-tabular text-[#EDF4FC] font-semibold">
                 v{CURRENT_APP_VERSION}
               </span>
               {CURRENT_BUILD_NUMBER > 0 && (
-                <span className="font-mono-tabular text-[#8FA89F]">
+                <span className="font-mono-tabular text-[#889DBB]">
                   {' '}
                   (compilación #{CURRENT_BUILD_NUMBER})
                 </span>
@@ -110,10 +110,10 @@ export const SettingsView: React.FC = () => {
             type="button"
             disabled={checkingUpdate}
             onClick={() => void handleCheckUpdate()}
-            className="min-h-[38px] px-3.5 py-2 bg-[#1F322D] hover:bg-[#253B35] disabled:opacity-60 border border-[#263B35] hover:border-[#20D69A] text-[#EAF3EF] font-medium inline-flex items-center gap-2 rounded-sm"
+            className="min-h-[38px] px-3.5 py-2 bg-[#1B2942] hover:bg-[#233452] disabled:opacity-60 border border-[#24344D] hover:border-[#38BDF8] text-[#EDF4FC] font-medium inline-flex items-center gap-2 rounded-sm"
           >
             <RefreshCw
-              className={`w-3.5 h-3.5 text-[#20D69A] ${checkingUpdate ? 'animate-spin' : ''}`}
+              className={`w-3.5 h-3.5 text-[#38BDF8] ${checkingUpdate ? 'animate-spin' : ''}`}
               aria-hidden="true"
             />
             <span>{checkingUpdate ? 'Buscando...' : 'Buscar actualización'}</span>
@@ -125,21 +125,21 @@ export const SettingsView: React.FC = () => {
             role="status"
             className={`border p-3.5 space-y-2.5 rounded-sm ${
               updateResult.status === 'update-available'
-                ? 'border-[#20D69A]/50 bg-[#101A18]'
+                ? 'border-[#38BDF8]/50 bg-[#0B1220]'
                 : updateResult.status === 'up-to-date'
-                ? 'border-[#263B35] bg-[#13201D]'
-                : 'border-[#E5B85C]/40 bg-[#13201D]'
+                ? 'border-[#24344D] bg-[#0F172A]'
+                : 'border-[#E5B85C]/40 bg-[#0F172A]'
             }`}
           >
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="inline-flex items-center gap-2 font-semibold text-[#EAF3EF]">
+              <div className="inline-flex items-center gap-2 font-semibold text-[#EDF4FC]">
                 {updateResult.status === 'up-to-date' && (
-                  <CheckCircle2 className="w-4 h-4 text-[#20D69A] shrink-0" aria-hidden="true" />
+                  <CheckCircle2 className="w-4 h-4 text-[#38BDF8] shrink-0" aria-hidden="true" />
                 )}
                 <span>{updateResult.message}</span>
               </div>
               {updateResult.publishedAt && (
-                <span className="text-[11px] font-mono-tabular text-[#8FA89F]">
+                <span className="text-[11px] font-mono-tabular text-[#889DBB]">
                   {new Date(updateResult.publishedAt).toLocaleDateString('es-ES', {
                     day: '2-digit',
                     month: 'short',
@@ -150,7 +150,7 @@ export const SettingsView: React.FC = () => {
             </div>
 
             {updateResult.status === 'update-available' && (
-              <p className="text-[#8FA89F] leading-relaxed">
+              <p className="text-[#889DBB] leading-relaxed">
                 {updateResult.isSignedRelease
                   ? 'Al descargar este APK firmado podrás instalarlo encima sin desinstalar y conservando todas tus puntuaciones.'
                   : 'APK en modo debug: si Android no te deja instalar encima, configura el keystore fijo en los Secrets de GitHub.'}
@@ -162,7 +162,7 @@ export const SettingsView: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => void openUpdateDownloadUrl(updateResult.apkDownloadUrl!)}
-                  className="min-h-[38px] px-4 py-2 bg-[#20D69A] hover:bg-[#2CE2A6] text-[#071611] font-semibold inline-flex items-center gap-2 rounded-sm"
+                  className="min-h-[38px] px-4 py-2 bg-[#38BDF8] hover:bg-[#60CFFF] text-[#061221] font-semibold inline-flex items-center gap-2 rounded-sm"
                 >
                   <Download className="w-3.5 h-3.5" aria-hidden="true" />
                   <span>
@@ -175,7 +175,7 @@ export const SettingsView: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => void openUpdateDownloadUrl(updateResult.releasePageUrl!)}
-                  className="min-h-[38px] px-3 py-2 border border-[#263B35] bg-[#192824] hover:border-[#B8F3D9] text-[#B8F3D9] font-medium inline-flex items-center gap-1.5 rounded-sm"
+                  className="min-h-[38px] px-3 py-2 border border-[#24344D] bg-[#131E33] hover:border-[#BAE6FD] text-[#BAE6FD] font-medium inline-flex items-center gap-1.5 rounded-sm"
                 >
                   <ExternalLink className="w-3.5 h-3.5" aria-hidden="true" />
                   <span>Ver en GitHub Releases</span>
@@ -188,12 +188,12 @@ export const SettingsView: React.FC = () => {
 
       {/* User Profile */}
       <section className="p-5 space-y-4">
-        <h2 className="text-sm font-semibold uppercase tracking-wider text-[#8FA89F]">
+        <h2 className="text-sm font-semibold uppercase tracking-wider text-[#889DBB]">
           Perfil del usuario
         </h2>
         <form onSubmit={handleSaveProfile} className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
           <div>
-            <label htmlFor="profile-name" className="block text-[#8FA89F] mb-1">
+            <label htmlFor="profile-name" className="block text-[#889DBB] mb-1">
               Nombre completo o alias
             </label>
             <input
@@ -201,11 +201,11 @@ export const SettingsView: React.FC = () => {
               type="text"
               value={name}
               onChange={(e) => setName(e.target.value)}
-              className="w-full bg-[#101A18] border border-[#263B35] px-3 py-2 text-[#EAF3EF] focus:outline-none focus:border-[#B8F3D9] rounded-sm"
+              className="w-full bg-[#0B1220] border border-[#24344D] px-3 py-2 text-[#EDF4FC] focus:outline-none focus:border-[#BAE6FD] rounded-sm"
             />
           </div>
           <div>
-            <label htmlFor="profile-role" className="block text-[#8FA89F] mb-1">
+            <label htmlFor="profile-role" className="block text-[#889DBB] mb-1">
               Rol / Área formativa
             </label>
             <input
@@ -213,31 +213,31 @@ export const SettingsView: React.FC = () => {
               type="text"
               value={role}
               onChange={(e) => setRole(e.target.value)}
-              className="w-full bg-[#101A18] border border-[#263B35] px-3 py-2 text-[#EAF3EF] focus:outline-none focus:border-[#B8F3D9] rounded-sm"
+              className="w-full bg-[#0B1220] border border-[#24344D] px-3 py-2 text-[#EDF4FC] focus:outline-none focus:border-[#BAE6FD] rounded-sm"
             />
           </div>
           <div className="sm:col-span-2 flex items-center gap-3">
             <button
               type="submit"
-              className="px-4 py-2 bg-[#20D69A] text-[#071611] hover:bg-[#2CE2A6] font-semibold inline-flex items-center gap-1.5 rounded-sm"
+              className="px-4 py-2 bg-[#38BDF8] text-[#061221] hover:bg-[#60CFFF] font-semibold inline-flex items-center gap-1.5 rounded-sm"
             >
               <Save className="w-3.5 h-3.5" aria-hidden="true" />
               <span>Guardar perfil</span>
             </button>
-            {statusMsg && <span className="text-[#B8F3D9]">{statusMsg}</span>}
+            {statusMsg && <span className="text-[#BAE6FD]">{statusMsg}</span>}
           </div>
         </form>
       </section>
 
       {/* Default Simulator Calibration */}
       <section className="p-5 space-y-4 text-xs">
-        <h3 className="text-sm font-semibold uppercase tracking-wider text-[#8FA89F]">
+        <h3 className="text-sm font-semibold uppercase tracking-wider text-[#889DBB]">
           Preferencias del Monitor ECG
         </h3>
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
           <div className="space-y-1.5">
-            <span className="text-[#8FA89F] block">Velocidad predeterminada</span>
-            <div className="grid grid-cols-2 border border-[#263B35] bg-[#101A18] divide-x divide-[#263B35]">
+            <span className="text-[#889DBB] block">Velocidad predeterminada</span>
+            <div className="grid grid-cols-2 border border-[#24344D] bg-[#0B1220] divide-x divide-[#24344D]">
               {([25, 50] as const).map((spd) => (
                 <button
                   key={spd}
@@ -245,8 +245,8 @@ export const SettingsView: React.FC = () => {
                   onClick={() => updateAppSettings({ defaultSpeed: spd })}
                   className={`py-2 font-mono-tabular transition-colors ${
                     persisted.settings.defaultSpeed === spd
-                      ? 'bg-[#20D69A]/15 text-[#20D69A] font-semibold'
-                      : 'text-[#8FA89F] hover:text-[#EAF3EF]'
+                      ? 'bg-[#38BDF8]/15 text-[#38BDF8] font-semibold'
+                      : 'text-[#889DBB] hover:text-[#EDF4FC]'
                   }`}
                 >
                   {spd} mm/s
@@ -256,8 +256,8 @@ export const SettingsView: React.FC = () => {
           </div>
 
           <div className="space-y-1.5">
-            <span className="text-[#8FA89F] block">Ganancia predeterminada</span>
-            <div className="grid grid-cols-3 border border-[#263B35] bg-[#101A18] divide-x divide-[#263B35]">
+            <span className="text-[#889DBB] block">Ganancia predeterminada</span>
+            <div className="grid grid-cols-3 border border-[#24344D] bg-[#0B1220] divide-x divide-[#24344D]">
               {([5, 10, 20] as const).map((g) => (
                 <button
                   key={g}
@@ -265,8 +265,8 @@ export const SettingsView: React.FC = () => {
                   onClick={() => updateAppSettings({ defaultGain: g })}
                   className={`py-2 font-mono-tabular transition-colors ${
                     persisted.settings.defaultGain === g
-                      ? 'bg-[#20D69A]/15 text-[#20D69A] font-semibold'
-                      : 'text-[#8FA89F] hover:text-[#EAF3EF]'
+                      ? 'bg-[#38BDF8]/15 text-[#38BDF8] font-semibold'
+                      : 'text-[#889DBB] hover:text-[#EDF4FC]'
                   }`}
                 >
                   {g} mm/mV
@@ -276,8 +276,8 @@ export const SettingsView: React.FC = () => {
           </div>
 
           <div className="space-y-1.5">
-            <span className="text-[#8FA89F] block">Frecuencia de muestreo</span>
-            <div className="grid grid-cols-3 border border-[#263B35] bg-[#101A18] divide-x divide-[#263B35]">
+            <span className="text-[#889DBB] block">Frecuencia de muestreo</span>
+            <div className="grid grid-cols-3 border border-[#24344D] bg-[#0B1220] divide-x divide-[#24344D]">
               {([500, 750, 1000] as const).map((hz) => (
                 <button
                   key={hz}
@@ -285,8 +285,8 @@ export const SettingsView: React.FC = () => {
                   onClick={() => updateAppSettings({ defaultSamplingHz: hz })}
                   className={`py-2 font-mono-tabular transition-colors ${
                     persisted.settings.defaultSamplingHz === hz
-                      ? 'bg-[#B8F3D9]/15 text-[#B8F3D9] font-semibold'
-                      : 'text-[#8FA89F] hover:text-[#EAF3EF]'
+                      ? 'bg-[#BAE6FD]/15 text-[#BAE6FD] font-semibold'
+                      : 'text-[#889DBB] hover:text-[#EDF4FC]'
                   }`}
                 >
                   {hz} Hz
@@ -296,8 +296,8 @@ export const SettingsView: React.FC = () => {
           </div>
 
           <div className="space-y-1.5">
-            <span className="text-[#8FA89F] block">Estilo visual del trazado</span>
-            <div className="grid grid-cols-2 border border-[#263B35] bg-[#101A18] divide-x divide-[#263B35]">
+            <span className="text-[#889DBB] block">Estilo visual del trazado</span>
+            <div className="grid grid-cols-2 border border-[#24344D] bg-[#0B1220] divide-x divide-[#24344D]">
               {([
                 { id: 'monitor', label: 'Monitor OLED' },
                 { id: 'paper', label: 'Papel ECG' },
@@ -308,8 +308,8 @@ export const SettingsView: React.FC = () => {
                   onClick={() => updateAppSettings({ displayTheme: opt.id })}
                   className={`py-2 px-2 font-mono-tabular transition-colors ${
                     (persisted.settings.displayTheme ?? 'monitor') === opt.id
-                      ? 'bg-[#20D69A]/15 text-[#20D69A] font-semibold'
-                      : 'text-[#8FA89F] hover:text-[#EAF3EF]'
+                      ? 'bg-[#38BDF8]/15 text-[#38BDF8] font-semibold'
+                      : 'text-[#889DBB] hover:text-[#EDF4FC]'
                   }`}
                 >
                   {opt.label}
@@ -319,8 +319,8 @@ export const SettingsView: React.FC = () => {
           </div>
 
           <div className="space-y-1.5">
-            <span className="text-[#8FA89F] block">Tema de la aplicación</span>
-            <div className="grid grid-cols-2 border border-[#263B35] bg-[#101A18] divide-x divide-[#263B35]">
+            <span className="text-[#889DBB] block">Tema de la aplicación</span>
+            <div className="grid grid-cols-2 border border-[#24344D] bg-[#0B1220] divide-x divide-[#24344D]">
               {([
                 { id: 'dark', label: 'Modo Oscuro' },
                 { id: 'light', label: 'Modo Luz' },
@@ -331,8 +331,8 @@ export const SettingsView: React.FC = () => {
                   onClick={() => void updateAppSettings({ uiTheme: opt.id })}
                   className={`py-2 px-2 transition-colors ${
                     (persisted.settings.uiTheme ?? 'dark') === opt.id
-                      ? 'bg-[#20D69A]/15 text-[#20D69A] font-semibold'
-                      : 'text-[#8FA89F] hover:text-[#EAF3EF]'
+                      ? 'bg-[#38BDF8]/15 text-[#38BDF8] font-semibold'
+                      : 'text-[#889DBB] hover:text-[#EDF4FC]'
                   }`}
                 >
                   {opt.label}
@@ -343,27 +343,27 @@ export const SettingsView: React.FC = () => {
         </div>
 
         <div className="flex flex-wrap gap-5 pt-2">
-          <label className="inline-flex items-center gap-2 text-[#EAF3EF] cursor-pointer">
+          <label className="inline-flex items-center gap-2 text-[#EDF4FC] cursor-pointer">
             <input
               type="checkbox"
               checked={persisted.settings.showGridByDefault}
               onChange={(e) => updateAppSettings({ showGridByDefault: e.target.checked })}
-              className="accent-[#20D69A]"
+              className="accent-[#38BDF8]"
             />
             <span>Mostrar cuadrícula milimétrica por defecto</span>
           </label>
 
-          <label className="inline-flex items-center gap-2 text-[#EAF3EF] cursor-pointer">
+          <label className="inline-flex items-center gap-2 text-[#EDF4FC] cursor-pointer">
             <input
               type="checkbox"
               checked={persisted.settings.sweepEffect}
               onChange={(e) => updateAppSettings({ sweepEffect: e.target.checked })}
-              className="accent-[#20D69A]"
+              className="accent-[#38BDF8]"
             />
             <span>Modo barrido hospitalario en monitor en vivo</span>
           </label>
 
-          <label className="inline-flex items-center gap-2 text-[#EAF3EF] cursor-pointer">
+          <label className="inline-flex items-center gap-2 text-[#EDF4FC] cursor-pointer">
             <input
               type="checkbox"
               checked={persisted.settings.audioBeepEnabled}
@@ -373,12 +373,12 @@ export const SettingsView: React.FC = () => {
                 }
                 void updateAppSettings({ audioBeepEnabled: e.target.checked });
               }}
-              className="accent-[#20D69A]"
+              className="accent-[#38BDF8]"
             />
             <span>Audio QRS sincronizado (tono SpO₂ del monitor)</span>
           </label>
 
-          <label className="inline-flex items-center gap-2 text-[#EAF3EF] cursor-pointer">
+          <label className="inline-flex items-center gap-2 text-[#EDF4FC] cursor-pointer">
             <input
               type="checkbox"
               checked={persisted.settings.uiSoundEnabled ?? true}
@@ -389,7 +389,7 @@ export const SettingsView: React.FC = () => {
                   playCaptureShutterSound();
                 }
               }}
-              className="accent-[#20D69A]"
+              className="accent-[#38BDF8]"
             />
             <span>Sonido clínico al capturar imagen del ECG</span>
           </label>
@@ -399,14 +399,14 @@ export const SettingsView: React.FC = () => {
       {/* Persistence & Local vs External Sync Info */}
       <section className="p-5 space-y-4 text-xs">
         <div className="flex items-center gap-2">
-          <Database className="w-4 h-4 text-[#B8F3D9]" aria-hidden="true" />
-          <h3 className="text-sm font-semibold uppercase tracking-wider text-[#8FA89F]">
+          <Database className="w-4 h-4 text-[#BAE6FD]" aria-hidden="true" />
+          <h3 className="text-sm font-semibold uppercase tracking-wider text-[#889DBB]">
             Almacenamiento y Sincronización
           </h3>
         </div>
-        <p className="text-[#8FA89F] leading-relaxed">
+        <p className="text-[#889DBB] leading-relaxed">
           Modo activo:{' '}
-          <strong className="text-[#20D69A]">
+          <strong className="text-[#38BDF8]">
             {storageMode === 'indexeddb' ? 'Modo Local Persistente (IndexedDB)' : 'Modo Local'}
           </strong>
           . Tu progreso de Academia, estadísticas de ritmos, historial de evaluaciones y configuraciones del Laboratorio se guardan localmente en este dispositivo. No hay un servidor externo Supabase/PostgreSQL configurado en esta sesión, por lo que puedes exportar e importar tus datos en JSON cuando cambies de dispositivo.
@@ -416,14 +416,14 @@ export const SettingsView: React.FC = () => {
           <button
             type="button"
             onClick={handleExportJson}
-            className="px-3.5 py-2 bg-[#1F322D] hover:bg-[#253B35] border border-[#263B35] text-[#EAF3EF] font-medium inline-flex items-center gap-1.5 rounded-sm"
+            className="px-3.5 py-2 bg-[#1B2942] hover:bg-[#233452] border border-[#24344D] text-[#EDF4FC] font-medium inline-flex items-center gap-1.5 rounded-sm"
           >
-            <Download className="w-3.5 h-3.5 text-[#B8F3D9]" aria-hidden="true" />
+            <Download className="w-3.5 h-3.5 text-[#BAE6FD]" aria-hidden="true" />
             <span>Exportar respaldo JSON</span>
           </button>
 
-          <label className="px-3.5 py-2 bg-[#1F322D] hover:bg-[#253B35] border border-[#263B35] text-[#EAF3EF] font-medium inline-flex items-center gap-1.5 cursor-pointer rounded-sm">
-            <Upload className="w-3.5 h-3.5 text-[#20D69A]" aria-hidden="true" />
+          <label className="px-3.5 py-2 bg-[#1B2942] hover:bg-[#233452] border border-[#24344D] text-[#EDF4FC] font-medium inline-flex items-center gap-1.5 cursor-pointer rounded-sm">
+            <Upload className="w-3.5 h-3.5 text-[#38BDF8]" aria-hidden="true" />
             <span>Importar respaldo JSON</span>
             <input type="file" accept="application/json" onChange={handleImportJson} className="sr-only" />
           </label>
@@ -453,7 +453,7 @@ export const SettingsView: React.FC = () => {
               <button
                 type="button"
                 onClick={() => setConfirmReset(false)}
-                className="px-3 py-2 bg-[#1F322D] border border-[#263B35] text-[#EAF3EF] rounded-sm"
+                className="px-3 py-2 bg-[#1B2942] border border-[#24344D] text-[#EDF4FC] rounded-sm"
               >
                 Cancelar
               </button>

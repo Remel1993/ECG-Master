@@ -974,7 +974,7 @@ export const EcgMonitorCanvas: React.FC<EcgMonitorCanvasProps> = ({
   const caliperEquivBpm = caliperDeltaMs > 40 ? Math.round(60000 / caliperDeltaMs) : 0;
 
   return (
-    <div ref={containerRef} className="relative w-full select-none bg-[#0C1412]">
+    <div ref={containerRef} className="relative w-full select-none bg-[#060C0A]">
       <canvas
         ref={canvasRef}
         data-testid="ecg-monitor-canvas"
@@ -997,10 +997,10 @@ export const EcgMonitorCanvas: React.FC<EcgMonitorCanvasProps> = ({
         }`}
       />
       {settings.heightRulerActive && (
-        <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 px-3 py-1.5 bg-[#192824] border-t border-[#263B35] text-xs font-mono-tabular">
+        <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 px-3 py-1.5 bg-[#131E33] border-t border-[#24344D] text-xs font-mono-tabular">
           <div className="flex flex-wrap items-center gap-3">
             <span className="text-[#E5B85C] font-semibold">Regla basal (0.00 mV)</span>
-            <span className="text-[#EAF3EF]">
+            <span className="text-[#EDF4FC]">
               Altura: <strong>{formatSigned(signedMmUi, 0.05, 1)} mm</strong>
             </span>
             <span className="text-[#E5B85C]">
@@ -1011,7 +1011,7 @@ export const EcgMonitorCanvas: React.FC<EcgMonitorCanvasProps> = ({
             <button
               type="button"
               onClick={() => setRulerThumbSide((s) => (s === 'right' ? 'left' : 'right'))}
-              className="px-2 py-1 bg-[#101A18] border border-[#263B35] hover:border-[#E5B85C] text-[11px] text-[#CFE0D9] rounded-sm transition-colors"
+              className="px-2 py-1 bg-[#0B1220] border border-[#24344D] hover:border-[#E5B85C] text-[11px] text-[#CBD9EC] rounded-sm transition-colors"
               title="Cambiar de lado el riel táctil lateral de altura"
             >
               Riel: {rulerThumbSide === 'right' ? 'Derecha' : 'Izquierda'}
@@ -1022,55 +1022,55 @@ export const EcgMonitorCanvas: React.FC<EcgMonitorCanvasProps> = ({
               className={`px-2 py-1 border text-[11px] rounded-sm transition-colors ${
                 lockRulerX
                   ? 'bg-[#E5B85C]/15 border-[#E5B85C] text-[#E5B85C]'
-                  : 'bg-[#101A18] border-[#263B35] hover:border-[#B8F3D9] text-[#CFE0D9]'
+                  : 'bg-[#0B1220] border-[#24344D] hover:border-[#BAE6FD] text-[#CBD9EC]'
               }`}
               title="Al fijar X puedes presionar en cualquier parte fuera de la onda para medir altura"
             >
               {lockRulerX ? 'Posición X fija' : 'Mover onda + altura'}
             </button>
-            <span className="text-[#8FA89F] text-[11px]">
+            <span className="text-[#889DBB] text-[11px]">
               Usa el riel lateral ({settings.gainMmPerMv} mm/mV)
             </span>
           </div>
         </div>
       )}
       {settings.caliperActive && (
-        <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 px-3 py-1.5 bg-[#192824] border-t border-[#263B35] text-xs font-mono-tabular">
+        <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 px-3 py-1.5 bg-[#131E33] border-t border-[#24344D] text-xs font-mono-tabular">
           <div className="flex flex-wrap items-center gap-3">
-            <span className="text-[#B8F3D9] font-semibold">Calibrador</span>
+            <span className="text-[#BAE6FD] font-semibold">Calibrador</span>
             {caliper ? (
               <>
-                <span className="text-[#EAF3EF]">
+                <span className="text-[#EDF4FC]">
                   Δt: <strong>{caliperDeltaMs} ms</strong>
                 </span>
-                <span className="text-[#B8F3D9]">
+                <span className="text-[#BAE6FD]">
                   {caliperEquivBpm > 0 ? `FC eq: ${caliperEquivBpm} lpm` : 'Arrastra para medir'}
                 </span>
               </>
             ) : (
-              <span className="text-[#8FA89F]">Arrastra horizontalmente sobre el trazo</span>
+              <span className="text-[#889DBB]">Arrastra horizontalmente sobre el trazo</span>
             )}
           </div>
-          <span className="text-[#8FA89F] text-[11px]">{settings.speedMmPerSec} mm/s</span>
+          <span className="text-[#889DBB] text-[11px]">{settings.speedMmPerSec} mm/s</span>
         </div>
       )}
       {!running && (
-        <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-1.5 bg-[#192824] border-t border-[#263B35] text-xs">
-          <span className="text-[#8FA89F] font-mono-tabular">
+        <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-1.5 bg-[#131E33] border-t border-[#24344D] text-xs">
+          <span className="text-[#889DBB] font-mono-tabular">
             Congelado · Desplazamiento: {panOffsetDisplay >= 0 ? `+${panOffsetDisplay}` : panOffsetDisplay} s
           </span>
           <div className="flex items-center gap-1.5">
             <button
               type="button"
               onClick={() => shiftPan(-1.0)}
-              className="px-2.5 py-1 bg-[#1F322D] hover:bg-[#253B35] border border-[#263B35] text-[#EAF3EF] transition-colors whitespace-nowrap"
+              className="px-2.5 py-1 bg-[#1B2942] hover:bg-[#233452] border border-[#24344D] text-[#EDF4FC] transition-colors whitespace-nowrap"
             >
               ← -1.0 s
             </button>
             <button
               type="button"
               onClick={() => shiftPan(1.0)}
-              className="px-2.5 py-1 bg-[#1F322D] hover:bg-[#253B35] border border-[#263B35] text-[#EAF3EF] transition-colors whitespace-nowrap"
+              className="px-2.5 py-1 bg-[#1B2942] hover:bg-[#233452] border border-[#24344D] text-[#EDF4FC] transition-colors whitespace-nowrap"
             >
               +1.0 s →
             </button>

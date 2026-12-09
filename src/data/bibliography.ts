@@ -21,7 +21,7 @@ export const MEGA_CATEGORY_META: MegaCategoryMeta[] = [
     label: 'Ritmos Sinusales y Disfunción del Nodo SA',
     shortLabel: 'Sinusales',
     description: 'Automatismo fisiológico del nodo sinoauricular, arritmia respiratoria, pausas, bloqueos de salida y enfermedad del seno.',
-    accentColor: '#20D69A',
+    accentColor: '#38BDF8',
   },
   {
     id: 'supraventriculares',
@@ -29,7 +29,7 @@ export const MEGA_CATEGORY_META: MegaCategoryMeta[] = [
     label: 'Arritmias Auriculares y Supraventriculares',
     shortLabel: 'Supraventriculares',
     description: 'Ectopias auriculares, taquicardias focales y multifocales, flutter típico/atípico, fibrilación auricular, TRNAV, TRAV y ritmos de la unión.',
-    accentColor: '#B8F3D9',
+    accentColor: '#BAE6FD',
   },
   {
     id: 'ventriculares',

@@ -228,14 +228,14 @@ export const VisualAtlasStage: React.FC<VisualAtlasStageProps> = ({
                     cx={hs.cx}
                     cy={hs.cy}
                     r={r}
-                    fill={active ? hs.accent : '#0C1815'}
+                    fill={active ? hs.accent : '#091424'}
                     stroke={active ? '#FFFFFF' : hs.accent}
                     strokeWidth={active ? '1.8' : '1.4'}
                   />
                   <text
                     x={hs.cx}
                     y={hs.cy + 0.5}
-                    fill={active ? '#07100E' : '#FFFFFF'}
+                    fill={active ? '#070C17' : '#FFFFFF'}
                     fontSize="8.4"
                     fontWeight="700"
                     fontFamily="monospace"
@@ -253,8 +253,8 @@ export const VisualAtlasStage: React.FC<VisualAtlasStageProps> = ({
 
     return (
       <div
-        className={`relative w-full aspect-[4/3] bg-[#07100E] overflow-hidden select-none ${
-          isModal ? 'max-h-[78vh] mx-auto' : 'border border-[#263B35]'
+        className={`relative w-full aspect-[4/3] bg-[#070C17] overflow-hidden select-none ${
+          isModal ? 'max-h-[78vh] mx-auto' : 'border border-[#24344D]'
         }`}
       >
         {compact ? (
@@ -276,7 +276,7 @@ export const VisualAtlasStage: React.FC<VisualAtlasStageProps> = ({
   return (
     <div className="space-y-2.5">
       {/* Control Strip: Play Animation, Step, Clean View, Hybrid Diagram Switch */}
-      <div className="flex flex-wrap items-center justify-between gap-1.5 bg-[#101A18] border border-[#263B35] px-2.5 py-1.5">
+      <div className="flex flex-wrap items-center justify-between gap-1.5 bg-[#0B1220] border border-[#24344D] px-2.5 py-1.5">
         <div className="flex flex-wrap items-center gap-1.5">
           <button
             type="button"
@@ -284,8 +284,8 @@ export const VisualAtlasStage: React.FC<VisualAtlasStageProps> = ({
             onClick={() => setIsPlaying((p) => !p)}
             className={`min-h-[32px] px-2.5 py-1 text-xs font-semibold inline-flex items-center gap-1.5 border transition-colors ${
               isPlaying
-                ? 'bg-[#E5B85C] border-[#E5B85C] text-[#08110F]'
-                : 'bg-[#20D69A] border-[#20D69A] text-[#08110F]'
+                ? 'bg-[#E5B85C] border-[#E5B85C] text-[#061221]'
+                : 'bg-[#38BDF8] border-[#38BDF8] text-[#061221]'
             }`}
           >
             {isPlaying ? (
@@ -309,9 +309,9 @@ export const VisualAtlasStage: React.FC<VisualAtlasStageProps> = ({
               setAnimStepIdx((idx) => (idx + 1) % Math.max(1, atlas.animationSteps.length));
             }}
             title="Avanzar al siguiente paso fisiológico"
-            className="min-h-[32px] px-2.5 py-1 border border-[#263B35] bg-[#13201D] hover:bg-[#1F322D] text-xs font-medium text-[#CFE0D9] inline-flex items-center gap-1"
+            className="min-h-[32px] px-2.5 py-1 border border-[#24344D] bg-[#0F172A] hover:bg-[#1B2942] text-xs font-medium text-[#CBD9EC] inline-flex items-center gap-1"
           >
-            <SkipForward className="w-3.5 h-3.5 text-[#20D69A]" aria-hidden="true" />
+            <SkipForward className="w-3.5 h-3.5 text-[#38BDF8]" aria-hidden="true" />
             <span>Paso {animStepIdx + 1}/{atlas.animationSteps.length}</span>
           </button>
 
@@ -324,7 +324,7 @@ export const VisualAtlasStage: React.FC<VisualAtlasStageProps> = ({
                 setAnimStepIdx(0);
               }}
               aria-label="Reiniciar animación"
-              className="min-h-[32px] px-2 py-1 border border-[#263B35] bg-[#13201D] text-[#8FA89F] hover:text-[#EAF3EF] inline-flex items-center"
+              className="min-h-[32px] px-2 py-1 border border-[#24344D] bg-[#0F172A] text-[#889DBB] hover:text-[#EDF4FC] inline-flex items-center"
             >
               <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
             </button>
@@ -333,15 +333,15 @@ export const VisualAtlasStage: React.FC<VisualAtlasStageProps> = ({
 
         <div className="flex flex-wrap items-center gap-1.5">
           {isHybridDiagram && (
-            <div className="flex items-center border border-[#263B35] bg-[#13201D] divide-x divide-[#263B35]">
+            <div className="flex items-center border border-[#24344D] bg-[#0F172A] divide-x divide-[#24344D]">
               <button
                 type="button"
                 data-no-board-pan="true"
                 onClick={() => setHybridView('diagram')}
                 className={`min-h-[30px] px-2.5 text-[11px] font-mono-tabular font-semibold ${
                   hybridView === 'diagram'
-                    ? 'bg-[#1F322D] text-[#20D69A]'
-                    : 'text-[#8FA89F] hover:text-[#EAF3EF]'
+                    ? 'bg-[#1B2942] text-[#38BDF8]'
+                    : 'text-[#889DBB] hover:text-[#EDF4FC]'
                 }`}
               >
                 Esquema EP
@@ -352,8 +352,8 @@ export const VisualAtlasStage: React.FC<VisualAtlasStageProps> = ({
                 onClick={() => setHybridView('plate')}
                 className={`min-h-[30px] px-2.5 text-[11px] font-mono-tabular font-semibold ${
                   hybridView === 'plate'
-                    ? 'bg-[#1F322D] text-[#20D69A]'
-                    : 'text-[#8FA89F] hover:text-[#EAF3EF]'
+                    ? 'bg-[#1B2942] text-[#38BDF8]'
+                    : 'text-[#889DBB] hover:text-[#EDF4FC]'
                 }`}
               >
                 Lámina
@@ -365,16 +365,16 @@ export const VisualAtlasStage: React.FC<VisualAtlasStageProps> = ({
             type="button"
             data-no-board-pan="true"
             onClick={() => setShowMarkers((m) => !m)}
-            className="min-h-[32px] px-2.5 py-1 border border-[#263B35] bg-[#13201D] hover:bg-[#1F322D] text-xs font-medium text-[#CFE0D9] inline-flex items-center gap-1"
+            className="min-h-[32px] px-2.5 py-1 border border-[#24344D] bg-[#0F172A] hover:bg-[#1B2942] text-xs font-medium text-[#CBD9EC] inline-flex items-center gap-1"
           >
             {showMarkers ? (
               <>
-                <EyeOff className="w-3.5 h-3.5 text-[#8FA89F]" aria-hidden="true" />
+                <EyeOff className="w-3.5 h-3.5 text-[#889DBB]" aria-hidden="true" />
                 <span className="hidden sm:inline">Ocultar marcas</span>
               </>
             ) : (
               <>
-                <Eye className="w-3.5 h-3.5 text-[#20D69A]" aria-hidden="true" />
+                <Eye className="w-3.5 h-3.5 text-[#38BDF8]" aria-hidden="true" />
                 <span className="hidden sm:inline">Mostrar marcas</span>
               </>
             )}
@@ -390,8 +390,8 @@ export const VisualAtlasStage: React.FC<VisualAtlasStageProps> = ({
                 title="Inspeccionar con lupa óptica"
                 className={`min-h-[32px] px-2.5 py-1 border text-xs font-medium inline-flex items-center gap-1 transition-colors ${
                   annotator.tool === 'loupe'
-                    ? 'bg-[#20D69A] border-[#20D69A] text-[#071611] font-semibold'
-                    : 'border-[#263B35] bg-[#13201D] hover:bg-[#1F322D] text-[#CFE0D9]'
+                    ? 'bg-[#38BDF8] border-[#38BDF8] text-[#061221] font-semibold'
+                    : 'border-[#24344D] bg-[#0F172A] hover:bg-[#1B2942] text-[#CBD9EC]'
                 }`}
               >
                 <Search className="w-3.5 h-3.5" aria-hidden="true" />
@@ -406,14 +406,14 @@ export const VisualAtlasStage: React.FC<VisualAtlasStageProps> = ({
                 title="Herramientas de pizarra: lápiz, resaltar, flecha, texto, regla y láser"
                 className={`min-h-[32px] px-2.5 py-1 border text-xs font-medium inline-flex items-center gap-1 transition-colors ${
                   annotator.toolsOpen
-                    ? 'bg-[#20D69A]/15 border-[#20D69A] text-[#20D69A] font-semibold'
-                    : 'border-[#263B35] bg-[#13201D] hover:bg-[#1F322D] text-[#CFE0D9]'
+                    ? 'bg-[#38BDF8]/15 border-[#38BDF8] text-[#38BDF8] font-semibold'
+                    : 'border-[#24344D] bg-[#0F172A] hover:bg-[#1B2942] text-[#CBD9EC]'
                 }`}
               >
                 <PenTool className="w-3.5 h-3.5" aria-hidden="true" />
                 <span className="hidden sm:inline">Pizarra</span>
                 {annotator.annotations.length > 0 && (
-                  <span className="font-mono-tabular text-[10px] px-1 bg-[#20D69A] text-[#071611] font-bold">
+                  <span className="font-mono-tabular text-[10px] px-1 bg-[#38BDF8] text-[#061221] font-bold">
                     {annotator.annotations.length}
                   </span>
                 )}
@@ -424,9 +424,9 @@ export const VisualAtlasStage: React.FC<VisualAtlasStageProps> = ({
                 data-no-board-pan="true"
                 onClick={() => setFullscreen(true)}
                 aria-label={`Ampliar lámina ${atlas.title}`}
-                className="min-h-[32px] px-2.5 py-1 border border-[#263B35] bg-[#13201D] hover:bg-[#1F322D] text-xs font-medium text-[#EAF3EF] inline-flex items-center gap-1"
+                className="min-h-[32px] px-2.5 py-1 border border-[#24344D] bg-[#0F172A] hover:bg-[#1B2942] text-xs font-medium text-[#EDF4FC] inline-flex items-center gap-1"
               >
-                <Maximize2 className="w-3.5 h-3.5 text-[#20D69A]" aria-hidden="true" />
+                <Maximize2 className="w-3.5 h-3.5 text-[#38BDF8]" aria-hidden="true" />
                 <span className="hidden sm:inline">Ampliar</span>
               </button>
             </>
@@ -442,18 +442,18 @@ export const VisualAtlasStage: React.FC<VisualAtlasStageProps> = ({
 
       {/* Active Animation Step Readout */}
       {currentStep && (
-        <div className="border border-[#263B35] bg-[#101A18] px-3 py-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+        <div className="border border-[#24344D] bg-[#0B1220] px-3 py-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
           <div className="min-w-0">
-            <div className="flex items-center gap-1.5 text-xs font-semibold text-[#20D69A]">
+            <div className="flex items-center gap-1.5 text-xs font-semibold text-[#38BDF8]">
               <Sparkles className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
               <span className="truncate">{currentStep.label}</span>
-              <span className="text-[#8FA89F] font-mono-tabular">· {currentStep.msRange}</span>
+              <span className="text-[#889DBB] font-mono-tabular">· {currentStep.msRange}</span>
             </div>
-            <p className="text-xs text-[#CFE0D9] leading-relaxed mt-0.5">
+            <p className="text-xs text-[#CBD9EC] leading-relaxed mt-0.5">
               {currentStep.description}
             </p>
           </div>
-          <div className="text-[11px] font-mono-tabular text-[#E5B85C] shrink-0 bg-[#13201D] border border-[#263B35] px-2.5 py-1">
+          <div className="text-[11px] font-mono-tabular text-[#E5B85C] shrink-0 bg-[#0F172A] border border-[#24344D] px-2.5 py-1">
             {currentStep.ecgPhase}
           </div>
         </div>
@@ -461,25 +461,25 @@ export const VisualAtlasStage: React.FC<VisualAtlasStageProps> = ({
 
       {/* Selected Hotspot Inspector */}
       {activeHotspot && (
-        <div className="border border-[#263B35] bg-[#13201D] p-3 space-y-1.5">
+        <div className="border border-[#24344D] bg-[#0F172A] p-3 space-y-1.5">
           <div className="flex items-center justify-between gap-2">
             <div className="flex items-center gap-2 min-w-0">
-              <span className="inline-flex items-center justify-center w-6 h-6 border border-[#20D69A] bg-[#20D69A]/15 text-xs font-mono-tabular font-bold text-[#20D69A] shrink-0">
+              <span className="inline-flex items-center justify-center w-6 h-6 border border-[#38BDF8] bg-[#38BDF8]/15 text-xs font-mono-tabular font-bold text-[#38BDF8] shrink-0">
                 {activeHotspot.index}
               </span>
-              <span className="text-xs sm:text-sm font-semibold text-[#EAF3EF] truncate">
+              <span className="text-xs sm:text-sm font-semibold text-[#EDF4FC] truncate">
                 {activeHotspot.label}
               </span>
             </div>
           </div>
-          <p className="text-xs text-[#CFE0D9] leading-relaxed">
+          <p className="text-xs text-[#CBD9EC] leading-relaxed">
             {activeHotspot.structureDetail}
           </p>
-          <div className="text-xs font-mono-tabular text-[#20D69A]">
+          <div className="text-xs font-mono-tabular text-[#38BDF8]">
             ECG: {activeHotspot.ecgCorrelation}
           </div>
           {!compact && (
-            <div className="text-xs text-[#E5B85C] border-t border-[#263B35] pt-1.5 leading-relaxed">
+            <div className="text-xs text-[#E5B85C] border-t border-[#24344D] pt-1.5 leading-relaxed">
               Perla clínica: {activeHotspot.clinicalPearl}
             </div>
           )}
@@ -498,8 +498,8 @@ export const VisualAtlasStage: React.FC<VisualAtlasStageProps> = ({
               onClick={() => handleHotspotClick(hs)}
               className={`min-h-[30px] px-2.5 py-1 border text-[11px] font-mono-tabular transition-colors ${
                 active
-                  ? 'bg-[#20D69A]/15 border-[#20D69A] text-[#20D69A] font-semibold'
-                  : 'bg-[#101A18] border-[#263B35] text-[#CFE0D9] hover:bg-[#1F322D]'
+                  ? 'bg-[#38BDF8]/15 border-[#38BDF8] text-[#38BDF8] font-semibold'
+                  : 'bg-[#0B1220] border-[#24344D] text-[#CBD9EC] hover:bg-[#1B2942]'
               }`}
             >
               {hs.index}. {hs.shortLabel}
@@ -514,15 +514,15 @@ export const VisualAtlasStage: React.FC<VisualAtlasStageProps> = ({
           role="dialog"
           aria-modal="true"
           aria-label={`Vista ampliada: ${atlas.title}`}
-          className="fixed inset-0 z-50 bg-[#080E0C]/90 p-3 sm:p-6 flex flex-col items-center justify-center"
+          className="fixed inset-0 z-50 bg-[#060B14]/90 p-3 sm:p-6 flex flex-col items-center justify-center"
           onClick={() => setFullscreen(false)}
         >
           <div
-            className="w-full max-w-5xl border border-[#345149] bg-[#13201D] overflow-hidden"
+            className="w-full max-w-5xl border border-[#334A6D] bg-[#0F172A] overflow-hidden"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="px-3.5 py-2.5 border-b border-[#263B35] flex items-center justify-between gap-2">
-              <div className="text-xs sm:text-sm font-semibold text-[#EAF3EF] truncate">
+            <div className="px-3.5 py-2.5 border-b border-[#24344D] flex items-center justify-between gap-2">
+              <div className="text-xs sm:text-sm font-semibold text-[#EDF4FC] truncate">
                 {atlas.number}. {atlas.title}
               </div>
               <div className="flex items-center gap-1.5 shrink-0">
@@ -532,8 +532,8 @@ export const VisualAtlasStage: React.FC<VisualAtlasStageProps> = ({
                   aria-pressed={annotator.tool === 'loupe'}
                   className={`min-h-[32px] px-2.5 py-1 border text-xs inline-flex items-center gap-1 ${
                     annotator.tool === 'loupe'
-                      ? 'bg-[#20D69A] border-[#20D69A] text-[#071611] font-semibold'
-                      : 'border-[#345149] bg-[#192824] hover:bg-[#1F322D] text-[#EAF3EF]'
+                      ? 'bg-[#38BDF8] border-[#38BDF8] text-[#061221] font-semibold'
+                      : 'border-[#334A6D] bg-[#131E33] hover:bg-[#1B2942] text-[#EDF4FC]'
                   }`}
                 >
                   <Search className="w-3.5 h-3.5" aria-hidden="true" />
@@ -545,8 +545,8 @@ export const VisualAtlasStage: React.FC<VisualAtlasStageProps> = ({
                   aria-pressed={annotator.toolsOpen}
                   className={`min-h-[32px] px-2.5 py-1 border text-xs inline-flex items-center gap-1 ${
                     annotator.toolsOpen
-                      ? 'bg-[#20D69A]/15 border-[#20D69A] text-[#20D69A] font-semibold'
-                      : 'border-[#345149] bg-[#192824] hover:bg-[#1F322D] text-[#EAF3EF]'
+                      ? 'bg-[#38BDF8]/15 border-[#38BDF8] text-[#38BDF8] font-semibold'
+                      : 'border-[#334A6D] bg-[#131E33] hover:bg-[#1B2942] text-[#EDF4FC]'
                   }`}
                 >
                   <PenTool className="w-3.5 h-3.5" aria-hidden="true" />
@@ -556,7 +556,7 @@ export const VisualAtlasStage: React.FC<VisualAtlasStageProps> = ({
                   type="button"
                   onClick={() => setFullscreen(false)}
                   aria-label="Cerrar vista ampliada"
-                  className="min-h-[32px] px-2.5 py-1 border border-[#345149] bg-[#192824] hover:bg-[#1F322D] text-xs text-[#EAF3EF] inline-flex items-center gap-1"
+                  className="min-h-[32px] px-2.5 py-1 border border-[#334A6D] bg-[#131E33] hover:bg-[#1B2942] text-xs text-[#EDF4FC] inline-flex items-center gap-1"
                 >
                   <X className="w-3.5 h-3.5" aria-hidden="true" />
                   Cerrar
@@ -566,10 +566,10 @@ export const VisualAtlasStage: React.FC<VisualAtlasStageProps> = ({
             <DiagramAnnotatorToolbar controller={annotator} />
             {renderStageCanvas(true)}
             {((isPlaying && currentStep) || activeHotspot) && (
-              <div className="px-3.5 py-2.5 border-t border-[#263B35] bg-[#101A18] text-xs text-[#CFE0D9] flex flex-wrap items-center justify-between gap-2">
+              <div className="px-3.5 py-2.5 border-t border-[#24344D] bg-[#0B1220] text-xs text-[#CBD9EC] flex flex-wrap items-center justify-between gap-2">
                 {activeHotspot && (
                   <span>
-                    <strong className="text-[#20D69A] font-mono-tabular">
+                    <strong className="text-[#38BDF8] font-mono-tabular">
                       {activeHotspot.index}. {activeHotspot.label}
                     </strong>{' '}
                     — {activeHotspot.structureDetail}

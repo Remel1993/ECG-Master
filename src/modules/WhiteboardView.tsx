@@ -278,7 +278,7 @@ interface ActiveEcgSource {
 const INK_COLORS = [
   { id: 'red', hex: '#E34F55', label: 'Rojo clínico' },
   { id: 'amber', hex: '#F59E0B', label: 'Ámbar' },
-  { id: 'emerald', hex: '#20D69A', label: 'Verde esmeralda' },
+  { id: 'emerald', hex: '#38BDF8', label: 'Verde esmeralda' },
   { id: 'sky', hex: '#38BDF8', label: 'Azul cian' },
   { id: 'white', hex: '#F8FAFC', label: 'Blanco' },
   { id: 'dark', hex: '#0F172A', label: 'Negro tinta' },
@@ -1039,7 +1039,7 @@ function drawBackgroundSpecToCanvas(
     const cx = WORLD_W / 2;
     const cy = WORLD_H / 2 + 12;
     const R = 345;
-    ctx.fillStyle = '#0B1412';
+    ctx.fillStyle = '#080E1A';
     ctx.fillRect(0, 0, WORLD_W, WORLD_H);
 
     drawAlignedGrid(ctx, WORLD_W, WORLD_H, cx, cy, 40, 'rgba(38,68,60,0.22)', 1);
@@ -1093,13 +1093,13 @@ function drawBackgroundSpecToCanvas(
       ctx.beginPath();
       ctx.moveTo(cx, cy);
       ctx.lineTo(px, py);
-      ctx.strokeStyle = '#B8F3D9';
+      ctx.strokeStyle = '#BAE6FD';
       ctx.lineWidth = 2.6;
       ctx.stroke();
 
       ctx.beginPath();
       ctx.arc(px, py, 6, 0, Math.PI * 2);
-      ctx.fillStyle = '#20D69A';
+      ctx.fillStyle = '#38BDF8';
       ctx.fill();
 
       const lx = cx + Math.cos(rad) * (R + 48);
@@ -1107,30 +1107,30 @@ function drawBackgroundSpecToCanvas(
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
       ctx.font = '700 22px "IBM Plex Mono", monospace';
-      ctx.fillStyle = '#20D69A';
+      ctx.fillStyle = '#38BDF8';
       ctx.fillText(`+${ld.name}`, lx, ly - 10);
       ctx.font = '600 15px "IBM Plex Mono", monospace';
-      ctx.fillStyle = '#CFE0D9';
+      ctx.fillStyle = '#CBD9EC';
       const degText = ld.deg === 0 ? '0°' : ld.deg > 0 ? `+${ld.deg}°` : `−${Math.abs(ld.deg)}°`;
       ctx.fillText(degText, lx, ly + 12);
 
       const nlx = cx - Math.cos(rad) * (R + 36);
       const nly = cy - Math.sin(rad) * (R + 36);
       ctx.font = '600 14px "IBM Plex Mono", monospace';
-      ctx.fillStyle = '#8FA89F';
+      ctx.fillStyle = '#889DBB';
       ctx.fillText(ld.neg, nlx, nly);
     });
 
     ctx.beginPath();
     ctx.arc(cx, cy, 7, 0, Math.PI * 2);
-    ctx.fillStyle = '#EAF3EF';
+    ctx.fillStyle = '#EDF4FC';
     ctx.fill();
 
     const quadCards = [
       { x: 36, y: 120, color: '#E34F55', title: 'EJE EXTREMO', range: '−90° a ±180° (DI − · aVF −)' },
       { x: WORLD_W - 320, y: 120, color: '#E5B85C', title: 'DESV. IZQUIERDA', range: '−30° a −90° (DI + · aVF −)' },
       { x: 36, y: WORLD_H - 120, color: '#38BDF8', title: 'DESV. DERECHA', range: '+90° a +180° (DI − · aVF +)' },
-      { x: WORLD_W - 320, y: WORLD_H - 120, color: '#20D69A', title: 'EJE NORMAL', range: '−30° a +90° (DI + · aVF +)' },
+      { x: WORLD_W - 320, y: WORLD_H - 120, color: '#38BDF8', title: 'EJE NORMAL', range: '−30° a +90° (DI + · aVF +)' },
     ];
     quadCards.forEach((qc) => {
       ctx.fillStyle = 'rgba(19, 32, 29, 0.88)';
@@ -1143,19 +1143,19 @@ function drawBackgroundSpecToCanvas(
       ctx.fillStyle = qc.color;
       ctx.fillText(qc.title, qc.x + 14, qc.y + 24);
       ctx.font = '500 13px "IBM Plex Mono", monospace';
-      ctx.fillStyle = '#CFE0D9';
+      ctx.fillStyle = '#CBD9EC';
       ctx.fillText(qc.range, qc.x + 14, qc.y + 45);
     });
 
     ctx.textAlign = 'left';
     ctx.font = '700 20px "IBM Plex Mono", monospace';
-    ctx.fillStyle = '#EAF3EF';
+    ctx.fillStyle = '#EDF4FC';
     ctx.fillText('SISTEMA HEXAXIAL DE BAILEY · EJE ELÉCTRICO CARDÍACO (PLANO FRONTAL)', 32, 42);
     return;
   }
 
   if (isRasterPlateKind(bgKind)) {
-    ctx.fillStyle = '#0B1412';
+    ctx.fillStyle = '#080E1A';
     ctx.fillRect(0, 0, WORLD_W, WORLD_H);
     if (rasterImg && rasterImg.naturalWidth > 0) {
       const { dx, dy, dw, dh } = getRasterPlateLayout(rasterImg);
@@ -1439,7 +1439,7 @@ function drawLiveEcgTracesToCtx(
     } else if (cycleBase > 0) {
       ctx.save();
       ctx.globalAlpha = 0.35;
-      ctx.strokeStyle = boardTheme === 'paper' ? '#0F172A' : '#20D69A';
+      ctx.strokeStyle = boardTheme === 'paper' ? '#0F172A' : '#38BDF8';
       ctx.lineWidth = 1.4;
       ctx.setLineDash([6, 5]);
       ctx.beginPath();
@@ -1559,7 +1559,7 @@ function drawLiveEcgTracesToCtx(
   } else if (cycleBase > 0) {
     ctx.save();
     ctx.globalAlpha = 0.3;
-    ctx.strokeStyle = boardTheme === 'paper' ? '#0F172A' : '#20D69A';
+    ctx.strokeStyle = boardTheme === 'paper' ? '#0F172A' : '#38BDF8';
     ctx.lineWidth = 1.4;
     ctx.setLineDash([6, 5]);
     ctx.beginPath();
@@ -3038,7 +3038,7 @@ export const WhiteboardView: React.FC = () => {
             : null;
         if (nativeRasterImg && spec) {
           bgCtx.imageSmoothingQuality = 'high';
-          bgCtx.fillStyle = '#0B1412';
+          bgCtx.fillStyle = '#080E1A';
           bgCtx.fillRect(vx0, vy0, vx1 - vx0, vy1 - vy0);
           const { dx, dy, dw, dh } = getRasterPlateLayout(nativeRasterImg);
           const ix0 = Math.max(vx0, dx);
@@ -3422,7 +3422,7 @@ export const WhiteboardView: React.FC = () => {
       ] as const) {
         ctx.beginPath();
         ctx.arc(lx, mc.y, handleR, 0, Math.PI * 2);
-        ctx.fillStyle = '#101A18';
+        ctx.fillStyle = '#0B1220';
         ctx.fill();
         ctx.strokeStyle = accent;
         ctx.lineWidth = Math.max(1.2, 2.0 * uiS);
@@ -3510,7 +3510,7 @@ export const WhiteboardView: React.FC = () => {
 
         ctx.beginPath();
         ctx.arc(lp.screenX, lp.screenY, 6, 0, Math.PI * 2);
-        ctx.strokeStyle = '#20D69A';
+        ctx.strokeStyle = '#38BDF8';
         ctx.lineWidth = 2;
         ctx.stroke();
       }
@@ -3550,7 +3550,7 @@ export const WhiteboardView: React.FC = () => {
         const lx1 = Math.min(WORLD_W, lp.worldX + halfWorld);
         const ly1 = Math.min(WORLD_H, lp.worldY + halfWorld);
         if (lx1 > lx0 && ly1 > ly0) {
-          ctx.fillStyle = '#0B1412';
+          ctx.fillStyle = '#080E1A';
           ctx.fillRect(lx0, ly0, lx1 - lx0, ly1 - ly0);
           const { dx, dy, dw, dh } = getRasterPlateLayout(loupeRaster);
           const ix0 = Math.max(lx0, dx);
@@ -3627,12 +3627,12 @@ export const WhiteboardView: React.FC = () => {
       // Clinical double bezel ring
       ctx.beginPath();
       ctx.arc(lensX, lensY, radius, 0, Math.PI * 2);
-      ctx.strokeStyle = '#101A18';
+      ctx.strokeStyle = '#0B1220';
       ctx.lineWidth = 5;
       ctx.stroke();
       ctx.beginPath();
       ctx.arc(lensX, lensY, radius, 0, Math.PI * 2);
-      ctx.strokeStyle = '#20D69A';
+      ctx.strokeStyle = '#38BDF8';
       ctx.lineWidth = 2;
       ctx.stroke();
 
@@ -3640,12 +3640,12 @@ export const WhiteboardView: React.FC = () => {
       const magLabel = `${loupeZoom}×${loupePinned ? ' FIJA' : ''}`;
       ctx.font = '700 10px ui-monospace, SFMono-Regular, monospace';
       const mw = ctx.measureText(magLabel).width + 12;
-      ctx.fillStyle = '#101A18';
+      ctx.fillStyle = '#0B1220';
       ctx.fillRect(lensX - mw / 2, lensY + radius - 11, mw, 16);
-      ctx.strokeStyle = '#20D69A';
+      ctx.strokeStyle = '#38BDF8';
       ctx.lineWidth = 1;
       ctx.strokeRect(lensX - mw / 2, lensY + radius - 11, mw, 16);
-      ctx.fillStyle = '#20D69A';
+      ctx.fillStyle = '#38BDF8';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
       ctx.fillText(magLabel, lensX, lensY + radius - 3);
@@ -5283,7 +5283,7 @@ export const WhiteboardView: React.FC = () => {
     ctx.scale(scaleOut, scaleOut);
     ctx.translate(-minX, -minY);
     if (exportRasterImg && exportSpec) {
-      ctx.fillStyle = '#0B1412';
+      ctx.fillStyle = '#080E1A';
       ctx.fillRect(0, 0, WORLD_W, WORLD_H);
       const { dx, dy, dw, dh } = getRasterPlateLayout(exportRasterImg);
       ctx.drawImage(exportRasterImg, dx, dy, dw, dh);
@@ -5317,7 +5317,7 @@ export const WhiteboardView: React.FC = () => {
       const barY = maxY - questionBarH;
       ctx.fillStyle = 'rgba(10, 18, 16, 0.92)';
       ctx.fillRect(minX, barY, rawW, questionBarH);
-      ctx.fillStyle = '#20D69A';
+      ctx.fillStyle = '#38BDF8';
       ctx.font = questionFont;
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
@@ -5971,7 +5971,7 @@ export const WhiteboardView: React.FC = () => {
     Math.abs(zoom - 1) > 0.02 || Math.abs(pan.x) > 4 || Math.abs(pan.y) > 4;
 
   const shellClasses = fullscreen
-    ? 'fixed inset-0 z-50 w-full max-w-full h-[100dvh] bg-[#101A18] flex flex-col overflow-x-hidden pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)]'
+    ? 'fixed inset-0 z-50 w-full max-w-full h-[100dvh] bg-[#0B1220] flex flex-col overflow-x-hidden pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)]'
     : 'w-full max-w-full min-w-0 space-y-2.5 flex flex-col';
 
   const isLiveFocus = fullscreen && liveFocusMode;
@@ -5989,24 +5989,24 @@ export const WhiteboardView: React.FC = () => {
       {/* Top Clinical Bar (Pizarra) */}
       {!isLiveFocus && (
       <div
-        className={`w-full max-w-full min-w-0 border border-[#263B35] bg-[#13201D] overflow-hidden shadow-sm shrink-0 ${
+        className={`w-full max-w-full min-w-0 border border-[#24344D] bg-[#0F172A] overflow-hidden shadow-sm shrink-0 ${
           fullscreen ? 'rounded-none border-x-0 border-t-0' : 'rounded-xl'
         }`}
       >
         {/* Tier 1: Active Case / Canvas Identity + Source & Canvas Actions */}
-        <div className="px-3 py-2 bg-[#162521] border-b border-[#263B35]/85 flex flex-col xl:flex-row xl:items-center xl:justify-between gap-2 min-w-0">
+        <div className="px-3 py-2 bg-[#152238] border-b border-[#24344D]/85 flex flex-col xl:flex-row xl:items-center xl:justify-between gap-2 min-w-0">
           {/* Active Canvas Identity & Telemetry */}
           <div className="flex items-center gap-2.5 min-w-0">
             <div
               aria-hidden="true"
-              className="w-8 h-8 rounded-lg bg-[#101A18] border border-[#263B35] flex items-center justify-center shrink-0 text-[#20D69A]"
+              className="w-8 h-8 rounded-lg bg-[#0B1220] border border-[#24344D] flex items-center justify-center shrink-0 text-[#38BDF8]"
             >
               {isEcgBg ? (
                 <Activity className="w-4 h-4" />
               ) : bgKind === 'blank_white' ? (
-                <FilePlus2 className="w-4 h-4 text-[#EAF3EF]" />
+                <FilePlus2 className="w-4 h-4 text-[#EDF4FC]" />
               ) : bgKind === 'empty' ? (
-                <ImageOff className="w-4 h-4 text-[#8FA89F]" />
+                <ImageOff className="w-4 h-4 text-[#889DBB]" />
               ) : bgKind === 'blank_grid' ? (
                 <Grid className="w-4 h-4" />
               ) : (
@@ -6017,7 +6017,7 @@ export const WhiteboardView: React.FC = () => {
               <div className="flex items-center gap-2 min-w-0">
                 <MarqueeScrollText
                   resetKey={`${bgKind}:${ecgSource.title}:${blindMode}:${revealed}:${customImageName}`}
-                  className="flex-1 min-w-0 text-[13px] font-semibold text-[#EAF3EF]"
+                  className="flex-1 min-w-0 text-[13px] font-semibold text-[#EDF4FC]"
                 >
                   {isEcgBg
                     ? blindMode && !revealed
@@ -6041,7 +6041,7 @@ export const WhiteboardView: React.FC = () => {
                   <span
                     className={`hidden sm:inline-flex items-center px-1.5 py-0.5 rounded border text-[10px] font-mono-tabular font-semibold shrink-0 ${
                       liveSimRunning
-                        ? 'bg-[#20D69A]/15 border-[#20D69A]/60 text-[#20D69A]'
+                        ? 'bg-[#38BDF8]/15 border-[#38BDF8]/60 text-[#38BDF8]'
                         : 'bg-[#E5B85C]/15 border-[#E5B85C]/60 text-[#E5B85C]'
                     }`}
                   >
@@ -6049,9 +6049,9 @@ export const WhiteboardView: React.FC = () => {
                   </span>
                 )}
               </div>
-              <div className="text-[10.5px] font-mono-tabular text-[#8FA89F] truncate">
+              <div className="text-[10.5px] font-mono-tabular text-[#889DBB] truncate">
                 Pizarra Clínica · Zoom{' '}
-                <span ref={zoomBadgeHeaderRef} className="text-[#B8F3D9] font-semibold">
+                <span ref={zoomBadgeHeaderRef} className="text-[#BAE6FD] font-semibold">
                   {Math.round(zoom * 100)}%
                 </span>
                 {isEcgBg && (
@@ -6069,21 +6069,21 @@ export const WhiteboardView: React.FC = () => {
             <button
               type="button"
               onClick={() => setPickerOpen(true)}
-              className="min-h-[32px] px-2.5 rounded-lg bg-[#20D69A]/15 hover:bg-[#20D69A]/25 border border-[#20D69A] text-[#20D69A] text-xs font-semibold inline-flex items-center gap-1.5 shrink-0 whitespace-nowrap transition-colors"
+              className="min-h-[32px] px-2.5 rounded-lg bg-[#38BDF8]/15 hover:bg-[#38BDF8]/25 border border-[#38BDF8] text-[#38BDF8] text-xs font-semibold inline-flex items-center gap-1.5 shrink-0 whitespace-nowrap transition-colors"
             >
               <Layers className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
               <span>Elegir ECG / Fondo</span>
             </button>
 
-            <div className="inline-flex items-center flex-nowrap bg-[#101A18] border border-[#263B35] rounded-lg p-0.5 gap-0.5 shrink-0">
+            <div className="inline-flex items-center flex-nowrap bg-[#0B1220] border border-[#24344D] rounded-lg p-0.5 gap-0.5 shrink-0">
               <button
                 type="button"
                 onClick={handleNewBlankCanvas}
                 title="Crear un nuevo lienzo blanco limpio para dibujar"
                 className={`min-h-[28px] px-2.5 rounded-md text-xs font-semibold inline-flex items-center gap-1.5 shrink-0 whitespace-nowrap transition-colors ${
                   bgKind === 'blank_white'
-                    ? 'bg-[#EAF3EF]/15 text-[#EAF3EF] border border-[#EAF3EF]/50'
-                    : 'text-[#CFE0D9] hover:bg-[#192824] hover:text-[#EAF3EF] border border-transparent'
+                    ? 'bg-[#EDF4FC]/15 text-[#EDF4FC] border border-[#EDF4FC]/50'
+                    : 'text-[#CBD9EC] hover:bg-[#131E33] hover:text-[#EDF4FC] border border-transparent'
                 }`}
               >
                 <FilePlus2 className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
@@ -6096,11 +6096,11 @@ export const WhiteboardView: React.FC = () => {
                 title="Cargar el trazado y derivación actuales del Simulador en movimiento"
                 className={`min-h-[28px] px-2.5 rounded-md text-xs font-semibold inline-flex items-center gap-1.5 shrink-0 whitespace-nowrap transition-colors ${
                   isEcgBg && ecgSource.sourceKind === 'simulator'
-                    ? 'bg-[#20D69A]/15 text-[#20D69A] border border-[#20D69A]/60'
-                    : 'text-[#CFE0D9] hover:bg-[#192824] hover:text-[#20D69A] border border-transparent'
+                    ? 'bg-[#38BDF8]/15 text-[#38BDF8] border border-[#38BDF8]/60'
+                    : 'text-[#CBD9EC] hover:bg-[#131E33] hover:text-[#38BDF8] border border-transparent'
                 }`}
               >
-                <Activity className="w-3.5 h-3.5 text-[#20D69A] shrink-0" aria-hidden="true" />
+                <Activity className="w-3.5 h-3.5 text-[#38BDF8] shrink-0" aria-hidden="true" />
                 <span>Cargar simulador</span>
               </button>
 
@@ -6116,7 +6116,7 @@ export const WhiteboardView: React.FC = () => {
               </button>
             </div>
 
-            <div className="inline-flex items-center flex-nowrap bg-[#101A18] border border-[#263B35] rounded-lg p-0.5 gap-0.5 shrink-0">
+            <div className="inline-flex items-center flex-nowrap bg-[#0B1220] border border-[#24344D] rounded-lg p-0.5 gap-0.5 shrink-0">
               <button
                 type="button"
                 onClick={() => setClassesModalOpen(true)}
@@ -6125,7 +6125,7 @@ export const WhiteboardView: React.FC = () => {
                 className={`min-h-[28px] px-2.5 rounded-md text-xs font-semibold inline-flex items-center gap-1.5 shrink-0 whitespace-nowrap transition-colors ${
                   activeClassDeck
                     ? 'bg-[#38BDF8]/20 text-[#38BDF8] border border-[#38BDF8]/60'
-                    : 'text-[#CFE0D9] hover:bg-[#192824] hover:text-[#38BDF8] border border-transparent'
+                    : 'text-[#CBD9EC] hover:bg-[#131E33] hover:text-[#38BDF8] border border-transparent'
                 }`}
               >
                 <GraduationCap className="w-3.5 h-3.5 text-[#38BDF8] shrink-0" aria-hidden="true" />
@@ -6136,7 +6136,7 @@ export const WhiteboardView: React.FC = () => {
                 type="button"
                 onClick={handleLoadRandomCase}
                 title="Cargar un ECG aleatorio en modo ciego para preguntar"
-                className="min-h-[28px] px-2.5 rounded-md border border-transparent hover:bg-[#192824] text-[#E5B85C] text-xs font-semibold inline-flex items-center gap-1.5 shrink-0 whitespace-nowrap transition-colors"
+                className="min-h-[28px] px-2.5 rounded-md border border-transparent hover:bg-[#131E33] text-[#E5B85C] text-xs font-semibold inline-flex items-center gap-1.5 shrink-0 whitespace-nowrap transition-colors"
               >
                 <Shuffle className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                 <span>Al azar</span>
@@ -6146,12 +6146,12 @@ export const WhiteboardView: React.FC = () => {
         </div>
 
         {/* Tier 2: ECG Display / Paper / Motion & Teaching Utilities (Sliding Strip + Pinned Live/Fullscreen) */}
-        <div className="px-2.5 py-1 bg-[#13201D] flex items-center justify-between gap-1.5 min-w-0">
+        <div className="px-2.5 py-1 bg-[#0F172A] flex items-center justify-between gap-1.5 min-w-0">
           {/* Left Sliding Strip: ECG Layout, Theme, Live Sweep, Blind Reveal & Classroom Reference */}
           <div className="flex-1 min-w-0 flex items-center gap-1.5 flex-nowrap overflow-x-auto no-scrollbar touch-pan-x pr-1">
             {isEcgBg && (
               <>
-                <div className="inline-flex items-center rounded-lg border border-[#263B35] bg-[#101A18] p-0.5 gap-0.5 shrink-0">
+                <div className="inline-flex items-center rounded-lg border border-[#24344D] bg-[#0B1220] p-0.5 gap-0.5 shrink-0">
                   <button
                     type="button"
                     onClick={() => {
@@ -6160,8 +6160,8 @@ export const WhiteboardView: React.FC = () => {
                     }}
                     className={`min-h-[30px] px-2.5 rounded-md text-[11px] font-semibold whitespace-nowrap transition-colors ${
                       bgKind === 'ecg_strip'
-                        ? 'bg-[#1F322D] text-[#20D69A] border border-[#20D69A]/40'
-                        : 'text-[#8FA89F] hover:text-[#EAF3EF] border border-transparent'
+                        ? 'bg-[#1B2942] text-[#38BDF8] border border-[#38BDF8]/40'
+                        : 'text-[#889DBB] hover:text-[#EDF4FC] border border-transparent'
                     }`}
                   >
                     Tira 6s
@@ -6174,8 +6174,8 @@ export const WhiteboardView: React.FC = () => {
                     }}
                     className={`min-h-[30px] px-2.5 rounded-md text-[11px] font-semibold whitespace-nowrap transition-colors ${
                       bgKind === 'ecg_12lead'
-                        ? 'bg-[#1F322D] text-[#20D69A] border border-[#20D69A]/40'
-                        : 'text-[#8FA89F] hover:text-[#EAF3EF] border border-transparent'
+                        ? 'bg-[#1B2942] text-[#38BDF8] border border-[#38BDF8]/40'
+                        : 'text-[#889DBB] hover:text-[#EDF4FC] border border-transparent'
                     }`}
                   >
                     12 Deriv.
@@ -6226,7 +6226,7 @@ export const WhiteboardView: React.FC = () => {
                 className={`min-h-[34px] px-2.5 rounded-lg border text-[11px] font-semibold inline-flex items-center gap-1.5 whitespace-nowrap transition-colors ${
                   boardTheme === 'paper'
                     ? 'bg-[#FDA4AF]/15 border-[#FDA4AF]/60 text-[#FECDD3] hover:bg-[#FDA4AF]/22'
-                    : 'bg-[#101A18] border-[#263B35] text-[#20D69A] hover:border-[#20D69A]'
+                    : 'bg-[#0B1220] border-[#24344D] text-[#38BDF8] hover:border-[#38BDF8]'
                 }`}
               >
                 {boardTheme === 'paper' ? (
@@ -6257,10 +6257,10 @@ export const WhiteboardView: React.FC = () => {
                 }
                 className={`min-h-[34px] px-2.5 rounded-lg border text-[11px] font-semibold inline-flex items-center gap-1.5 whitespace-nowrap transition-colors ${
                   liveSimActive && liveSimRunning
-                    ? 'bg-[#20D69A]/18 border-[#20D69A] text-[#20D69A]'
+                    ? 'bg-[#38BDF8]/18 border-[#38BDF8] text-[#38BDF8]'
                     : liveSimActive
                       ? 'bg-[#E5B85C]/15 border-[#E5B85C] text-[#E5B85C]'
-                      : 'bg-[#101A18] hover:bg-[#1F322D] border-[#263B35] text-[#CFE0D9] hover:border-[#20D69A] hover:text-[#20D69A]'
+                      : 'bg-[#0B1220] hover:bg-[#1B2942] border-[#24344D] text-[#CBD9EC] hover:border-[#38BDF8] hover:text-[#38BDF8]'
                 }`}
               >
                 {liveSimActive && liveSimRunning ? (
@@ -6290,7 +6290,7 @@ export const WhiteboardView: React.FC = () => {
                 }}
                 className={`min-h-[34px] px-2.5 rounded-lg border text-[11px] font-semibold inline-flex items-center gap-1.5 whitespace-nowrap transition-colors ${
                   !blindMode || revealed
-                    ? 'bg-[#20D69A]/15 border-[#20D69A] text-[#20D69A]'
+                    ? 'bg-[#38BDF8]/15 border-[#38BDF8] text-[#38BDF8]'
                     : 'bg-[#E5B85C]/15 border-[#E5B85C] text-[#E5B85C]'
                 }`}
               >
@@ -6307,16 +6307,16 @@ export const WhiteboardView: React.FC = () => {
                 )}
               </button>
             )}
-            <div className="w-px h-5 bg-[#263B35] shrink-0 mx-0.5" />
+            <div className="w-px h-5 bg-[#24344D] shrink-0 mx-0.5" />
 
-            <div className="inline-flex items-center flex-nowrap bg-[#101A18] border border-[#263B35] rounded-lg p-0.5 gap-0.5 shrink-0">
+            <div className="inline-flex items-center flex-nowrap bg-[#0B1220] border border-[#24344D] rounded-lg p-0.5 gap-0.5 shrink-0">
               <button
                 type="button"
                 onClick={() => setShowQuestion((v) => !v)}
                 className={`min-h-[30px] px-2.5 rounded-md text-[11px] font-medium inline-flex items-center gap-1 shrink-0 whitespace-nowrap transition-colors ${
                   showQuestion
-                    ? 'bg-[#B8F3D9]/15 border border-[#B8F3D9]/60 text-[#B8F3D9]'
-                    : 'border border-transparent text-[#8FA89F] hover:bg-[#192824] hover:text-[#EAF3EF]'
+                    ? 'bg-[#BAE6FD]/15 border border-[#BAE6FD]/60 text-[#BAE6FD]'
+                    : 'border border-transparent text-[#889DBB] hover:bg-[#131E33] hover:text-[#EDF4FC]'
                 }`}
               >
                 <HelpCircle className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
@@ -6333,37 +6333,38 @@ export const WhiteboardView: React.FC = () => {
                 title="Abrir criterios clínicos y atlas interactivo a la par del trazado"
                 className={`min-h-[30px] px-2.5 rounded-md text-[11px] font-medium inline-flex items-center gap-1 shrink-0 whitespace-nowrap transition-colors ${
                   refPanelOpen
-                    ? 'bg-[#20D69A]/15 border border-[#20D69A]/60 text-[#20D69A]'
-                    : 'border border-transparent text-[#CFE0D9] hover:bg-[#192824] hover:text-[#20D69A]'
+                    ? 'bg-[#38BDF8]/15 border border-[#38BDF8]/60 text-[#38BDF8]'
+                    : 'border border-transparent text-[#CBD9EC] hover:bg-[#131E33] hover:text-[#38BDF8]'
                 }`}
               >
-                <PanelRight className="w-3.5 h-3.5 text-[#20D69A] shrink-0" aria-hidden="true" />
+                <PanelRight className="w-3.5 h-3.5 text-[#38BDF8] shrink-0" aria-hidden="true" />
                 <span>Atlas / Criterios</span>
               </button>
 
               <button
                 type="button"
                 onClick={() => setMeasuresOpen(true)}
-                className="min-h-[30px] px-2.5 rounded-md border border-transparent hover:bg-[#192824] text-[11px] font-medium text-[#CFE0D9] inline-flex items-center gap-1 shrink-0 whitespace-nowrap transition-colors"
+                className="min-h-[30px] px-2.5 rounded-md border border-transparent hover:bg-[#131E33] text-[11px] font-medium text-[#CBD9EC] inline-flex items-center gap-1 shrink-0 whitespace-nowrap transition-colors"
               >
-                <Ruler className="w-3.5 h-3.5 text-[#20D69A] shrink-0" aria-hidden="true" />
+                <Ruler className="w-3.5 h-3.5 text-[#38BDF8] shrink-0" aria-hidden="true" />
                 <span className="hidden sm:inline">Medidas</span>
               </button>
 
               <button
                 type="button"
                 onClick={() => void handleExportBoardPng()}
-                aria-label="Guardar pizarra como imagen PNG"
-                className="min-h-[30px] px-2.5 rounded-md border border-transparent hover:bg-[#192824] text-[11px] font-medium text-[#EAF3EF] inline-flex items-center gap-1 shrink-0 whitespace-nowrap transition-colors"
+                aria-label="Guardar foto de la pizarra como imagen PNG"
+                title="Guardar foto de la pizarra (PNG)"
+                className="min-h-[30px] px-2.5 rounded-md border border-[#38BDF8]/40 bg-[#38BDF8]/10 hover:bg-[#38BDF8]/20 text-[11px] font-medium text-[#BAE6FD] inline-flex items-center gap-1 shrink-0 whitespace-nowrap transition-colors"
               >
-                <Camera className="w-3.5 h-3.5 text-[#20D69A] shrink-0" aria-hidden="true" />
-                <span className="hidden sm:inline">PNG</span>
+                <Camera className="w-3.5 h-3.5 text-[#38BDF8] shrink-0" aria-hidden="true" />
+                <span>Foto</span>
               </button>
             </div>
           </div>
 
           {/* Right Pinned: Presentation & Live Modes */}
-          <div className="shrink-0 flex items-center gap-1.5 pl-1.5 border-l border-[#263B35]">
+          <div className="shrink-0 flex items-center gap-1.5 pl-1.5 border-l border-[#24344D]">
             <button
               type="button"
               onClick={() => {
@@ -6389,7 +6390,7 @@ export const WhiteboardView: React.FC = () => {
               }
               aria-label={fullscreen ? 'Salir de pantalla completa' : 'Modo presentación pantalla completa'}
               title={fullscreen ? 'Salir de pantalla completa' : 'Pantalla completa'}
-              className="min-h-[32px] w-8 rounded-lg border border-[#263B35] bg-[#101A18] hover:bg-[#1F322D] hover:border-[#20D69A] text-[11px] font-medium text-[#CFE0D9] inline-flex items-center justify-center transition-colors"
+              className="min-h-[32px] w-8 rounded-lg border border-[#24344D] bg-[#0B1220] hover:bg-[#1B2942] hover:border-[#38BDF8] text-[11px] font-medium text-[#CBD9EC] inline-flex items-center justify-center transition-colors"
             >
               {fullscreen ? (
                 <Minimize2 className="w-3.5 h-3.5" aria-hidden="true" />
@@ -6405,7 +6406,7 @@ export const WhiteboardView: React.FC = () => {
       {/* Optional Editable Clinical Question Banner */}
       {showQuestion && (!isLiveFocus || questionText.trim().length > 0) && (
         <div
-          className={`border border-[#263B35] bg-[#13201D] px-3 py-2 flex items-start justify-between gap-2 ${
+          className={`border border-[#24344D] bg-[#0F172A] px-3 py-2 flex items-start justify-between gap-2 ${
             fullscreen ? 'rounded-none border-x-0 border-t-0 shrink-0' : 'rounded-xl'
           }`}
         >
@@ -6431,11 +6432,11 @@ export const WhiteboardView: React.FC = () => {
                   }
                 }}
                 placeholder="Escribe una pregunta clínica para la clase..."
-                className="flex-1 min-w-0 w-full min-h-[46px] max-h-[140px] resize-y px-2.5 py-1.5 rounded-lg bg-[#101A18] border border-[#20D69A] text-xs sm:text-sm leading-snug text-[#EAF3EF] select-text focus:outline-none"
+                className="flex-1 min-w-0 w-full min-h-[46px] max-h-[140px] resize-y px-2.5 py-1.5 rounded-lg bg-[#0B1220] border border-[#38BDF8] text-xs sm:text-sm leading-snug text-[#EDF4FC] select-text focus:outline-none"
               />
               <button
                 type="submit"
-                className="min-h-[34px] px-3 rounded-lg bg-[#20D69A] text-[#08110F] text-xs font-semibold shrink-0 self-end"
+                className="min-h-[34px] px-3 rounded-lg bg-[#38BDF8] text-[#061221] text-xs font-semibold shrink-0 self-end"
               >
                 Listo
               </button>
@@ -6445,7 +6446,7 @@ export const WhiteboardView: React.FC = () => {
               <button
                 type="button"
                 onClick={() => setEditingQuestion(true)}
-                className="text-left text-xs sm:text-sm font-semibold text-[#B8F3D9] hover:text-[#20D69A] flex-1 min-w-0 whitespace-pre-wrap break-words leading-snug"
+                className="text-left text-xs sm:text-sm font-semibold text-[#BAE6FD] hover:text-[#38BDF8] flex-1 min-w-0 whitespace-pre-wrap break-words leading-snug"
                 title="Toca para editar la pregunta"
               >
                 {questionText || 'Toca para escribir una pregunta clínica...'}
@@ -6453,7 +6454,7 @@ export const WhiteboardView: React.FC = () => {
               <button
                 type="button"
                 onClick={() => setEditingQuestion(true)}
-                className="text-[10px] font-mono-tabular text-[#8FA89F] hover:text-[#EAF3EF] shrink-0 pt-0.5"
+                className="text-[10px] font-mono-tabular text-[#889DBB] hover:text-[#EDF4FC] shrink-0 pt-0.5"
               >
                 Editar
               </button>
@@ -6466,7 +6467,7 @@ export const WhiteboardView: React.FC = () => {
       {statusMsg && !isLiveFocus && (
         <div
           role="status"
-          className="fixed bottom-4 left-1/2 -translate-x-1/2 z-[60] pointer-events-none max-w-[92vw] rounded-xl border border-[#20D69A]/60 bg-[#0C1614]/96 px-3.5 py-2 text-xs text-[#B8F3D9] shadow-xl truncate"
+          className="fixed bottom-4 left-1/2 -translate-x-1/2 z-[60] pointer-events-none max-w-[92vw] rounded-xl border border-[#38BDF8]/60 bg-[#080E1A]/96 px-3.5 py-2 text-xs text-[#BAE6FD] shadow-xl truncate"
         >
           {statusMsg}
         </div>
@@ -6475,13 +6476,13 @@ export const WhiteboardView: React.FC = () => {
       {/* Drawing Tools + Undo/Redo + Ink Style + Zoom Sliding Bar */}
       {!isLiveFocus && (
       <div
-        className={`w-full max-w-full min-w-0 border border-[#263B35] bg-[#13201D] px-2 py-1 flex items-center gap-1.5 flex-nowrap overflow-x-auto no-scrollbar touch-pan-x ${
+        className={`w-full max-w-full min-w-0 border border-[#24344D] bg-[#0F172A] px-2 py-1 flex items-center gap-1.5 flex-nowrap overflow-x-auto no-scrollbar touch-pan-x ${
           fullscreen ? 'rounded-none border-x-0 border-t-0 shrink-0' : 'rounded-xl'
         }`}
       >
         <div className="inline-flex items-center gap-1.5 flex-nowrap shrink-0">
           {/* Group 1: Lápiz, Mover (Mano), Atrás (Deshacer), Rehacer, Borrar, Limpiar */}
-          <div className="inline-flex items-center flex-nowrap bg-[#101A18] border border-[#263B35] rounded-lg p-0.5 gap-0.5 shrink-0">
+          <div className="inline-flex items-center flex-nowrap bg-[#0B1220] border border-[#24344D] rounded-lg p-0.5 gap-0.5 shrink-0">
             {toolsMeta.slice(0, 2).map((t) => {
               const Icon = t.icon;
               const active = tool === t.id;
@@ -6497,10 +6498,10 @@ export const WhiteboardView: React.FC = () => {
                     active
                       ? isAiPen
                         ? 'bg-[#EF4444]/15 border-[#EF4444] text-[#EF4444]'
-                        : 'bg-[#20D69A]/15 border-[#20D69A] text-[#20D69A]'
+                        : 'bg-[#38BDF8]/15 border-[#38BDF8] text-[#38BDF8]'
                       : isAiPen
-                        ? 'border-transparent text-[#CFE0D9] hover:border-[#EF4444]/70 hover:text-[#FCA5A5]'
-                        : 'border-transparent text-[#8FA89F] hover:bg-[#192824] hover:text-[#EAF3EF]'
+                        ? 'border-transparent text-[#CBD9EC] hover:border-[#EF4444]/70 hover:text-[#FCA5A5]'
+                        : 'border-transparent text-[#889DBB] hover:bg-[#131E33] hover:text-[#EDF4FC]'
                   }`}
                 >
                   <Icon
@@ -6517,7 +6518,7 @@ export const WhiteboardView: React.FC = () => {
               disabled={annotations.length === 0 && undoSnapshots.length === 0}
               aria-label="Deshacer"
               title="Deshacer / Atrás (Ctrl+Z)"
-              className="min-h-[30px] px-2 rounded-md border border-transparent text-[#CFE0D9] disabled:opacity-35 hover:bg-[#192824] shrink-0"
+              className="min-h-[30px] px-2 rounded-md border border-transparent text-[#CBD9EC] disabled:opacity-35 hover:bg-[#131E33] shrink-0"
             >
               <Undo2 className="w-3.5 h-3.5" aria-hidden="true" />
             </button>
@@ -6527,7 +6528,7 @@ export const WhiteboardView: React.FC = () => {
               disabled={redoSnapshots.length === 0}
               aria-label="Rehacer"
               title="Rehacer (Ctrl+Y)"
-              className="min-h-[30px] px-2 rounded-md border border-transparent text-[#CFE0D9] disabled:opacity-35 hover:bg-[#192824] shrink-0"
+              className="min-h-[30px] px-2 rounded-md border border-transparent text-[#CBD9EC] disabled:opacity-35 hover:bg-[#131E33] shrink-0"
             >
               <Redo2 className="w-3.5 h-3.5" aria-hidden="true" />
             </button>
@@ -6543,8 +6544,8 @@ export const WhiteboardView: React.FC = () => {
                   title={t.label}
                   className={`min-h-[30px] px-2 rounded-md border text-[11px] font-medium inline-flex items-center gap-1 shrink-0 whitespace-nowrap transition-colors ${
                     active
-                      ? 'bg-[#20D69A]/15 border-[#20D69A] text-[#20D69A]'
-                      : 'border-transparent text-[#8FA89F] hover:bg-[#192824] hover:text-[#EAF3EF]'
+                      ? 'bg-[#38BDF8]/15 border-[#38BDF8] text-[#38BDF8]'
+                      : 'border-transparent text-[#889DBB] hover:bg-[#131E33] hover:text-[#EDF4FC]'
                   }`}
                 >
                   <Icon className="w-3.5 h-3.5" aria-hidden="true" />
@@ -6561,7 +6562,7 @@ export const WhiteboardView: React.FC = () => {
               className={`min-h-[30px] px-2 rounded-md border text-[11px] font-semibold inline-flex items-center gap-1 shrink-0 whitespace-nowrap disabled:opacity-35 transition-colors ${
                 confirmClear
                   ? 'bg-[#E34F55]/20 border-[#E34F55] text-[#E34F55]'
-                  : 'border-transparent text-[#CFE0D9] hover:bg-[#192824] hover:text-[#E34F55]'
+                  : 'border-transparent text-[#CBD9EC] hover:bg-[#131E33] hover:text-[#E34F55]'
               }`}
             >
               <Trash2 className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
@@ -6570,7 +6571,7 @@ export const WhiteboardView: React.FC = () => {
           </div>
 
           {/* Group 2: Precision, Shapes & Measurement Tools */}
-          <div className="inline-flex items-center flex-nowrap bg-[#101A18] border border-[#263B35] rounded-lg p-0.5 gap-0.5 shrink-0">
+          <div className="inline-flex items-center flex-nowrap bg-[#0B1220] border border-[#24344D] rounded-lg p-0.5 gap-0.5 shrink-0">
             {toolsMeta.slice(3).map((t) => {
               const Icon = t.icon;
               const active = tool === t.id;
@@ -6583,8 +6584,8 @@ export const WhiteboardView: React.FC = () => {
                   title={t.label}
                   className={`min-h-[30px] px-2 rounded-md border text-[11px] font-medium inline-flex items-center gap-1 shrink-0 whitespace-nowrap transition-colors ${
                     active
-                      ? 'bg-[#20D69A]/15 border-[#20D69A] text-[#20D69A]'
-                      : 'border-transparent text-[#8FA89F] hover:bg-[#192824] hover:text-[#EAF3EF]'
+                      ? 'bg-[#38BDF8]/15 border-[#38BDF8] text-[#38BDF8]'
+                      : 'border-transparent text-[#889DBB] hover:bg-[#131E33] hover:text-[#EDF4FC]'
                   }`}
                 >
                   <Icon className="w-3.5 h-3.5" aria-hidden="true" />
@@ -6597,7 +6598,7 @@ export const WhiteboardView: React.FC = () => {
 
         <div className="inline-flex items-center gap-1.5 flex-nowrap shrink-0 xl:ml-auto">
           {/* Group 3: Ink Color Swatches + Stroke Width + Auto-trazo IA */}
-          <div className="inline-flex items-center flex-nowrap gap-1.5 bg-[#101A18] border border-[#263B35] rounded-lg px-2 py-0.5 shrink-0">
+          <div className="inline-flex items-center flex-nowrap gap-1.5 bg-[#0B1220] border border-[#24344D] rounded-lg px-2 py-0.5 shrink-0">
             <div className="flex items-center gap-1 shrink-0">
               {INK_COLORS.map((c) => {
                 const active = inkColor === c.hex;
@@ -6609,7 +6610,7 @@ export const WhiteboardView: React.FC = () => {
                     aria-label={c.label}
                     title={c.label}
                     className={`w-5 h-5 rounded border shrink-0 transition-transform ${
-                      active ? 'border-[#20D69A] scale-110 ring-1 ring-[#20D69A]' : 'border-[#345149]'
+                      active ? 'border-[#38BDF8] scale-110 ring-1 ring-[#38BDF8]' : 'border-[#334A6D]'
                     }`}
                     style={{ backgroundColor: c.hex }}
                   />
@@ -6617,12 +6618,12 @@ export const WhiteboardView: React.FC = () => {
               })}
             </div>
 
-            <div className="w-px h-5 bg-[#263B35] shrink-0" />
+            <div className="w-px h-5 bg-[#24344D] shrink-0" />
 
             <div className="flex items-center gap-1.5 shrink-0">
               <span
                 aria-hidden="true"
-                className="inline-flex items-center justify-center w-5 h-5 rounded bg-[#08110F] border border-[#263B35] shrink-0"
+                className="inline-flex items-center justify-center w-5 h-5 rounded bg-[#061221] border border-[#24344D] shrink-0"
               >
                 <span
                   className="rounded-full ring-1 ring-black/25"
@@ -6670,7 +6671,7 @@ export const WhiteboardView: React.FC = () => {
                         className={`min-h-[26px] px-1.5 rounded border text-[10px] font-mono-tabular shrink-0 ${
                           Math.abs(eraserSize - es.value) <= 2
                             ? 'bg-[#E34F55]/20 border-[#E34F55] text-[#FCA5A5]'
-                            : 'bg-[#13201D] border-[#263B35] text-[#8FA89F]'
+                            : 'bg-[#0F172A] border-[#24344D] text-[#889DBB]'
                         }`}
                       >
                         {es.label}
@@ -6688,9 +6689,9 @@ export const WhiteboardView: React.FC = () => {
                     value={highlighterWidth}
                     aria-label="Grosor del marcador"
                     onChange={(e) => setHighlighterWidth(Number(e.target.value))}
-                    className="w-16 sm:w-20 accent-[#20D69A] cursor-pointer touch-none"
+                    className="w-16 sm:w-20 accent-[#38BDF8] cursor-pointer touch-none"
                   />
-                  <span className="text-[10px] font-mono-tabular text-[#B8F3D9] w-8 text-right shrink-0">
+                  <span className="text-[10px] font-mono-tabular text-[#BAE6FD] w-8 text-right shrink-0">
                     {highlighterWidth}px
                   </span>
                   <div className="flex items-center gap-0.5 shrink-0">
@@ -6701,8 +6702,8 @@ export const WhiteboardView: React.FC = () => {
                         onClick={() => setHighlighterWidth(hw.value)}
                         className={`min-h-[26px] px-1.5 rounded border text-[10px] font-mono-tabular shrink-0 ${
                           Math.abs(highlighterWidth - hw.value) < 0.5
-                            ? 'bg-[#1F322D] border-[#20D69A] text-[#20D69A]'
-                            : 'bg-[#13201D] border-[#263B35] text-[#8FA89F]'
+                            ? 'bg-[#1B2942] border-[#38BDF8] text-[#38BDF8]'
+                            : 'bg-[#0F172A] border-[#24344D] text-[#889DBB]'
                         }`}
                       >
                         {hw.label}
@@ -6720,9 +6721,9 @@ export const WhiteboardView: React.FC = () => {
                     value={strokeWidth}
                     aria-label="Grosor del lápiz"
                     onChange={(e) => setStrokeWidth(Number(e.target.value))}
-                    className="w-16 sm:w-20 accent-[#20D69A] cursor-pointer touch-none"
+                    className="w-16 sm:w-20 accent-[#38BDF8] cursor-pointer touch-none"
                   />
-                  <span className="text-[10px] font-mono-tabular text-[#B8F3D9] w-9 text-right shrink-0">
+                  <span className="text-[10px] font-mono-tabular text-[#BAE6FD] w-9 text-right shrink-0">
                     {strokeWidth.toFixed(1)}px
                   </span>
                   <div className="flex items-center gap-0.5 shrink-0">
@@ -6733,8 +6734,8 @@ export const WhiteboardView: React.FC = () => {
                         onClick={() => setStrokeWidth(sw.value)}
                         className={`min-h-[26px] px-1.5 rounded border text-[10px] font-mono-tabular shrink-0 ${
                           Math.abs(strokeWidth - sw.value) < 0.25
-                            ? 'bg-[#1F322D] border-[#20D69A] text-[#20D69A]'
-                            : 'bg-[#13201D] border-[#263B35] text-[#8FA89F]'
+                            ? 'bg-[#1B2942] border-[#38BDF8] text-[#38BDF8]'
+                            : 'bg-[#0F172A] border-[#24344D] text-[#889DBB]'
                         }`}
                       >
                         {sw.id === 'xl' ? 'XL' : sw.label[0]}
@@ -6745,7 +6746,7 @@ export const WhiteboardView: React.FC = () => {
               )}
             </div>
 
-            <div className="w-px h-5 bg-[#263B35] shrink-0" />
+            <div className="w-px h-5 bg-[#24344D] shrink-0" />
 
             <button
               type="button"
@@ -6754,8 +6755,8 @@ export const WhiteboardView: React.FC = () => {
               title="Asistente de trazos: perfila líneas rectas, redondea círculos/óvalos y detecta escritura a mano con lápiz y marcador"
               className={`min-h-[28px] px-2 rounded-md border text-[11px] font-semibold inline-flex items-center gap-1 shrink-0 whitespace-nowrap transition-colors ${
                 strokeAssist
-                  ? 'bg-[#20D69A]/15 border-[#20D69A] text-[#20D69A]'
-                  : 'border-transparent text-[#8FA89F] hover:bg-[#192824] hover:text-[#EAF3EF]'
+                  ? 'bg-[#38BDF8]/15 border-[#38BDF8] text-[#38BDF8]'
+                  : 'border-transparent text-[#889DBB] hover:bg-[#131E33] hover:text-[#EDF4FC]'
               }`}
             >
               <Wand2 className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
@@ -6764,18 +6765,18 @@ export const WhiteboardView: React.FC = () => {
           </div>
 
           {/* Group 4: Zoom & Center Controls */}
-          <div className="inline-flex items-center flex-nowrap bg-[#101A18] border border-[#263B35] rounded-lg p-0.5 gap-0.5 shrink-0">
+          <div className="inline-flex items-center flex-nowrap bg-[#0B1220] border border-[#24344D] rounded-lg p-0.5 gap-0.5 shrink-0">
             <button
               type="button"
               onClick={() => adjustZoom(0.8)}
               aria-label="Alejar zoom"
-              className="min-h-[28px] px-2 rounded-md text-[#CFE0D9] hover:bg-[#192824] shrink-0"
+              className="min-h-[28px] px-2 rounded-md text-[#CBD9EC] hover:bg-[#131E33] shrink-0"
             >
               <ZoomOut className="w-3.5 h-3.5" aria-hidden="true" />
             </button>
             <span
               ref={zoomBadgeToolbarRef}
-              className="text-[11px] font-mono-tabular text-[#B8F3D9] w-11 text-center shrink-0"
+              className="text-[11px] font-mono-tabular text-[#BAE6FD] w-11 text-center shrink-0"
             >
               {Math.round(zoom * 100)}%
             </span>
@@ -6783,7 +6784,7 @@ export const WhiteboardView: React.FC = () => {
               type="button"
               onClick={() => adjustZoom(1.25)}
               aria-label="Acercar zoom"
-              className="min-h-[28px] px-2 rounded-md text-[#CFE0D9] hover:bg-[#192824] shrink-0"
+              className="min-h-[28px] px-2 rounded-md text-[#CBD9EC] hover:bg-[#131E33] shrink-0"
             >
               <ZoomIn className="w-3.5 h-3.5" aria-hidden="true" />
             </button>
@@ -6794,8 +6795,8 @@ export const WhiteboardView: React.FC = () => {
               title="Centrar pantalla (100%)"
               className={`min-h-[28px] px-2.5 rounded-md border text-[11px] font-semibold inline-flex items-center gap-1 shrink-0 whitespace-nowrap transition-colors ${
                 isViewMoved
-                  ? 'bg-[#20D69A]/15 border-[#20D69A] text-[#20D69A]'
-                  : 'border-transparent text-[#8FA89F] hover:bg-[#192824] hover:text-[#EAF3EF]'
+                  ? 'bg-[#38BDF8]/15 border-[#38BDF8] text-[#38BDF8]'
+                  : 'border-transparent text-[#889DBB] hover:bg-[#131E33] hover:text-[#EDF4FC]'
               }`}
             >
               <Crosshair className="w-3.5 h-3.5" aria-hidden="true" />
@@ -6811,7 +6812,7 @@ export const WhiteboardView: React.FC = () => {
         const currentSlide = activeClassDeck.slides[activeSlideIdx];
         return (
           <div
-            className={`border border-[#38BDF8]/60 bg-[#13201D] overflow-hidden shrink-0 ${
+            className={`border border-[#38BDF8]/60 bg-[#0F172A] overflow-hidden shrink-0 ${
               fullscreen ? 'rounded-none border-x-0 border-t-0' : 'rounded-xl'
             }`}
           >
@@ -6819,12 +6820,12 @@ export const WhiteboardView: React.FC = () => {
               <div className="flex items-center gap-2 min-w-0">
                 <GraduationCap className="w-4 h-4 text-[#38BDF8] shrink-0" aria-hidden="true" />
                 <div className="min-w-0">
-                  <div className="text-[11px] font-semibold text-[#EAF3EF] truncate">
+                  <div className="text-[11px] font-semibold text-[#EDF4FC] truncate">
                     {activeClassDeck.title}
                     {currentSlide ? ` · ${currentSlide.title}` : ''}
                   </div>
                   {currentSlide && (
-                    <div className="text-[10px] text-[#8FA89F] truncate">
+                    <div className="text-[10px] text-[#889DBB] truncate">
                       Diapositiva {activeSlideIdx + 1} de {activeClassDeck.slides.length} ·{' '}
                       {currentSlide.subtitle}
                     </div>
@@ -6837,7 +6838,7 @@ export const WhiteboardView: React.FC = () => {
                   type="button"
                   onClick={() => handleGoToClassSlide(activeSlideIdx - 1)}
                   disabled={activeSlideIdx === 0}
-                  className="min-h-[28px] px-2 rounded-md border border-[#263B35] bg-[#101A18] hover:border-[#38BDF8] text-[#CFE0D9] text-[11px] font-medium inline-flex items-center gap-0.5 disabled:opacity-35 shrink-0 whitespace-nowrap"
+                  className="min-h-[28px] px-2 rounded-md border border-[#24344D] bg-[#0B1220] hover:border-[#38BDF8] text-[#CBD9EC] text-[11px] font-medium inline-flex items-center gap-0.5 disabled:opacity-35 shrink-0 whitespace-nowrap"
                 >
                   <ChevronLeft className="w-3.5 h-3.5" aria-hidden="true" />
                   <span className="hidden sm:inline">Anterior</span>
@@ -6853,8 +6854,8 @@ export const WhiteboardView: React.FC = () => {
                       title={`${idx + 1}. ${s.title}`}
                       className={`min-w-[24px] min-h-[28px] px-1 rounded border text-[10px] font-mono-tabular font-semibold shrink-0 transition-colors ${
                         idx === activeSlideIdx
-                          ? 'bg-[#38BDF8] border-[#38BDF8] text-[#08110F]'
-                          : 'bg-[#101A18] border-[#263B35] text-[#8FA89F] hover:text-[#EAF3EF]'
+                          ? 'bg-[#38BDF8] border-[#38BDF8] text-[#061221]'
+                          : 'bg-[#0B1220] border-[#24344D] text-[#889DBB] hover:text-[#EDF4FC]'
                       }`}
                     >
                       {idx + 1}
@@ -6866,7 +6867,7 @@ export const WhiteboardView: React.FC = () => {
                   type="button"
                   onClick={() => handleGoToClassSlide(activeSlideIdx + 1)}
                   disabled={activeSlideIdx >= activeClassDeck.slides.length - 1}
-                  className="min-h-[28px] px-2 rounded-md border border-[#263B35] bg-[#101A18] hover:border-[#38BDF8] text-[#CFE0D9] text-[11px] font-medium inline-flex items-center gap-0.5 disabled:opacity-35 shrink-0 whitespace-nowrap"
+                  className="min-h-[28px] px-2 rounded-md border border-[#24344D] bg-[#0B1220] hover:border-[#38BDF8] text-[#CBD9EC] text-[11px] font-medium inline-flex items-center gap-0.5 disabled:opacity-35 shrink-0 whitespace-nowrap"
                 >
                   <span className="hidden sm:inline">Siguiente</span>
                   <ChevronRight className="w-3.5 h-3.5" aria-hidden="true" />
@@ -6879,8 +6880,8 @@ export const WhiteboardView: React.FC = () => {
                   title="Mostrar u ocultar puntos clave para el docente"
                   className={`min-h-[28px] px-2 rounded-md border text-[11px] font-medium inline-flex items-center gap-1 shrink-0 whitespace-nowrap transition-colors ${
                     showTeacherNotes
-                      ? 'bg-[#20D69A]/15 border-[#20D69A] text-[#20D69A]'
-                      : 'bg-[#101A18] border-[#263B35] text-[#CFE0D9] hover:text-[#EAF3EF]'
+                      ? 'bg-[#38BDF8]/15 border-[#38BDF8] text-[#38BDF8]'
+                      : 'bg-[#0B1220] border-[#24344D] text-[#CBD9EC] hover:text-[#EDF4FC]'
                   }`}
                 >
                   <FileText className="w-3.5 h-3.5" aria-hidden="true" />
@@ -6890,7 +6891,7 @@ export const WhiteboardView: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => setClassesModalOpen(true)}
-                  className="min-h-[28px] px-2 rounded-md border border-[#263B35] bg-[#101A18] hover:border-[#38BDF8] text-[10px] text-[#8FA89F] hover:text-[#EAF3EF] shrink-0 whitespace-nowrap"
+                  className="min-h-[28px] px-2 rounded-md border border-[#24344D] bg-[#0B1220] hover:border-[#38BDF8] text-[10px] text-[#889DBB] hover:text-[#EDF4FC] shrink-0 whitespace-nowrap"
                 >
                   Cambiar
                 </button>
@@ -6900,7 +6901,7 @@ export const WhiteboardView: React.FC = () => {
                   onClick={handleExitClass}
                   aria-label="Salir de la clase"
                   title="Salir de la clase"
-                  className="min-h-[28px] px-1.5 rounded-md border border-[#263B35] bg-[#101A18] text-[#8FA89F] hover:border-[#E34F55] hover:text-[#E34F55] shrink-0"
+                  className="min-h-[28px] px-1.5 rounded-md border border-[#24344D] bg-[#0B1220] text-[#889DBB] hover:border-[#E34F55] hover:text-[#E34F55] shrink-0"
                 >
                   <X className="w-3.5 h-3.5" aria-hidden="true" />
                 </button>
@@ -6908,10 +6909,10 @@ export const WhiteboardView: React.FC = () => {
             </div>
 
             {showTeacherNotes && currentSlide && currentSlide.teacherNotes.length > 0 && (
-              <div className="px-3 py-2 border-t border-[#263B35] bg-[#101A18] flex flex-wrap gap-x-5 gap-y-1 text-[11px] text-[#CFE0D9]">
+              <div className="px-3 py-2 border-t border-[#24344D] bg-[#0B1220] flex flex-wrap gap-x-5 gap-y-1 text-[11px] text-[#CBD9EC]">
                 {currentSlide.teacherNotes.map((note, i) => (
                   <div key={i} className="flex items-start gap-1.5">
-                    <span className="text-[#20D69A] font-mono-tabular font-bold">{i + 1}.</span>
+                    <span className="text-[#38BDF8] font-mono-tabular font-bold">{i + 1}.</span>
                     <span>{note}</span>
                   </div>
                 ))}
@@ -6926,7 +6927,7 @@ export const WhiteboardView: React.FC = () => {
         ref={splitContainerRef}
         className={`relative flex ${
           isPortraitSplit ? 'flex-col' : 'flex-row'
-        } min-h-0 w-full overflow-hidden border border-[#263B35] bg-[#101A18] ${
+        } min-h-0 w-full overflow-hidden border border-[#24344D] bg-[#0B1220] ${
           fullscreen ? 'flex-1 border-0 rounded-none' : 'rounded-xl h-[60vh] min-h-[360px] max-h-[700px] shadow-sm'
         }`}
       >
@@ -7003,7 +7004,7 @@ export const WhiteboardView: React.FC = () => {
           {isLiveFocus && (
             <div className="absolute top-0 inset-x-0 z-30 flex flex-col pointer-events-none">
               {/* Top Strip 1: Main Live Controls (horizontally scrollable) + Pinned Slide Stepper & Exit */}
-              <div className="pointer-events-auto w-full h-8 px-1.5 bg-[#0C1614]/96 border-b border-[#2A423B] flex items-center justify-between gap-1 min-w-0">
+              <div className="pointer-events-auto w-full h-8 px-1.5 bg-[#080E1A]/96 border-b border-[#293C59] flex items-center justify-between gap-1 min-w-0">
                 <div className="flex-1 min-w-0 flex items-center gap-1 flex-nowrap overflow-x-auto no-scrollbar touch-pan-x pr-1">
                   <button
                     type="button"
@@ -7012,13 +7013,13 @@ export const WhiteboardView: React.FC = () => {
                       setLiveStyleOpen(false);
                     }}
                     title="Volver a la barra completa de Pizarra"
-                    className="h-6 px-2 rounded-md border border-[#2A423B] bg-[#162521] hover:border-[#20D69A] text-[10.5px] font-semibold text-[#EAF3EF] inline-flex items-center gap-1 shrink-0 whitespace-nowrap transition-colors"
+                    className="h-6 px-2 rounded-md border border-[#293C59] bg-[#152238] hover:border-[#38BDF8] text-[10.5px] font-semibold text-[#EDF4FC] inline-flex items-center gap-1 shrink-0 whitespace-nowrap transition-colors"
                   >
-                    <Layers className="w-3 h-3 text-[#20D69A] shrink-0" aria-hidden="true" />
+                    <Layers className="w-3 h-3 text-[#38BDF8] shrink-0" aria-hidden="true" />
                     <span>Controles</span>
                   </button>
 
-                  <div className="w-px h-4 bg-[#263B35] shrink-0 mx-0.5" />
+                  <div className="w-px h-4 bg-[#24344D] shrink-0 mx-0.5" />
 
                   <button
                     type="button"
@@ -7026,8 +7027,8 @@ export const WhiteboardView: React.FC = () => {
                     title="Nuevo lienzo blanco"
                     className={`h-6 px-2 rounded-md border text-[10.5px] font-semibold inline-flex items-center gap-1 shrink-0 whitespace-nowrap transition-colors ${
                       bgKind === 'blank_white'
-                        ? 'bg-[#EAF3EF]/15 border-[#EAF3EF]/70 text-[#EAF3EF]'
-                        : 'border-transparent bg-[#162521] hover:border-[#EAF3EF]/60 text-[#CFE0D9] hover:text-[#EAF3EF]'
+                        ? 'bg-[#EDF4FC]/15 border-[#EDF4FC]/70 text-[#EDF4FC]'
+                        : 'border-transparent bg-[#152238] hover:border-[#EDF4FC]/60 text-[#CBD9EC] hover:text-[#EDF4FC]'
                     }`}
                   >
                     <FilePlus2 className="w-3 h-3 shrink-0" aria-hidden="true" />
@@ -7041,8 +7042,8 @@ export const WhiteboardView: React.FC = () => {
                     title="Cargar simulador en movimiento"
                     className={`h-6 px-2 rounded-md border text-[10.5px] font-semibold inline-flex items-center gap-1 shrink-0 whitespace-nowrap transition-colors ${
                       isEcgBg && ecgSource.sourceKind === 'simulator'
-                        ? 'bg-[#20D69A]/15 border-[#20D69A] text-[#20D69A]'
-                        : 'border-transparent bg-[#162521] hover:border-[#20D69A] text-[#20D69A]'
+                        ? 'bg-[#38BDF8]/15 border-[#38BDF8] text-[#38BDF8]'
+                        : 'border-transparent bg-[#152238] hover:border-[#38BDF8] text-[#38BDF8]'
                     }`}
                   >
                     <Activity className="w-3 h-3 shrink-0" aria-hidden="true" />
@@ -7053,7 +7054,7 @@ export const WhiteboardView: React.FC = () => {
                     type="button"
                     onClick={handleLoadRandomBasicCase}
                     title="Cargar un ritmo básico aleatorio en modo ciego para preguntar en vivo"
-                    className="h-6 px-2 rounded-md border border-[#E5B85C]/50 bg-[#162521] hover:border-[#E5B85C] text-[#E5B85C] text-[10.5px] font-semibold inline-flex items-center gap-1 shrink-0 whitespace-nowrap transition-colors"
+                    className="h-6 px-2 rounded-md border border-[#E5B85C]/50 bg-[#152238] hover:border-[#E5B85C] text-[#E5B85C] text-[10.5px] font-semibold inline-flex items-center gap-1 shrink-0 whitespace-nowrap transition-colors"
                   >
                     <Shuffle className="w-3 h-3 shrink-0" aria-hidden="true" />
                     <span>Azar Básico</span>
@@ -7074,11 +7075,11 @@ export const WhiteboardView: React.FC = () => {
                     title="Introducir Atlas anatómicos, Hexaxial o los 20 Atlas visuales al modo Live"
                     className={`h-6 px-2 rounded-md border text-[10.5px] font-semibold inline-flex items-center gap-1 shrink-0 whitespace-nowrap transition-colors ${
                       refPanelOpen && refPanelTab === 'atlas'
-                        ? 'bg-[#20D69A]/20 border-[#20D69A] text-[#20D69A]'
-                        : 'border-[#2A423B] bg-[#162521] hover:border-[#20D69A] text-[#CFE0D9] hover:text-[#20D69A]'
+                        ? 'bg-[#38BDF8]/20 border-[#38BDF8] text-[#38BDF8]'
+                        : 'border-[#293C59] bg-[#152238] hover:border-[#38BDF8] text-[#CBD9EC] hover:text-[#38BDF8]'
                     }`}
                   >
-                    <HeartPulse className="w-3 h-3 text-[#20D69A] shrink-0" aria-hidden="true" />
+                    <HeartPulse className="w-3 h-3 text-[#38BDF8] shrink-0" aria-hidden="true" />
                     <span>Atlas</span>
                   </button>
 
@@ -7094,7 +7095,7 @@ export const WhiteboardView: React.FC = () => {
                     className={`h-6 px-2 rounded-md border text-[10.5px] font-semibold inline-flex items-center gap-1 shrink-0 whitespace-nowrap transition-colors ${
                       hasRhythmGuideWidget
                         ? 'bg-[#38BDF8]/20 border-[#38BDF8] text-[#38BDF8]'
-                        : 'border-[#38BDF8]/50 bg-[#162521] hover:border-[#38BDF8] text-[#38BDF8]'
+                        : 'border-[#38BDF8]/50 bg-[#152238] hover:border-[#38BDF8] text-[#38BDF8]'
                     }`}
                   >
                     <ListChecks className="w-3 h-3 shrink-0" aria-hidden="true" />
@@ -7115,7 +7116,7 @@ export const WhiteboardView: React.FC = () => {
                   )}
 
                   {(isEcgBg || bgKind === 'blank_grid' || bgKind === 'blank_white' || bgKind === 'empty') && (
-                    <div className="w-px h-4 bg-[#263B35] shrink-0 mx-0.5" />
+                    <div className="w-px h-4 bg-[#24344D] shrink-0 mx-0.5" />
                   )}
 
                   {(isEcgBg || bgKind === 'blank_grid' || bgKind === 'blank_white' || bgKind === 'empty') && (
@@ -7142,7 +7143,7 @@ export const WhiteboardView: React.FC = () => {
                       className={`h-6 px-2 rounded-md border text-[10.5px] font-semibold inline-flex items-center gap-1 shrink-0 whitespace-nowrap transition-colors ${
                         (isEcgBg || bgKind === 'blank_grid') && boardTheme === 'paper'
                           ? 'bg-[#FDA4AF]/18 border-[#FDA4AF]/70 text-[#FECDD3] hover:bg-[#FDA4AF]/26'
-                          : 'bg-[#162521] border-[#2A423B] text-[#20D69A] hover:border-[#20D69A]'
+                          : 'bg-[#152238] border-[#293C59] text-[#38BDF8] hover:border-[#38BDF8]'
                       }`}
                     >
                       {(isEcgBg || bgKind === 'blank_grid') && boardTheme === 'monitor' ? (
@@ -7173,10 +7174,10 @@ export const WhiteboardView: React.FC = () => {
                       }
                       className={`h-6 px-2 rounded-md border text-[10.5px] font-semibold inline-flex items-center gap-1 shrink-0 whitespace-nowrap transition-colors ${
                         liveSimActive && liveSimRunning
-                          ? 'bg-[#20D69A]/20 border-[#20D69A] text-[#20D69A]'
+                          ? 'bg-[#38BDF8]/20 border-[#38BDF8] text-[#38BDF8]'
                           : liveSimActive
                             ? 'bg-[#E5B85C]/20 border-[#E5B85C] text-[#E5B85C]'
-                            : 'bg-[#162521] border-[#2A423B] text-[#CFE0D9] hover:border-[#20D69A]'
+                            : 'bg-[#152238] border-[#293C59] text-[#CBD9EC] hover:border-[#38BDF8]'
                       }`}
                     >
                       {liveSimActive && liveSimRunning ? (
@@ -7206,7 +7207,7 @@ export const WhiteboardView: React.FC = () => {
                       }}
                       className={`h-6 px-2 rounded-md border text-[10.5px] font-semibold inline-flex items-center gap-1 shrink-0 whitespace-nowrap transition-colors ${
                         blindMode && revealed
-                          ? 'bg-[#20D69A]/20 border-[#20D69A] text-[#20D69A]'
+                          ? 'bg-[#38BDF8]/20 border-[#38BDF8] text-[#38BDF8]'
                           : 'bg-[#E5B85C]/20 border-[#E5B85C] text-[#E5B85C]'
                       }`}
                     >
@@ -7226,15 +7227,15 @@ export const WhiteboardView: React.FC = () => {
                 </div>
 
                 {/* Right Pinned: Slide Stepper & Exit Fullscreen */}
-                <div className="shrink-0 flex items-center gap-1 pl-1 border-l border-[#263B35]">
+                <div className="shrink-0 flex items-center gap-1 pl-1 border-l border-[#24344D]">
                   {activeClassDeck && (
-                    <div className="flex items-center gap-0.5 pr-1 border-r border-[#263B35]">
+                    <div className="flex items-center gap-0.5 pr-1 border-r border-[#24344D]">
                       <button
                         type="button"
                         onClick={() => handleGoToClassSlide(activeSlideIdx - 1)}
                         disabled={activeSlideIdx === 0}
                         aria-label="Diapositiva anterior"
-                        className="h-6 px-1 rounded-md border border-transparent bg-[#162521] hover:border-[#38BDF8] text-[#CFE0D9] disabled:opacity-35 inline-flex items-center justify-center"
+                        className="h-6 px-1 rounded-md border border-transparent bg-[#152238] hover:border-[#38BDF8] text-[#CBD9EC] disabled:opacity-35 inline-flex items-center justify-center"
                       >
                         <ChevronLeft className="w-3 h-3" aria-hidden="true" />
                       </button>
@@ -7246,7 +7247,7 @@ export const WhiteboardView: React.FC = () => {
                         onClick={() => handleGoToClassSlide(activeSlideIdx + 1)}
                         disabled={activeSlideIdx >= activeClassDeck.slides.length - 1}
                         aria-label="Siguiente diapositiva"
-                        className="h-6 px-1 rounded-md border border-transparent bg-[#162521] hover:border-[#38BDF8] text-[#CFE0D9] disabled:opacity-35 inline-flex items-center justify-center"
+                        className="h-6 px-1 rounded-md border border-transparent bg-[#152238] hover:border-[#38BDF8] text-[#CBD9EC] disabled:opacity-35 inline-flex items-center justify-center"
                       >
                         <ChevronRight className="w-3 h-3" aria-hidden="true" />
                       </button>
@@ -7261,7 +7262,7 @@ export const WhiteboardView: React.FC = () => {
                     }}
                     aria-label="Salir de pantalla completa"
                     title="Salir de pantalla completa"
-                    className="h-6 px-2 rounded-md border border-transparent bg-[#162521] hover:border-[#E34F55] text-[10.5px] font-semibold text-[#CFE0D9] hover:text-[#E34F55] inline-flex items-center gap-1 whitespace-nowrap transition-colors"
+                    className="h-6 px-2 rounded-md border border-transparent bg-[#152238] hover:border-[#E34F55] text-[10.5px] font-semibold text-[#CBD9EC] hover:text-[#E34F55] inline-flex items-center gap-1 whitespace-nowrap transition-colors"
                   >
                     <Minimize2 className="w-3 h-3 shrink-0" aria-hidden="true" />
                     <span className="hidden sm:inline">Salir</span>
@@ -7271,7 +7272,7 @@ export const WhiteboardView: React.FC = () => {
 
               {/* Top Strip 2: Attached Thin Sliding Lead & 12-Lead Switcher */}
               {isEcgBg && (
-                <div className="pointer-events-auto w-full h-7 px-1.5 bg-[#0C1614]/95 border-b border-[#2A423B] flex items-center gap-1 flex-nowrap overflow-x-auto no-scrollbar touch-pan-x">
+                <div className="pointer-events-auto w-full h-7 px-1.5 bg-[#080E1A]/95 border-b border-[#293C59] flex items-center gap-1 flex-nowrap overflow-x-auto no-scrollbar touch-pan-x">
                   <button
                     type="button"
                     onClick={() => {
@@ -7283,14 +7284,14 @@ export const WhiteboardView: React.FC = () => {
                     aria-pressed={bgKind === 'ecg_12lead'}
                     className={`h-5 px-2 rounded border text-[10px] font-mono-tabular font-semibold shrink-0 whitespace-nowrap transition-colors ${
                       bgKind === 'ecg_12lead'
-                        ? 'bg-[#20D69A]/20 border-[#20D69A] text-[#20D69A]'
-                        : 'bg-[#162521] border-transparent text-[#CFE0D9] hover:text-[#EAF3EF]'
+                        ? 'bg-[#38BDF8]/20 border-[#38BDF8] text-[#38BDF8]'
+                        : 'bg-[#152238] border-transparent text-[#CBD9EC] hover:text-[#EDF4FC]'
                     }`}
                   >
                     12 Deriv.
                   </button>
 
-                  <div className="w-px h-3.5 bg-[#263B35] shrink-0 mx-0.5" />
+                  <div className="w-px h-3.5 bg-[#24344D] shrink-0 mx-0.5" />
 
                   {ALL_LEADS.map((lead) => {
                     const active = bgKind === 'ecg_strip' && selectedLead === lead;
@@ -7310,8 +7311,8 @@ export const WhiteboardView: React.FC = () => {
                         aria-label={`Derivación ${lead}`}
                         className={`h-5 px-2 rounded border text-[10px] font-mono-tabular font-semibold shrink-0 transition-colors ${
                           active
-                            ? 'bg-[#20D69A]/20 border-[#20D69A] text-[#20D69A]'
-                            : 'bg-[#162521] border-transparent text-[#8FA89F] hover:text-[#EAF3EF]'
+                            ? 'bg-[#38BDF8]/20 border-[#38BDF8] text-[#38BDF8]'
+                            : 'bg-[#152238] border-transparent text-[#889DBB] hover:text-[#EDF4FC]'
                         }`}
                       >
                         {lead}
@@ -7338,10 +7339,10 @@ export const WhiteboardView: React.FC = () => {
                   : loupePinned
                     ? 'top-12'
                     : 'top-2'
-              } left-2 z-20 max-w-[calc(100%-16px)] flex flex-wrap items-center gap-1 rounded-xl bg-[#0C1614]/96 border border-[#345149] px-2.5 py-1 shadow-lg text-[11px]`}
+              } left-2 z-20 max-w-[calc(100%-16px)] flex flex-wrap items-center gap-1 rounded-xl bg-[#080E1A]/96 border border-[#334A6D] px-2.5 py-1 shadow-lg text-[11px]`}
             >
-              <Ruler className="w-3.5 h-3.5 text-[#20D69A] shrink-0" aria-hidden="true" />
-              <span className="font-mono-tabular text-[#EAF3EF] font-semibold mr-0.5 hidden sm:inline">
+              <Ruler className="w-3.5 h-3.5 text-[#38BDF8] shrink-0" aria-hidden="true" />
+              <span className="font-mono-tabular text-[#EDF4FC] font-semibold mr-0.5 hidden sm:inline">
                 Regla
               </span>
               <button
@@ -7351,8 +7352,8 @@ export const WhiteboardView: React.FC = () => {
                 title="Amortiguación fina al ajustar extremos A y B para evitar saltos"
                 className={`min-h-[26px] px-2 rounded-md border text-[10px] font-mono-tabular transition-colors ${
                   caliperFineMode
-                    ? 'bg-[#20D69A]/20 border-[#20D69A] text-[#20D69A] font-bold'
-                    : 'bg-[#192824] border-[#263B35] text-[#CFE0D9] hover:border-[#20D69A]'
+                    ? 'bg-[#38BDF8]/20 border-[#38BDF8] text-[#38BDF8] font-bold'
+                    : 'bg-[#131E33] border-[#24344D] text-[#CBD9EC] hover:border-[#38BDF8]'
                 }`}
               >
                 {caliperFineMode ? 'Fino 0.45×' : 'Normal 1×'}
@@ -7389,10 +7390,10 @@ export const WhiteboardView: React.FC = () => {
                   : loupePinned
                     ? 'top-12'
                     : 'top-2'
-              } left-2 z-20 max-w-[calc(100%-16px)] flex flex-wrap items-center gap-1 rounded-xl bg-[#0C1614]/96 border border-[#E34F55]/75 px-2.5 py-1 shadow-lg text-[11px]`}
+              } left-2 z-20 max-w-[calc(100%-16px)] flex flex-wrap items-center gap-1 rounded-xl bg-[#080E1A]/96 border border-[#E34F55]/75 px-2.5 py-1 shadow-lg text-[11px]`}
             >
               <Eraser className="w-3.5 h-3.5 text-[#FCA5A5] shrink-0" aria-hidden="true" />
-              <span className="font-mono-tabular text-[#EAF3EF] font-semibold mr-0.5 hidden sm:inline">
+              <span className="font-mono-tabular text-[#EDF4FC] font-semibold mr-0.5 hidden sm:inline">
                 Borrador
               </span>
               {ERASER_SIZES.map((es) => (
@@ -7403,7 +7404,7 @@ export const WhiteboardView: React.FC = () => {
                   className={`min-h-[26px] px-1.5 rounded-md font-mono-tabular border text-[10px] transition-colors ${
                     Math.abs(eraserSize - es.value) <= 2
                       ? 'bg-[#E34F55] border-[#E34F55] text-white font-bold'
-                      : 'bg-[#192824] border-[#263B35] text-[#CFE0D9] hover:border-[#E34F55]'
+                      : 'bg-[#131E33] border-[#24344D] text-[#CBD9EC] hover:border-[#E34F55]'
                   }`}
                 >
                   {es.label}
@@ -7434,10 +7435,10 @@ export const WhiteboardView: React.FC = () => {
                     ? 'top-[66px]'
                     : 'top-[38px]'
                   : 'top-2'
-              } left-2 z-20 max-w-[calc(100%-16px)] flex flex-wrap items-center gap-1 rounded-xl bg-[#0C1614]/96 border border-[#20D69A] px-2.5 py-1 shadow-lg text-[11px]`}
+              } left-2 z-20 max-w-[calc(100%-16px)] flex flex-wrap items-center gap-1 rounded-xl bg-[#080E1A]/96 border border-[#38BDF8] px-2.5 py-1 shadow-lg text-[11px]`}
             >
-              <Search className="w-3.5 h-3.5 text-[#20D69A] shrink-0" aria-hidden="true" />
-              <span className="font-mono-tabular text-[#EAF3EF] font-semibold mr-1 hidden sm:inline">
+              <Search className="w-3.5 h-3.5 text-[#38BDF8] shrink-0" aria-hidden="true" />
+              <span className="font-mono-tabular text-[#EDF4FC] font-semibold mr-1 hidden sm:inline">
                 Lupa
               </span>
               {[2, 2.5, 3, 4].map((lvl) => (
@@ -7447,8 +7448,8 @@ export const WhiteboardView: React.FC = () => {
                   onClick={() => setLoupeZoom(lvl)}
                   className={`min-h-[26px] px-1.5 rounded-md font-mono-tabular border text-[10px] transition-colors ${
                     loupeZoom === lvl
-                      ? 'bg-[#20D69A] border-[#20D69A] text-[#08110F] font-bold'
-                      : 'bg-[#192824] border-[#263B35] text-[#CFE0D9] hover:border-[#20D69A]'
+                      ? 'bg-[#38BDF8] border-[#38BDF8] text-[#061221] font-bold'
+                      : 'bg-[#131E33] border-[#24344D] text-[#CBD9EC] hover:border-[#38BDF8]'
                   }`}
                 >
                   {lvl}×
@@ -7462,7 +7463,7 @@ export const WhiteboardView: React.FC = () => {
                 className={`min-h-[26px] px-1.5 rounded-md border text-[10px] inline-flex items-center gap-1 disabled:opacity-40 ${
                   loupePinned
                     ? 'bg-[#F59E0B]/20 border-[#F59E0B] text-[#F59E0B]'
-                    : 'bg-[#192824] border-[#263B35] text-[#CFE0D9] hover:text-[#EAF3EF]'
+                    : 'bg-[#131E33] border-[#24344D] text-[#CBD9EC] hover:text-[#EDF4FC]'
                 }`}
               >
                 {loupePinned ? (
@@ -7483,7 +7484,7 @@ export const WhiteboardView: React.FC = () => {
                     }
                   }}
                   aria-label="Ocultar lupa fijada"
-                  className="min-h-[26px] px-1.5 rounded-md border border-[#263B35] bg-[#192824] text-[#8FA89F] hover:text-[#E34F55]"
+                  className="min-h-[26px] px-1.5 rounded-md border border-[#24344D] bg-[#131E33] text-[#889DBB] hover:text-[#E34F55]"
                 >
                   <X className="w-3 h-3" aria-hidden="true" />
                 </button>
@@ -7500,7 +7501,7 @@ export const WhiteboardView: React.FC = () => {
                     ? 'top-[66px]'
                     : 'top-[38px]'
                   : 'top-2'
-              } right-2 z-20 flex flex-wrap items-center justify-end gap-1 max-w-[calc(100%-16px)] rounded-xl bg-[#0C1614]/96 border border-[#345149] px-2.5 py-1 shadow-lg text-[11px]`}
+              } right-2 z-20 flex flex-wrap items-center justify-end gap-1 max-w-[calc(100%-16px)] rounded-xl bg-[#080E1A]/96 border border-[#334A6D] px-2.5 py-1 shadow-lg text-[11px]`}
             >
               <button
                 type="button"
@@ -7519,14 +7520,14 @@ export const WhiteboardView: React.FC = () => {
               >
                 {marching.mode === 'RR' ? 'R-R' : 'P-P'}
               </button>
-              <span className="font-mono-tabular text-[10px] text-[#EAF3EF] px-1 whitespace-nowrap">
+              <span className="font-mono-tabular text-[10px] text-[#EDF4FC] px-1 whitespace-nowrap">
                 {marchingReadout}
               </span>
               <button
                 type="button"
                 onClick={() => stepMarching(-1)}
                 title="Caminar compás un paso a la izquierda"
-                className="min-h-[26px] px-1.5 rounded-md border border-[#263B35] bg-[#192824] hover:border-[#20D69A] text-[#CFE0D9] text-[10px] inline-flex items-center"
+                className="min-h-[26px] px-1.5 rounded-md border border-[#24344D] bg-[#131E33] hover:border-[#38BDF8] text-[#CBD9EC] text-[10px] inline-flex items-center"
               >
                 <ChevronLeft className="w-3.5 h-3.5" aria-hidden="true" />
                 <span className="hidden sm:inline">Paso</span>
@@ -7535,7 +7536,7 @@ export const WhiteboardView: React.FC = () => {
                 type="button"
                 onClick={() => stepMarching(1)}
                 title="Caminar compás un paso a la derecha"
-                className="min-h-[26px] px-1.5 rounded-md border border-[#263B35] bg-[#192824] hover:border-[#20D69A] text-[#CFE0D9] text-[10px] inline-flex items-center"
+                className="min-h-[26px] px-1.5 rounded-md border border-[#24344D] bg-[#131E33] hover:border-[#38BDF8] text-[#CBD9EC] text-[10px] inline-flex items-center"
               >
                 <span className="hidden sm:inline">Paso</span>
                 <ChevronRight className="w-3.5 h-3.5" aria-hidden="true" />
@@ -7549,8 +7550,8 @@ export const WhiteboardView: React.FC = () => {
                 title={marching.locked ? 'Desbloquear apertura' : 'Bloquear apertura del compás'}
                 className={`min-h-[26px] px-1.5 rounded-md border text-[10px] inline-flex items-center ${
                   marching.locked
-                    ? 'bg-[#20D69A]/20 border-[#20D69A] text-[#20D69A]'
-                    : 'bg-[#192824] border-[#263B35] text-[#8FA89F] hover:text-[#EAF3EF]'
+                    ? 'bg-[#38BDF8]/20 border-[#38BDF8] text-[#38BDF8]'
+                    : 'bg-[#131E33] border-[#24344D] text-[#889DBB] hover:text-[#EDF4FC]'
                 }`}
               >
                 {marching.locked ? (
@@ -7571,8 +7572,8 @@ export const WhiteboardView: React.FC = () => {
                 title="Mostrar u ocultar líneas de marcha periódicas"
                 className={`min-h-[26px] px-1.5 rounded-md border text-[10px] ${
                   marching.showGhostSteps
-                    ? 'bg-[#1F322D] border-[#20D69A] text-[#B8F3D9]'
-                    : 'bg-[#192824] border-[#263B35] text-[#8FA89F]'
+                    ? 'bg-[#1B2942] border-[#38BDF8] text-[#BAE6FD]'
+                    : 'bg-[#131E33] border-[#24344D] text-[#889DBB]'
                 }`}
               >
                 Pasos
@@ -7584,7 +7585,7 @@ export const WhiteboardView: React.FC = () => {
                   if (tool === 'march') setTool('pan');
                 }}
                 aria-label="Cerrar compás de marcha"
-                className="min-h-[26px] px-1.5 rounded-md border border-[#263B35] bg-[#192824] text-[#8FA89F] hover:border-[#E34F55] hover:text-[#E34F55]"
+                className="min-h-[26px] px-1.5 rounded-md border border-[#24344D] bg-[#131E33] text-[#889DBB] hover:border-[#E34F55] hover:text-[#E34F55]"
               >
                 <X className="w-3 h-3" aria-hidden="true" />
               </button>
@@ -7598,8 +7599,8 @@ export const WhiteboardView: React.FC = () => {
                 isLiveFocus ? 'top-[64px]' : 'top-2'
               } inset-x-2 z-[25] flex justify-center`}
             >
-              <div className="pointer-events-auto w-full max-w-3xl rounded-xl border border-[#20D69A] bg-[#0C1614]/96 px-3 py-1.5 shadow-xl flex items-center gap-2 text-xs min-w-0">
-                <span className="font-mono-tabular text-[10px] text-[#20D69A] font-semibold shrink-0">
+              <div className="pointer-events-auto w-full max-w-3xl rounded-xl border border-[#38BDF8] bg-[#080E1A]/96 px-3 py-1.5 shadow-xl flex items-center gap-2 text-xs min-w-0">
+                <span className="font-mono-tabular text-[10px] text-[#38BDF8] font-semibold shrink-0">
                   DIAGNÓSTICO:
                 </span>
                 <MarqueeScrollText
@@ -7607,12 +7608,12 @@ export const WhiteboardView: React.FC = () => {
                   className="flex-1 min-w-0"
                 >
                   <span className="inline-flex items-center gap-2 whitespace-nowrap">
-                    <strong className="text-[#EAF3EF] font-semibold">{ecgSource.title}</strong>
-                    <span className="text-[11px] font-mono-tabular text-[#8FA89F]">
+                    <strong className="text-[#EDF4FC] font-semibold">{ecgSource.title}</strong>
+                    <span className="text-[11px] font-mono-tabular text-[#889DBB]">
                       (PR {ecgSource.prLabel} · QRS {ecgSource.qrsLabel} · QTc {ecgSource.qtcLabel})
                     </span>
                     {ecgSource.findings[0] && (
-                      <span className="text-[11px] text-[#B8F3D9]">
+                      <span className="text-[11px] text-[#BAE6FD]">
                         · {ecgSource.findings[0]}
                       </span>
                     )}
@@ -7623,7 +7624,7 @@ export const WhiteboardView: React.FC = () => {
                   onClick={() => setRevealed(false)}
                   aria-label="Ocultar diagnóstico"
                   title="Ocultar diagnóstico"
-                  className="w-6 h-6 shrink-0 rounded-md border border-[#263B35] bg-[#162521] text-[#8FA89F] hover:border-[#20D69A] hover:text-[#EAF3EF] inline-flex items-center justify-center"
+                  className="w-6 h-6 shrink-0 rounded-md border border-[#24344D] bg-[#152238] text-[#889DBB] hover:border-[#38BDF8] hover:text-[#EDF4FC] inline-flex items-center justify-center"
                 >
                   <X className="w-3.5 h-3.5" aria-hidden="true" />
                 </button>
@@ -7633,15 +7634,15 @@ export const WhiteboardView: React.FC = () => {
 
           {/* Inline floating text input dialog when user taps with Text tool */}
           {pendingTextPt && (
-            <div className="absolute inset-0 z-30 bg-[#080E0C]/45 flex items-center justify-center p-4">
+            <div className="absolute inset-0 z-30 bg-[#060B14]/45 flex items-center justify-center p-4">
               <form
                 onSubmit={(e) => {
                   e.preventDefault();
                   commitPendingText();
                 }}
-                className="w-full max-w-sm border border-[#20D69A] bg-[#13201D] p-3.5 space-y-2.5 shadow-xl"
+                className="w-full max-w-sm border border-[#38BDF8] bg-[#0F172A] p-3.5 space-y-2.5 shadow-xl"
               >
-                <div className="text-xs font-semibold text-[#EAF3EF]">
+                <div className="text-xs font-semibold text-[#EDF4FC]">
                   Agregar etiqueta sobre la pizarra
                 </div>
                 <input
@@ -7650,19 +7651,19 @@ export const WhiteboardView: React.FC = () => {
                   value={pendingTextValue}
                   onChange={(e) => setPendingTextValue(e.target.value)}
                   placeholder='Ej: "Onda delta", "ST ↑ 3 mm", "PR 280 ms"...'
-                  className="w-full min-h-[38px] px-3 bg-[#101A18] border border-[#263B35] text-xs text-[#EAF3EF] focus:outline-none focus:border-[#20D69A]"
+                  className="w-full min-h-[38px] px-3 bg-[#0B1220] border border-[#24344D] text-xs text-[#EDF4FC] focus:outline-none focus:border-[#38BDF8]"
                 />
                 <div className="flex items-center justify-end gap-2">
                   <button
                     type="button"
                     onClick={() => setPendingTextPt(null)}
-                    className="min-h-[34px] px-3 border border-[#263B35] bg-[#101A18] text-xs text-[#8FA89F]"
+                    className="min-h-[34px] px-3 border border-[#24344D] bg-[#0B1220] text-xs text-[#889DBB]"
                   >
                     Cancelar
                   </button>
                   <button
                     type="submit"
-                    className="min-h-[34px] px-3 bg-[#20D69A] text-[#08110F] text-xs font-semibold"
+                    className="min-h-[34px] px-3 bg-[#38BDF8] text-[#061221] text-xs font-semibold"
                   >
                     Insertar texto
                   </button>
@@ -7880,8 +7881,8 @@ export const WhiteboardView: React.FC = () => {
                         transformOrigin: 'top left',
                       }}
                       className={`border-2 ${
-                        widgetsLocked ? 'border-[#E5B85C]/90' : 'border-[#20D69A]/85'
-                      } bg-[#13201D] shadow-2xl overflow-hidden ${
+                        widgetsLocked ? 'border-[#E5B85C]/90' : 'border-[#38BDF8]/85'
+                      } bg-[#0F172A] shadow-2xl overflow-hidden ${
                         interactive ? 'pointer-events-auto touch-none' : 'pointer-events-none opacity-95'
                       }`}
                     >
@@ -7928,18 +7929,18 @@ export const WhiteboardView: React.FC = () => {
                             draggingWidgetRef.current = null;
                           }
                         }}
-                        className={`px-2.5 py-1.5 bg-[#192824] border-b border-[#263B35] flex items-center justify-between gap-2 touch-none select-none ${
+                        className={`px-2.5 py-1.5 bg-[#131E33] border-b border-[#24344D] flex items-center justify-between gap-2 touch-none select-none ${
                           widgetsLocked ? 'cursor-grab active:cursor-grabbing' : 'cursor-move'
                         }`}
                       >
                         <div className="flex items-center gap-1.5 min-w-0">
                           <GripVertical
                             className={`w-3.5 h-3.5 shrink-0 ${
-                              widgetsLocked ? 'text-[#E5B85C]' : 'text-[#20D69A]'
+                              widgetsLocked ? 'text-[#E5B85C]' : 'text-[#38BDF8]'
                             }`}
                             aria-hidden="true"
                           />
-                          <span className="text-xs font-semibold text-[#EAF3EF] truncate">
+                          <span className="text-xs font-semibold text-[#EDF4FC] truncate">
                             {w.title}
                           </span>
                         </div>
@@ -7963,8 +7964,8 @@ export const WhiteboardView: React.FC = () => {
                             }
                             className={`w-6 h-6 border flex items-center justify-center transition-colors ${
                               widgetsLocked
-                                ? 'bg-[#E5B85C] border-[#E5B85C] text-[#08110F]'
-                                : 'bg-[#101A18] border-[#263B35] text-[#CFE0D9] hover:border-[#20D69A]'
+                                ? 'bg-[#E5B85C] border-[#E5B85C] text-[#061221]'
+                                : 'bg-[#0B1220] border-[#24344D] text-[#CBD9EC] hover:border-[#38BDF8]'
                             }`}
                           >
                             {widgetsLocked ? (
@@ -7978,7 +7979,7 @@ export const WhiteboardView: React.FC = () => {
                             onClick={() => nudgeWidgetSize(w.id, 0.85)}
                             aria-label="Reducir tamaño"
                             title="Reducir tamaño"
-                            className="w-6 h-6 border border-[#263B35] bg-[#101A18] text-[#CFE0D9] hover:border-[#20D69A] text-xs font-mono-tabular flex items-center justify-center"
+                            className="w-6 h-6 border border-[#24344D] bg-[#0B1220] text-[#CBD9EC] hover:border-[#38BDF8] text-xs font-mono-tabular flex items-center justify-center"
                           >
                             −
                           </button>
@@ -7987,7 +7988,7 @@ export const WhiteboardView: React.FC = () => {
                             onClick={() => nudgeWidgetSize(w.id, 1.18)}
                             aria-label="Aumentar tamaño"
                             title="Aumentar tamaño"
-                            className="w-6 h-6 border border-[#263B35] bg-[#101A18] text-[#CFE0D9] hover:border-[#20D69A] text-xs font-mono-tabular flex items-center justify-center"
+                            className="w-6 h-6 border border-[#24344D] bg-[#0B1220] text-[#CBD9EC] hover:border-[#38BDF8] text-xs font-mono-tabular flex items-center justify-center"
                           >
                             +
                           </button>
@@ -7996,7 +7997,7 @@ export const WhiteboardView: React.FC = () => {
                             onClick={() => removePinnedWidget(w.id)}
                             aria-label={`Quitar ${w.title} de la pizarra`}
                             title="Quitar de la pizarra"
-                            className="w-6 h-6 border border-[#263B35] bg-[#101A18] text-[#8FA89F] hover:border-[#E34F55] hover:text-[#E34F55] flex items-center justify-center"
+                            className="w-6 h-6 border border-[#24344D] bg-[#0B1220] text-[#889DBB] hover:border-[#E34F55] hover:text-[#E34F55] flex items-center justify-center"
                           >
                             <X className="w-3.5 h-3.5" aria-hidden="true" />
                           </button>
@@ -8005,7 +8006,7 @@ export const WhiteboardView: React.FC = () => {
 
                       {/* Interactive Widget Body */}
                       <div
-                        className={`p-1.5 bg-[#101A18] ${
+                        className={`p-1.5 bg-[#0B1220] ${
                           interactive ? 'touch-none cursor-grab active:cursor-grabbing' : ''
                         }`}
                       >
@@ -8078,9 +8079,9 @@ export const WhiteboardView: React.FC = () => {
                               draggingWidgetRef.current = null;
                             }
                           }}
-                          className="absolute bottom-0 right-0 w-6 h-6 cursor-nwse-resize touch-none flex items-end justify-end p-0.5 bg-[#192824]/80 border-t border-l border-[#20D69A]/70"
+                          className="absolute bottom-0 right-0 w-6 h-6 cursor-nwse-resize touch-none flex items-end justify-end p-0.5 bg-[#131E33]/80 border-t border-l border-[#38BDF8]/70"
                         >
-                          <div className="w-2.5 h-2.5 border-r-2 border-b-2 border-[#20D69A]" />
+                          <div className="w-2.5 h-2.5 border-r-2 border-b-2 border-[#38BDF8]" />
                         </div>
                       )}
                     </div>
@@ -8154,12 +8155,12 @@ export const WhiteboardView: React.FC = () => {
                           transform: `translate3d(${leftPx}px, ${topPx}px, 0) scale(${cssScale})`,
                           transformOrigin: 'top left',
                         }}
-                        className="border-2 border-[#20D69A]/85 bg-[#13201D] overflow-hidden"
+                        className="border-2 border-[#38BDF8]/85 bg-[#0F172A] overflow-hidden"
                       >
-                        <div className="px-2.5 py-1.5 bg-[#192824] border-b border-[#263B35] text-xs font-semibold text-[#EAF3EF] truncate">
+                        <div className="px-2.5 py-1.5 bg-[#131E33] border-b border-[#24344D] text-xs font-semibold text-[#EDF4FC] truncate">
                           {w.title}
                         </div>
-                        <div className="p-1.5 bg-[#101A18]">
+                        <div className="p-1.5 bg-[#0B1220]">
                           {w.kind === 'hexaxial' && <HexaxialAxisCard compact />}
                           {w.kind === 'electrodes' && (
                             <ClinicalAnatomyAtlas initialTab="electrodes" compact />
@@ -8291,17 +8292,17 @@ export const WhiteboardView: React.FC = () => {
                   aria-hidden="true"
                 >
                   <div className="relative w-7 h-7">
-                    <span className="absolute left-0 right-0 top-1/2 h-px bg-[#20D69A]/60" />
-                    <span className="absolute top-0 bottom-0 left-1/2 w-px bg-[#20D69A]/60" />
+                    <span className="absolute left-0 right-0 top-1/2 h-px bg-[#38BDF8]/60" />
+                    <span className="absolute top-0 bottom-0 left-1/2 w-px bg-[#38BDF8]/60" />
                   </div>
                 </div>
                 <div
                   className="absolute inset-0 rounded-full pointer-events-none"
                   style={{
-                    boxShadow: 'inset 0 0 0 2px #20D69A, inset 0 0 0 5px #101A18',
+                    boxShadow: 'inset 0 0 0 2px #38BDF8, inset 0 0 0 5px #0B1220',
                   }}
                 />
-                <div className="absolute bottom-1 left-1/2 -translate-x-1/2 px-1.5 py-0.5 bg-[#101A18] border border-[#20D69A] text-[10px] font-mono-tabular font-bold text-[#20D69A] whitespace-nowrap">
+                <div className="absolute bottom-1 left-1/2 -translate-x-1/2 px-1.5 py-0.5 bg-[#0B1220] border border-[#38BDF8] text-[10px] font-mono-tabular font-bold text-[#38BDF8] whitespace-nowrap">
                   {loupeZoom}×{loupePinned ? ' FIJA' : ''}
                 </div>
               </div>
@@ -8315,7 +8316,7 @@ export const WhiteboardView: React.FC = () => {
               className="pointer-events-none absolute z-20 -translate-x-1/2 -translate-y-1/2"
               style={{ left: `${zoomFocusUi.x}px`, top: `${zoomFocusUi.y}px` }}
             >
-              <div className="w-7 h-7 rounded-full border-2 border-[#20D69A] bg-[#20D69A]/15 shadow-sm animate-ping" />
+              <div className="w-7 h-7 rounded-full border-2 border-[#38BDF8] bg-[#38BDF8]/15 shadow-sm animate-ping" />
             </div>
           )}
 
@@ -8324,7 +8325,7 @@ export const WhiteboardView: React.FC = () => {
             <div
               data-no-board-pan="true"
               onPointerDown={(e) => e.stopPropagation()}
-              className="absolute left-1 top-1/2 -translate-y-1/2 z-30 flex flex-col items-center bg-[#13201D]/95 border border-[#263B35] hover:border-[#20D69A]/70 rounded shadow-sm overflow-hidden select-none transition-colors"
+              className="absolute left-1 top-1/2 -translate-y-1/2 z-30 flex flex-col items-center bg-[#0F172A]/95 border border-[#24344D] hover:border-[#38BDF8]/70 rounded shadow-sm overflow-hidden select-none transition-colors"
             >
               <button
                 type="button"
@@ -8335,7 +8336,7 @@ export const WhiteboardView: React.FC = () => {
                   const cur = Math.max(window.scrollY || 0, docEl?.scrollTop || 0);
                   window.scrollTo({ top: Math.max(0, cur - 220), behavior: 'smooth' });
                 }}
-                className="w-6 h-5 flex items-center justify-center text-[#20D69A] hover:bg-[#1F322D] active:bg-[#253B35] border-b border-[#263B35]/80 transition-colors"
+                className="w-6 h-5 flex items-center justify-center text-[#38BDF8] hover:bg-[#1B2942] active:bg-[#233452] border-b border-[#24344D]/80 transition-colors"
               >
                 <ChevronUp className="w-3 h-3" aria-hidden="true" />
               </button>
@@ -8404,13 +8405,13 @@ export const WhiteboardView: React.FC = () => {
                 }}
                 className={`w-6 h-6 flex items-center justify-center touch-none select-none transition-colors ${
                   isDraggingScrollGrip
-                    ? 'bg-[#20D69A] text-[#08110F] cursor-ns-resize'
-                    : 'bg-transparent hover:bg-[#192824] text-[#EAF3EF] cursor-ns-resize'
+                    ? 'bg-[#38BDF8] text-[#061221] cursor-ns-resize'
+                    : 'bg-transparent hover:bg-[#131E33] text-[#EDF4FC] cursor-ns-resize'
                 }`}
               >
                 <ChevronsUpDown
                   className={`w-3 h-3 shrink-0 ${
-                    isDraggingScrollGrip ? 'text-current' : 'text-[#20D69A]'
+                    isDraggingScrollGrip ? 'text-current' : 'text-[#38BDF8]'
                   }`}
                   aria-hidden="true"
                 />
@@ -8425,7 +8426,7 @@ export const WhiteboardView: React.FC = () => {
                   const cur = Math.max(window.scrollY || 0, docEl?.scrollTop || 0);
                   window.scrollTo({ top: cur + 220, behavior: 'smooth' });
                 }}
-                className="w-6 h-5 flex items-center justify-center text-[#20D69A] hover:bg-[#1F322D] active:bg-[#253B35] border-t border-[#263B35]/80 transition-colors"
+                className="w-6 h-5 flex items-center justify-center text-[#38BDF8] hover:bg-[#1B2942] active:bg-[#233452] border-t border-[#24344D]/80 transition-colors"
               >
                 <ChevronDown className="w-3 h-3" aria-hidden="true" />
               </button>
@@ -8435,12 +8436,12 @@ export const WhiteboardView: React.FC = () => {
           {/* Floating Pen Thickness & Ink Color Popover in TikTok / Live Mode */}
           {isLiveFocus && liveStyleOpen && (
             <div className="pointer-events-none absolute bottom-12 inset-x-2 z-40 flex justify-center">
-              <div className="pointer-events-auto w-full max-w-[360px] rounded-xl bg-[#0C1614]/96 border border-[#20D69A] p-3 shadow-2xl space-y-2.5">
+              <div className="pointer-events-auto w-full max-w-[360px] rounded-xl bg-[#080E1A]/96 border border-[#38BDF8] p-3 shadow-2xl space-y-2.5">
               <div className="flex items-center justify-between gap-2">
                 <div className="flex items-center gap-2">
                   <span
                     aria-hidden="true"
-                    className="inline-flex items-center justify-center w-6 h-6 rounded-md bg-[#08110F] border border-[#263B35] shrink-0"
+                    className="inline-flex items-center justify-center w-6 h-6 rounded-md bg-[#061221] border border-[#24344D] shrink-0"
                   >
                     <span
                       className="rounded-full ring-1 ring-black/25"
@@ -8464,7 +8465,7 @@ export const WhiteboardView: React.FC = () => {
                       }}
                     />
                   </span>
-                  <span className="text-[11px] font-semibold text-[#EAF3EF]">
+                  <span className="text-[11px] font-semibold text-[#EDF4FC]">
                     {tool === 'eraser'
                       ? 'Tamaño del borrador'
                       : tool === 'highlighter'
@@ -8473,7 +8474,7 @@ export const WhiteboardView: React.FC = () => {
                   </span>
                   <span
                     className={`text-[11px] font-mono-tabular font-bold ${
-                      tool === 'eraser' ? 'text-[#FCA5A5]' : 'text-[#20D69A]'
+                      tool === 'eraser' ? 'text-[#FCA5A5]' : 'text-[#38BDF8]'
                     }`}
                   >
                     {tool === 'eraser'
@@ -8487,7 +8488,7 @@ export const WhiteboardView: React.FC = () => {
                   type="button"
                   onClick={() => setLiveStyleOpen(false)}
                   aria-label="Cerrar panel de grosor y color"
-                  className="min-h-[26px] px-2.5 rounded-md border border-[#263B35] bg-[#192824] text-[10px] font-semibold text-[#CFE0D9] hover:border-[#20D69A]"
+                  className="min-h-[26px] px-2.5 rounded-md border border-[#24344D] bg-[#131E33] text-[10px] font-semibold text-[#CBD9EC] hover:border-[#38BDF8]"
                 >
                   Listo
                 </button>
@@ -8514,7 +8515,7 @@ export const WhiteboardView: React.FC = () => {
                         className={`min-h-[28px] rounded-md border text-[10px] font-mono-tabular ${
                           Math.abs(eraserSize - es.value) <= 2
                             ? 'bg-[#E34F55]/25 border-[#E34F55] text-[#FCA5A5] font-bold'
-                            : 'bg-[#192824] border-[#263B35] text-[#CFE0D9]'
+                            : 'bg-[#131E33] border-[#24344D] text-[#CBD9EC]'
                         }`}
                       >
                         {es.label} px
@@ -8532,7 +8533,7 @@ export const WhiteboardView: React.FC = () => {
                     value={highlighterWidth}
                     aria-label="Grosor del marcador"
                     onChange={(e) => setHighlighterWidth(Number(e.target.value))}
-                    className="w-full accent-[#20D69A] cursor-pointer"
+                    className="w-full accent-[#38BDF8] cursor-pointer"
                   />
                   <div className="grid grid-cols-4 gap-1">
                     {HIGHLIGHTER_WIDTHS.map((hw) => (
@@ -8542,8 +8543,8 @@ export const WhiteboardView: React.FC = () => {
                         onClick={() => setHighlighterWidth(hw.value)}
                         className={`min-h-[28px] rounded-md border text-[10px] font-mono-tabular ${
                           Math.abs(highlighterWidth - hw.value) < 0.5
-                            ? 'bg-[#20D69A]/20 border-[#20D69A] text-[#20D69A] font-bold'
-                            : 'bg-[#192824] border-[#263B35] text-[#CFE0D9]'
+                            ? 'bg-[#38BDF8]/20 border-[#38BDF8] text-[#38BDF8] font-bold'
+                            : 'bg-[#131E33] border-[#24344D] text-[#CBD9EC]'
                         }`}
                       >
                         {hw.label} px
@@ -8561,7 +8562,7 @@ export const WhiteboardView: React.FC = () => {
                     value={strokeWidth}
                     aria-label="Grosor de pluma"
                     onChange={(e) => setStrokeWidth(Number(e.target.value))}
-                    className="w-full accent-[#20D69A] cursor-pointer"
+                    className="w-full accent-[#38BDF8] cursor-pointer"
                   />
                   <div className="grid grid-cols-4 gap-1">
                     {STROKE_WIDTHS.map((sw) => (
@@ -8571,8 +8572,8 @@ export const WhiteboardView: React.FC = () => {
                         onClick={() => setStrokeWidth(sw.value)}
                         className={`min-h-[28px] rounded-md border text-[10px] font-medium ${
                           Math.abs(strokeWidth - sw.value) < 0.25
-                            ? 'bg-[#20D69A]/20 border-[#20D69A] text-[#20D69A] font-bold'
-                            : 'bg-[#192824] border-[#263B35] text-[#CFE0D9]'
+                            ? 'bg-[#38BDF8]/20 border-[#38BDF8] text-[#38BDF8] font-bold'
+                            : 'bg-[#131E33] border-[#24344D] text-[#CBD9EC]'
                         }`}
                       >
                         {sw.label}
@@ -8583,8 +8584,8 @@ export const WhiteboardView: React.FC = () => {
               )}
 
               {tool !== 'eraser' && (
-              <div className="flex items-center justify-between gap-1.5 pt-1.5 border-t border-[#263B35]">
-                <span className="text-[10px] text-[#8FA89F] shrink-0">Color:</span>
+              <div className="flex items-center justify-between gap-1.5 pt-1.5 border-t border-[#24344D]">
+                <span className="text-[10px] text-[#889DBB] shrink-0">Color:</span>
                 <div className="flex items-center gap-1.5">
                   {INK_COLORS.map((c) => {
                     const active = inkColor === c.hex;
@@ -8596,7 +8597,7 @@ export const WhiteboardView: React.FC = () => {
                         aria-label={c.label}
                         title={c.label}
                         className={`w-6 h-6 rounded-md border transition-transform ${
-                          active ? 'border-[#20D69A] scale-110 ring-1 ring-[#20D69A]' : 'border-[#345149]'
+                          active ? 'border-[#38BDF8] scale-110 ring-1 ring-[#38BDF8]' : 'border-[#334A6D]'
                         }`}
                         style={{ backgroundColor: c.hex }}
                       />
@@ -8612,7 +8613,7 @@ export const WhiteboardView: React.FC = () => {
           {/* Bottom Sliding Live Quick Tool Strip (Single-Row Scrollable, Edge-Anchored) */}
           {isLiveFocus && (
             <div className="pointer-events-none absolute bottom-0 inset-x-0 z-30">
-              <div className="pointer-events-auto w-full overflow-x-auto no-scrollbar touch-pan-x bg-[#0C1614]/96 border-t border-[#2A423B] px-1.5 py-1 flex">
+              <div className="pointer-events-auto w-full overflow-x-auto no-scrollbar touch-pan-x bg-[#080E1A]/96 border-t border-[#293C59] px-1.5 py-1 flex">
                 <div className="inline-flex items-center gap-1 flex-nowrap mx-auto shrink-0">
                   {/* Group 1: Lápiz, Mover (Mano), Atrás (Deshacer), Rehacer, Borrar */}
                   <div className="inline-flex items-center gap-1 shrink-0">
@@ -8639,10 +8640,10 @@ export const WhiteboardView: React.FC = () => {
                             active
                               ? isAiPen
                                 ? 'bg-[#EF4444]/20 border-[#EF4444] text-[#EF4444]'
-                                : 'bg-[#20D69A]/20 border-[#20D69A] text-[#20D69A]'
+                                : 'bg-[#38BDF8]/20 border-[#38BDF8] text-[#38BDF8]'
                               : isAiPen
-                                ? 'bg-[#162521] border-transparent text-[#EF4444] hover:border-[#EF4444]/70'
-                                : 'bg-[#162521] border-transparent text-[#CFE0D9] hover:text-[#EAF3EF]'
+                                ? 'bg-[#152238] border-transparent text-[#EF4444] hover:border-[#EF4444]/70'
+                                : 'bg-[#152238] border-transparent text-[#CBD9EC] hover:text-[#EDF4FC]'
                           }`}
                         >
                           <Icon
@@ -8659,7 +8660,7 @@ export const WhiteboardView: React.FC = () => {
                       disabled={annotations.length === 0 && undoSnapshots.length === 0}
                       aria-label="Deshacer"
                       title="Atrás / Deshacer"
-                      className="w-8 h-8 shrink-0 rounded-lg border border-transparent bg-[#162521] text-[#CFE0D9] hover:text-[#EAF3EF] disabled:opacity-35 flex items-center justify-center"
+                      className="w-8 h-8 shrink-0 rounded-lg border border-transparent bg-[#152238] text-[#CBD9EC] hover:text-[#EDF4FC] disabled:opacity-35 flex items-center justify-center"
                     >
                       <Undo2 className="w-4 h-4" aria-hidden="true" />
                     </button>
@@ -8669,7 +8670,7 @@ export const WhiteboardView: React.FC = () => {
                       disabled={redoSnapshots.length === 0}
                       aria-label="Rehacer"
                       title="Rehacer"
-                      className="w-8 h-8 shrink-0 rounded-lg border border-transparent bg-[#162521] text-[#CFE0D9] hover:text-[#EAF3EF] disabled:opacity-35 flex items-center justify-center"
+                      className="w-8 h-8 shrink-0 rounded-lg border border-transparent bg-[#152238] text-[#CBD9EC] hover:text-[#EDF4FC] disabled:opacity-35 flex items-center justify-center"
                     >
                       <Redo2 className="w-4 h-4" aria-hidden="true" />
                     </button>
@@ -8692,8 +8693,8 @@ export const WhiteboardView: React.FC = () => {
                           title={meta.label}
                           className={`w-8 h-8 shrink-0 rounded-lg border flex items-center justify-center transition-colors ${
                             active
-                              ? 'bg-[#20D69A]/20 border-[#20D69A] text-[#20D69A]'
-                              : 'bg-[#162521] border-transparent text-[#CFE0D9] hover:text-[#EAF3EF]'
+                              ? 'bg-[#38BDF8]/20 border-[#38BDF8] text-[#38BDF8]'
+                              : 'bg-[#152238] border-transparent text-[#CBD9EC] hover:text-[#EDF4FC]'
                           }`}
                         >
                           <Icon className="w-4 h-4" aria-hidden="true" />
@@ -8702,7 +8703,7 @@ export const WhiteboardView: React.FC = () => {
                     })}
                   </div>
 
-                  <div className="w-px h-5 bg-[#263B35] shrink-0 mx-0.5" />
+                  <div className="w-px h-5 bg-[#24344D] shrink-0 mx-0.5" />
 
                   {/* Group 2: Puntero y Medición (Láser, Lupa, Regla, Compás) */}
                   <div className="inline-flex items-center gap-1 shrink-0">
@@ -8724,8 +8725,8 @@ export const WhiteboardView: React.FC = () => {
                           title={meta.label}
                           className={`w-8 h-8 shrink-0 rounded-lg border flex items-center justify-center transition-colors ${
                             active
-                              ? 'bg-[#20D69A]/20 border-[#20D69A] text-[#20D69A]'
-                              : 'bg-[#162521] border-transparent text-[#CFE0D9] hover:text-[#EAF3EF]'
+                              ? 'bg-[#38BDF8]/20 border-[#38BDF8] text-[#38BDF8]'
+                              : 'bg-[#152238] border-transparent text-[#CBD9EC] hover:text-[#EDF4FC]'
                           }`}
                         >
                           <Icon className="w-4 h-4" aria-hidden="true" />
@@ -8734,7 +8735,7 @@ export const WhiteboardView: React.FC = () => {
                     })}
                   </div>
 
-                  <div className="w-px h-5 bg-[#263B35] shrink-0 mx-0.5" />
+                  <div className="w-px h-5 bg-[#24344D] shrink-0 mx-0.5" />
 
                   {/* Group 3: Resaltado, Formas y Texto */}
                   <div className="inline-flex items-center gap-1 shrink-0">
@@ -8753,8 +8754,8 @@ export const WhiteboardView: React.FC = () => {
                           title={meta.label}
                           className={`w-8 h-8 shrink-0 rounded-lg border flex items-center justify-center transition-colors ${
                             active
-                              ? 'bg-[#20D69A]/20 border-[#20D69A] text-[#20D69A]'
-                              : 'bg-[#162521] border-transparent text-[#CFE0D9] hover:text-[#EAF3EF]'
+                              ? 'bg-[#38BDF8]/20 border-[#38BDF8] text-[#38BDF8]'
+                              : 'bg-[#152238] border-transparent text-[#CBD9EC] hover:text-[#EDF4FC]'
                           }`}
                         >
                           <Icon className="w-4 h-4" aria-hidden="true" />
@@ -8763,7 +8764,7 @@ export const WhiteboardView: React.FC = () => {
                     })}
                   </div>
 
-                  <div className="w-px h-5 bg-[#263B35] shrink-0 mx-0.5" />
+                  <div className="w-px h-5 bg-[#24344D] shrink-0 mx-0.5" />
 
                   {/* Group 4: Estilo (Grosor, Color), Auto-trazo IA, Limpiar */}
                   <div className="inline-flex items-center gap-1 shrink-0">
@@ -8775,8 +8776,8 @@ export const WhiteboardView: React.FC = () => {
                       title={tool === 'eraser' ? 'Tamaño del borrador' : 'Grosor de pluma y color'}
                       className={`min-w-[42px] h-8 px-1.5 shrink-0 rounded-lg border flex items-center justify-center gap-1 transition-colors ${
                         liveStyleOpen
-                          ? 'bg-[#20D69A]/20 border-[#20D69A] text-[#20D69A]'
-                          : 'bg-[#162521] border-transparent text-[#CFE0D9] hover:text-[#EAF3EF]'
+                          ? 'bg-[#38BDF8]/20 border-[#38BDF8] text-[#38BDF8]'
+                          : 'bg-[#152238] border-transparent text-[#CBD9EC] hover:text-[#EDF4FC]'
                       }`}
                     >
                       <span
@@ -8822,7 +8823,7 @@ export const WhiteboardView: React.FC = () => {
                       }}
                       aria-label="Cambiar color de tinta"
                       title="Cambiar color de tinta"
-                      className="w-8 h-8 shrink-0 rounded-lg border border-[#345149] bg-[#162521] flex items-center justify-center"
+                      className="w-8 h-8 shrink-0 rounded-lg border border-[#334A6D] bg-[#152238] flex items-center justify-center"
                     >
                       <span
                         className="w-4 h-4 rounded-full border border-white/40"
@@ -8838,8 +8839,8 @@ export const WhiteboardView: React.FC = () => {
                       title="Auto-trazo: perfila rectos, redondea círculos y detecta letras"
                       className={`w-8 h-8 shrink-0 rounded-lg border flex items-center justify-center transition-colors ${
                         strokeAssist
-                          ? 'bg-[#20D69A]/20 border-[#20D69A] text-[#20D69A]'
-                          : 'bg-[#162521] border-transparent text-[#8FA89F] hover:text-[#EAF3EF]'
+                          ? 'bg-[#38BDF8]/20 border-[#38BDF8] text-[#38BDF8]'
+                          : 'bg-[#152238] border-transparent text-[#889DBB] hover:text-[#EDF4FC]'
                       }`}
                     >
                       <Wand2 className="w-4 h-4" aria-hidden="true" />
@@ -8854,7 +8855,7 @@ export const WhiteboardView: React.FC = () => {
                       className={`w-8 h-8 shrink-0 rounded-lg border flex items-center justify-center disabled:opacity-35 transition-colors ${
                         confirmClear
                           ? 'bg-[#E34F55]/25 border-[#E34F55] text-[#E34F55]'
-                          : 'border-transparent bg-[#162521] text-[#CFE0D9] hover:text-[#E34F55]'
+                          : 'border-transparent bg-[#152238] text-[#CBD9EC] hover:text-[#E34F55]'
                       }`}
                     >
                       <Trash2 className="w-4 h-4" aria-hidden="true" />
@@ -8884,14 +8885,14 @@ export const WhiteboardView: React.FC = () => {
                 }
                 className={`pointer-events-auto shrink-0 min-h-[36px] px-2.5 py-1 rounded-lg border text-[11px] font-semibold inline-flex items-center gap-1.5 shadow-md select-none transition-colors ${
                   widgetsLocked
-                    ? 'bg-[#E5B85C] border-[#E5B85C] text-[#08110F]'
-                    : 'bg-[#0C1614]/92 hover:bg-[#192824] border-[#263B35] text-[#CFE0D9] hover:border-[#20D69A]'
+                    ? 'bg-[#E5B85C] border-[#E5B85C] text-[#061221]'
+                    : 'bg-[#080E1A]/92 hover:bg-[#131E33] border-[#24344D] text-[#CBD9EC] hover:border-[#38BDF8]'
                 }`}
               >
                 {widgetsLocked ? (
                   <Lock className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                 ) : (
-                  <Unlock className="w-3.5 h-3.5 shrink-0 text-[#20D69A]" aria-hidden="true" />
+                  <Unlock className="w-3.5 h-3.5 shrink-0 text-[#38BDF8]" aria-hidden="true" />
                 )}
                 <span>{widgetsLocked ? 'Bloqueado' : 'Candado'}</span>
               </button>
@@ -8900,7 +8901,7 @@ export const WhiteboardView: React.FC = () => {
             {strokeAssistFeedback && (
               <div
                 aria-live="polite"
-                className="px-2.5 py-1 rounded-lg bg-[#0C1614]/92 border border-[#20D69A]/70 text-[10px] font-mono-tabular font-semibold text-[#20D69A] shadow-md pointer-events-none inline-flex items-center gap-1"
+                className="px-2.5 py-1 rounded-lg bg-[#080E1A]/92 border border-[#38BDF8]/70 text-[10px] font-mono-tabular font-semibold text-[#38BDF8] shadow-md pointer-events-none inline-flex items-center gap-1"
               >
                 <Wand2 className="w-3 h-3 shrink-0" aria-hidden="true" />
                 <span>{strokeAssistFeedback.label}</span>
@@ -8910,7 +8911,7 @@ export const WhiteboardView: React.FC = () => {
             <div
               className={`${
                 fullscreen ? (isLiveFocus || isViewMoved ? 'hidden sm:block' : 'block') : 'hidden md:block'
-              } truncate px-2.5 py-1 rounded-lg bg-[#080E0C]/82 border border-[#263B35] text-[10px] font-mono-tabular text-[#CFE0D9] pointer-events-none`}
+              } truncate px-2.5 py-1 rounded-lg bg-[#060B14]/82 border border-[#24344D] text-[10px] font-mono-tabular text-[#CBD9EC] pointer-events-none`}
             >
               {tool === 'loupe'
                 ? 'Mantén y desliza para ampliar en alta definición · Usa Fijar para dejar el lente quieto'
@@ -8939,7 +8940,7 @@ export const WhiteboardView: React.FC = () => {
               onClick={resetView}
               className={`absolute ${
                 isLiveFocus ? 'bottom-12' : 'bottom-2'
-              } right-2 z-10 min-h-[32px] px-2.5 py-1 rounded-lg bg-[#0C1614]/92 hover:bg-[#192824] border border-[#20D69A] text-[#20D69A] text-[11px] font-semibold inline-flex items-center gap-1.5 shadow-md transition-colors`}
+              } right-2 z-10 min-h-[32px] px-2.5 py-1 rounded-lg bg-[#080E1A]/92 hover:bg-[#131E33] border border-[#38BDF8] text-[#38BDF8] text-[11px] font-semibold inline-flex items-center gap-1.5 shadow-md transition-colors`}
             >
               <Crosshair className="w-3.5 h-3.5" aria-hidden="true" />
               <span ref={centrarBtnZoomRef}>Centrar ({Math.round(zoom * 100)}%)</span>
@@ -8957,8 +8958,8 @@ export const WhiteboardView: React.FC = () => {
               title="Abrir panel interactivo"
               className={
                 isPortraitSplit
-                  ? 'absolute bottom-0 left-1/2 -translate-x-1/2 z-10 h-5 w-10 bg-[#13201D]/85 hover:bg-[#192824] border border-b-0 border-[#20D69A]/60 text-[#20D69A] rounded-t flex items-center justify-center shadow transition-colors'
-                  : 'absolute right-0 top-1/2 -translate-y-1/2 z-10 w-5 h-9 bg-[#13201D]/80 hover:bg-[#192824] border border-r-0 border-[#20D69A]/60 text-[#20D69A] rounded-l flex items-center justify-center shadow transition-colors'
+                  ? 'absolute bottom-0 left-1/2 -translate-x-1/2 z-10 h-5 w-10 bg-[#0F172A]/85 hover:bg-[#131E33] border border-b-0 border-[#38BDF8]/60 text-[#38BDF8] rounded-t flex items-center justify-center shadow transition-colors'
+                  : 'absolute right-0 top-1/2 -translate-y-1/2 z-10 w-5 h-9 bg-[#0F172A]/80 hover:bg-[#131E33] border border-r-0 border-[#38BDF8]/60 text-[#38BDF8] rounded-l flex items-center justify-center shadow transition-colors'
               }
             >
               {isPortraitSplit ? (
@@ -8983,8 +8984,8 @@ export const WhiteboardView: React.FC = () => {
                 isPortraitSplit ? 'border-y' : 'border-x'
               } ${
                 isDraggingSplit
-                  ? 'bg-[#20D69A]/40 border-[#20D69A]'
-                  : 'bg-[#192824] border-[#263B35]'
+                  ? 'bg-[#38BDF8]/40 border-[#38BDF8]'
+                  : 'bg-[#131E33] border-[#24344D]'
               }`}
             />
             {/* Generous 44px invisible touch/pointer grab zone straddling the seam */}
@@ -9012,8 +9013,8 @@ export const WhiteboardView: React.FC = () => {
                   isPortraitSplit ? 'h-5 w-12' : 'w-5 h-12'
                 } rounded-full border flex items-center justify-center shadow-md transition-colors ${
                   isDraggingSplit
-                    ? 'bg-[#20D69A] border-[#20D69A] text-[#08110F] scale-105'
-                    : 'bg-[#13201D]/95 border-[#20D69A]/80 text-[#20D69A] group-hover:bg-[#192824]'
+                    ? 'bg-[#38BDF8] border-[#38BDF8] text-[#061221] scale-105'
+                    : 'bg-[#0F172A]/95 border-[#38BDF8]/80 text-[#38BDF8] group-hover:bg-[#131E33]'
                 }`}
               >
                 <GripVertical
@@ -9075,19 +9076,19 @@ export const WhiteboardView: React.FC = () => {
           role="dialog"
           aria-modal="true"
           aria-label="Seleccionar trazo ECG congelado o fondo"
-          className="fixed inset-0 z-[60] bg-[#080E0C]/85 p-3 sm:p-6 flex items-center justify-center"
+          className="fixed inset-0 z-[60] bg-[#060B14]/85 p-3 sm:p-6 flex items-center justify-center"
           onClick={() => setPickerOpen(false)}
         >
           <div
-            className="w-full max-w-2xl max-h-[85vh] border border-[#345149] bg-[#192824] flex flex-col overflow-hidden"
+            className="w-full max-w-2xl max-h-[85vh] border border-[#334A6D] bg-[#131E33] flex flex-col overflow-hidden"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="px-4 py-3 border-b border-[#263B35] flex items-center justify-between gap-2 bg-[#13201D]">
+            <div className="px-4 py-3 border-b border-[#24344D] flex items-center justify-between gap-2 bg-[#0F172A]">
               <div>
-                <h3 className="text-sm font-semibold text-[#EAF3EF]">
+                <h3 className="text-sm font-semibold text-[#EDF4FC]">
                   Seleccionar ECG Congelado o Fondo
                 </h3>
-                <p className="text-[11px] text-[#8FA89F]">
+                <p className="text-[11px] text-[#889DBB]">
                   Elige cualquier trazo del catálogo ({RHYTHM_CATALOG.length} base o {ECG_500_CATALOG.length} archivo), una lámina anatómica o una imagen propia.
                 </p>
               </div>
@@ -9095,13 +9096,13 @@ export const WhiteboardView: React.FC = () => {
                 type="button"
                 onClick={() => setPickerOpen(false)}
                 aria-label="Cerrar selector"
-                className="p-1.5 border border-[#263B35] bg-[#101A18] text-[#CFE0D9] hover:text-[#EAF3EF]"
+                className="p-1.5 border border-[#24344D] bg-[#0B1220] text-[#CBD9EC] hover:text-[#EDF4FC]"
               >
                 <X className="w-4 h-4" />
               </button>
             </div>
 
-            <div className="p-2.5 border-b border-[#263B35] bg-[#101A18] flex flex-wrap items-center gap-1.5">
+            <div className="p-2.5 border-b border-[#24344D] bg-[#0B1220] flex flex-wrap items-center gap-1.5">
               {(
                 [
                   { id: 'base124', label: `Modelos Base (${RHYTHM_CATALOG.length})` },
@@ -9115,8 +9116,8 @@ export const WhiteboardView: React.FC = () => {
                   onClick={() => setPickerTab(t.id)}
                   className={`min-h-[34px] px-3 text-xs font-semibold border transition-colors ${
                     pickerTab === t.id
-                      ? 'bg-[#20D69A]/15 border-[#20D69A] text-[#20D69A]'
-                      : 'bg-[#13201D] border-[#263B35] text-[#8FA89F] hover:text-[#EAF3EF]'
+                      ? 'bg-[#38BDF8]/15 border-[#38BDF8] text-[#38BDF8]'
+                      : 'bg-[#0F172A] border-[#24344D] text-[#889DBB] hover:text-[#EDF4FC]'
                   }`}
                 >
                   {t.label}
@@ -9125,21 +9126,21 @@ export const WhiteboardView: React.FC = () => {
             </div>
 
             {pickerTab !== 'templates' && (
-              <div className="p-2.5 border-b border-[#263B35] bg-[#13201D]">
+              <div className="p-2.5 border-b border-[#24344D] bg-[#0F172A]">
                 <div className="relative">
-                  <Search className="w-4 h-4 text-[#8FA89F] absolute left-3 top-1/2 -translate-y-1/2" />
+                  <Search className="w-4 h-4 text-[#889DBB] absolute left-3 top-1/2 -translate-y-1/2" />
                   <input
                     type="search"
                     value={pickerQuery}
                     onChange={(e) => setPickerQuery(e.target.value)}
                     placeholder="Buscar por ritmo, bloqueo, arritmia o patología..."
-                    className="w-full min-h-[38px] pl-9 pr-3 bg-[#101A18] border border-[#263B35] text-xs text-[#EAF3EF] focus:outline-none focus:border-[#20D69A]"
+                    className="w-full min-h-[38px] pl-9 pr-3 bg-[#0B1220] border border-[#24344D] text-xs text-[#EDF4FC] focus:outline-none focus:border-[#38BDF8]"
                   />
                 </div>
               </div>
             )}
 
-            <div className="flex-1 overflow-y-auto divide-y divide-[#263B35]">
+            <div className="flex-1 overflow-y-auto divide-y divide-[#24344D]">
               {pickerTab === 'base124' &&
                 filteredBase124.map((r) => {
                   const params = { ...DEFAULT_ECG_PARAMS, ...r.defaultParams };
@@ -9166,15 +9167,15 @@ export const WhiteboardView: React.FC = () => {
                         setPickerOpen(false);
                         resetView();
                       }}
-                      className="w-full px-4 py-2.5 text-left hover:bg-[#1F322D] flex items-center justify-between gap-3 transition-colors"
+                      className="w-full px-4 py-2.5 text-left hover:bg-[#1B2942] flex items-center justify-between gap-3 transition-colors"
                     >
                       <div className="min-w-0">
-                        <div className="text-xs font-semibold text-[#EAF3EF] truncate">{r.name}</div>
-                        <div className="text-[11px] text-[#8FA89F] truncate">
+                        <div className="text-xs font-semibold text-[#EDF4FC] truncate">{r.name}</div>
+                        <div className="text-[11px] text-[#889DBB] truncate">
                           {r.category} · {r.characteristics[0] ?? r.rateRange}
                         </div>
                       </div>
-                      <span className="text-[10px] font-mono-tabular text-[#20D69A] shrink-0">
+                      <span className="text-[10px] font-mono-tabular text-[#38BDF8] shrink-0">
                         {Math.round(params.heartRate)} lpm
                       </span>
                     </button>
@@ -9203,18 +9204,18 @@ export const WhiteboardView: React.FC = () => {
                       setPickerOpen(false);
                       resetView();
                     }}
-                    className="w-full px-4 py-2.5 text-left hover:bg-[#1F322D] flex items-center justify-between gap-3 transition-colors"
+                    className="w-full px-4 py-2.5 text-left hover:bg-[#1B2942] flex items-center justify-between gap-3 transition-colors"
                   >
                     <div className="min-w-0">
-                      <div className="text-xs font-semibold text-[#EAF3EF] truncate">
-                        <span className="font-mono-tabular text-[#B8F3D9] mr-1.5">{rec.id}</span>
+                      <div className="text-xs font-semibold text-[#EDF4FC] truncate">
+                        <span className="font-mono-tabular text-[#BAE6FD] mr-1.5">{rec.id}</span>
                         {rec.diagnosisName}
                       </div>
-                      <div className="text-[11px] text-[#8FA89F] truncate">
+                      <div className="text-[11px] text-[#889DBB] truncate">
                         {rec.categoryLabel} · {rec.level}
                       </div>
                     </div>
-                    <span className="text-[10px] font-mono-tabular text-[#20D69A] shrink-0">
+                    <span className="text-[10px] font-mono-tabular text-[#38BDF8] shrink-0">
                       {rec.measurements.rateDisplay}
                     </span>
                   </button>
@@ -9228,12 +9229,12 @@ export const WhiteboardView: React.FC = () => {
                       handleNewBlankCanvas();
                       setPickerOpen(false);
                     }}
-                    className="sm:col-span-2 p-3.5 border border-[#263B35] bg-[#101A18] hover:border-[#20D69A] text-left space-y-1 transition-colors"
+                    className="sm:col-span-2 p-3.5 border border-[#24344D] bg-[#0B1220] hover:border-[#38BDF8] text-left space-y-1 transition-colors"
                   >
-                    <div className="text-xs font-semibold text-[#EAF3EF]">
+                    <div className="text-xs font-semibold text-[#EDF4FC]">
                       Nuevo Lienzo Blanco Puro (Sin cuadrícula)
                     </div>
-                    <p className="text-[11px] text-[#8FA89F]">
+                    <p className="text-[11px] text-[#889DBB]">
                       Hoja blanca limpia para explicaciones libres, esquemas y anotaciones desde cero.
                     </p>
                   </button>
@@ -9247,12 +9248,12 @@ export const WhiteboardView: React.FC = () => {
                       setPickerOpen(false);
                       resetView();
                     }}
-                    className="p-3.5 border border-[#263B35] bg-[#101A18] hover:border-[#20D69A] text-left space-y-1 transition-colors"
+                    className="p-3.5 border border-[#24344D] bg-[#0B1220] hover:border-[#38BDF8] text-left space-y-1 transition-colors"
                   >
-                    <div className="text-xs font-semibold text-[#EAF3EF]">
+                    <div className="text-xs font-semibold text-[#EDF4FC]">
                       Papel Milimetrado en Blanco (Térmico)
                     </div>
-                    <p className="text-[11px] text-[#8FA89F]">
+                    <p className="text-[11px] text-[#889DBB]">
                       Cuadrícula calibrada roja para dibujar ondas desde cero.
                     </p>
                   </button>
@@ -9266,12 +9267,12 @@ export const WhiteboardView: React.FC = () => {
                       setPickerOpen(false);
                       resetView();
                     }}
-                    className="p-3.5 border border-[#263B35] bg-[#101A18] hover:border-[#20D69A] text-left space-y-1 transition-colors"
+                    className="p-3.5 border border-[#24344D] bg-[#0B1220] hover:border-[#38BDF8] text-left space-y-1 transition-colors"
                   >
-                    <div className="text-xs font-semibold text-[#EAF3EF]">
+                    <div className="text-xs font-semibold text-[#EDF4FC]">
                       Pizarra Milimetrada Oscura (OLED)
                     </div>
-                    <p className="text-[11px] text-[#8FA89F]">
+                    <p className="text-[11px] text-[#889DBB]">
                       Fondo oscuro clínico de alto contraste para explicar en clase.
                     </p>
                   </button>
@@ -9284,9 +9285,9 @@ export const WhiteboardView: React.FC = () => {
                       setPickerOpen(false);
                       resetView();
                     }}
-                    className="p-2.5 border border-[#263B35] bg-[#101A18] hover:border-[#20D69A] text-left space-y-2 transition-colors overflow-hidden"
+                    className="p-2.5 border border-[#24344D] bg-[#0B1220] hover:border-[#38BDF8] text-left space-y-2 transition-colors overflow-hidden"
                   >
-                    <div className="aspect-[16/10] w-full bg-[#0B1412] border border-[#263B35] overflow-hidden">
+                    <div className="aspect-[16/10] w-full bg-[#080E1A] border border-[#24344D] overflow-hidden">
                       <img
                         src={torsoCleanImg}
                         alt="Vista previa lámina de electrodos"
@@ -9294,11 +9295,11 @@ export const WhiteboardView: React.FC = () => {
                       />
                     </div>
                     <div>
-                      <div className="text-xs font-semibold text-[#20D69A] inline-flex items-center gap-1.5">
+                      <div className="text-xs font-semibold text-[#38BDF8] inline-flex items-center gap-1.5">
                         <ImageIcon className="w-3.5 h-3.5" />
                         Atlas: Tórax y Electrodos
                       </div>
-                      <p className="text-[11px] text-[#8FA89F]">
+                      <p className="text-[11px] text-[#889DBB]">
                         Señala o pregunta dónde va cada electrodo V1–V6 y extremidades.
                       </p>
                     </div>
@@ -9312,9 +9313,9 @@ export const WhiteboardView: React.FC = () => {
                       setPickerOpen(false);
                       resetView();
                     }}
-                    className="p-2.5 border border-[#263B35] bg-[#101A18] hover:border-[#20D69A] text-left space-y-2 transition-colors overflow-hidden"
+                    className="p-2.5 border border-[#24344D] bg-[#0B1220] hover:border-[#38BDF8] text-left space-y-2 transition-colors overflow-hidden"
                   >
-                    <div className="aspect-[16/10] w-full bg-[#0B1412] border border-[#263B35] overflow-hidden">
+                    <div className="aspect-[16/10] w-full bg-[#080E1A] border border-[#24344D] overflow-hidden">
                       <img
                         src={conductionSystemImg}
                         alt="Vista previa sistema de conducción cardíaco"
@@ -9322,11 +9323,11 @@ export const WhiteboardView: React.FC = () => {
                       />
                     </div>
                     <div>
-                      <div className="text-xs font-semibold text-[#20D69A] inline-flex items-center gap-1.5">
+                      <div className="text-xs font-semibold text-[#38BDF8] inline-flex items-center gap-1.5">
                         <ImageIcon className="w-3.5 h-3.5" />
                         Atlas: Sistema de Conducción
                       </div>
-                      <p className="text-[11px] text-[#8FA89F]">
+                      <p className="text-[11px] text-[#889DBB]">
                         Dibuja bloqueos de rama, reentradas o focos ectópicos sobre el corazón.
                       </p>
                     </div>
@@ -9340,26 +9341,26 @@ export const WhiteboardView: React.FC = () => {
                       setPickerOpen(false);
                       resetView();
                     }}
-                    className="sm:col-span-2 p-3.5 border border-[#263B35] bg-[#101A18] hover:border-[#20D69A] text-left space-y-1 transition-colors"
+                    className="sm:col-span-2 p-3.5 border border-[#24344D] bg-[#0B1220] hover:border-[#38BDF8] text-left space-y-1 transition-colors"
                   >
-                    <div className="text-xs font-semibold text-[#20D69A] inline-flex items-center gap-1.5">
+                    <div className="text-xs font-semibold text-[#38BDF8] inline-flex items-center gap-1.5">
                       <ImageIcon className="w-3.5 h-3.5" />
                       Atlas: Sistema Hexaxial de Bailey (Eje Eléctrico 360°)
                     </div>
-                    <p className="text-[11px] text-[#8FA89F]">
+                    <p className="text-[11px] text-[#889DBB]">
                       Rueda de 6 derivaciones frontales (I, II, III, aVR, aVL, aVF) y cuadrantes para trazar vectores del eje QRS.
                     </p>
                   </button>
                   <button
                     type="button"
                     onClick={() => fileInputRef.current?.click()}
-                    className="sm:col-span-2 p-4 border border-dashed border-[#345149] bg-[#13201D] hover:border-[#20D69A] text-center space-y-1 transition-colors"
+                    className="sm:col-span-2 p-4 border border-dashed border-[#334A6D] bg-[#0F172A] hover:border-[#38BDF8] text-center space-y-1 transition-colors"
                   >
-                    <div className="text-xs font-semibold text-[#B8F3D9] inline-flex items-center gap-1.5">
+                    <div className="text-xs font-semibold text-[#BAE6FD] inline-flex items-center gap-1.5">
                       <Upload className="w-4 h-4" />
                       Cargar imagen propia desde tu dispositivo (100% local)
                     </div>
-                    <p className="text-[11px] text-[#8FA89F]">
+                    <p className="text-[11px] text-[#889DBB]">
                       Ideal para analizar una foto o captura de ECG anonimizada con zoom y anotaciones.
                     </p>
                   </button>
@@ -9376,22 +9377,22 @@ export const WhiteboardView: React.FC = () => {
           role="dialog"
           aria-modal="true"
           aria-label="Cuadro rápido de medidas normales del ECG"
-          className="fixed inset-0 z-[60] bg-[#080E0C]/85 p-3 sm:p-6 flex items-center justify-center"
+          className="fixed inset-0 z-[60] bg-[#060B14]/85 p-3 sm:p-6 flex items-center justify-center"
           onClick={() => setMeasuresOpen(false)}
         >
           <div
-            className="w-full max-w-3xl max-h-[88vh] border border-[#345149] bg-[#192824] flex flex-col overflow-hidden"
+            className="w-full max-w-3xl max-h-[88vh] border border-[#334A6D] bg-[#131E33] flex flex-col overflow-hidden"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="px-4 py-2.5 border-b border-[#263B35] bg-[#13201D] flex items-center justify-between">
-              <span className="text-xs sm:text-sm font-semibold text-[#EAF3EF]">
+            <div className="px-4 py-2.5 border-b border-[#24344D] bg-[#0F172A] flex items-center justify-between">
+              <span className="text-xs sm:text-sm font-semibold text-[#EDF4FC]">
                 Referencia Rápida · Medidas Normales P–QRS–T
               </span>
               <button
                 type="button"
                 onClick={() => setMeasuresOpen(false)}
                 aria-label="Cerrar tabla de medidas"
-                className="p-1.5 border border-[#263B35] bg-[#101A18] text-[#CFE0D9]"
+                className="p-1.5 border border-[#24344D] bg-[#0B1220] text-[#CBD9EC]"
               >
                 <X className="w-4 h-4" />
               </button>

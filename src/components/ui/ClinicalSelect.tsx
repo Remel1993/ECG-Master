@@ -68,8 +68,8 @@ export function ClinicalSelect<T extends string | number = string>({
         aria-expanded={open}
         aria-label={ariaLabel ?? title}
         onClick={() => setOpen(true)}
-        className={`inline-flex items-center justify-between gap-1.5 bg-[#101A18] hover:bg-[#1F322D] border text-[#EAF3EF] transition-colors rounded-sm ${
-          open ? 'border-[#20D69A]' : 'border-[#263B35] hover:border-[#345149]'
+        className={`inline-flex items-center justify-between gap-1.5 bg-[#0B1220] hover:bg-[#1B2942] border text-[#EDF4FC] transition-colors rounded-sm ${
+          open ? 'border-[#38BDF8]' : 'border-[#24344D] hover:border-[#334A6D]'
         } ${
           compact
             ? 'min-h-[34px] px-2.5 text-[11px] font-mono-tabular font-semibold'
@@ -79,16 +79,16 @@ export function ClinicalSelect<T extends string | number = string>({
         <span className="truncate">
           {prefixLabel ? (
             <>
-              <span className="text-[#8FA89F] font-normal mr-1">{prefixLabel}</span>
-              <span className="text-[#20D69A] font-semibold">{selected?.label}</span>
+              <span className="text-[#889DBB] font-normal mr-1">{prefixLabel}</span>
+              <span className="text-[#38BDF8] font-semibold">{selected?.label}</span>
             </>
           ) : (
             selected?.label
           )}
         </span>
         <ChevronDown
-          className={`w-3.5 h-3.5 text-[#8FA89F] shrink-0 transition-transform ${
-            open ? 'rotate-180 text-[#20D69A]' : ''
+          className={`w-3.5 h-3.5 text-[#889DBB] shrink-0 transition-transform ${
+            open ? 'rotate-180 text-[#38BDF8]' : ''
           }`}
           aria-hidden="true"
         />
@@ -99,20 +99,20 @@ export function ClinicalSelect<T extends string | number = string>({
           role="dialog"
           aria-modal="true"
           aria-label={title}
-          className="fixed inset-0 z-[70] bg-[#080E0C]/80 p-4 flex items-center justify-center"
+          className="fixed inset-0 z-[70] bg-[#060B14]/80 p-4 flex items-center justify-center"
           onClick={() => setOpen(false)}
         >
           <div
-            className="w-full max-w-sm max-h-[80vh] border border-[#345149] bg-[#192824] flex flex-col overflow-hidden shadow-2xl"
+            className="w-full max-w-sm max-h-[80vh] border border-[#334A6D] bg-[#131E33] flex flex-col overflow-hidden shadow-2xl"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="px-3.5 py-2.5 border-b border-[#263B35] bg-[#13201D] flex items-center justify-between gap-2">
-              <span className="text-xs font-semibold text-[#EAF3EF] truncate">{title}</span>
+            <div className="px-3.5 py-2.5 border-b border-[#24344D] bg-[#0F172A] flex items-center justify-between gap-2">
+              <span className="text-xs font-semibold text-[#EDF4FC] truncate">{title}</span>
               <button
                 type="button"
                 onClick={() => setOpen(false)}
                 aria-label="Cerrar selector"
-                className="p-1 border border-[#263B35] bg-[#101A18] text-[#8FA89F] hover:text-[#EAF3EF]"
+                className="p-1 border border-[#24344D] bg-[#0B1220] text-[#889DBB] hover:text-[#EDF4FC]"
               >
                 <X className="w-3.5 h-3.5" aria-hidden="true" />
               </button>
@@ -122,7 +122,7 @@ export function ClinicalSelect<T extends string | number = string>({
               <div
                 role="listbox"
                 aria-label={title}
-                className="p-3 grid grid-cols-3 sm:grid-cols-4 gap-2 overflow-y-auto bg-[#192824]"
+                className="p-3 grid grid-cols-3 sm:grid-cols-4 gap-2 overflow-y-auto bg-[#131E33]"
               >
                 {options.map((opt) => {
                   const active = opt.value === value;
@@ -138,13 +138,13 @@ export function ClinicalSelect<T extends string | number = string>({
                       }}
                       className={`min-h-[44px] px-2 py-2 border text-center transition-colors flex flex-col items-center justify-center ${
                         active
-                          ? 'bg-[#20D69A]/15 border-[#20D69A] text-[#20D69A]'
-                          : 'bg-[#101A18] border-[#263B35] text-[#EAF3EF] hover:border-[#345149] hover:bg-[#1F322D]'
+                          ? 'bg-[#38BDF8]/15 border-[#38BDF8] text-[#38BDF8]'
+                          : 'bg-[#0B1220] border-[#24344D] text-[#EDF4FC] hover:border-[#334A6D] hover:bg-[#1B2942]'
                       }`}
                     >
                       <span className="text-xs font-mono-tabular font-bold">{opt.label}</span>
                       {opt.hint && (
-                        <span className="text-[9.5px] text-[#8FA89F] truncate max-w-full">
+                        <span className="text-[9.5px] text-[#889DBB] truncate max-w-full">
                           {opt.hint}
                         </span>
                       )}
@@ -156,7 +156,7 @@ export function ClinicalSelect<T extends string | number = string>({
               <div
                 role="listbox"
                 aria-label={title}
-                className="overflow-y-auto divide-y divide-[#263B35] bg-[#192824]"
+                className="overflow-y-auto divide-y divide-[#24344D] bg-[#131E33]"
               >
                 {options.map((opt) => {
                   const active = opt.value === value;
@@ -172,18 +172,18 @@ export function ClinicalSelect<T extends string | number = string>({
                       }}
                       className={`w-full min-h-[44px] px-3.5 py-2.5 text-left text-xs flex items-center justify-between gap-2 transition-colors ${
                         active
-                          ? 'bg-[#1F322D] text-[#20D69A] font-semibold'
-                          : 'text-[#EAF3EF] hover:bg-[#13201D]'
+                          ? 'bg-[#1B2942] text-[#38BDF8] font-semibold'
+                          : 'text-[#EDF4FC] hover:bg-[#0F172A]'
                       }`}
                     >
                       <div className="min-w-0">
                         <div className="truncate">{opt.label}</div>
                         {opt.hint && (
-                          <div className="text-[10px] text-[#8FA89F] truncate">{opt.hint}</div>
+                          <div className="text-[10px] text-[#889DBB] truncate">{opt.hint}</div>
                         )}
                       </div>
                       {active && (
-                        <Check className="w-4 h-4 text-[#20D69A] shrink-0" aria-hidden="true" />
+                        <Check className="w-4 h-4 text-[#38BDF8] shrink-0" aria-hidden="true" />
                       )}
                     </button>
                   );

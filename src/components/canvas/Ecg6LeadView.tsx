@@ -840,7 +840,7 @@ export const Ecg6LeadView: React.FC<Ecg6LeadViewProps> = ({
       <div
         ref={containerRef}
         data-testid="ecg-6lead-container"
-        className="w-full overflow-hidden border border-[#263B35] bg-[#0C1412]"
+        className="w-full overflow-hidden border border-[#24344D] bg-[#060C0A]"
       >
         <canvas
           ref={canvasRef}
@@ -852,12 +852,12 @@ export const Ecg6LeadView: React.FC<Ecg6LeadViewProps> = ({
         />
       </div>
 
-      <div className="border border-[#263B35] bg-[#192824] p-3 flex flex-wrap items-center justify-between gap-3">
+      <div className="border border-[#24344D] bg-[#131E33] p-3 flex flex-wrap items-center justify-between gap-3">
         <div className="space-y-0.5">
-          <div className="text-xs font-semibold text-[#EAF3EF]">
+          <div className="text-xs font-semibold text-[#EDF4FC]">
             Plano Frontal (6 Derivaciones de Miembros) + Tira de Ritmo
           </div>
-          <div className="text-[11px] text-[#8FA89F] font-mono-tabular">
+          <div className="text-[11px] text-[#889DBB] font-mono-tabular">
             Einthoven: II = I + III · Goldberger: aVR + aVL + aVF = 0 · QTcF (Fridericia): {coherence.qtcFridericiaMs || '—'} ms (QTcB {coherence.qtcBazettMs || '—'})
           </div>
         </div>
@@ -869,8 +869,8 @@ export const Ecg6LeadView: React.FC<Ecg6LeadViewProps> = ({
               onClick={() => onSelectLead?.(lead)}
               className={`px-2.5 py-1.5 text-xs font-mono-tabular font-medium border transition-colors rounded-sm ${
                 settings.activeLead === lead
-                  ? 'bg-[#20D69A]/15 border-[#20D69A] text-[#20D69A]'
-                  : 'bg-[#1F322D] border-[#263B35] text-[#EAF3EF] hover:border-[#B8F3D9]'
+                  ? 'bg-[#38BDF8]/15 border-[#38BDF8] text-[#38BDF8]'
+                  : 'bg-[#1B2942] border-[#24344D] text-[#EDF4FC] hover:border-[#BAE6FD]'
               }`}
             >
               {lead}

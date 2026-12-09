@@ -73,7 +73,7 @@ export const RhythmReadingCard: React.FC<RhythmReadingCardProps> = ({ compact = 
   const bpmZone = useMemo(() => {
     if (computedBpm < 60) return { label: 'Bradicardia (< 60)', color: 'text-[#38BDF8] border-[#38BDF8]/60 bg-[#38BDF8]/12' };
     if (computedBpm > 100) return { label: 'Taquicardia (> 100)', color: 'text-[#E34F55] border-[#E34F55]/60 bg-[#E34F55]/12' };
-    return { label: 'Normal (60–100)', color: 'text-[#20D69A] border-[#20D69A]/60 bg-[#20D69A]/12' };
+    return { label: 'Normal (60–100)', color: 'text-[#38BDF8] border-[#38BDF8]/60 bg-[#38BDF8]/12' };
   }, [computedBpm]);
 
   const completedSteps = useMemo(() => {
@@ -155,15 +155,15 @@ export const RhythmReadingCard: React.FC<RhythmReadingCardProps> = ({ compact = 
     if (stepIdx === 0) {
       return (
         <div className="space-y-2" data-no-board-pan="true">
-          <div className="border border-[#263B35] bg-[#101A18] p-2 text-[10.5px] text-[#CFE0D9] space-y-1">
-            <div className="font-semibold text-[#20D69A] font-mono-tabular">
+          <div className="border border-[#24344D] bg-[#0B1220] p-2 text-[10.5px] text-[#CBD9EC] space-y-1">
+            <div className="font-semibold text-[#38BDF8] font-mono-tabular">
               Estándar: 25 mm/s · 10 mm/mV
             </div>
-            <div className="text-[#CFE0D9] leading-snug">
-              1 cuadro pequeño = <span className="text-[#EAF3EF] font-semibold font-mono-tabular">40 ms</span> ×{' '}
-              <span className="text-[#EAF3EF] font-semibold font-mono-tabular">0.1 mV</span> · 1 cuadro grande ={' '}
-              <span className="text-[#EAF3EF] font-semibold font-mono-tabular">200 ms</span> ×{' '}
-              <span className="text-[#EAF3EF] font-semibold font-mono-tabular">0.5 mV</span>.
+            <div className="text-[#CBD9EC] leading-snug">
+              1 cuadro pequeño = <span className="text-[#EDF4FC] font-semibold font-mono-tabular">40 ms</span> ×{' '}
+              <span className="text-[#EDF4FC] font-semibold font-mono-tabular">0.1 mV</span> · 1 cuadro grande ={' '}
+              <span className="text-[#EDF4FC] font-semibold font-mono-tabular">200 ms</span> ×{' '}
+              <span className="text-[#EDF4FC] font-semibold font-mono-tabular">0.5 mV</span>.
             </div>
           </div>
           <div className="grid grid-cols-2 gap-1.5">
@@ -172,8 +172,8 @@ export const RhythmReadingCard: React.FC<RhythmReadingCardProps> = ({ compact = 
               onClick={() => setCalStandard((v) => (v === true ? false : true))}
               className={`min-h-[30px] px-2 border text-[10.5px] font-medium text-left transition-colors ${
                 calStandard === true
-                  ? 'bg-[#20D69A]/15 border-[#20D69A] text-[#20D69A]'
-                  : 'bg-[#101A18] border-[#E5B85C] text-[#E5B85C]'
+                  ? 'bg-[#38BDF8]/15 border-[#38BDF8] text-[#38BDF8]'
+                  : 'bg-[#0B1220] border-[#E5B85C] text-[#E5B85C]'
               }`}
             >
               {calStandard ? '✓ Calibración 25/10 OK' : '⚠ Calibración atípica'}
@@ -183,8 +183,8 @@ export const RhythmReadingCard: React.FC<RhythmReadingCardProps> = ({ compact = 
               onClick={() => setCleanTrace((v) => (v === true ? false : true))}
               className={`min-h-[30px] px-2 border text-[10.5px] font-medium text-left transition-colors ${
                 cleanTrace === true
-                  ? 'bg-[#20D69A]/15 border-[#20D69A] text-[#20D69A]'
-                  : 'bg-[#101A18] border-[#E5B85C] text-[#E5B85C]'
+                  ? 'bg-[#38BDF8]/15 border-[#38BDF8] text-[#38BDF8]'
+                  : 'bg-[#0B1220] border-[#E5B85C] text-[#E5B85C]'
               }`}
             >
               {cleanTrace ? '✓ Sin artefactos graves' : '⚠ Con artefactos / ruido'}
@@ -206,8 +206,8 @@ export const RhythmReadingCard: React.FC<RhythmReadingCardProps> = ({ compact = 
               }}
               className={`min-h-[28px] px-2 border text-[10.5px] font-semibold transition-colors ${
                 hrMethod === '300'
-                  ? 'bg-[#20D69A]/15 border-[#20D69A] text-[#20D69A]'
-                  : 'bg-[#101A18] border-[#263B35] text-[#CFE0D9]'
+                  ? 'bg-[#38BDF8]/15 border-[#38BDF8] text-[#38BDF8]'
+                  : 'bg-[#0B1220] border-[#24344D] text-[#CBD9EC]'
               }`}
             >
               Regla 300 (Regular)
@@ -220,8 +220,8 @@ export const RhythmReadingCard: React.FC<RhythmReadingCardProps> = ({ compact = 
               }}
               className={`min-h-[28px] px-2 border text-[10.5px] font-semibold transition-colors ${
                 hrMethod === '6s'
-                  ? 'bg-[#20D69A]/15 border-[#20D69A] text-[#20D69A]'
-                  : 'bg-[#101A18] border-[#263B35] text-[#CFE0D9]'
+                  ? 'bg-[#38BDF8]/15 border-[#38BDF8] text-[#38BDF8]'
+                  : 'bg-[#0B1220] border-[#24344D] text-[#CBD9EC]'
               }`}
             >
               6 seg × 10 (Irregular)
@@ -229,10 +229,10 @@ export const RhythmReadingCard: React.FC<RhythmReadingCardProps> = ({ compact = 
           </div>
 
           {hrMethod === '300' ? (
-            <div className="border border-[#263B35] bg-[#101A18] p-2 space-y-1.5">
+            <div className="border border-[#24344D] bg-[#0B1220] p-2 space-y-1.5">
               <div className="flex items-center justify-between gap-2 text-[10.5px]">
-                <span className="text-[#CFE0D9]">Cuadros grandes entre R–R:</span>
-                <span className="font-mono-tabular font-bold text-[#EAF3EF]">
+                <span className="text-[#CBD9EC]">Cuadros grandes entre R–R:</span>
+                <span className="font-mono-tabular font-bold text-[#EDF4FC]">
                   {rrBigBoxes.toFixed(1).replace(/\.0$/, '')} ({Math.round(rrBigBoxes * 200)} ms)
                 </span>
               </div>
@@ -247,7 +247,7 @@ export const RhythmReadingCard: React.FC<RhythmReadingCardProps> = ({ compact = 
                   setHrTouched(true);
                 }}
                 aria-label="Cuadros grandes entre R y R"
-                className="w-full accent-[#20D69A] cursor-pointer"
+                className="w-full accent-[#38BDF8] cursor-pointer"
               />
               <div className="grid grid-cols-6 gap-1">
                 {[1, 2, 3, 4, 5, 6].map((b) => (
@@ -260,8 +260,8 @@ export const RhythmReadingCard: React.FC<RhythmReadingCardProps> = ({ compact = 
                     }}
                     className={`min-h-[26px] border text-[10px] font-mono-tabular transition-colors ${
                       Math.abs(rrBigBoxes - b) < 0.15
-                        ? 'bg-[#20D69A] border-[#20D69A] text-[#08110F] font-bold'
-                        : 'bg-[#13201D] border-[#263B35] text-[#CFE0D9]'
+                        ? 'bg-[#38BDF8] border-[#38BDF8] text-[#061221] font-bold'
+                        : 'bg-[#0F172A] border-[#24344D] text-[#CBD9EC]'
                     }`}
                   >
                     {b}c·{Math.round(300 / b)}
@@ -270,9 +270,9 @@ export const RhythmReadingCard: React.FC<RhythmReadingCardProps> = ({ compact = 
               </div>
             </div>
           ) : (
-            <div className="border border-[#263B35] bg-[#101A18] p-2 space-y-1.5">
+            <div className="border border-[#24344D] bg-[#0B1220] p-2 space-y-1.5">
               <div className="flex items-center justify-between gap-2">
-                <span className="text-[10.5px] text-[#CFE0D9]">Complejos QRS en tira de 6 s:</span>
+                <span className="text-[10.5px] text-[#CBD9EC]">Complejos QRS en tira de 6 s:</span>
                 <div className="inline-flex items-center gap-1">
                   <button
                     type="button"
@@ -280,11 +280,11 @@ export const RhythmReadingCard: React.FC<RhythmReadingCardProps> = ({ compact = 
                       setBeatsIn6s((v) => Math.max(2, v - 1));
                       setHrTouched(true);
                     }}
-                    className="w-7 h-7 border border-[#263B35] bg-[#192824] text-[#EAF3EF] font-mono-tabular"
+                    className="w-7 h-7 border border-[#24344D] bg-[#131E33] text-[#EDF4FC] font-mono-tabular"
                   >
                     −
                   </button>
-                  <span className="w-8 text-center font-mono-tabular text-xs font-bold text-[#EAF3EF]">
+                  <span className="w-8 text-center font-mono-tabular text-xs font-bold text-[#EDF4FC]">
                     {beatsIn6s}
                   </span>
                   <button
@@ -293,13 +293,13 @@ export const RhythmReadingCard: React.FC<RhythmReadingCardProps> = ({ compact = 
                       setBeatsIn6s((v) => Math.min(30, v + 1));
                       setHrTouched(true);
                     }}
-                    className="w-7 h-7 border border-[#263B35] bg-[#192824] text-[#EAF3EF] font-mono-tabular"
+                    className="w-7 h-7 border border-[#24344D] bg-[#131E33] text-[#EDF4FC] font-mono-tabular"
                   >
                     +
                   </button>
                 </div>
               </div>
-              <div className="text-[10px] text-[#8FA89F]">
+              <div className="text-[10px] text-[#889DBB]">
                 Cuenta los QRS en 30 cuadros grandes (6 s) y multiplica por 10.
               </div>
             </div>
@@ -338,15 +338,15 @@ export const RhythmReadingCard: React.FC<RhythmReadingCardProps> = ({ compact = 
                 onClick={() => setRegularity(opt.id)}
                 className={`min-h-[28px] px-2.5 border text-left text-[10.5px] font-medium transition-colors ${
                   regularity === opt.id
-                    ? 'bg-[#20D69A]/15 border-[#20D69A] text-[#20D69A] font-semibold'
-                    : 'bg-[#101A18] border-[#263B35] text-[#CFE0D9] hover:border-[#345149]'
+                    ? 'bg-[#38BDF8]/15 border-[#38BDF8] text-[#38BDF8] font-semibold'
+                    : 'bg-[#0B1220] border-[#24344D] text-[#CBD9EC] hover:border-[#334A6D]'
                 }`}
               >
                 {opt.label}
               </button>
             ))}
           </div>
-          <div className="border-l-2 border-[#38BDF8] pl-2 py-1 text-[10.5px] text-[#EAF3EF] bg-[#101A18] leading-snug">
+          <div className="border-l-2 border-[#38BDF8] pl-2 py-1 text-[10.5px] text-[#EDF4FC] bg-[#0B1220] leading-snug">
             {regHint}
           </div>
         </div>
@@ -357,7 +357,7 @@ export const RhythmReadingCard: React.FC<RhythmReadingCardProps> = ({ compact = 
       return (
         <div className="space-y-2" data-no-board-pan="true">
           <div>
-            <div className="text-[10px] font-medium text-[#CFE0D9] mb-1">Morfología y eje de onda P:</div>
+            <div className="text-[10px] font-medium text-[#CBD9EC] mb-1">Morfología y eje de onda P:</div>
             <div className="grid grid-cols-1 gap-1">
               {(
                 [
@@ -372,8 +372,8 @@ export const RhythmReadingCard: React.FC<RhythmReadingCardProps> = ({ compact = 
                   onClick={() => setPWave(opt.id)}
                   className={`min-h-[27px] px-2 border text-left text-[10.5px] transition-colors ${
                     pWave === opt.id
-                      ? 'bg-[#20D69A]/15 border-[#20D69A] text-[#20D69A] font-semibold'
-                      : 'bg-[#101A18] border-[#263B35] text-[#CFE0D9]'
+                      ? 'bg-[#38BDF8]/15 border-[#38BDF8] text-[#38BDF8] font-semibold'
+                      : 'bg-[#0B1220] border-[#24344D] text-[#CBD9EC]'
                   }`}
                 >
                   {opt.label}
@@ -382,7 +382,7 @@ export const RhythmReadingCard: React.FC<RhythmReadingCardProps> = ({ compact = 
             </div>
           </div>
           <div>
-            <div className="text-[10px] font-medium text-[#CFE0D9] mb-1">Relación aurículo-ventricular (P : QRS):</div>
+            <div className="text-[10px] font-medium text-[#CBD9EC] mb-1">Relación aurículo-ventricular (P : QRS):</div>
             <div className="grid grid-cols-3 gap-1">
               {(
                 [
@@ -398,7 +398,7 @@ export const RhythmReadingCard: React.FC<RhythmReadingCardProps> = ({ compact = 
                   className={`min-h-[27px] px-1.5 border text-center text-[10px] font-medium transition-colors ${
                     pRelation === opt.id
                       ? 'bg-[#38BDF8]/15 border-[#38BDF8] text-[#38BDF8] font-semibold'
-                      : 'bg-[#101A18] border-[#263B35] text-[#CFE0D9]'
+                      : 'bg-[#0B1220] border-[#24344D] text-[#CBD9EC]'
                   }`}
                 >
                   {opt.label}
@@ -438,15 +438,15 @@ export const RhythmReadingCard: React.FC<RhythmReadingCardProps> = ({ compact = 
                 onClick={() => setPrChoice(opt.id)}
                 className={`min-h-[28px] px-2 border text-left text-[10px] font-medium transition-colors ${
                   prChoice === opt.id
-                    ? 'bg-[#20D69A]/15 border-[#20D69A] text-[#20D69A] font-semibold'
-                    : 'bg-[#101A18] border-[#263B35] text-[#CFE0D9]'
+                    ? 'bg-[#38BDF8]/15 border-[#38BDF8] text-[#38BDF8] font-semibold'
+                    : 'bg-[#0B1220] border-[#24344D] text-[#CBD9EC]'
                 }`}
               >
                 {opt.label}
               </button>
             ))}
           </div>
-          <div className="border-l-2 border-[#E5B85C] pl-2 py-1 text-[10.5px] text-[#EAF3EF] bg-[#101A18] leading-snug">
+          <div className="border-l-2 border-[#E5B85C] pl-2 py-1 text-[10.5px] text-[#EDF4FC] bg-[#0B1220] leading-snug">
             {prHint}
           </div>
         </div>
@@ -468,8 +468,8 @@ export const RhythmReadingCard: React.FC<RhythmReadingCardProps> = ({ compact = 
               onClick={() => setQrsChoice('estrecho')}
               className={`min-h-[34px] px-2 border text-left transition-colors ${
                 qrsChoice === 'estrecho'
-                  ? 'bg-[#20D69A]/15 border-[#20D69A] text-[#20D69A]'
-                  : 'bg-[#101A18] border-[#263B35] text-[#CFE0D9]'
+                  ? 'bg-[#38BDF8]/15 border-[#38BDF8] text-[#38BDF8]'
+                  : 'bg-[#0B1220] border-[#24344D] text-[#CBD9EC]'
               }`}
             >
               <div className="text-[10.5px] font-semibold">Estrecho (&lt; 120 ms)</div>
@@ -481,14 +481,14 @@ export const RhythmReadingCard: React.FC<RhythmReadingCardProps> = ({ compact = 
               className={`min-h-[34px] px-2 border text-left transition-colors ${
                 qrsChoice === 'ancho'
                   ? 'bg-[#E5B85C]/15 border-[#E5B85C] text-[#E5B85C]'
-                  : 'bg-[#101A18] border-[#263B35] text-[#CFE0D9]'
+                  : 'bg-[#0B1220] border-[#24344D] text-[#CBD9EC]'
               }`}
             >
               <div className="text-[10.5px] font-semibold">Ancho (≥ 120 ms)</div>
               <div className="text-[9.5px] opacity-90">Rama / Ventricular</div>
             </button>
           </div>
-          <div className="border-l-2 border-[#20D69A] pl-2 py-1 text-[10.5px] text-[#EAF3EF] bg-[#101A18] leading-snug">
+          <div className="border-l-2 border-[#38BDF8] pl-2 py-1 text-[10.5px] text-[#EDF4FC] bg-[#0B1220] leading-snug">
             {qrsHint}
           </div>
         </div>
@@ -512,9 +512,9 @@ export const RhythmReadingCard: React.FC<RhythmReadingCardProps> = ({ compact = 
               className={`min-h-[27px] px-1.5 border text-[10px] font-medium transition-colors ${
                 stChoice === opt.id
                   ? opt.id === 'isoelectrico'
-                    ? 'bg-[#20D69A]/15 border-[#20D69A] text-[#20D69A] font-semibold'
+                    ? 'bg-[#38BDF8]/15 border-[#38BDF8] text-[#38BDF8] font-semibold'
                     : 'bg-[#E34F55]/15 border-[#E34F55] text-[#E34F55] font-semibold'
-                  : 'bg-[#101A18] border-[#263B35] text-[#CFE0D9]'
+                  : 'bg-[#0B1220] border-[#24344D] text-[#CBD9EC]'
               }`}
             >
               {opt.label}
@@ -527,10 +527,10 @@ export const RhythmReadingCard: React.FC<RhythmReadingCardProps> = ({ compact = 
             onClick={() => setTChoice((v) => (v === 'normal' ? 'alterada' : 'normal'))}
             className={`min-h-[27px] px-2 border text-[10px] font-medium transition-colors ${
               tChoice === 'normal'
-                ? 'bg-[#20D69A]/15 border-[#20D69A] text-[#20D69A] font-semibold'
+                ? 'bg-[#38BDF8]/15 border-[#38BDF8] text-[#38BDF8] font-semibold'
                 : tChoice === 'alterada'
                   ? 'bg-[#E5B85C]/15 border-[#E5B85C] text-[#E5B85C] font-semibold'
-                  : 'bg-[#101A18] border-[#263B35] text-[#CFE0D9]'
+                  : 'bg-[#0B1220] border-[#24344D] text-[#CBD9EC]'
             }`}
           >
             {tChoice === 'alterada' ? 'Onda T: Picuda / Invertida' : 'Onda T: Normal (Asim.)'}
@@ -540,10 +540,10 @@ export const RhythmReadingCard: React.FC<RhythmReadingCardProps> = ({ compact = 
             onClick={() => setQtcChoice((v) => (v === 'normal' ? 'prolongado' : 'normal'))}
             className={`min-h-[27px] px-2 border text-[10px] font-medium transition-colors ${
               qtcChoice === 'normal'
-                ? 'bg-[#20D69A]/15 border-[#20D69A] text-[#20D69A] font-semibold'
+                ? 'bg-[#38BDF8]/15 border-[#38BDF8] text-[#38BDF8] font-semibold'
                 : qtcChoice === 'prolongado'
                   ? 'bg-[#E34F55]/15 border-[#E34F55] text-[#E34F55] font-semibold'
-                  : 'bg-[#101A18] border-[#263B35] text-[#CFE0D9]'
+                  : 'bg-[#0B1220] border-[#24344D] text-[#CBD9EC]'
             }`}
           >
             {qtcChoice === 'prolongado' ? 'QTc Prolongado (>460 ms)' : 'QTc Normal (<450/460 ms)'}
@@ -555,19 +555,19 @@ export const RhythmReadingCard: React.FC<RhythmReadingCardProps> = ({ compact = 
 
   return (
     <div
-      className={`border border-[#263B35] bg-[#13201D] text-[#EAF3EF] ${
+      className={`border border-[#24344D] bg-[#0F172A] text-[#EDF4FC] ${
         compact ? 'p-2 space-y-2' : 'p-3 space-y-2.5'
       }`}
     >
       {/* Top Title & Mode Switch */}
-      <div className="flex items-center justify-between gap-2 border-b border-[#263B35] pb-1.5">
+      <div className="flex items-center justify-between gap-2 border-b border-[#24344D] pb-1.5">
         <div className="flex items-center gap-1.5 min-w-0">
           <ListChecks className="w-3.5 h-3.5 text-[#38BDF8] shrink-0" aria-hidden="true" />
           <div className="min-w-0">
-            <div className="text-[11px] font-semibold text-[#EAF3EF] truncate">
+            <div className="text-[11px] font-semibold text-[#EDF4FC] truncate">
               Lectura Sistemática del Ritmo
             </div>
-            <div className="text-[9.5px] font-mono-tabular text-[#8FA89F]">
+            <div className="text-[9.5px] font-mono-tabular text-[#889DBB]">
               {completedCount}/7 pasos evaluados
             </div>
           </div>
@@ -579,7 +579,7 @@ export const RhythmReadingCard: React.FC<RhythmReadingCardProps> = ({ compact = 
             className={`min-h-[24px] px-2 border text-[10px] font-semibold transition-colors ${
               viewMode === 'all'
                 ? 'bg-[#38BDF8]/15 border-[#38BDF8] text-[#38BDF8]'
-                : 'bg-[#101A18] border-[#263B35] text-[#CFE0D9] hover:border-[#20D69A]'
+                : 'bg-[#0B1220] border-[#24344D] text-[#CBD9EC] hover:border-[#38BDF8]'
             }`}
           >
             {viewMode === 'step' ? 'Ver los 7' : 'Paso a paso'}
@@ -589,7 +589,7 @@ export const RhythmReadingCard: React.FC<RhythmReadingCardProps> = ({ compact = 
             onClick={handleReset}
             title="Reiniciar laminilla para otro trazado"
             aria-label="Reiniciar laminilla"
-            className="min-h-[24px] px-1.5 border border-[#263B35] bg-[#101A18] text-[#CFE0D9] hover:text-[#20D69A] inline-flex items-center"
+            className="min-h-[24px] px-1.5 border border-[#24344D] bg-[#0B1220] text-[#CBD9EC] hover:text-[#38BDF8] inline-flex items-center"
           >
             <RotateCcw className="w-3 h-3" aria-hidden="true" />
           </button>
@@ -611,10 +611,10 @@ export const RhythmReadingCard: React.FC<RhythmReadingCardProps> = ({ compact = 
                   title={s.title}
                   className={`min-h-[26px] px-1 border text-[9.5px] font-mono-tabular font-semibold flex flex-col items-center justify-center transition-colors ${
                     active
-                      ? 'bg-[#20D69A] border-[#20D69A] text-[#08110F]'
+                      ? 'bg-[#38BDF8] border-[#38BDF8] text-[#061221]'
                       : done
-                        ? 'bg-[#20D69A]/15 border-[#20D69A]/60 text-[#20D69A]'
-                        : 'bg-[#101A18] border-[#263B35] text-[#CFE0D9] hover:text-[#EAF3EF]'
+                        ? 'bg-[#38BDF8]/15 border-[#38BDF8]/60 text-[#38BDF8]'
+                        : 'bg-[#0B1220] border-[#24344D] text-[#CBD9EC] hover:text-[#EDF4FC]'
                   }`}
                 >
                   <span>{idx + 1}</span>
@@ -624,13 +624,13 @@ export const RhythmReadingCard: React.FC<RhythmReadingCardProps> = ({ compact = 
           </div>
 
           {/* Active Step Card */}
-          <div className="border border-[#263B35] bg-[#192824] p-2 space-y-2">
+          <div className="border border-[#24344D] bg-[#131E33] p-2 space-y-2">
             <div className="flex items-center justify-between gap-2">
-              <span className="text-[11px] font-semibold text-[#B8F3D9]">
+              <span className="text-[11px] font-semibold text-[#BAE6FD]">
                 {STEP_META[activeStep].title}
               </span>
               {completedSteps[activeStep] && (
-                <CheckCircle2 className="w-3.5 h-3.5 text-[#20D69A] shrink-0" aria-hidden="true" />
+                <CheckCircle2 className="w-3.5 h-3.5 text-[#38BDF8] shrink-0" aria-hidden="true" />
               )}
             </div>
             {renderStepBody(activeStep)}
@@ -642,19 +642,19 @@ export const RhythmReadingCard: React.FC<RhythmReadingCardProps> = ({ compact = 
               type="button"
               disabled={activeStep === 0}
               onClick={() => setActiveStep((s) => Math.max(0, s - 1))}
-              className="min-h-[26px] px-2 border border-[#263B35] bg-[#101A18] text-[10px] font-semibold text-[#CFE0D9] disabled:opacity-35 inline-flex items-center gap-1"
+              className="min-h-[26px] px-2 border border-[#24344D] bg-[#0B1220] text-[10px] font-semibold text-[#CBD9EC] disabled:opacity-35 inline-flex items-center gap-1"
             >
               <ChevronLeft className="w-3 h-3" aria-hidden="true" />
               <span>Anterior</span>
             </button>
-            <span className="text-[10px] font-mono-tabular text-[#8FA89F]">
+            <span className="text-[10px] font-mono-tabular text-[#889DBB]">
               Paso {activeStep + 1} de 7
             </span>
             <button
               type="button"
               disabled={activeStep === STEP_META.length - 1}
               onClick={() => setActiveStep((s) => Math.min(STEP_META.length - 1, s + 1))}
-              className="min-h-[26px] px-2 border border-[#20D69A]/70 bg-[#20D69A]/15 text-[10px] font-semibold text-[#20D69A] disabled:opacity-35 inline-flex items-center gap-1"
+              className="min-h-[26px] px-2 border border-[#38BDF8]/70 bg-[#38BDF8]/15 text-[10px] font-semibold text-[#38BDF8] disabled:opacity-35 inline-flex items-center gap-1"
             >
               <span>Siguiente</span>
               <ChevronRight className="w-3 h-3" aria-hidden="true" />
@@ -664,11 +664,11 @@ export const RhythmReadingCard: React.FC<RhythmReadingCardProps> = ({ compact = 
       ) : (
         <div className="max-h-[300px] overflow-y-auto space-y-2 pr-0.5" data-no-board-pan="true">
           {STEP_META.map((s) => (
-            <div key={s.id} className="border border-[#263B35] bg-[#192824] p-2 space-y-1.5">
+            <div key={s.id} className="border border-[#24344D] bg-[#131E33] p-2 space-y-1.5">
               <div className="flex items-center justify-between gap-2">
-                <span className="text-[10.5px] font-semibold text-[#B8F3D9]">{s.title}</span>
+                <span className="text-[10.5px] font-semibold text-[#BAE6FD]">{s.title}</span>
                 {completedSteps[s.id] && (
-                  <CheckCircle2 className="w-3 h-3 text-[#20D69A] shrink-0" aria-hidden="true" />
+                  <CheckCircle2 className="w-3 h-3 text-[#38BDF8] shrink-0" aria-hidden="true" />
                 )}
               </div>
               {renderStepBody(s.id)}
@@ -678,11 +678,11 @@ export const RhythmReadingCard: React.FC<RhythmReadingCardProps> = ({ compact = 
       )}
 
       {/* Live Didactic Synthesis Footer */}
-      <div className="border border-[#263B35] bg-[#101A18] px-2 py-1.5 flex items-start gap-1.5">
-        <Activity className="w-3.5 h-3.5 text-[#20D69A] shrink-0 mt-0.5" aria-hidden="true" />
+      <div className="border border-[#24344D] bg-[#0B1220] px-2 py-1.5 flex items-start gap-1.5">
+        <Activity className="w-3.5 h-3.5 text-[#38BDF8] shrink-0 mt-0.5" aria-hidden="true" />
         <div className="min-w-0 text-[10px] leading-snug">
-          <span className="text-[#8FA89F] font-semibold mr-1">Síntesis:</span>
-          <span className="text-[#EAF3EF] font-mono-tabular">
+          <span className="text-[#889DBB] font-semibold mr-1">Síntesis:</span>
+          <span className="text-[#EDF4FC] font-mono-tabular">
             {summaryParts.length > 0
               ? summaryParts.join(' · ')
               : 'Marca cada paso con tu clase para construir la lectura del trazo.'}

@@ -39,7 +39,7 @@ const WAVE_MEASUREMENTS: WaveMeasurementItem[] = [
     abnormalLow: 'Ausente en fibrilación auricular, paro sinusal o hiperpotasemia severa. Invertida en ritmo nodal/ectópico.',
     x1: 120,
     x2: 145,
-    colorMonitor: '#20D69A',
+    colorMonitor: '#38BDF8',
     colorPaper: '#047857',
     bracketY: 74,
     isSegmentOrInterval: false,
@@ -124,7 +124,7 @@ const WAVE_MEASUREMENTS: WaveMeasurementItem[] = [
     abnormalLow: 'Invertida simétrica: isquemia miocárdica (Wellens), sobrecarga ventricular, TEP o miocardiopatía.',
     x1: 215,
     x2: 259,
-    colorMonitor: '#20D69A',
+    colorMonitor: '#38BDF8',
     colorPaper: '#047857',
     bracketY: 66,
     isSegmentOrInterval: false,
@@ -192,8 +192,8 @@ export const EcgWaveMeasurementsCard: React.FC<EcgWaveMeasurementsCardProps> = (
 
   const isPaper = plateTheme === 'paper';
   const activeColor = isPaper ? selected.colorPaper : selected.colorMonitor;
-  const traceStroke = isPaper ? '#111827' : '#20D69A';
-  const bgFill = isPaper ? '#FFF6F5' : '#0B1412';
+  const traceStroke = isPaper ? '#111827' : '#38BDF8';
+  const bgFill = isPaper ? '#FFF6F5' : '#080E1A';
   const minorGrid = isPaper ? 'rgba(220,62,62,0.20)' : 'rgba(38,68,60,0.34)';
   const majorGrid = isPaper ? 'rgba(185,28,28,0.44)' : 'rgba(54,96,84,0.62)';
   const labelMuted = isPaper ? '#4B5563' : '#94ABA3';
@@ -252,10 +252,10 @@ export const EcgWaveMeasurementsCard: React.FC<EcgWaveMeasurementsCardProps> = (
       {/* Header bar with Paper/Monitor toggle */}
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
-          <h4 className="text-xs sm:text-sm font-semibold text-[#EAF3EF]">
+          <h4 className="text-xs sm:text-sm font-semibold text-[#EDF4FC]">
             Esquema Calibrado P–QRS–T y Valores Normales (25 mm/s · 10 mm/mV)
           </h4>
-          <p className="text-[11px] text-[#8FA89F]">
+          <p className="text-[11px] text-[#889DBB]">
             Toca cualquier onda, intervalo o fila de la tabla para resaltar su duración, cuadritos y alertas clínicas.
           </p>
         </div>
@@ -269,8 +269,8 @@ export const EcgWaveMeasurementsCard: React.FC<EcgWaveMeasurementsCardProps> = (
                 title="Inspeccionar trazado con lupa óptica"
                 className={`min-h-[32px] px-2.5 py-1 border text-[11px] font-medium inline-flex items-center gap-1 transition-colors ${
                   annotator.tool === 'loupe'
-                    ? 'bg-[#20D69A] border-[#20D69A] text-[#071611] font-semibold'
-                    : 'border-[#263B35] bg-[#101A18] hover:bg-[#1F322D] text-[#CFE0D9]'
+                    ? 'bg-[#38BDF8] border-[#38BDF8] text-[#061221] font-semibold'
+                    : 'border-[#24344D] bg-[#0B1220] hover:bg-[#1B2942] text-[#CBD9EC]'
                 }`}
               >
                 <Search className="w-3.5 h-3.5" aria-hidden="true" />
@@ -283,26 +283,26 @@ export const EcgWaveMeasurementsCard: React.FC<EcgWaveMeasurementsCardProps> = (
                 title="Herramientas de pizarra: lápiz, regla calibrada (ms/mm), flechas y texto"
                 className={`min-h-[32px] px-2.5 py-1 border text-[11px] font-medium inline-flex items-center gap-1 transition-colors ${
                   annotator.toolsOpen
-                    ? 'bg-[#20D69A]/15 border-[#20D69A] text-[#20D69A] font-semibold'
-                    : 'border-[#263B35] bg-[#101A18] hover:bg-[#1F322D] text-[#CFE0D9]'
+                    ? 'bg-[#38BDF8]/15 border-[#38BDF8] text-[#38BDF8] font-semibold'
+                    : 'border-[#24344D] bg-[#0B1220] hover:bg-[#1B2942] text-[#CBD9EC]'
                 }`}
               >
                 <PenTool className="w-3.5 h-3.5" aria-hidden="true" />
                 <span>Pizarra</span>
                 {annotator.annotations.length > 0 && (
-                  <span className="font-mono-tabular text-[10px] px-1 bg-[#20D69A] text-[#071611] font-bold">
+                  <span className="font-mono-tabular text-[10px] px-1 bg-[#38BDF8] text-[#061221] font-bold">
                     {annotator.annotations.length}
                   </span>
                 )}
               </button>
             </>
           )}
-          <div className="flex items-center border border-[#263B35] bg-[#101A18] divide-x divide-[#263B35]">
+          <div className="flex items-center border border-[#24344D] bg-[#0B1220] divide-x divide-[#24344D]">
             <button
               type="button"
               onClick={() => setPlateTheme('paper')}
               className={`min-h-[32px] px-2.5 py-1 text-[11px] font-medium transition-colors ${
-                isPaper ? 'bg-[#1F322D] text-[#B8F3D9]' : 'text-[#8FA89F] hover:text-[#EAF3EF]'
+                isPaper ? 'bg-[#1B2942] text-[#BAE6FD]' : 'text-[#889DBB] hover:text-[#EDF4FC]'
               }`}
             >
               Papel ECG
@@ -311,7 +311,7 @@ export const EcgWaveMeasurementsCard: React.FC<EcgWaveMeasurementsCardProps> = (
               type="button"
               onClick={() => setPlateTheme('monitor')}
               className={`min-h-[32px] px-2.5 py-1 text-[11px] font-medium transition-colors ${
-                !isPaper ? 'bg-[#1F322D] text-[#20D69A]' : 'text-[#8FA89F] hover:text-[#EAF3EF]'
+                !isPaper ? 'bg-[#1B2942] text-[#38BDF8]' : 'text-[#889DBB] hover:text-[#EDF4FC]'
               }`}
             >
               Monitor OLED
@@ -323,7 +323,7 @@ export const EcgWaveMeasurementsCard: React.FC<EcgWaveMeasurementsCardProps> = (
       {!compact && <DiagramAnnotatorToolbar controller={annotator} />}
 
       {/* Interactive SVG Complex on calibrated millimeter grid */}
-      <div className="border border-[#263B35] overflow-hidden bg-[#0B1412]">
+      <div className="border border-[#24344D] overflow-hidden bg-[#080E1A]">
         {(() => {
           const svgEl = (
             <svg
@@ -419,7 +419,7 @@ export const EcgWaveMeasurementsCard: React.FC<EcgWaveMeasurementsCardProps> = (
             fontWeight="700"
             fontSize="10"
             textAnchor="middle"
-            fill={isPaper ? '#1F2937' : '#EAF3EF'}
+            fill={isPaper ? '#1F2937' : '#EDF4FC'}
           >
             <text x="132.5" y="111">P</text>
             <text x="163" y="156" fontSize="8.5">Q</text>
@@ -472,7 +472,7 @@ export const EcgWaveMeasurementsCard: React.FC<EcgWaveMeasurementsCardProps> = (
                 <text
                   x={cx}
                   y={pillY + 7.5}
-                  fill={isPaper ? '#FFFFFF' : '#08110F'}
+                  fill={isPaper ? '#FFFFFF' : '#061221'}
                   fontSize="7.8"
                   fontWeight="700"
                   fontFamily="monospace"
@@ -527,49 +527,49 @@ export const EcgWaveMeasurementsCard: React.FC<EcgWaveMeasurementsCardProps> = (
       </div>
 
       {/* Selected Wave Detail Callout */}
-      <div className="border border-[#263B35] bg-[#101A18] p-3 sm:p-3.5 space-y-2">
+      <div className="border border-[#24344D] bg-[#0B1220] p-3 sm:p-3.5 space-y-2">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
-            <span className="px-2 py-0.5 text-[11px] font-mono-tabular font-bold border border-[#20D69A] bg-[#20D69A]/15 text-[#20D69A]">
+            <span className="px-2 py-0.5 text-[11px] font-mono-tabular font-bold border border-[#38BDF8] bg-[#38BDF8]/15 text-[#38BDF8]">
               {selected.shortLabel}
             </span>
-            <span className="text-xs sm:text-sm font-semibold text-[#EAF3EF]">
+            <span className="text-xs sm:text-sm font-semibold text-[#EDF4FC]">
               {selected.name}
             </span>
           </div>
           <div className="flex flex-wrap items-center gap-2 text-[11px] font-mono-tabular">
-            <span className="text-[#20D69A]">{selected.duration}</span>
-            <span className="text-[#8FA89F]">·</span>
-            <span className="text-[#B8F3D9]">{selected.squaresH}</span>
-            <span className="text-[#8FA89F]">·</span>
+            <span className="text-[#38BDF8]">{selected.duration}</span>
+            <span className="text-[#889DBB]">·</span>
+            <span className="text-[#BAE6FD]">{selected.squaresH}</span>
+            <span className="text-[#889DBB]">·</span>
             <span className="text-[#E5B85C]">{selected.amplitude}</span>
           </div>
         </div>
-        <p className="text-xs text-[#CFE0D9] leading-relaxed">{selected.event}</p>
+        <p className="text-xs text-[#CBD9EC] leading-relaxed">{selected.event}</p>
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-1 text-[11px]">
-          <div className="border border-[#263B35] bg-[#13201D] p-2">
+          <div className="border border-[#24344D] bg-[#0F172A] p-2">
             <span className="text-[#E34F55] font-semibold">↑ Aumentado / Elevado: </span>
-            <span className="text-[#CFE0D9]">{selected.abnormalHigh}</span>
+            <span className="text-[#CBD9EC]">{selected.abnormalHigh}</span>
           </div>
-          <div className="border border-[#263B35] bg-[#13201D] p-2">
+          <div className="border border-[#24344D] bg-[#0F172A] p-2">
             <span className="text-[#E5B85C] font-semibold">↓ Disminuido / Alterado: </span>
-            <span className="text-[#CFE0D9]">{selected.abnormalLow}</span>
+            <span className="text-[#CBD9EC]">{selected.abnormalLow}</span>
           </div>
         </div>
       </div>
 
       {/* Reference Table */}
-      <div className={`border border-[#263B35] bg-[#101A18] ${compact ? 'overflow-hidden' : 'overflow-x-auto'}`}>
+      <div className={`border border-[#24344D] bg-[#0B1220] ${compact ? 'overflow-hidden' : 'overflow-x-auto'}`}>
         <table className={`w-full text-left border-collapse ${compact ? '' : 'min-w-[540px]'}`}>
           <thead>
-            <tr className="border-b border-[#263B35] bg-[#13201D] text-[10px] font-mono-tabular uppercase tracking-wider text-[#8FA89F]">
+            <tr className="border-b border-[#24344D] bg-[#0F172A] text-[10px] font-mono-tabular uppercase tracking-wider text-[#889DBB]">
               <th className={compact ? 'px-2 py-1.5' : 'px-3 py-2'}>Onda / Intervalo</th>
               <th className={compact ? 'px-2 py-1.5' : 'px-3 py-2'}>Duración normal</th>
               <th className={compact ? 'px-2 py-1.5' : 'px-3 py-2'}>Cuadritos (1 mm)</th>
               <th className={compact ? 'px-2 py-1.5' : 'px-3 py-2'}>Amplitud / Nivel</th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-[#263B35] text-xs">
+          <tbody className="divide-y divide-[#24344D] text-xs">
             {WAVE_MEASUREMENTS.map((row) => {
               const active = row.id === selected.id;
               return (
@@ -578,19 +578,19 @@ export const EcgWaveMeasurementsCard: React.FC<EcgWaveMeasurementsCardProps> = (
                   onClick={() => setSelectedId(row.id)}
                   className={`cursor-pointer transition-colors ${
                     active
-                      ? 'bg-[#1F322D] text-[#EAF3EF]'
-                      : 'text-[#CFE0D9] hover:bg-[#192824]'
+                      ? 'bg-[#1B2942] text-[#EDF4FC]'
+                      : 'text-[#CBD9EC] hover:bg-[#131E33]'
                   }`}
                 >
                   <td className={`${compact ? 'px-2 py-1.5 text-[11px]' : 'px-3 py-2 whitespace-nowrap'} font-semibold`}>
-                    <span className={active ? 'text-[#20D69A]' : 'text-[#EAF3EF]'}>
+                    <span className={active ? 'text-[#38BDF8]' : 'text-[#EDF4FC]'}>
                       {row.name}
                     </span>
                   </td>
-                  <td className={`${compact ? 'px-2 py-1.5 text-[10px]' : 'px-3 py-2 text-[11px]'} font-mono-tabular text-[#20D69A]`}>
+                  <td className={`${compact ? 'px-2 py-1.5 text-[10px]' : 'px-3 py-2 text-[11px]'} font-mono-tabular text-[#38BDF8]`}>
                     {row.duration}
                   </td>
-                  <td className={`${compact ? 'px-2 py-1.5 text-[10px]' : 'px-3 py-2 text-[11px]'} font-mono-tabular text-[#B8F3D9]`}>
+                  <td className={`${compact ? 'px-2 py-1.5 text-[10px]' : 'px-3 py-2 text-[11px]'} font-mono-tabular text-[#BAE6FD]`}>
                     {row.squaresH}
                   </td>
                   <td className={`${compact ? 'px-2 py-1.5 text-[10px]' : 'px-3 py-2 text-[11px]'} font-mono-tabular text-[#E5B85C]`}>
@@ -606,36 +606,36 @@ export const EcgWaveMeasurementsCard: React.FC<EcgWaveMeasurementsCardProps> = (
       {/* Quick Paper & HR 300 Rule Cheat Strip */}
       {!compact && (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
-          <div className="border border-[#263B35] bg-[#13201D] p-3 space-y-1.5">
-            <div className="text-[10px] font-mono-tabular uppercase tracking-wider text-[#B8F3D9]">
+          <div className="border border-[#24344D] bg-[#0F172A] p-3 space-y-1.5">
+            <div className="text-[10px] font-mono-tabular uppercase tracking-wider text-[#BAE6FD]">
               Regla del 300 (Ritmos Regulares · 25 mm/s)
             </div>
             <div className="grid grid-cols-6 gap-1 text-center font-mono-tabular">
               {QUICK_HR_RULE.map((r) => (
-                <div key={r.boxes} className="border border-[#263B35] bg-[#101A18] py-1.5">
-                  <div className="text-[10px] text-[#8FA89F]">{r.boxes} cg</div>
-                  <div className="text-xs font-bold text-[#20D69A]">{r.bpm}</div>
+                <div key={r.boxes} className="border border-[#24344D] bg-[#0B1220] py-1.5">
+                  <div className="text-[10px] text-[#889DBB]">{r.boxes} cg</div>
+                  <div className="text-xs font-bold text-[#38BDF8]">{r.bpm}</div>
                 </div>
               ))}
             </div>
-            <p className="text-[10px] text-[#8FA89F]">
+            <p className="text-[10px] text-[#889DBB]">
               Ritmos irregulares: cuenta los complejos QRS en <strong>6 s (30 cuadros grandes)</strong> y multiplica × 10.
             </p>
           </div>
-          <div className="border border-[#263B35] bg-[#13201D] p-3 space-y-1.5">
-            <div className="text-[10px] font-mono-tabular uppercase tracking-wider text-[#B8F3D9]">
+          <div className="border border-[#24344D] bg-[#0F172A] p-3 space-y-1.5">
+            <div className="text-[10px] font-mono-tabular uppercase tracking-wider text-[#BAE6FD]">
               Eje Eléctrico Normal y Calibración
             </div>
             <div className="grid grid-cols-2 gap-2 text-[11px]">
-              <div className="border border-[#263B35] bg-[#101A18] p-2">
-                <div className="text-[#8FA89F]">Eje QRS normal</div>
-                <div className="font-mono-tabular font-semibold text-[#20D69A]">−30° a +90°</div>
-                <div className="text-[10px] text-[#8FA89F]">(DI + y aVF +/isodif.)</div>
+              <div className="border border-[#24344D] bg-[#0B1220] p-2">
+                <div className="text-[#889DBB]">Eje QRS normal</div>
+                <div className="font-mono-tabular font-semibold text-[#38BDF8]">−30° a +90°</div>
+                <div className="text-[10px] text-[#889DBB]">(DI + y aVF +/isodif.)</div>
               </div>
-              <div className="border border-[#263B35] bg-[#101A18] p-2">
-                <div className="text-[#8FA89F]">Papel estándar</div>
+              <div className="border border-[#24344D] bg-[#0B1220] p-2">
+                <div className="text-[#889DBB]">Papel estándar</div>
                 <div className="font-mono-tabular font-semibold text-[#E5B85C]">25 mm/s · 10 mm/mV</div>
-                <div className="text-[10px] text-[#8FA89F]">1 s = 5 cuadros grandes</div>
+                <div className="text-[10px] text-[#889DBB]">1 s = 5 cuadros grandes</div>
               </div>
             </div>
           </div>

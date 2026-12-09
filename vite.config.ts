@@ -22,8 +22,8 @@ export default defineConfig(() => {
           short_name: 'ECG PRO',
           description:
             'Plataforma profesional de simulación, entrenamiento e interpretación electrocardiográfica de 12 derivaciones. Aprende. Interpreta. Responde.',
-          theme_color: '#101A18',
-          background_color: '#101A18',
+          theme_color: '#0B1220',
+          background_color: '#0B1220',
           display: 'standalone',
           orientation: 'any',
           start_url: base,

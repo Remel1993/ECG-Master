@@ -955,32 +955,32 @@ export const Ecg12LeadView: React.FC<Ecg12LeadViewProps> = ({
   return (
     <div className="space-y-3">
       {!hideSummaryCards && (
-        <div className="grid grid-cols-2 sm:grid-cols-5 border border-[#263B35] bg-[#192824] divide-y sm:divide-y-0 sm:divide-x divide-[#263B35]">
+        <div className="grid grid-cols-2 sm:grid-cols-5 border border-[#24344D] bg-[#131E33] divide-y sm:divide-y-0 sm:divide-x divide-[#24344D]">
           <div className="px-3 py-2">
-            <div className="text-[11px] text-[#8FA89F]">Frecuencia</div>
-            <div className="text-base font-semibold font-mono-tabular text-[#20D69A]">
+            <div className="text-[11px] text-[#889DBB]">Frecuencia</div>
+            <div className="text-base font-semibold font-mono-tabular text-[#38BDF8]">
               {params.rhythmId === 'asystole' || params.rhythmId === 'vfib' ? '—' : `${params.heartRate} lpm`}
             </div>
           </div>
           <div className="px-3 py-2">
-            <div className="text-[11px] text-[#8FA89F]">{getConductionSummaryBadge(params).label}</div>
-            <div className="text-base font-semibold font-mono-tabular text-[#EAF3EF]">
+            <div className="text-[11px] text-[#889DBB]">{getConductionSummaryBadge(params).label}</div>
+            <div className="text-base font-semibold font-mono-tabular text-[#EDF4FC]">
               {getConductionSummaryBadge(params).value}
             </div>
           </div>
           <div className="px-3 py-2">
-            <div className="text-[11px] text-[#8FA89F]">Duración QRS</div>
-            <div className="text-base font-semibold font-mono-tabular text-[#EAF3EF]">{params.qrsDurationMs} ms</div>
+            <div className="text-[11px] text-[#889DBB]">Duración QRS</div>
+            <div className="text-base font-semibold font-mono-tabular text-[#EDF4FC]">{params.qrsDurationMs} ms</div>
           </div>
           <div className="px-3 py-2">
-            <div className="text-[11px] text-[#8FA89F]">QT / QTcF (Fridericia)</div>
-            <div className="text-base font-semibold font-mono-tabular text-[#B8F3D9]">
+            <div className="text-[11px] text-[#889DBB]">QT / QTcF (Fridericia)</div>
+            <div className="text-base font-semibold font-mono-tabular text-[#BAE6FD]">
               {params.qtIntervalMs} / {coherence.qtcFridericiaMs || '—'} ms
             </div>
           </div>
           <div className="px-3 py-2 col-span-2 sm:col-span-1">
-            <div className="text-[11px] text-[#8FA89F]">Eje Frontal</div>
-            <div className="text-base font-semibold font-mono-tabular text-[#EAF3EF]">{params.axisDegrees}°</div>
+            <div className="text-[11px] text-[#889DBB]">Eje Frontal</div>
+            <div className="text-base font-semibold font-mono-tabular text-[#EDF4FC]">{params.axisDegrees}°</div>
           </div>
         </div>
       )}
@@ -988,21 +988,21 @@ export const Ecg12LeadView: React.FC<Ecg12LeadViewProps> = ({
       {isolatedLead ? (
         <div
           data-testid="ecg-isolated-lead-container"
-          className="w-full overflow-hidden border border-[#263B35] bg-[#0C1412]"
+          className="w-full overflow-hidden border border-[#24344D] bg-[#060C0A]"
         >
-          <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 border-b border-[#263B35] bg-[#192824]">
+          <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 border-b border-[#24344D] bg-[#131E33]">
             <div className="flex items-center gap-2 min-w-0">
               <span className="text-xs font-mono-tabular font-semibold text-[#20D69A]">
                 Monitor continuo · Derivación {isolatedLead}
               </span>
-              <span className="hidden sm:inline text-[11px] font-mono-tabular text-[#8FA89F]">
+              <span className="hidden sm:inline text-[11px] font-mono-tabular text-[#889DBB]">
                 {settings.speedMmPerSec} mm/s · {settings.gainMmPerMv} mm/mV
               </span>
             </div>
             <button
               type="button"
               onClick={() => setIsolatedLead(null)}
-              className="min-h-[30px] px-2.5 py-1 border border-[#20D69A]/60 bg-[#20D69A]/15 hover:bg-[#20D69A]/25 text-[#20D69A] text-xs font-medium inline-flex items-center gap-1.5 rounded-sm transition-colors"
+              className="min-h-[30px] px-2.5 py-1 border border-[#38BDF8]/60 bg-[#38BDF8]/15 hover:bg-[#38BDF8]/25 text-[#38BDF8] text-xs font-medium inline-flex items-center gap-1.5 rounded-sm transition-colors"
             >
               <ArrowLeft className="w-3.5 h-3.5" aria-hidden="true" />
               <span>Volver a 12 derivaciones</span>
@@ -1026,7 +1026,7 @@ export const Ecg12LeadView: React.FC<Ecg12LeadViewProps> = ({
         <div
           ref={containerRef}
           data-testid="ecg-12lead-container"
-          className="w-full overflow-hidden border border-[#263B35] bg-[#0C1412]"
+          className="w-full overflow-hidden border border-[#24344D] bg-[#060C0A]"
         >
           <canvas
             ref={canvasRef}
@@ -1040,22 +1040,22 @@ export const Ecg12LeadView: React.FC<Ecg12LeadViewProps> = ({
       )}
 
       {/* Hairline-divided clinical lead inspection & overlay comparator */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 border border-[#263B35] bg-[#192824] divide-y lg:divide-y-0 lg:divide-x divide-[#263B35]">
+      <div className="grid grid-cols-1 lg:grid-cols-2 border border-[#24344D] bg-[#131E33] divide-y lg:divide-y-0 lg:divide-x divide-[#24344D]">
         <div className="p-3.5">
           <div className="flex items-center justify-between gap-2 mb-2.5">
-            <h4 className="text-xs font-semibold text-[#EAF3EF]">
+            <h4 className="text-xs font-semibold text-[#EDF4FC]">
               Aislar derivación en monitor continuo
             </h4>
             {isolatedLead ? (
               <button
                 type="button"
                 onClick={() => setIsolatedLead(null)}
-                className="text-[11px] font-mono-tabular font-semibold text-[#20D69A] hover:underline whitespace-nowrap shrink-0"
+                className="text-[11px] font-mono-tabular font-semibold text-[#38BDF8] hover:underline whitespace-nowrap shrink-0"
               >
                 ← Ver las 12
               </button>
             ) : (
-              <span className="text-[11px] text-[#8FA89F] font-mono-tabular whitespace-nowrap shrink-0">
+              <span className="text-[11px] text-[#889DBB] font-mono-tabular whitespace-nowrap shrink-0">
                 Einthoven: II = I + III
               </span>
             )}
@@ -1069,8 +1069,8 @@ export const Ecg12LeadView: React.FC<Ecg12LeadViewProps> = ({
                 aria-pressed={highlightedLead === lead}
                 className={`px-2 py-1.5 text-xs font-mono-tabular font-medium border transition-colors ${
                   highlightedLead === lead
-                    ? 'bg-[#20D69A]/15 border-[#20D69A] text-[#20D69A] font-semibold'
-                    : 'bg-[#1F322D] border-[#263B35] text-[#EAF3EF] hover:border-[#B8F3D9]'
+                    ? 'bg-[#38BDF8]/15 border-[#38BDF8] text-[#38BDF8] font-semibold'
+                    : 'bg-[#1B2942] border-[#24344D] text-[#EDF4FC] hover:border-[#BAE6FD]'
                 }`}
               >
                 {lead}
@@ -1081,7 +1081,7 @@ export const Ecg12LeadView: React.FC<Ecg12LeadViewProps> = ({
 
         <div className="p-3.5">
           <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
-            <h4 className="text-xs font-semibold text-[#EAF3EF]">Superponer morfologías</h4>
+            <h4 className="text-xs font-semibold text-[#EDF4FC]">Superponer morfologías</h4>
             <div className="flex flex-wrap items-center gap-2 text-xs">
               <ClinicalLeadSelector
                 label="A:"
@@ -1103,7 +1103,7 @@ export const Ecg12LeadView: React.FC<Ecg12LeadViewProps> = ({
           </div>
           <canvas
             ref={compareCanvasRef}
-            className="w-full h-[104px] border border-[#263B35] bg-[#0C1412]"
+            className="w-full h-[104px] border border-[#24344D] bg-[#060C0A]"
           />
         </div>
       </div>

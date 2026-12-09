@@ -276,24 +276,24 @@ export const WhiteboardClassesModal: React.FC<WhiteboardClassesModalProps> = ({
       role="dialog"
       aria-modal="true"
       aria-label="Clases preparadas para pizarra interactiva"
-      className="fixed inset-0 z-[70] bg-[#080E0C]/85 p-2.5 sm:p-5 flex items-center justify-center"
+      className="fixed inset-0 z-[70] bg-[#060B14]/85 p-2.5 sm:p-5 flex items-center justify-center"
       onClick={onClose}
     >
       <div
-        className="w-full max-w-5xl max-h-[90vh] border border-[#345149] bg-[#192824] flex flex-col overflow-hidden shadow-2xl"
+        className="w-full max-w-5xl max-h-[90vh] border border-[#334A6D] bg-[#131E33] flex flex-col overflow-hidden shadow-2xl"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Modal Header */}
-        <div className="px-4 py-3 border-b border-[#263B35] bg-[#13201D] flex flex-wrap items-center justify-between gap-2 shrink-0">
+        <div className="px-4 py-3 border-b border-[#24344D] bg-[#0F172A] flex flex-wrap items-center justify-between gap-2 shrink-0">
           <div className="flex items-center gap-2.5 min-w-0">
-            <div className="w-8 h-8 border border-[#20D69A]/50 bg-[#20D69A]/15 flex items-center justify-center shrink-0">
-              <GraduationCap className="w-4 h-4 text-[#20D69A]" aria-hidden="true" />
+            <div className="w-8 h-8 border border-[#38BDF8]/50 bg-[#38BDF8]/15 flex items-center justify-center shrink-0">
+              <GraduationCap className="w-4 h-4 text-[#38BDF8]" aria-hidden="true" />
             </div>
             <div className="min-w-0">
-              <h2 className="text-sm font-semibold text-[#EAF3EF] truncate">
+              <h2 className="text-sm font-semibold text-[#EDF4FC] truncate">
                 Clases preparadas para pizarra
               </h2>
-              <p className="text-[11px] text-[#8FA89F] truncate">
+              <p className="text-[11px] text-[#889DBB] truncate">
                 {WHITEBOARD_CLASS_DECKS.length} clases interactivas · {totalSlidesCount} diapositivas listas con trazados, atlas y guía docente
               </p>
             </div>
@@ -306,8 +306,8 @@ export const WhiteboardClassesModal: React.FC<WhiteboardClassesModalProps> = ({
               aria-pressed={showBuilder}
               className={`min-h-[34px] px-2.5 border text-xs font-medium inline-flex items-center gap-1.5 transition-colors ${
                 showBuilder || customSlides.length > 0
-                  ? 'bg-[#20D69A]/15 border-[#20D69A] text-[#20D69A]'
-                  : 'bg-[#101A18] border-[#263B35] text-[#CFE0D9] hover:border-[#20D69A]'
+                  ? 'bg-[#38BDF8]/15 border-[#38BDF8] text-[#38BDF8]'
+                  : 'bg-[#0B1220] border-[#24344D] text-[#CBD9EC] hover:border-[#38BDF8]'
               }`}
             >
               <Layers className="w-3.5 h-3.5" aria-hidden="true" />
@@ -317,7 +317,7 @@ export const WhiteboardClassesModal: React.FC<WhiteboardClassesModalProps> = ({
               type="button"
               onClick={onClose}
               aria-label="Cerrar clases"
-              className="min-h-[34px] px-2.5 border border-[#263B35] bg-[#101A18] text-[#8FA89F] hover:text-[#EAF3EF]"
+              className="min-h-[34px] px-2.5 border border-[#24344D] bg-[#0B1220] text-[#889DBB] hover:text-[#EDF4FC]"
             >
               <X className="w-4 h-4" aria-hidden="true" />
             </button>
@@ -325,12 +325,12 @@ export const WhiteboardClassesModal: React.FC<WhiteboardClassesModalProps> = ({
         </div>
 
         {/* Regrouping + Search + View Density Bar */}
-        <div className="px-4 py-2.5 border-b border-[#263B35] bg-[#101A18] space-y-2 shrink-0">
+        <div className="px-4 py-2.5 border-b border-[#24344D] bg-[#0B1220] space-y-2 shrink-0">
           <div className="flex flex-wrap items-center gap-2">
             {/* Search */}
             <div className="relative flex-1 min-w-[200px]">
               <Search
-                className="w-3.5 h-3.5 text-[#8FA89F] absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none"
+                className="w-3.5 h-3.5 text-[#889DBB] absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none"
                 aria-hidden="true"
               />
               <input
@@ -338,14 +338,14 @@ export const WhiteboardClassesModal: React.FC<WhiteboardClassesModalProps> = ({
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
                 placeholder="Buscar clase, tema o diapositiva (ej: Mobitz, HBAI, Wellens, Brugada)..."
-                className="w-full min-h-[34px] pl-8 pr-8 bg-[#13201D] border border-[#263B35] text-xs text-[#EAF3EF] placeholder:text-[#6D857C] focus:outline-none focus:border-[#20D69A]"
+                className="w-full min-h-[34px] pl-8 pr-8 bg-[#0F172A] border border-[#24344D] text-xs text-[#EDF4FC] placeholder:text-[#647A99] focus:outline-none focus:border-[#38BDF8]"
               />
               {query && (
                 <button
                   type="button"
                   onClick={() => setQuery('')}
                   aria-label="Limpiar búsqueda"
-                  className="absolute right-2 top-1/2 -translate-y-1/2 text-[#8FA89F] hover:text-[#EAF3EF]"
+                  className="absolute right-2 top-1/2 -translate-y-1/2 text-[#889DBB] hover:text-[#EDF4FC]"
                 >
                   <X className="w-3.5 h-3.5" aria-hidden="true" />
                 </button>
@@ -361,7 +361,7 @@ export const WhiteboardClassesModal: React.FC<WhiteboardClassesModalProps> = ({
               className={`min-h-[34px] px-2.5 border text-[11px] font-medium inline-flex items-center gap-1.5 transition-colors ${
                 forceBlind
                   ? 'bg-[#F59E0B]/20 border-[#F59E0B] text-[#F59E0B]'
-                  : 'bg-[#13201D] border-[#263B35] text-[#8FA89F] hover:text-[#EAF3EF]'
+                  : 'bg-[#0F172A] border-[#24344D] text-[#889DBB] hover:text-[#EDF4FC]'
               }`}
             >
               <EyeOff className="w-3.5 h-3.5" aria-hidden="true" />
@@ -369,7 +369,7 @@ export const WhiteboardClassesModal: React.FC<WhiteboardClassesModalProps> = ({
             </button>
 
             {/* View mode toggle */}
-            <div className="flex items-center border border-[#263B35] bg-[#13201D]">
+            <div className="flex items-center border border-[#24344D] bg-[#0F172A]">
               {(
                 [
                   { id: 'cards', label: 'Tarjetas', icon: LayoutGrid },
@@ -388,8 +388,8 @@ export const WhiteboardClassesModal: React.FC<WhiteboardClassesModalProps> = ({
                     title={v.label}
                     className={`min-h-[32px] px-2.5 text-[11px] font-medium inline-flex items-center gap-1 transition-colors ${
                       active
-                        ? 'bg-[#20D69A]/15 text-[#20D69A]'
-                        : 'text-[#8FA89F] hover:text-[#EAF3EF]'
+                        ? 'bg-[#38BDF8]/15 text-[#38BDF8]'
+                        : 'text-[#889DBB] hover:text-[#EDF4FC]'
                     }`}
                   >
                     <Icon className="w-3.5 h-3.5" aria-hidden="true" />
@@ -402,7 +402,7 @@ export const WhiteboardClassesModal: React.FC<WhiteboardClassesModalProps> = ({
 
           {/* 5 Regrouping Modes */}
           <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pt-0.5">
-            <span className="text-[10px] font-mono-tabular text-[#8FA89F] uppercase tracking-wider shrink-0 mr-1">
+            <span className="text-[10px] font-mono-tabular text-[#889DBB] uppercase tracking-wider shrink-0 mr-1">
               Reagrupar:
             </span>
             {REGROUP_OPTIONS.map((opt) => {
@@ -418,8 +418,8 @@ export const WhiteboardClassesModal: React.FC<WhiteboardClassesModalProps> = ({
                   aria-pressed={active}
                   className={`min-h-[30px] px-2.5 border text-[11px] font-medium whitespace-nowrap transition-colors ${
                     active
-                      ? 'bg-[#20D69A] border-[#20D69A] text-[#08110F] font-semibold'
-                      : 'bg-[#13201D] border-[#263B35] text-[#CFE0D9] hover:border-[#20D69A]'
+                      ? 'bg-[#38BDF8] border-[#38BDF8] text-[#061221] font-semibold'
+                      : 'bg-[#0F172A] border-[#24344D] text-[#CBD9EC] hover:border-[#38BDF8]'
                   }`}
                 >
                   {opt.label}
@@ -446,19 +446,19 @@ export const WhiteboardClassesModal: React.FC<WhiteboardClassesModalProps> = ({
                         [groupName]: !prev[groupName],
                       }))
                     }
-                    className="w-full flex items-center justify-between gap-2 border-b border-[#263B35] pb-1.5 text-left group"
+                    className="w-full flex items-center justify-between gap-2 border-b border-[#24344D] pb-1.5 text-left group"
                   >
                     <div className="flex items-center gap-1.5 min-w-0">
                       {collapsed ? (
-                        <ChevronRight className="w-4 h-4 text-[#20D69A] shrink-0" aria-hidden="true" />
+                        <ChevronRight className="w-4 h-4 text-[#38BDF8] shrink-0" aria-hidden="true" />
                       ) : (
-                        <ChevronDown className="w-4 h-4 text-[#20D69A] shrink-0" aria-hidden="true" />
+                        <ChevronDown className="w-4 h-4 text-[#38BDF8] shrink-0" aria-hidden="true" />
                       )}
-                      <h3 className="text-xs font-semibold text-[#EAF3EF] uppercase tracking-wide truncate group-hover:text-[#20D69A]">
+                      <h3 className="text-xs font-semibold text-[#EDF4FC] uppercase tracking-wide truncate group-hover:text-[#38BDF8]">
                         {groupName}
                       </h3>
                     </div>
-                    <span className="text-[10px] font-mono-tabular text-[#8FA89F] shrink-0">
+                    <span className="text-[10px] font-mono-tabular text-[#889DBB] shrink-0">
                       {decks.length} {decks.length === 1 ? 'clase' : 'clases'} · {groupSlides} diap.
                     </span>
                   </button>
@@ -477,30 +477,30 @@ export const WhiteboardClassesModal: React.FC<WhiteboardClassesModalProps> = ({
                         return (
                           <div
                             key={deck.id}
-                            className={`border bg-[#13201D] flex flex-col justify-between transition-colors ${
+                            className={`border bg-[#0F172A] flex flex-col justify-between transition-colors ${
                               isActive
-                                ? 'border-[#20D69A]'
-                                : 'border-[#263B35] hover:border-[#345149]'
+                                ? 'border-[#38BDF8]'
+                                : 'border-[#24344D] hover:border-[#334A6D]'
                             }`}
                           >
                             <div className="p-3 space-y-1.5">
                               {/* Quiet typographic metadata (no pill clutter) */}
-                              <div className="flex items-center justify-between gap-2 text-[10px] font-mono-tabular text-[#8FA89F]">
+                              <div className="flex items-center justify-between gap-2 text-[10px] font-mono-tabular text-[#889DBB]">
                                 <span className="truncate">
                                   {deck.level} · {deck.urgency} · {deck.pedagogy}
                                 </span>
-                                <span className="inline-flex items-center gap-1 shrink-0 text-[#B8F3D9]">
+                                <span className="inline-flex items-center gap-1 shrink-0 text-[#BAE6FD]">
                                   <Clock className="w-3 h-3" aria-hidden="true" />
                                   {deck.durationMinutes} min
                                 </span>
                               </div>
 
-                              <div className="text-sm font-semibold text-[#EAF3EF] leading-snug">
+                              <div className="text-sm font-semibold text-[#EDF4FC] leading-snug">
                                 {deck.title}
                               </div>
 
                               {density !== 'list' && (
-                                <p className="text-[11px] text-[#CFE0D9] leading-relaxed">
+                                <p className="text-[11px] text-[#CBD9EC] leading-relaxed">
                                   {deck.summary}
                                 </p>
                               )}
@@ -514,7 +514,7 @@ export const WhiteboardClassesModal: React.FC<WhiteboardClassesModalProps> = ({
                                       onLaunchClass(deck, 0, forceBlind, isActive);
                                       onClose();
                                     }}
-                                    className="min-h-[32px] px-3 bg-[#20D69A] hover:bg-[#19BD87] text-[#08110F] text-xs font-semibold inline-flex items-center gap-1.5 transition-colors"
+                                    className="min-h-[32px] px-3 bg-[#38BDF8] hover:bg-[#0EA5E9] text-[#061221] text-xs font-semibold inline-flex items-center gap-1.5 transition-colors"
                                   >
                                     <Play className="w-3.5 h-3.5" aria-hidden="true" />
                                     {isActive ? 'Reiniciar' : 'Iniciar clase'}
@@ -523,9 +523,9 @@ export const WhiteboardClassesModal: React.FC<WhiteboardClassesModalProps> = ({
                                     type="button"
                                     onClick={() => addDeckToCustom(deck)}
                                     title="Agregar todas sus diapositivas a Mi clase personalizada"
-                                    className="min-h-[32px] px-2 border border-[#263B35] bg-[#101A18] hover:border-[#20D69A] text-[#CFE0D9] text-[11px] inline-flex items-center gap-1"
+                                    className="min-h-[32px] px-2 border border-[#24344D] bg-[#0B1220] hover:border-[#38BDF8] text-[#CBD9EC] text-[11px] inline-flex items-center gap-1"
                                   >
-                                    <Plus className="w-3.5 h-3.5 text-[#20D69A]" aria-hidden="true" />
+                                    <Plus className="w-3.5 h-3.5 text-[#38BDF8]" aria-hidden="true" />
                                     <span className="hidden sm:inline">Sumar</span>
                                   </button>
                                 </div>
@@ -538,7 +538,7 @@ export const WhiteboardClassesModal: React.FC<WhiteboardClassesModalProps> = ({
                                         curr === deck.id ? null : deck.id
                                       )
                                     }
-                                    className="min-h-[30px] px-2 text-[11px] text-[#8FA89F] hover:text-[#20D69A] inline-flex items-center gap-1"
+                                    className="min-h-[30px] px-2 text-[11px] text-[#889DBB] hover:text-[#38BDF8] inline-flex items-center gap-1"
                                   >
                                     <span>{deck.slides.length} diapositivas</span>
                                     {isExpanded ? (
@@ -553,13 +553,13 @@ export const WhiteboardClassesModal: React.FC<WhiteboardClassesModalProps> = ({
 
                             {/* Expandable Slide Breakdown */}
                             {isExpanded && (
-                              <div className="border-t border-[#263B35] bg-[#101A18] divide-y divide-[#263B35]/60">
+                              <div className="border-t border-[#24344D] bg-[#0B1220] divide-y divide-[#24344D]/60">
                                 {deck.slides.map((slide, sIdx) => {
                                   const inCustom = customSlides.some((c) => c.id === slide.id);
                                   return (
                                     <div
                                       key={slide.id}
-                                      className="px-3 py-1.5 flex items-center justify-between gap-2 text-[11px] hover:bg-[#192824]/60"
+                                      className="px-3 py-1.5 flex items-center justify-between gap-2 text-[11px] hover:bg-[#131E33]/60"
                                     >
                                       <button
                                         type="button"
@@ -570,13 +570,13 @@ export const WhiteboardClassesModal: React.FC<WhiteboardClassesModalProps> = ({
                                         className="flex-1 min-w-0 text-left flex items-center gap-2"
                                         title="Abrir directamente esta diapositiva en la pizarra"
                                       >
-                                        <span className="font-mono-tabular text-[10px] text-[#20D69A] w-4 shrink-0">
+                                        <span className="font-mono-tabular text-[10px] text-[#38BDF8] w-4 shrink-0">
                                           {sIdx + 1}.
                                         </span>
-                                        <span className="text-[#EAF3EF] font-medium truncate">
+                                        <span className="text-[#EDF4FC] font-medium truncate">
                                           {slide.title}
                                         </span>
-                                        <span className="text-[10px] font-mono-tabular text-[#8FA89F] shrink-0 hidden sm:inline">
+                                        <span className="text-[10px] font-mono-tabular text-[#889DBB] shrink-0 hidden sm:inline">
                                           · {getSlideKindLabel(slide)}
                                           {slide.blindMode ? ' · Ciego' : ''}
                                           {slide.autoMarching ? ` · Compás ${slide.autoMarching}` : ''}
@@ -594,7 +594,7 @@ export const WhiteboardClassesModal: React.FC<WhiteboardClassesModalProps> = ({
                                             ? 'Ya está en Mi clase'
                                             : 'Añadir diapositiva a Mi clase'
                                         }
-                                        className="min-h-[26px] px-1.5 border border-[#263B35] bg-[#13201D] text-[10px] text-[#CFE0D9] hover:border-[#20D69A] disabled:opacity-40 shrink-0"
+                                        className="min-h-[26px] px-1.5 border border-[#24344D] bg-[#0F172A] text-[10px] text-[#CBD9EC] hover:border-[#38BDF8] disabled:opacity-40 shrink-0"
                                       >
                                         {inCustom ? '✓' : '+'}
                                       </button>
@@ -613,7 +613,7 @@ export const WhiteboardClassesModal: React.FC<WhiteboardClassesModalProps> = ({
             })}
 
             {groupedDecks.length === 0 && (
-              <div className="border border-[#263B35] bg-[#101A18] p-6 text-center text-xs text-[#8FA89F]">
+              <div className="border border-[#24344D] bg-[#0B1220] p-6 text-center text-xs text-[#889DBB]">
                 No se encontraron clases para "{query}".
               </div>
             )}
@@ -621,9 +621,9 @@ export const WhiteboardClassesModal: React.FC<WhiteboardClassesModalProps> = ({
 
           {/* Custom Regrouped Class Builder Drawer */}
           {showBuilder && (
-            <div className="w-full md:w-80 border-t md:border-t-0 md:border-l border-[#263B35] bg-[#101A18] flex flex-col shrink-0 max-h-[42vh] md:max-h-none">
-              <div className="px-3 py-2.5 border-b border-[#263B35] bg-[#13201D] flex items-center justify-between gap-2">
-                <div className="text-xs font-semibold text-[#EAF3EF]">
+            <div className="w-full md:w-80 border-t md:border-t-0 md:border-l border-[#24344D] bg-[#0B1220] flex flex-col shrink-0 max-h-[42vh] md:max-h-none">
+              <div className="px-3 py-2.5 border-b border-[#24344D] bg-[#0F172A] flex items-center justify-between gap-2">
+                <div className="text-xs font-semibold text-[#EDF4FC]">
                   Reagrupar Mi clase ({customSlides.length})
                 </div>
                 {customSlides.length > 0 && (
@@ -637,33 +637,33 @@ export const WhiteboardClassesModal: React.FC<WhiteboardClassesModalProps> = ({
                 )}
               </div>
 
-              <div className="p-2.5 border-b border-[#263B35]">
+              <div className="p-2.5 border-b border-[#24344D]">
                 <input
                   type="text"
                   value={customTitle}
                   onChange={(e) => setCustomTitle(e.target.value)}
                   placeholder="Título de tu clase..."
-                  className="w-full min-h-[32px] px-2.5 bg-[#13201D] border border-[#263B35] text-xs text-[#EAF3EF] focus:outline-none focus:border-[#20D69A]"
+                  className="w-full min-h-[32px] px-2.5 bg-[#0F172A] border border-[#24344D] text-xs text-[#EDF4FC] focus:outline-none focus:border-[#38BDF8]"
                 />
               </div>
 
               <div className="flex-1 overflow-y-auto p-2.5 space-y-1.5">
                 {customSlides.length === 0 ? (
-                  <div className="text-[11px] text-[#8FA89F] leading-relaxed p-2 border border-dashed border-[#263B35]">
-                    Toca <strong className="text-[#20D69A]">+ Sumar</strong> en cualquier clase o diapositiva para combinar y reordenar tu propia sesión interactiva.
+                  <div className="text-[11px] text-[#889DBB] leading-relaxed p-2 border border-dashed border-[#24344D]">
+                    Toca <strong className="text-[#38BDF8]">+ Sumar</strong> en cualquier clase o diapositiva para combinar y reordenar tu propia sesión interactiva.
                   </div>
                 ) : (
                   customSlides.map((s, idx) => (
                     <div
                       key={`${s.id}_${idx}`}
-                      className="border border-[#263B35] bg-[#13201D] px-2 py-1.5 flex items-center gap-1.5 text-[11px]"
+                      className="border border-[#24344D] bg-[#0F172A] px-2 py-1.5 flex items-center gap-1.5 text-[11px]"
                     >
-                      <span className="font-mono-tabular text-[10px] text-[#20D69A] w-4 shrink-0">
+                      <span className="font-mono-tabular text-[10px] text-[#38BDF8] w-4 shrink-0">
                         {idx + 1}.
                       </span>
                       <div className="min-w-0 flex-1">
-                        <div className="text-[#EAF3EF] font-medium truncate">{s.title}</div>
-                        <div className="text-[10px] text-[#8FA89F] truncate">
+                        <div className="text-[#EDF4FC] font-medium truncate">{s.title}</div>
+                        <div className="text-[10px] text-[#889DBB] truncate">
                           {getSlideKindLabel(s)}
                         </div>
                       </div>
@@ -672,7 +672,7 @@ export const WhiteboardClassesModal: React.FC<WhiteboardClassesModalProps> = ({
                         onClick={() => moveCustomSlide(idx, -1)}
                         disabled={idx === 0}
                         aria-label="Subir diapositiva"
-                        className="p-1 text-[#8FA89F] hover:text-[#EAF3EF] disabled:opacity-30"
+                        className="p-1 text-[#889DBB] hover:text-[#EDF4FC] disabled:opacity-30"
                       >
                         <ArrowUp className="w-3 h-3" aria-hidden="true" />
                       </button>
@@ -681,7 +681,7 @@ export const WhiteboardClassesModal: React.FC<WhiteboardClassesModalProps> = ({
                         onClick={() => moveCustomSlide(idx, 1)}
                         disabled={idx === customSlides.length - 1}
                         aria-label="Bajar diapositiva"
-                        className="p-1 text-[#8FA89F] hover:text-[#EAF3EF] disabled:opacity-30"
+                        className="p-1 text-[#889DBB] hover:text-[#EDF4FC] disabled:opacity-30"
                       >
                         <ArrowDown className="w-3 h-3" aria-hidden="true" />
                       </button>
@@ -689,7 +689,7 @@ export const WhiteboardClassesModal: React.FC<WhiteboardClassesModalProps> = ({
                         type="button"
                         onClick={() => removeCustomSlide(idx)}
                         aria-label="Quitar diapositiva"
-                        className="p-1 text-[#8FA89F] hover:text-[#E34F55]"
+                        className="p-1 text-[#889DBB] hover:text-[#E34F55]"
                       >
                         <Trash2 className="w-3 h-3" aria-hidden="true" />
                       </button>
@@ -698,12 +698,12 @@ export const WhiteboardClassesModal: React.FC<WhiteboardClassesModalProps> = ({
                 )}
               </div>
 
-              <div className="p-2.5 border-t border-[#263B35] bg-[#13201D]">
+              <div className="p-2.5 border-t border-[#24344D] bg-[#0F172A]">
                 <button
                   type="button"
                   onClick={launchCustomClass}
                   disabled={customSlides.length === 0}
-                  className="w-full min-h-[36px] bg-[#20D69A] hover:bg-[#19BD87] disabled:opacity-40 text-[#08110F] text-xs font-semibold inline-flex items-center justify-center gap-1.5"
+                  className="w-full min-h-[36px] bg-[#38BDF8] hover:bg-[#0EA5E9] disabled:opacity-40 text-[#061221] text-xs font-semibold inline-flex items-center justify-center gap-1.5"
                 >
                   <Play className="w-3.5 h-3.5" aria-hidden="true" />
                   Iniciar Mi clase ({customSlides.length})

@@ -75,7 +75,7 @@ function classifyAxis(deg: number): {
     return {
       label: 'Eje Eléctrico Normal',
       range: '−30° a +90°',
-      color: '#20D69A',
+      color: '#38BDF8',
       rule: 'DI positivo (+) · DII positivo (+) · aVF positivo o isodifásico',
       causes: 'Corazón normal adulto. Entre −30° y 0° se considera normal-horizontal (variante fisiológica; DII sigue siendo positivo).',
     };
@@ -93,7 +93,7 @@ function classifyAxis(deg: number): {
     return {
       label: 'Desviación Derecha del Eje',
       range: '+90° a +180°',
-      color: '#38BDF8',
+      color: '#818CF8',
       rule: 'DI negativo (−) · aVF positivo (+)',
       causes: 'Hemibloqueo posterior izquierdo (HBPI), hipertrofia ventricular derecha, TEP agudo, EPOC / cor pulmonale, infarto lateral o inversión de cables RA–LA.',
     };
@@ -188,12 +188,12 @@ export const HexaxialAxisCard: React.FC<{ compact?: boolean }> = ({
   };
 
   return (
-    <div className="grid grid-cols-1 xl:grid-cols-12 divide-y xl:divide-y-0 xl:divide-x divide-[#263B35]">
+    <div className="grid grid-cols-1 xl:grid-cols-12 divide-y xl:divide-y-0 xl:divide-x divide-[#24344D]">
       {/* Left: Interactive 360° Hexaxial Wheel */}
-      <div className="xl:col-span-7 p-3 sm:p-4 bg-[#13201D] space-y-2.5">
+      <div className="xl:col-span-7 p-3 sm:p-4 bg-[#0F172A] space-y-2.5">
         {!compact && (
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <span className="text-[11px] font-mono-tabular text-[#8FA89F]">
+            <span className="text-[11px] font-mono-tabular text-[#889DBB]">
               Arrastra el vector QRS o usa lupa y pizarra encima
             </span>
             <div className="flex items-center gap-1.5">
@@ -203,8 +203,8 @@ export const HexaxialAxisCard: React.FC<{ compact?: boolean }> = ({
                 aria-pressed={annotator.tool === 'loupe'}
                 className={`min-h-[30px] px-2.5 py-1 border text-[11px] font-medium inline-flex items-center gap-1 transition-colors ${
                   annotator.tool === 'loupe'
-                    ? 'bg-[#20D69A] border-[#20D69A] text-[#071611] font-semibold'
-                    : 'border-[#263B35] bg-[#101A18] hover:bg-[#1F322D] text-[#CFE0D9]'
+                    ? 'bg-[#38BDF8] border-[#38BDF8] text-[#061221] font-semibold'
+                    : 'border-[#24344D] bg-[#0B1220] hover:bg-[#1B2942] text-[#CBD9EC]'
                 }`}
               >
                 <Search className="w-3.5 h-3.5" aria-hidden="true" />
@@ -216,14 +216,14 @@ export const HexaxialAxisCard: React.FC<{ compact?: boolean }> = ({
                 aria-pressed={annotator.toolsOpen}
                 className={`min-h-[30px] px-2.5 py-1 border text-[11px] font-medium inline-flex items-center gap-1 transition-colors ${
                   annotator.toolsOpen
-                    ? 'bg-[#20D69A]/15 border-[#20D69A] text-[#20D69A] font-semibold'
-                    : 'border-[#263B35] bg-[#101A18] hover:bg-[#1F322D] text-[#CFE0D9]'
+                    ? 'bg-[#38BDF8]/15 border-[#38BDF8] text-[#38BDF8] font-semibold'
+                    : 'border-[#24344D] bg-[#0B1220] hover:bg-[#1B2942] text-[#CBD9EC]'
                 }`}
               >
                 <PenTool className="w-3.5 h-3.5" aria-hidden="true" />
                 <span>Pizarra</span>
                 {annotator.annotations.length > 0 && (
-                  <span className="font-mono-tabular text-[10px] px-1 bg-[#20D69A] text-[#071611] font-bold">
+                  <span className="font-mono-tabular text-[10px] px-1 bg-[#38BDF8] text-[#061221] font-bold">
                     {annotator.annotations.length}
                   </span>
                 )}
@@ -232,7 +232,7 @@ export const HexaxialAxisCard: React.FC<{ compact?: boolean }> = ({
           </div>
         )}
         {!compact && <DiagramAnnotatorToolbar controller={annotator} />}
-        <div className="border border-[#263B35] bg-[#0B1412] overflow-hidden select-none">
+        <div className="border border-[#24344D] bg-[#080E1A] overflow-hidden select-none">
           {(() => {
             const hexSvg = (
               <svg
@@ -244,15 +244,15 @@ export const HexaxialAxisCard: React.FC<{ compact?: boolean }> = ({
               >
             <g pointerEvents="none">
               {/* Clinical Quadrant Sectors */}
-              <path d={describeSectorPath(cx, cy, R, -30, 90)} fill="#20D69A" fillOpacity="0.16" />
+              <path d={describeSectorPath(cx, cy, R, -30, 90)} fill="#38BDF8" fillOpacity="0.16" />
               <path d={describeSectorPath(cx, cy, R, -90, -30)} fill="#E5B85C" fillOpacity="0.16" />
-              <path d={describeSectorPath(cx, cy, R, 90, 180)} fill="#38BDF8" fillOpacity="0.16" />
+              <path d={describeSectorPath(cx, cy, R, 90, 180)} fill="#818CF8" fillOpacity="0.16" />
               <path d={describeSectorPath(cx, cy, R, 180, 270)} fill="#E34F55" fillOpacity="0.16" />
 
               {/* Concentric reference rings */}
-              <circle cx={cx} cy={cy} r={R * 0.35} fill="none" stroke="#345149" strokeWidth="0.7" strokeOpacity="0.55" />
-              <circle cx={cx} cy={cy} r={R * 0.68} fill="none" stroke="#345149" strokeWidth="0.7" strokeOpacity="0.55" />
-              <circle cx={cx} cy={cy} r={R} fill="none" stroke="#B8F3D9" strokeWidth="1.2" strokeOpacity="0.55" />
+              <circle cx={cx} cy={cy} r={R * 0.35} fill="none" stroke="#334A6D" strokeWidth="0.7" strokeOpacity="0.55" />
+              <circle cx={cx} cy={cy} r={R * 0.68} fill="none" stroke="#334A6D" strokeWidth="0.7" strokeOpacity="0.55" />
+              <circle cx={cx} cy={cy} r={R} fill="none" stroke="#BAE6FD" strokeWidth="1.2" strokeOpacity="0.55" />
 
               {/* 6 Hexaxial Lead Axes */}
               {FRONTAL_LEADS.map((ld) => {
@@ -269,7 +269,7 @@ export const HexaxialAxisCard: React.FC<{ compact?: boolean }> = ({
                       y1={cy}
                       x2={neg.x}
                       y2={neg.y}
-                      stroke="#8FA89F"
+                      stroke="#889DBB"
                       strokeOpacity={isIso ? '0.6' : '0.35'}
                       strokeWidth="1"
                       strokeDasharray="4 3"
@@ -280,17 +280,17 @@ export const HexaxialAxisCard: React.FC<{ compact?: boolean }> = ({
                       y1={cy}
                       x2={pos.x}
                       y2={pos.y}
-                      stroke={isIso ? '#E5B85C' : '#B8F3D9'}
+                      stroke={isIso ? '#E5B85C' : '#BAE6FD'}
                       strokeOpacity={isIso ? '0.9' : '0.68'}
                       strokeWidth={isIso ? '1.6' : '1.15'}
                     />
-                    <circle cx={pos.x} cy={pos.y} r="2.8" fill="#20D69A" />
+                    <circle cx={pos.x} cy={pos.y} r="2.8" fill="#38BDF8" />
 
                     {/* Positive lead name + degrees */}
                     <text
                       x={labelPos.x}
                       y={labelPos.y - 4}
-                      fill="#20D69A"
+                      fill="#38BDF8"
                       fontSize="10.5"
                       fontWeight="700"
                       fontFamily="monospace"
@@ -302,7 +302,7 @@ export const HexaxialAxisCard: React.FC<{ compact?: boolean }> = ({
                     <text
                       x={labelPos.x}
                       y={labelPos.y + 7}
-                      fill="#CFE0D9"
+                      fill="#CBD9EC"
                       fontSize="7.4"
                       fontFamily="monospace"
                       textAnchor="middle"
@@ -315,7 +315,7 @@ export const HexaxialAxisCard: React.FC<{ compact?: boolean }> = ({
                     <text
                       x={negPos.x}
                       y={negPos.y}
-                      fill="#8FA89F"
+                      fill="#889DBB"
                       fontSize="6.8"
                       fontFamily="monospace"
                       textAnchor="middle"
@@ -331,8 +331,8 @@ export const HexaxialAxisCard: React.FC<{ compact?: boolean }> = ({
               <g fontFamily="monospace" fontSize="6.7" fontWeight="700">
                 <text x="12" y="18" fill="#E34F55">EXTREMO (−90° a ±180°)</text>
                 <text x="388" y="18" fill="#E5B85C" textAnchor="end">DESV. IZQ. (−30° a −90°)</text>
-                <text x="12" y="348" fill="#38BDF8">DESV. DER. (+90° a +180°)</text>
-                <text x="388" y="348" fill="#20D69A" textAnchor="end">NORMAL (−30° a +90°)</text>
+                <text x="12" y="348" fill="#818CF8">DESV. DER. (+90° a +180°)</text>
+                <text x="388" y="348" fill="#38BDF8" textAnchor="end">NORMAL (−30° a +90°)</text>
               </g>
 
               {/* Draggable QRS Axis Vector */}
@@ -373,7 +373,7 @@ export const HexaxialAxisCard: React.FC<{ compact?: boolean }> = ({
               </g>
 
               {/* Origin dot */}
-              <circle cx={cx} cy={cy} r="4.5" fill="#EAF3EF" stroke="#0B1412" strokeWidth="1.2" />
+              <circle cx={cx} cy={cy} r="4.5" fill="#EDF4FC" stroke="#080E1A" strokeWidth="1.2" />
 
               {/* Top center degree readout */}
               <rect x="150" y="6" width="100" height="22" fill="rgba(11,20,18,0.9)" stroke={quadrant.color} strokeWidth="1" />
@@ -446,8 +446,8 @@ export const HexaxialAxisCard: React.FC<{ compact?: boolean }> = ({
         {/* Angle Slider & Presets */}
         <div className="space-y-2">
           <div className="flex items-center justify-between text-[11px] font-mono-tabular">
-            <span className="text-[#8FA89F]">Arrastra la flecha o ajusta el ángulo QRS:</span>
-            <span className="font-bold text-[#20D69A]">{formatDeg(axisDeg)}</span>
+            <span className="text-[#889DBB]">Arrastra la flecha o ajusta el ángulo QRS:</span>
+            <span className="font-bold text-[#38BDF8]">{formatDeg(axisDeg)}</span>
           </div>
           <input
             type="range"
@@ -458,7 +458,7 @@ export const HexaxialAxisCard: React.FC<{ compact?: boolean }> = ({
             step={5}
             value={axisDeg}
             onChange={(e) => setAxisDeg(Number(e.target.value))}
-            className="w-full accent-[#20D69A] touch-pan-x"
+            className="w-full accent-[#38BDF8] touch-pan-x"
           />
           <div className="flex flex-wrap gap-1.5">
             {AXIS_PRESETS.map((p) => {
@@ -470,8 +470,8 @@ export const HexaxialAxisCard: React.FC<{ compact?: boolean }> = ({
                   onClick={() => setAxisDeg(p.deg)}
                   className={`min-h-[30px] px-2.5 py-1 border text-[11px] font-mono-tabular transition-colors ${
                     active
-                      ? 'bg-[#20D69A]/15 border-[#20D69A] text-[#20D69A]'
-                      : 'bg-[#101A18] border-[#263B35] text-[#CFE0D9] hover:bg-[#1F322D]'
+                      ? 'bg-[#38BDF8]/15 border-[#38BDF8] text-[#38BDF8]'
+                      : 'bg-[#0B1220] border-[#24344D] text-[#CBD9EC] hover:bg-[#1B2942]'
                   }`}
                 >
                   {p.label} ({formatDeg(p.deg)})
@@ -483,37 +483,37 @@ export const HexaxialAxisCard: React.FC<{ compact?: boolean }> = ({
       </div>
 
       {/* Right: Interpretation + Live 6-Lead Frontal QRS Polarities */}
-      <div className="xl:col-span-5 p-3.5 sm:p-4 bg-[#192824] space-y-3.5">
-        <div className="border border-[#263B35] bg-[#101A18] p-3.5 space-y-2">
+      <div className="xl:col-span-5 p-3.5 sm:p-4 bg-[#131E33] space-y-3.5">
+        <div className="border border-[#24344D] bg-[#0B1220] p-3.5 space-y-2">
           <div className="flex items-center justify-between gap-2">
-            <span className="text-xs sm:text-sm font-semibold text-[#EAF3EF]">
+            <span className="text-xs sm:text-sm font-semibold text-[#EDF4FC]">
               {quadrant.label}
             </span>
-            <span className="text-xs font-mono-tabular font-bold text-[#20D69A]">
+            <span className="text-xs font-mono-tabular font-bold text-[#38BDF8]">
               {formatDeg(axisDeg)}
             </span>
           </div>
-          <div className="text-[11px] font-mono-tabular text-[#B8F3D9]">
+          <div className="text-[11px] font-mono-tabular text-[#BAE6FD]">
             Rango: {quadrant.range}
           </div>
-          <div className="text-[11px] text-[#E5B85C] border-t border-[#263B35] pt-2">
+          <div className="text-[11px] text-[#E5B85C] border-t border-[#24344D] pt-2">
             {quadrant.rule}
           </div>
-          <p className="text-xs text-[#CFE0D9] leading-relaxed">
+          <p className="text-xs text-[#CBD9EC] leading-relaxed">
             {quadrant.causes}
           </p>
         </div>
 
         {/* Método de la isodifásica readout */}
         <div className="grid grid-cols-2 gap-2 text-[11px]">
-          <div className="border border-[#263B35] bg-[#13201D] p-2.5">
-            <div className="text-[10px] font-mono-tabular text-[#8FA89F]">MÁS POSITIVA</div>
-            <div className="text-xs font-mono-tabular font-bold text-[#20D69A]">
+          <div className="border border-[#24344D] bg-[#0F172A] p-2.5">
+            <div className="text-[10px] font-mono-tabular text-[#889DBB]">MÁS POSITIVA</div>
+            <div className="text-xs font-mono-tabular font-bold text-[#38BDF8]">
               {mostPositiveLead.id} ({formatDeg(mostPositiveLead.angleDeg)})
             </div>
           </div>
-          <div className="border border-[#263B35] bg-[#13201D] p-2.5">
-            <div className="text-[10px] font-mono-tabular text-[#8FA89F]">MÁS ISODIFÁSICA (⊥)</div>
+          <div className="border border-[#24344D] bg-[#0F172A] p-2.5">
+            <div className="text-[10px] font-mono-tabular text-[#889DBB]">MÁS ISODIFÁSICA (⊥)</div>
             <div className="text-xs font-mono-tabular font-bold text-[#E5B85C]">
               {isodiphasicLead.id} ({formatDeg(isodiphasicLead.angleDeg)})
             </div>
@@ -522,7 +522,7 @@ export const HexaxialAxisCard: React.FC<{ compact?: boolean }> = ({
 
         {/* Live simulated QRS polarity across all 6 frontal leads */}
         <div className="space-y-1.5">
-          <div className="text-[10px] font-mono-tabular uppercase tracking-wider text-[#8FA89F]">
+          <div className="text-[10px] font-mono-tabular uppercase tracking-wider text-[#889DBB]">
             Polaridad QRS proyectada en plano frontal
           </div>
           <div className="grid grid-cols-3 gap-1.5">
@@ -531,26 +531,26 @@ export const HexaxialAxisCard: React.FC<{ compact?: boolean }> = ({
               return (
                 <div
                   key={ld.id}
-                  className={`border p-2 bg-[#101A18] space-y-1 ${
-                    isIso ? 'border-[#E5B85C]' : 'border-[#263B35]'
+                  className={`border p-2 bg-[#0B1220] space-y-1 ${
+                    isIso ? 'border-[#E5B85C]' : 'border-[#24344D]'
                   }`}
                 >
                   <div className="flex items-center justify-between text-[10px] font-mono-tabular">
-                    <span className="font-bold text-[#EAF3EF]">{ld.id}</span>
-                    <span className="text-[#8FA89F]">{formatDeg(ld.angleDeg)}</span>
+                    <span className="font-bold text-[#EDF4FC]">{ld.id}</span>
+                    <span className="text-[#889DBB]">{formatDeg(ld.angleDeg)}</span>
                   </div>
-                  <svg viewBox="0 0 48 44" className="w-full h-9 bg-[#0B1412] border border-[#263B35]/60">
-                    <line x1="0" y1="22" x2="48" y2="22" stroke="#263B35" strokeWidth="0.6" strokeDasharray="2 2" />
+                  <svg viewBox="0 0 48 44" className="w-full h-9 bg-[#080E1A] border border-[#24344D]/60">
+                    <line x1="0" y1="22" x2="48" y2="22" stroke="#24344D" strokeWidth="0.6" strokeDasharray="2 2" />
                     <path
                       d={miniQrsPath(ld.proj)}
                       fill="none"
-                      stroke={isIso ? '#E5B85C' : ld.proj >= 0 ? '#20D69A' : '#E34F55'}
+                      stroke={isIso ? '#E5B85C' : ld.proj >= 0 ? '#38BDF8' : '#E34F55'}
                       strokeWidth="1.8"
                       strokeLinejoin="round"
                       strokeLinecap="round"
                     />
                   </svg>
-                  <div className="text-[9.5px] font-mono-tabular text-center text-[#CFE0D9]">
+                  <div className="text-[9.5px] font-mono-tabular text-center text-[#CBD9EC]">
                     {ld.polarity}
                   </div>
                 </div>
@@ -560,19 +560,19 @@ export const HexaxialAxisCard: React.FC<{ compact?: boolean }> = ({
         </div>
 
         {/* Compact Quick Rule Table */}
-        <div className="border border-[#263B35] bg-[#101A18] overflow-hidden">
+        <div className="border border-[#24344D] bg-[#0B1220] overflow-hidden">
           <table className="w-full text-[11px] font-mono-tabular border-collapse">
             <thead>
-              <tr className="bg-[#13201D] border-b border-[#263B35] text-[#8FA89F] text-[10px]">
+              <tr className="bg-[#0F172A] border-b border-[#24344D] text-[#889DBB] text-[10px]">
                 <th className="px-2.5 py-1.5 text-left">Cuadrante</th>
                 <th className="px-2 py-1.5 text-center">DI</th>
                 <th className="px-2 py-1.5 text-center">aVF</th>
                 <th className="px-2 py-1.5 text-center">DII</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-[#263B35] text-[#CFE0D9]">
+            <tbody className="divide-y divide-[#24344D] text-[#CBD9EC]">
               <tr>
-                <td className="px-2.5 py-1 text-[#20D69A]">Normal</td>
+                <td className="px-2.5 py-1 text-[#38BDF8]">Normal</td>
                 <td className="text-center">+</td>
                 <td className="text-center">+ / ±</td>
                 <td className="text-center">+</td>
@@ -584,7 +584,7 @@ export const HexaxialAxisCard: React.FC<{ compact?: boolean }> = ({
                 <td className="text-center">−</td>
               </tr>
               <tr>
-                <td className="px-2.5 py-1 text-[#38BDF8]">Desv. Der.</td>
+                <td className="px-2.5 py-1 text-[#818CF8]">Desv. Der.</td>
                 <td className="text-center">−</td>
                 <td className="text-center">+</td>
                 <td className="text-center">+/−</td>

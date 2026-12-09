@@ -94,8 +94,8 @@ const ELECTRODE_POINTS: ElectrodePoint[] = [
     cy: 114,
     colorIec: '#E5B85C',
     colorAha: '#E5B85C',
-    textIec: '#0D1614',
-    textAha: '#0D1614',
+    textIec: '#080E1A',
+    textAha: '#080E1A',
     colorNameIec: 'Amarillo (C2)',
     colorNameAha: 'Amarillo (V2)',
     landmark: '4.° espacio intercostal, borde esternal izquierdo',
@@ -112,8 +112,8 @@ const ELECTRODE_POINTS: ElectrodePoint[] = [
     cy: 126,
     colorIec: '#20D69A',
     colorAha: '#20D69A',
-    textIec: '#0D1614',
-    textAha: '#0D1614',
+    textIec: '#080E1A',
+    textAha: '#080E1A',
     colorNameIec: 'Verde (C3)',
     colorNameAha: 'Verde (V3)',
     landmark: 'Punto medio exacto entre V2 y V4 (sobre 5.ª costilla)',
@@ -149,7 +149,7 @@ const ELECTRODE_POINTS: ElectrodePoint[] = [
     colorIec: '#1D2624',
     colorAha: '#F97316',
     textIec: '#F1F6F4',
-    textAha: '#0D1614',
+    textAha: '#080E1A',
     colorNameIec: 'Negro (C5)',
     colorNameAha: 'Naranja (V5)',
     landmark: 'Mismo plano horizontal que V4, línea axilar anterior izquierda',
@@ -185,7 +185,7 @@ const ELECTRODE_POINTS: ElectrodePoint[] = [
     colorIec: '#E34F55',
     colorAha: '#F1F5F9',
     textIec: '#FFFFFF',
-    textAha: '#0D1614',
+    textAha: '#080E1A',
     colorNameIec: 'Rojo (R)',
     colorNameAha: 'Blanco (RA)',
     landmark: 'Brazo derecho (muñeca en reposo; zona infraclavicular en Mason-Likar)',
@@ -202,7 +202,7 @@ const ELECTRODE_POINTS: ElectrodePoint[] = [
     cy: 242,
     colorIec: '#E5B85C',
     colorAha: '#1D2624',
-    textIec: '#0D1614',
+    textIec: '#080E1A',
     textAha: '#F1F6F4',
     colorNameIec: 'Amarillo (L)',
     colorNameAha: 'Negro (LA)',
@@ -221,7 +221,7 @@ const ELECTRODE_POINTS: ElectrodePoint[] = [
     colorIec: '#1D2624',
     colorAha: '#20D69A',
     textIec: '#F1F6F4',
-    textAha: '#0D1614',
+    textAha: '#080E1A',
     colorNameIec: 'Negro (N)',
     colorNameAha: 'Verde (RL)',
     landmark: 'Pierna derecha — electrodo neutro / tierra (tobillo o fosa ilíaca der.)',
@@ -238,7 +238,7 @@ const ELECTRODE_POINTS: ElectrodePoint[] = [
     cy: 246,
     colorIec: '#20D69A',
     colorAha: '#E34F55',
-    textIec: '#0D1614',
+    textIec: '#080E1A',
     textAha: '#FFFFFF',
     colorNameIec: 'Verde (F)',
     colorNameAha: 'Rojo (LL)',
@@ -266,7 +266,7 @@ const CONDUCTION_NODES: ConductionNode[] = [
       'Su disfunción origina bradicardia sinusal, pausas sinusales o síndrome del seno enfermo.',
     rhythmId: 'nsr',
     rhythmLabel: 'Ritmo Sinusal Normal',
-    accent: '#20D69A',
+    accent: '#38BDF8',
   },
   {
     id: 'internodal',
@@ -284,7 +284,7 @@ const CONDUCTION_NODES: ConductionNode[] = [
       'Alteraciones de conducción generan ondas P bimodales, dilatación auricular o circuitos de fibrilación/flutter.',
     rhythmId: 'afib',
     rhythmLabel: 'Fibrilación Auricular',
-    accent: '#20D69A',
+    accent: '#38BDF8',
   },
   {
     id: 'av',
@@ -320,7 +320,7 @@ const CONDUCTION_NODES: ConductionNode[] = [
       'Las lesiones infrahisianas producen bloqueos AV de alto grado (Mobitz II o completo con QRS ancho).',
     rhythmId: 'avb_3',
     rhythmLabel: 'Bloqueo AV Completo',
-    accent: '#20D69A',
+    accent: '#38BDF8',
   },
   {
     id: 'rbb',
@@ -338,7 +338,7 @@ const CONDUCTION_NODES: ConductionNode[] = [
       'Su bloqueo (BRDHH) ensancha el QRS (≥ 120 ms) con patrón rSR′ en V1 y onda S empastada en V6 y DI.',
     rhythmId: 'rbbb',
     rhythmLabel: 'Bloqueo Rama Derecha',
-    accent: '#20D69A',
+    accent: '#38BDF8',
   },
   {
     id: 'lbb',
@@ -447,24 +447,24 @@ export const ClinicalAnatomyAtlas: React.FC<ClinicalAnatomyAtlasProps> = ({
               aria-label="Marcadores interactivos de electrodos de 12 derivaciones"
             >
               {/* Subtle anatomical vertical reference lines (patient's left chest) */}
-              <g stroke="#B8F3D9" strokeOpacity="0.4" strokeWidth="0.7" strokeDasharray="3 2.5">
+              <g stroke="#BAE6FD" strokeOpacity="0.4" strokeWidth="0.7" strokeDasharray="3 2.5">
                 <line x1="246" y1="54" x2="246" y2="178" />
                 <line x1="263" y1="78" x2="263" y2="178" />
                 <line x1="279" y1="90" x2="279" y2="178" />
               </g>
               {/* Horizontal 4th & 5th ICS guide hints */}
-              <g stroke="#20D69A" strokeOpacity="0.28" strokeWidth="0.6" strokeDasharray="2 2">
+              <g stroke="#38BDF8" strokeOpacity="0.28" strokeWidth="0.6" strokeDasharray="2 2">
                 <line x1="170" y1="114" x2="229" y2="114" />
                 <line x1="234" y1="138" x2="290" y2="138" />
               </g>
               {/* Tiny clinical line abbreviations */}
-              <g fill="#B8F3D9" fillOpacity="0.82" fontSize="5.2" fontFamily="monospace" textAnchor="middle">
+              <g fill="#BAE6FD" fillOpacity="0.82" fontSize="5.2" fontFamily="monospace" textAnchor="middle">
                 <text x="246" y="185">LMC</text>
                 <text x="263" y="185">LAA</text>
                 <text x="279" y="185">LAM</text>
               </g>
               {/* Left / Right patient orientation indicator */}
-              <g fill="#CFE0D9" fillOpacity="0.72" fontSize="6" fontFamily="monospace">
+              <g fill="#CBD9EC" fillOpacity="0.72" fontSize="6" fontFamily="monospace">
                 <text x="14" y="18">DER. PACIENTE</text>
                 <text x="386" y="18" textAnchor="end">IZQ. PACIENTE</text>
               </g>
@@ -510,7 +510,7 @@ export const ClinicalAnatomyAtlas: React.FC<ClinicalAnatomyAtlasProps> = ({
                         cy={pt.cy}
                         r={r + 4.2}
                         fill="none"
-                        stroke="#20D69A"
+                        stroke="#38BDF8"
                         strokeWidth="1.6"
                         strokeOpacity="0.95"
                       />
@@ -555,8 +555,8 @@ export const ClinicalAnatomyAtlas: React.FC<ClinicalAnatomyAtlasProps> = ({
 
       return (
         <div
-          className={`relative w-full aspect-[4/3] bg-[#0B1412] overflow-hidden select-none ${
-            isModal ? 'max-h-[82vh] mx-auto' : 'border border-[#263B35]'
+          className={`relative w-full aspect-[4/3] bg-[#080E1A] overflow-hidden select-none ${
+            isModal ? 'max-h-[82vh] mx-auto' : 'border border-[#24344D]'
           }`}
         >
           {compact ? (
@@ -631,14 +631,14 @@ export const ClinicalAnatomyAtlas: React.FC<ClinicalAnatomyAtlasProps> = ({
                     cx={node.cx}
                     cy={node.cy}
                     r={r}
-                    fill={active ? node.accent : '#0F1C19'}
+                    fill={active ? node.accent : '#0C182B'}
                     stroke={active ? '#FFFFFF' : node.accent}
                     strokeWidth={active ? '1.6' : '1.3'}
                   />
                   <text
                     x={node.cx}
                     y={node.cy + 0.4}
-                    fill={active ? '#0B1412' : '#EAF3EF'}
+                    fill={active ? '#080E1A' : '#EDF4FC'}
                     fontSize="7.4"
                     fontWeight="700"
                     fontFamily="monospace"
@@ -657,8 +657,8 @@ export const ClinicalAnatomyAtlas: React.FC<ClinicalAnatomyAtlasProps> = ({
 
     return (
       <div
-        className={`relative w-full aspect-[4/3] bg-[#0B1412] overflow-hidden select-none ${
-          isModal ? 'max-h-[82vh] mx-auto' : 'border border-[#263B35]'
+        className={`relative w-full aspect-[4/3] bg-[#080E1A] overflow-hidden select-none ${
+          isModal ? 'max-h-[82vh] mx-auto' : 'border border-[#24344D]'
         }`}
       >
         {compact ? (
@@ -678,14 +678,14 @@ export const ClinicalAnatomyAtlas: React.FC<ClinicalAnatomyAtlasProps> = ({
   };
 
   return (
-    <section className="border border-[#263B35] bg-[#192824] divide-y divide-[#263B35]">
+    <section className="border border-[#24344D] bg-[#131E33] divide-y divide-[#24344D]">
       {/* Header & Utility Controls */}
       <div className="p-3.5 sm:p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div className="min-w-0">
-          <h3 className="text-sm sm:text-base font-semibold text-[#EAF3EF]">
+          <h3 className="text-sm sm:text-base font-semibold text-[#EDF4FC]">
             Atlas Anatómico Interactivo ECG
           </h3>
-          <p className="text-xs text-[#8FA89F]">
+          <p className="text-xs text-[#889DBB]">
             Láminas didácticas de alta precisión con marcadores táctiles para repaso clínico y enseñanza.
           </p>
         </div>
@@ -694,7 +694,7 @@ export const ClinicalAnatomyAtlas: React.FC<ClinicalAnatomyAtlasProps> = ({
           <button
             type="button"
             onClick={() => setActiveModule('fundamentos')}
-            className="min-h-[34px] px-2.5 py-1.5 border border-[#20D69A]/45 bg-[#20D69A]/10 hover:bg-[#20D69A]/20 text-[11px] font-semibold text-[#20D69A] inline-flex items-center gap-1.5 whitespace-nowrap transition-colors"
+            className="min-h-[34px] px-2.5 py-1.5 border border-[#38BDF8]/45 bg-[#38BDF8]/10 hover:bg-[#38BDF8]/20 text-[11px] font-semibold text-[#38BDF8] inline-flex items-center gap-1.5 whitespace-nowrap transition-colors"
           >
             <Compass className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
             Ver los 20 Atlas
@@ -704,14 +704,14 @@ export const ClinicalAnatomyAtlas: React.FC<ClinicalAnatomyAtlasProps> = ({
             <>
               {/* IEC / AHA standard toggle (only for electrodes) */}
               {tab === 'electrodes' && (
-                <div className="flex items-center border border-[#263B35] bg-[#101A18] divide-x divide-[#263B35]">
+                <div className="flex items-center border border-[#24344D] bg-[#0B1220] divide-x divide-[#24344D]">
                   <button
                     type="button"
                     onClick={() => setStandard('iec')}
                     className={`min-h-[34px] px-2.5 py-1 text-[11px] font-mono-tabular font-semibold transition-colors ${
                       standard === 'iec'
-                        ? 'bg-[#1F322D] text-[#B8F3D9]'
-                        : 'text-[#8FA89F] hover:text-[#EAF3EF]'
+                        ? 'bg-[#1B2942] text-[#BAE6FD]'
+                        : 'text-[#889DBB] hover:text-[#EDF4FC]'
                     }`}
                   >
                     IEC
@@ -721,8 +721,8 @@ export const ClinicalAnatomyAtlas: React.FC<ClinicalAnatomyAtlasProps> = ({
                     onClick={() => setStandard('aha')}
                     className={`min-h-[34px] px-2.5 py-1 text-[11px] font-mono-tabular font-semibold transition-colors ${
                       standard === 'aha'
-                        ? 'bg-[#1F322D] text-[#B8F3D9]'
-                        : 'text-[#8FA89F] hover:text-[#EAF3EF]'
+                        ? 'bg-[#1B2942] text-[#BAE6FD]'
+                        : 'text-[#889DBB] hover:text-[#EDF4FC]'
                     }`}
                   >
                     AHA
@@ -734,16 +734,16 @@ export const ClinicalAnatomyAtlas: React.FC<ClinicalAnatomyAtlasProps> = ({
               <button
                 type="button"
                 onClick={() => setShowMarkers((v) => !v)}
-                className="min-h-[34px] px-2.5 py-1.5 border border-[#263B35] bg-[#101A18] hover:bg-[#1F322D] text-[11px] font-medium text-[#CFE0D9] inline-flex items-center gap-1.5 whitespace-nowrap transition-colors"
+                className="min-h-[34px] px-2.5 py-1.5 border border-[#24344D] bg-[#0B1220] hover:bg-[#1B2942] text-[11px] font-medium text-[#CBD9EC] inline-flex items-center gap-1.5 whitespace-nowrap transition-colors"
               >
                 {showMarkers ? (
                   <>
-                    <EyeOff className="w-3.5 h-3.5 text-[#8FA89F] shrink-0" aria-hidden="true" />
+                    <EyeOff className="w-3.5 h-3.5 text-[#889DBB] shrink-0" aria-hidden="true" />
                     Ocultar marcas
                   </>
                 ) : (
                   <>
-                    <Eye className="w-3.5 h-3.5 text-[#20D69A] shrink-0" aria-hidden="true" />
+                    <Eye className="w-3.5 h-3.5 text-[#38BDF8] shrink-0" aria-hidden="true" />
                     Mostrar marcas
                   </>
                 )}
@@ -758,8 +758,8 @@ export const ClinicalAnatomyAtlas: React.FC<ClinicalAnatomyAtlasProps> = ({
                     title="Inspeccionar con lupa óptica"
                     className={`min-h-[34px] px-2.5 py-1.5 border text-[11px] font-medium inline-flex items-center gap-1.5 whitespace-nowrap transition-colors ${
                       annotator.tool === 'loupe'
-                        ? 'bg-[#20D69A] border-[#20D69A] text-[#071611] font-semibold'
-                        : 'border-[#263B35] bg-[#101A18] hover:bg-[#1F322D] text-[#CFE0D9]'
+                        ? 'bg-[#38BDF8] border-[#38BDF8] text-[#061221] font-semibold'
+                        : 'border-[#24344D] bg-[#0B1220] hover:bg-[#1B2942] text-[#CBD9EC]'
                     }`}
                   >
                     <Search className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
@@ -773,14 +773,14 @@ export const ClinicalAnatomyAtlas: React.FC<ClinicalAnatomyAtlasProps> = ({
                     title="Herramientas de pizarra: lápiz, resaltar, flecha, texto, regla y láser"
                     className={`min-h-[34px] px-2.5 py-1.5 border text-[11px] font-medium inline-flex items-center gap-1.5 whitespace-nowrap transition-colors ${
                       annotator.toolsOpen
-                        ? 'bg-[#20D69A]/15 border-[#20D69A] text-[#20D69A] font-semibold'
-                        : 'border-[#263B35] bg-[#101A18] hover:bg-[#1F322D] text-[#CFE0D9]'
+                        ? 'bg-[#38BDF8]/15 border-[#38BDF8] text-[#38BDF8] font-semibold'
+                        : 'border-[#24344D] bg-[#0B1220] hover:bg-[#1B2942] text-[#CBD9EC]'
                     }`}
                   >
                     <PenTool className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                     Pizarra
                     {annotator.annotations.length > 0 && (
-                      <span className="font-mono-tabular text-[10px] px-1 bg-[#20D69A] text-[#071611] font-bold">
+                      <span className="font-mono-tabular text-[10px] px-1 bg-[#38BDF8] text-[#061221] font-bold">
                         {annotator.annotations.length}
                       </span>
                     )}
@@ -796,9 +796,9 @@ export const ClinicalAnatomyAtlas: React.FC<ClinicalAnatomyAtlasProps> = ({
                     ? 'Ampliar ilustración de electrodos'
                     : 'Ampliar ilustración del sistema de conducción'
                 }
-                className="min-h-[34px] px-2.5 py-1.5 border border-[#263B35] bg-[#101A18] hover:bg-[#1F322D] text-[11px] font-medium text-[#EAF3EF] inline-flex items-center gap-1.5 whitespace-nowrap transition-colors"
+                className="min-h-[34px] px-2.5 py-1.5 border border-[#24344D] bg-[#0B1220] hover:bg-[#1B2942] text-[11px] font-medium text-[#EDF4FC] inline-flex items-center gap-1.5 whitespace-nowrap transition-colors"
               >
-                <Maximize2 className="w-3.5 h-3.5 text-[#20D69A] shrink-0" aria-hidden="true" />
+                <Maximize2 className="w-3.5 h-3.5 text-[#38BDF8] shrink-0" aria-hidden="true" />
                 Ampliar
               </button>
             </>
@@ -810,7 +810,7 @@ export const ClinicalAnatomyAtlas: React.FC<ClinicalAnatomyAtlasProps> = ({
       <div
         role="tablist"
         aria-label="Láminas del Atlas Anatómico"
-        className="grid grid-cols-2 sm:grid-cols-4 bg-[#13201D]"
+        className="grid grid-cols-2 sm:grid-cols-4 bg-[#0F172A]"
       >
         {(
           [
@@ -843,9 +843,9 @@ export const ClinicalAnatomyAtlas: React.FC<ClinicalAnatomyAtlasProps> = ({
           const Icon = item.icon;
           const active = tab === item.id;
           const borderClasses = [
-            idx % 2 === 0 ? 'border-r border-[#263B35]' : '',
-            idx < 2 ? 'border-b border-[#263B35] sm:border-b-0' : '',
-            idx < 3 ? 'sm:border-r sm:border-[#263B35]' : '',
+            idx % 2 === 0 ? 'border-r border-[#24344D]' : '',
+            idx < 2 ? 'border-b border-[#24344D] sm:border-b-0' : '',
+            idx < 3 ? 'sm:border-r sm:border-[#24344D]' : '',
           ].join(' ');
           return (
             <button
@@ -856,8 +856,8 @@ export const ClinicalAnatomyAtlas: React.FC<ClinicalAnatomyAtlasProps> = ({
               onClick={() => setTab(item.id)}
               className={`min-h-[44px] px-2.5 sm:px-3 py-2 text-xs font-semibold flex items-center justify-center gap-1.5 text-center transition-colors min-w-0 ${borderClasses} ${
                 active
-                  ? 'bg-[#1F322D] text-[#20D69A] shadow-[inset_0_-2px_0_0_#20D69A]'
-                  : 'text-[#8FA89F] hover:text-[#EAF3EF] hover:bg-[#192824]'
+                  ? 'bg-[#1B2942] text-[#38BDF8] shadow-[inset_0_-2px_0_0_#38BDF8]'
+                  : 'text-[#889DBB] hover:text-[#EDF4FC] hover:bg-[#131E33]'
               }`}
             >
               <Icon className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
@@ -869,19 +869,19 @@ export const ClinicalAnatomyAtlas: React.FC<ClinicalAnatomyAtlasProps> = ({
       </div>
 
       {tab === 'measurements' ? (
-        <div className="p-3.5 sm:p-4 bg-[#192824]">
+        <div className="p-3.5 sm:p-4 bg-[#131E33]">
           <EcgWaveMeasurementsCard compact={compact} />
         </div>
       ) : tab === 'hexaxial' ? (
         <HexaxialAxisCard compact={compact} />
       ) : (
       /* Main Split Stage */
-      <div className="grid grid-cols-1 xl:grid-cols-12 divide-y xl:divide-y-0 xl:divide-x divide-[#263B35]">
+      <div className="grid grid-cols-1 xl:grid-cols-12 divide-y xl:divide-y-0 xl:divide-x divide-[#24344D]">
         {/* Illustration Frame */}
-        <div className="xl:col-span-7 p-3 sm:p-4 bg-[#13201D] space-y-2.5">
+        <div className="xl:col-span-7 p-3 sm:p-4 bg-[#0F172A] space-y-2.5">
           {!compact && <DiagramAnnotatorToolbar controller={annotator} />}
           {renderIllustrationStage(false)}
-          <p className="mt-2 text-[11px] text-[#8FA89F] leading-relaxed">
+          <p className="mt-2 text-[11px] text-[#889DBB] leading-relaxed">
             {tab === 'electrodes'
               ? `Código ${standard.toUpperCase()} (${standard === 'iec' ? 'Europa / Internacional' : 'AHA / América'}). En ECG estándar de reposo los electrodos periféricos van en muñecas y tobillos (referencia distal mostrada para visualización completa).`
               : 'Representación anatómica del impulso eléctrico: nodo SA → vías internodales → nodo AV → haz de His → ramas derecha e izquierda → red de Purkinje.'}
@@ -889,45 +889,45 @@ export const ClinicalAnatomyAtlas: React.FC<ClinicalAnatomyAtlasProps> = ({
         </div>
 
         {/* Inspector Panel */}
-        <div className="xl:col-span-5 p-3.5 sm:p-4 flex flex-col justify-between gap-4 bg-[#192824]">
+        <div className="xl:col-span-5 p-3.5 sm:p-4 flex flex-col justify-between gap-4 bg-[#131E33]">
           {tab === 'electrodes' ? (
             <>
               <div className="space-y-3">
                 {/* Active Electrode Detail */}
-                <div className="border border-[#263B35] bg-[#101A18] p-3.5 space-y-2.5">
+                <div className="border border-[#24344D] bg-[#0B1220] p-3.5 space-y-2.5">
                   <div className="flex items-center justify-between gap-2">
                     <div className="flex items-center gap-2.5">
-                      <span className="inline-flex items-center justify-center w-8 h-8 border border-[#345149] bg-[#192824] text-xs font-mono-tabular font-bold text-[#20D69A]">
+                      <span className="inline-flex items-center justify-center w-8 h-8 border border-[#334A6D] bg-[#131E33] text-xs font-mono-tabular font-bold text-[#38BDF8]">
                         {standard === 'iec' ? selectedElectrode.labelIec : selectedElectrode.labelAha}
                       </span>
                       <div>
-                        <div className="text-xs font-semibold text-[#EAF3EF]">
+                        <div className="text-xs font-semibold text-[#EDF4FC]">
                           {selectedElectrode.group === 'precordial'
                             ? `Derivación Precordial ${selectedElectrode.id}`
                             : `Electrodo Periférico ${selectedElectrode.id}`}
                         </div>
-                        <div className="text-[11px] font-mono-tabular text-[#8FA89F]">
+                        <div className="text-[11px] font-mono-tabular text-[#889DBB]">
                           {standard === 'iec'
                             ? `IEC: ${selectedElectrode.colorNameIec}`
                             : `AHA: ${selectedElectrode.colorNameAha}`}
                         </div>
                       </div>
                     </div>
-                    <span className="text-[10px] font-mono-tabular px-2 py-0.5 border border-[#263B35] bg-[#13201D] text-[#B8F3D9]">
+                    <span className="text-[10px] font-mono-tabular px-2 py-0.5 border border-[#24344D] bg-[#0F172A] text-[#BAE6FD]">
                       {selectedElectrode.group === 'precordial' ? 'PLANO HORIZONTAL' : 'PLANO FRONTAL'}
                     </span>
                   </div>
 
-                  <div className="space-y-1.5 text-xs pt-1 border-t border-[#263B35]">
+                  <div className="space-y-1.5 text-xs pt-1 border-t border-[#24344D]">
                     <div>
-                      <span className="text-[#8FA89F] font-medium">Ubicación exacta: </span>
-                      <span className="text-[#EAF3EF] font-semibold">{selectedElectrode.landmark}</span>
+                      <span className="text-[#889DBB] font-medium">Ubicación exacta: </span>
+                      <span className="text-[#EDF4FC] font-semibold">{selectedElectrode.landmark}</span>
                     </div>
                     <div>
-                      <span className="text-[#8FA89F] font-medium">Territorio / Cara: </span>
-                      <span className="text-[#20D69A]">{selectedElectrode.territory}</span>
+                      <span className="text-[#889DBB] font-medium">Territorio / Cara: </span>
+                      <span className="text-[#38BDF8]">{selectedElectrode.territory}</span>
                     </div>
-                    <p className="text-[11px] text-[#CFE0D9] leading-relaxed pt-1">
+                    <p className="text-[11px] text-[#CBD9EC] leading-relaxed pt-1">
                       {selectedElectrode.tip}
                     </p>
                   </div>
@@ -935,7 +935,7 @@ export const ClinicalAnatomyAtlas: React.FC<ClinicalAnatomyAtlasProps> = ({
 
                 {/* Quick selector grids */}
                 <div className="space-y-2">
-                  <div className="text-[10px] font-mono-tabular uppercase tracking-wider text-[#8FA89F]">
+                  <div className="text-[10px] font-mono-tabular uppercase tracking-wider text-[#889DBB]">
                     Precordiales (V1 – V6)
                   </div>
                   <div className="grid grid-cols-6 gap-1.5">
@@ -949,8 +949,8 @@ export const ClinicalAnatomyAtlas: React.FC<ClinicalAnatomyAtlasProps> = ({
                           onClick={() => setSelectedElectrodeId(pt.id)}
                           className={`min-h-[36px] text-xs font-mono-tabular font-semibold border transition-colors ${
                             active
-                              ? 'bg-[#20D69A]/15 border-[#20D69A] text-[#20D69A]'
-                              : 'bg-[#101A18] border-[#263B35] text-[#CFE0D9] hover:bg-[#1F322D]'
+                              ? 'bg-[#38BDF8]/15 border-[#38BDF8] text-[#38BDF8]'
+                              : 'bg-[#0B1220] border-[#24344D] text-[#CBD9EC] hover:bg-[#1B2942]'
                           }`}
                         >
                           {label}
@@ -961,7 +961,7 @@ export const ClinicalAnatomyAtlas: React.FC<ClinicalAnatomyAtlasProps> = ({
                 </div>
 
                 <div className="space-y-2">
-                  <div className="text-[10px] font-mono-tabular uppercase tracking-wider text-[#8FA89F]">
+                  <div className="text-[10px] font-mono-tabular uppercase tracking-wider text-[#889DBB]">
                     Extremidades ({standard === 'iec' ? 'R · L · N · F' : 'RA · LA · RL · LL'})
                   </div>
                   <div className="grid grid-cols-4 gap-1.5">
@@ -975,8 +975,8 @@ export const ClinicalAnatomyAtlas: React.FC<ClinicalAnatomyAtlasProps> = ({
                           onClick={() => setSelectedElectrodeId(pt.id)}
                           className={`min-h-[36px] px-2 text-xs font-mono-tabular font-semibold border transition-colors ${
                             active
-                              ? 'bg-[#20D69A]/15 border-[#20D69A] text-[#20D69A]'
-                              : 'bg-[#101A18] border-[#263B35] text-[#CFE0D9] hover:bg-[#1F322D]'
+                              ? 'bg-[#38BDF8]/15 border-[#38BDF8] text-[#38BDF8]'
+                              : 'bg-[#0B1220] border-[#24344D] text-[#CBD9EC] hover:bg-[#1B2942]'
                           }`}
                         >
                           {label}
@@ -988,7 +988,7 @@ export const ClinicalAnatomyAtlas: React.FC<ClinicalAnatomyAtlasProps> = ({
               </div>
 
               {/* Quick reference cheat row */}
-              <div className="border-t border-[#263B35] pt-3 flex items-center justify-between gap-2 text-[11px] text-[#8FA89F]">
+              <div className="border-t border-[#24344D] pt-3 flex items-center justify-between gap-2 text-[11px] text-[#889DBB]">
                 <span>
                   LMC: Medioclavicular · LAA: Axilar anterior · LAM: Axilar media
                 </span>
@@ -998,17 +998,17 @@ export const ClinicalAnatomyAtlas: React.FC<ClinicalAnatomyAtlasProps> = ({
             <>
               <div className="space-y-3">
                 {/* Active Conduction Node Detail */}
-                <div className="border border-[#263B35] bg-[#101A18] p-3.5 space-y-2.5">
+                <div className="border border-[#24344D] bg-[#0B1220] p-3.5 space-y-2.5">
                   <div className="flex items-start justify-between gap-2">
                     <div className="flex items-center gap-2.5">
-                      <span className="inline-flex items-center justify-center w-8 h-8 border border-[#20D69A] bg-[#20D69A]/15 text-xs font-mono-tabular font-bold text-[#20D69A] shrink-0">
+                      <span className="inline-flex items-center justify-center w-8 h-8 border border-[#38BDF8] bg-[#38BDF8]/15 text-xs font-mono-tabular font-bold text-[#38BDF8] shrink-0">
                         {selectedNode.index}
                       </span>
                       <div>
-                        <div className="text-xs sm:text-sm font-semibold text-[#EAF3EF]">
+                        <div className="text-xs sm:text-sm font-semibold text-[#EDF4FC]">
                           {selectedNode.name}
                         </div>
-                        <div className="text-[11px] font-mono-tabular text-[#B8F3D9]">
+                        <div className="text-[11px] font-mono-tabular text-[#BAE6FD]">
                           {selectedNode.ecgCorrelation}
                         </div>
                       </div>
@@ -1016,16 +1016,16 @@ export const ClinicalAnatomyAtlas: React.FC<ClinicalAnatomyAtlasProps> = ({
                   </div>
 
                   <div className="grid grid-cols-2 gap-2 pt-1">
-                    <div className="border border-[#263B35] bg-[#13201D] px-2.5 py-1.5">
-                      <div className="text-[10px] font-mono-tabular text-[#8FA89F]">
+                    <div className="border border-[#24344D] bg-[#0F172A] px-2.5 py-1.5">
+                      <div className="text-[10px] font-mono-tabular text-[#889DBB]">
                         FRECUENCIA INTRÍNSECA
                       </div>
-                      <div className="text-xs font-mono-tabular font-semibold text-[#20D69A]">
+                      <div className="text-xs font-mono-tabular font-semibold text-[#38BDF8]">
                         {selectedNode.intrinsicRate}
                       </div>
                     </div>
-                    <div className="border border-[#263B35] bg-[#13201D] px-2.5 py-1.5">
-                      <div className="text-[10px] font-mono-tabular text-[#8FA89F]">
+                    <div className="border border-[#24344D] bg-[#0F172A] px-2.5 py-1.5">
+                      <div className="text-[10px] font-mono-tabular text-[#889DBB]">
                         VELOCIDAD CONDUCCIÓN
                       </div>
                       <div className="text-xs font-mono-tabular font-semibold text-[#E5B85C]">
@@ -1034,10 +1034,10 @@ export const ClinicalAnatomyAtlas: React.FC<ClinicalAnatomyAtlasProps> = ({
                     </div>
                   </div>
 
-                  <p className="text-xs text-[#CFE0D9] leading-relaxed">
+                  <p className="text-xs text-[#CBD9EC] leading-relaxed">
                     {selectedNode.description}
                   </p>
-                  <p className="text-[11px] text-[#8FA89F] leading-relaxed border-t border-[#263B35] pt-2">
+                  <p className="text-[11px] text-[#889DBB] leading-relaxed border-t border-[#24344D] pt-2">
                     <span className="text-[#E5B85C] font-semibold">Correlación clínica: </span>
                     {selectedNode.pathologyNote}
                   </p>
@@ -1045,7 +1045,7 @@ export const ClinicalAnatomyAtlas: React.FC<ClinicalAnatomyAtlasProps> = ({
                   <button
                     type="button"
                     onClick={() => loadRhythmInSimulator(selectedNode.rhythmId)}
-                    className="w-full min-h-[38px] px-3 py-2 bg-[#20D69A] hover:bg-[#2CE2A6] text-[#0B1412] text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition-colors"
+                    className="w-full min-h-[38px] px-3 py-2 bg-[#38BDF8] hover:bg-[#60CFFF] text-[#080E1A] text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition-colors"
                   >
                     <Activity className="w-3.5 h-3.5" aria-hidden="true" />
                     Abrir ejemplo en Simulador: {selectedNode.rhythmLabel}
@@ -1053,7 +1053,7 @@ export const ClinicalAnatomyAtlas: React.FC<ClinicalAnatomyAtlasProps> = ({
                 </div>
 
                 {/* Node List Selector */}
-                <div className="divide-y divide-[#263B35] border border-[#263B35] bg-[#101A18]">
+                <div className="divide-y divide-[#24344D] border border-[#24344D] bg-[#0B1220]">
                   {CONDUCTION_NODES.map((node) => {
                     const active = node.id === selectedNode.id;
                     return (
@@ -1063,15 +1063,15 @@ export const ClinicalAnatomyAtlas: React.FC<ClinicalAnatomyAtlasProps> = ({
                         onClick={() => setSelectedNodeId(node.id)}
                         className={`w-full px-3 py-2 text-left flex items-center justify-between gap-2 transition-colors ${
                           active
-                            ? 'bg-[#1F322D] text-[#20D69A]'
-                            : 'text-[#CFE0D9] hover:bg-[#192824]'
+                            ? 'bg-[#1B2942] text-[#38BDF8]'
+                            : 'text-[#CBD9EC] hover:bg-[#131E33]'
                         }`}
                       >
                         <span className="text-xs font-medium truncate">
                           <span className="font-mono-tabular mr-2 opacity-80">{node.index}.</span>
                           {node.shortName}
                         </span>
-                        <span className="text-[10px] font-mono-tabular text-[#8FA89F] shrink-0">
+                        <span className="text-[10px] font-mono-tabular text-[#889DBB] shrink-0">
                           {node.intrinsicRate}
                         </span>
                       </button>
@@ -1091,15 +1091,15 @@ export const ClinicalAnatomyAtlas: React.FC<ClinicalAnatomyAtlasProps> = ({
           role="dialog"
           aria-modal="true"
           aria-label="Vista ampliada del atlas anatómico"
-          className="fixed inset-0 z-50 bg-[#080E0C]/90 p-3 sm:p-6 flex flex-col items-center justify-center gap-3"
+          className="fixed inset-0 z-50 bg-[#060B14]/90 p-3 sm:p-6 flex flex-col items-center justify-center gap-3"
           onClick={() => setFullscreen(false)}
         >
           <div
-            className="w-full max-w-5xl border border-[#345149] bg-[#13201D] overflow-hidden"
+            className="w-full max-w-5xl border border-[#334A6D] bg-[#0F172A] overflow-hidden"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="px-3.5 py-2.5 border-b border-[#263B35] flex items-center justify-between gap-2">
-              <div className="text-xs sm:text-sm font-semibold text-[#EAF3EF] truncate">
+            <div className="px-3.5 py-2.5 border-b border-[#24344D] flex items-center justify-between gap-2">
+              <div className="text-xs sm:text-sm font-semibold text-[#EDF4FC] truncate">
                 {tab === 'electrodes'
                   ? `Colocación de Electrodos (12 Derivaciones · ${standard.toUpperCase()})`
                   : 'Sistema de Conducción Eléctrico Cardíaco'}
@@ -1113,8 +1113,8 @@ export const ClinicalAnatomyAtlas: React.FC<ClinicalAnatomyAtlasProps> = ({
                       aria-pressed={annotator.tool === 'loupe'}
                       className={`min-h-[32px] px-2.5 py-1 border text-[11px] inline-flex items-center gap-1 ${
                         annotator.tool === 'loupe'
-                          ? 'bg-[#20D69A] border-[#20D69A] text-[#071611] font-semibold'
-                          : 'border-[#263B35] bg-[#101A18] text-[#CFE0D9]'
+                          ? 'bg-[#38BDF8] border-[#38BDF8] text-[#061221] font-semibold'
+                          : 'border-[#24344D] bg-[#0B1220] text-[#CBD9EC]'
                       }`}
                     >
                       <Search className="w-3.5 h-3.5" aria-hidden="true" />
@@ -1126,8 +1126,8 @@ export const ClinicalAnatomyAtlas: React.FC<ClinicalAnatomyAtlasProps> = ({
                       aria-pressed={annotator.toolsOpen}
                       className={`min-h-[32px] px-2.5 py-1 border text-[11px] inline-flex items-center gap-1 ${
                         annotator.toolsOpen
-                          ? 'bg-[#20D69A]/15 border-[#20D69A] text-[#20D69A] font-semibold'
-                          : 'border-[#263B35] bg-[#101A18] text-[#CFE0D9]'
+                          ? 'bg-[#38BDF8]/15 border-[#38BDF8] text-[#38BDF8] font-semibold'
+                          : 'border-[#24344D] bg-[#0B1220] text-[#CBD9EC]'
                       }`}
                     >
                       <PenTool className="w-3.5 h-3.5" aria-hidden="true" />
@@ -1138,7 +1138,7 @@ export const ClinicalAnatomyAtlas: React.FC<ClinicalAnatomyAtlasProps> = ({
                 <button
                   type="button"
                   onClick={() => setShowMarkers((v) => !v)}
-                  className="min-h-[32px] px-2.5 py-1 border border-[#263B35] bg-[#101A18] text-[11px] text-[#CFE0D9] inline-flex items-center gap-1"
+                  className="min-h-[32px] px-2.5 py-1 border border-[#24344D] bg-[#0B1220] text-[11px] text-[#CBD9EC] inline-flex items-center gap-1"
                 >
                   {showMarkers ? (
                     <>
@@ -1156,7 +1156,7 @@ export const ClinicalAnatomyAtlas: React.FC<ClinicalAnatomyAtlasProps> = ({
                   type="button"
                   onClick={() => setFullscreen(false)}
                   aria-label="Cerrar vista ampliada"
-                  className="min-h-[32px] px-2.5 py-1 border border-[#345149] bg-[#192824] hover:bg-[#1F322D] text-xs text-[#EAF3EF] inline-flex items-center gap-1"
+                  className="min-h-[32px] px-2.5 py-1 border border-[#334A6D] bg-[#131E33] hover:bg-[#1B2942] text-xs text-[#EDF4FC] inline-flex items-center gap-1"
                 >
                   <X className="w-3.5 h-3.5" aria-hidden="true" />
                   Cerrar
@@ -1165,21 +1165,21 @@ export const ClinicalAnatomyAtlas: React.FC<ClinicalAnatomyAtlasProps> = ({
             </div>
             {!compact && <DiagramAnnotatorToolbar controller={annotator} />}
             {renderIllustrationStage(true)}
-            <div className="px-3.5 py-2 border-t border-[#263B35] bg-[#101A18] text-xs text-[#CFE0D9] flex flex-wrap items-center justify-between gap-2">
+            <div className="px-3.5 py-2 border-t border-[#24344D] bg-[#0B1220] text-xs text-[#CBD9EC] flex flex-wrap items-center justify-between gap-2">
               {tab === 'electrodes' ? (
                 <>
                   <span>
-                    <strong className="text-[#20D69A] font-mono-tabular">
+                    <strong className="text-[#38BDF8] font-mono-tabular">
                       {standard === 'iec' ? selectedElectrode.labelIec : selectedElectrode.labelAha}
                     </strong>{' '}
                     — {selectedElectrode.landmark}
                   </span>
-                  <span className="text-[11px] text-[#8FA89F]">{selectedElectrode.territory}</span>
+                  <span className="text-[11px] text-[#889DBB]">{selectedElectrode.territory}</span>
                 </>
               ) : (
                 <>
                   <span>
-                    <strong className="text-[#20D69A] font-mono-tabular">
+                    <strong className="text-[#38BDF8] font-mono-tabular">
                       {selectedNode.index}. {selectedNode.name}
                     </strong>{' '}
                     — {selectedNode.ecgCorrelation}

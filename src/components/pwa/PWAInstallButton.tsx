@@ -13,13 +13,13 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({ variant = 'c
   if (variant === 'card') {
     return (
       <>
-        <div className="p-4 border border-[#263B35] bg-[#13201D] rounded-sm flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div className="p-4 border border-[#24344D] bg-[#0F172A] rounded-sm flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div className="space-y-1">
-            <div className="flex items-center gap-2 text-xs font-semibold text-[#EAF3EF]">
-              <Smartphone className="w-4 h-4 text-[#20D69A]" aria-hidden="true" />
+            <div className="flex items-center gap-2 text-xs font-semibold text-[#EDF4FC]">
+              <Smartphone className="w-4 h-4 text-[#38BDF8]" aria-hidden="true" />
               <span>Aplicación Nativa (PWA)</span>
             </div>
-            <p className="text-xs text-[#8FA89F] leading-relaxed">
+            <p className="text-xs text-[#889DBB] leading-relaxed">
               {isInstalled
                 ? 'ECG PROFESSIONAL ya está ejecutándose como aplicación instalada en modo independiente y funciona sin conexión.'
                 : isInstallable
@@ -31,7 +31,7 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({ variant = 'c
           </div>
 
           {isInstalled ? (
-            <span className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-[#20D69A]/10 border border-[#20D69A]/35 text-[#20D69A] text-xs font-medium rounded-sm shrink-0">
+            <span className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-[#38BDF8]/10 border border-[#38BDF8]/35 text-[#38BDF8] text-xs font-medium rounded-sm shrink-0">
               <CheckCircle2 className="w-3.5 h-3.5" aria-hidden="true" />
               <span>Instalada</span>
             </span>
@@ -39,7 +39,7 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({ variant = 'c
             <button
               type="button"
               onClick={install}
-              className="px-3.5 py-2 bg-[#20D69A] text-[#071611] hover:bg-[#2CE2A6] text-xs font-semibold inline-flex items-center gap-1.5 rounded-sm shrink-0"
+              className="px-3.5 py-2 bg-[#38BDF8] text-[#061221] hover:bg-[#60CFFF] text-xs font-semibold inline-flex items-center gap-1.5 rounded-sm shrink-0"
             >
               <Download className="w-3.5 h-3.5" aria-hidden="true" />
               <span>Instalar App</span>
@@ -48,9 +48,9 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({ variant = 'c
             <button
               type="button"
               onClick={() => setShowIOSGuide(true)}
-              className="px-3.5 py-2 bg-[#1F322D] hover:bg-[#253B35] border border-[#263B35] text-[#EAF3EF] text-xs font-semibold inline-flex items-center gap-1.5 rounded-sm shrink-0"
+              className="px-3.5 py-2 bg-[#1B2942] hover:bg-[#233452] border border-[#24344D] text-[#EDF4FC] text-xs font-semibold inline-flex items-center gap-1.5 rounded-sm shrink-0"
             >
-              <Share className="w-3.5 h-3.5 text-[#B8F3D9]" aria-hidden="true" />
+              <Share className="w-3.5 h-3.5 text-[#BAE6FD]" aria-hidden="true" />
               <span>Instalar en iOS</span>
             </button>
           ) : null}
@@ -71,7 +71,7 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({ variant = 'c
       <button
         type="button"
         onClick={install}
-        className="px-2.5 py-1 bg-[#1F322D] hover:bg-[#253B35] border border-[#20D69A]/45 text-[#20D69A] text-[11px] font-semibold inline-flex items-center gap-1.5 rounded-sm whitespace-nowrap transition-colors"
+        className="px-2.5 py-1 bg-[#1B2942] hover:bg-[#233452] border border-[#38BDF8]/45 text-[#38BDF8] text-[11px] font-semibold inline-flex items-center gap-1.5 rounded-sm whitespace-nowrap transition-colors"
       >
         <Download className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
         <span>Instalar App</span>
@@ -85,7 +85,7 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({ variant = 'c
         <button
           type="button"
           onClick={() => setShowIOSGuide(true)}
-          className="px-2.5 py-1 bg-[#1F322D] hover:bg-[#253B35] border border-[#B8F3D9]/40 text-[#B8F3D9] text-[11px] font-semibold inline-flex items-center gap-1.5 rounded-sm whitespace-nowrap transition-colors"
+          className="px-2.5 py-1 bg-[#1B2942] hover:bg-[#233452] border border-[#BAE6FD]/40 text-[#BAE6FD] text-[11px] font-semibold inline-flex items-center gap-1.5 rounded-sm whitespace-nowrap transition-colors"
         >
           <Share className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
           <span>Instalar iOS</span>
@@ -99,42 +99,42 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({ variant = 'c
 };
 
 const IOSInstallModal: React.FC<{ onClose: () => void }> = ({ onClose }) => (
-  <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#080E0C]/80 p-4">
+  <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#060B14]/80 p-4">
     <div
       role="dialog"
       aria-modal="true"
       aria-labelledby="ios-install-title"
-      className="w-full max-w-sm bg-[#13201D] border border-[#263B35] p-5 rounded-sm shadow-2xl space-y-3"
+      className="w-full max-w-sm bg-[#0F172A] border border-[#24344D] p-5 rounded-sm shadow-2xl space-y-3"
     >
       <div className="flex items-center justify-between">
-        <h3 id="ios-install-title" className="text-sm font-semibold text-[#EAF3EF]">
+        <h3 id="ios-install-title" className="text-sm font-semibold text-[#EDF4FC]">
           Instalar en iPhone / iPad
         </h3>
         <button
           type="button"
           onClick={onClose}
           aria-label="Cerrar guía de instalación"
-          className="p-1 text-[#8FA89F] hover:text-[#EAF3EF]"
+          className="p-1 text-[#889DBB] hover:text-[#EDF4FC]"
         >
           <X className="w-4 h-4" />
         </button>
       </div>
-      <ol className="text-xs text-[#8FA89F] space-y-2 list-decimal list-inside leading-relaxed">
+      <ol className="text-xs text-[#889DBB] space-y-2 list-decimal list-inside leading-relaxed">
         <li>
-          Toca el botón <strong className="text-[#EAF3EF]">Compartir</strong> en la barra inferior de Safari.
+          Toca el botón <strong className="text-[#EDF4FC]">Compartir</strong> en la barra inferior de Safari.
         </li>
         <li>
           Desplázate hacia abajo y selecciona{' '}
-          <strong className="text-[#EAF3EF]">Añadir a pantalla de inicio</strong>.
+          <strong className="text-[#EDF4FC]">Añadir a pantalla de inicio</strong>.
         </li>
         <li>
-          Pulsa <strong className="text-[#20D69A]">Añadir</strong> para abrir ECG PROFESSIONAL en pantalla completa.
+          Pulsa <strong className="text-[#38BDF8]">Añadir</strong> para abrir ECG PROFESSIONAL en pantalla completa.
         </li>
       </ol>
       <button
         type="button"
         onClick={onClose}
-        className="w-full py-2 bg-[#1F322D] hover:bg-[#253B35] border border-[#263B35] text-xs font-semibold text-[#EAF3EF] rounded-sm"
+        className="w-full py-2 bg-[#1B2942] hover:bg-[#233452] border border-[#24344D] text-xs font-semibold text-[#EDF4FC] rounded-sm"
       >
         Entendido
       </button>

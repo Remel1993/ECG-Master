@@ -56,16 +56,16 @@ export const ClinicalRhythmSelector: React.FC<ClinicalRhythmSelectorProps> = ({
     <div className="space-y-1.5" id={id}>
       {label && (
         <div className="flex items-center justify-between gap-2 text-xs">
-          <span className="text-[#8FA89F]">{label}</span>
-          <span className="text-[11px] font-mono-tabular text-[#B8F3D9]">
+          <span className="text-[#889DBB]">{label}</span>
+          <span className="text-[11px] font-mono-tabular text-[#BAE6FD]">
             {activeCatalogIdx + 1} / {RHYTHM_CATALOG.length} patrones
           </span>
         </div>
       )}
 
       <div
-        className={`w-full flex items-stretch bg-[#101A18] border divide-x divide-[#263B35] rounded-sm transition-colors ${
-          open ? 'border-[#B8F3D9]' : 'border-[#263B35]'
+        className={`w-full flex items-stretch bg-[#0B1220] border divide-x divide-[#24344D] rounded-sm transition-colors ${
+          open ? 'border-[#BAE6FD]' : 'border-[#24344D]'
         }`}
       >
         <button
@@ -73,7 +73,7 @@ export const ClinicalRhythmSelector: React.FC<ClinicalRhythmSelectorProps> = ({
           onClick={() => stepRhythm(-1)}
           aria-label="Anterior patrón"
           title="Anterior patrón"
-          className="px-2.5 sm:px-3 bg-[#192824] flex items-center justify-center text-[#EAF3EF] hover:text-[#20D69A] hover:bg-[#1F322D] transition-colors shrink-0"
+          className="px-2.5 sm:px-3 bg-[#131E33] flex items-center justify-center text-[#EDF4FC] hover:text-[#38BDF8] hover:bg-[#1B2942] transition-colors shrink-0"
         >
           <ChevronLeft className="w-4 h-4" aria-hidden="true" />
         </button>
@@ -82,19 +82,19 @@ export const ClinicalRhythmSelector: React.FC<ClinicalRhythmSelectorProps> = ({
           type="button"
           onClick={() => setOpen((v) => !v)}
           aria-expanded={open}
-          className={`flex-1 min-w-0 text-left hover:bg-[#192824] transition-colors flex items-center justify-between gap-2 ${
+          className={`flex-1 min-w-0 text-left hover:bg-[#131E33] transition-colors flex items-center justify-between gap-2 ${
             compact ? 'min-h-[38px] px-2.5 py-1.5' : 'min-h-[44px] px-3 py-2'
           }`}
         >
           <div className="min-w-0 space-y-0.5">
-            <div className="text-xs font-semibold text-[#20D69A] leading-snug break-words">
+            <div className="text-xs font-semibold text-[#38BDF8] leading-snug break-words">
               {activeRhythm.name}
             </div>
-            <div className="text-[11px] font-mono-tabular text-[#8FA89F] leading-snug break-words">
+            <div className="text-[11px] font-mono-tabular text-[#889DBB] leading-snug break-words">
               {activeRhythm.subcategory ?? activeRhythm.category} · {activeRhythm.level} · {activeRhythm.rateRange}
             </div>
           </div>
-          <div className="flex items-center gap-1.5 shrink-0 text-[11px] font-mono-tabular text-[#B8F3D9]">
+          <div className="flex items-center gap-1.5 shrink-0 text-[11px] font-mono-tabular text-[#BAE6FD]">
             <span className="hidden sm:inline">{open ? 'Cerrar' : 'Elegir trazo'}</span>
             {open ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
           </div>
@@ -105,7 +105,7 @@ export const ClinicalRhythmSelector: React.FC<ClinicalRhythmSelectorProps> = ({
           onClick={() => stepRhythm(1)}
           aria-label="Siguiente patrón"
           title="Siguiente patrón"
-          className="px-2.5 sm:px-3 bg-[#192824] flex items-center justify-center text-[#EAF3EF] hover:text-[#20D69A] hover:bg-[#1F322D] transition-colors shrink-0"
+          className="px-2.5 sm:px-3 bg-[#131E33] flex items-center justify-center text-[#EDF4FC] hover:text-[#38BDF8] hover:bg-[#1B2942] transition-colors shrink-0"
         >
           <ChevronRight className="w-4 h-4" aria-hidden="true" />
         </button>
@@ -113,11 +113,11 @@ export const ClinicalRhythmSelector: React.FC<ClinicalRhythmSelectorProps> = ({
 
       {/* Inline embedded console drawer — zero mobile/OS native modals */}
       {open && (
-        <div className="border border-[#263B35] bg-[#101A18] divide-y divide-[#263B35]">
-          <div className="p-2 bg-[#13201D] space-y-2">
+        <div className="border border-[#24344D] bg-[#0B1220] divide-y divide-[#24344D]">
+          <div className="p-2 bg-[#0F172A] space-y-2">
             <div className="relative">
               <Search
-                className="w-3.5 h-3.5 text-[#8FA89F] absolute left-2.5 top-1/2 -translate-y-1/2"
+                className="w-3.5 h-3.5 text-[#889DBB] absolute left-2.5 top-1/2 -translate-y-1/2"
                 aria-hidden="true"
               />
               <input
@@ -126,7 +126,7 @@ export const ClinicalRhythmSelector: React.FC<ClinicalRhythmSelectorProps> = ({
                 onChange={(e) => setQuery(e.target.value)}
                 placeholder="Buscar trazo o criterio (QRS ancho irregular, Wellens, WPW, DDD...)"
                 aria-label="Filtrar trazos electrocardiográficos"
-                className="w-full min-h-[34px] pl-8 pr-2.5 py-1 bg-[#0C1412] border border-[#263B35] text-xs text-[#EAF3EF] focus:outline-none focus:border-[#B8F3D9] rounded-sm"
+                className="w-full min-h-[34px] pl-8 pr-2.5 py-1 bg-[#080E1A] border border-[#24344D] text-xs text-[#EDF4FC] focus:outline-none focus:border-[#BAE6FD] rounded-sm"
               />
             </div>
 
@@ -136,8 +136,8 @@ export const ClinicalRhythmSelector: React.FC<ClinicalRhythmSelectorProps> = ({
                 onClick={() => setMegaCategory('all')}
                 className={`px-2 py-1 text-[11px] font-medium border whitespace-nowrap shrink-0 transition-colors rounded-sm ${
                   megaCategory === 'all'
-                    ? 'bg-[#20D69A]/15 border-[#20D69A] text-[#20D69A]'
-                    : 'bg-[#0C1412] border-[#263B35] text-[#8FA89F] hover:text-[#EAF3EF]'
+                    ? 'bg-[#38BDF8]/15 border-[#38BDF8] text-[#38BDF8]'
+                    : 'bg-[#080E1A] border-[#24344D] text-[#889DBB] hover:text-[#EDF4FC]'
                 }`}
               >
                 Todos ({RHYTHM_CATALOG.length})
@@ -149,8 +149,8 @@ export const ClinicalRhythmSelector: React.FC<ClinicalRhythmSelectorProps> = ({
                   onClick={() => setMegaCategory(cat.id)}
                   className={`px-2 py-1 text-[11px] font-medium border whitespace-nowrap shrink-0 transition-colors rounded-sm ${
                     megaCategory === cat.id
-                      ? 'bg-[#20D69A]/15 border-[#20D69A] text-[#20D69A]'
-                      : 'bg-[#0C1412] border-[#263B35] text-[#8FA89F] hover:text-[#EAF3EF]'
+                      ? 'bg-[#38BDF8]/15 border-[#38BDF8] text-[#38BDF8]'
+                      : 'bg-[#080E1A] border-[#24344D] text-[#889DBB] hover:text-[#EDF4FC]'
                   }`}
                 >
                   {cat.code} · {cat.shortLabel}
@@ -159,9 +159,9 @@ export const ClinicalRhythmSelector: React.FC<ClinicalRhythmSelectorProps> = ({
             </div>
           </div>
 
-          <div className="max-h-[284px] overflow-y-auto divide-y divide-[#263B35]">
+          <div className="max-h-[284px] overflow-y-auto divide-y divide-[#24344D]">
             {filtered.length === 0 ? (
-              <div className="p-4 text-center text-xs text-[#8FA89F]">
+              <div className="p-4 text-center text-xs text-[#889DBB]">
                 No hay trazos que coincidan con &ldquo;{query}&rdquo;.
               </div>
             ) : (
@@ -177,23 +177,23 @@ export const ClinicalRhythmSelector: React.FC<ClinicalRhythmSelectorProps> = ({
                     }}
                     className={`w-full text-left px-3 py-2 transition-colors flex items-start justify-between gap-2 ${
                       isSelected
-                        ? 'bg-[#1F322D] border-l-2 border-l-[#20D69A]'
-                        : 'hover:bg-[#192824]'
+                        ? 'bg-[#1B2942] border-l-2 border-l-[#38BDF8]'
+                        : 'hover:bg-[#131E33]'
                     }`}
                   >
                     <div className="min-w-0 space-y-0.5">
                       <div
                         className={`text-xs font-semibold leading-snug break-words ${
-                          isSelected ? 'text-[#20D69A]' : 'text-[#EAF3EF]'
+                          isSelected ? 'text-[#38BDF8]' : 'text-[#EDF4FC]'
                         }`}
                       >
                         {r.name}
                       </div>
-                      <div className="text-[11px] text-[#8FA89F] leading-snug">
+                      <div className="text-[11px] text-[#889DBB] leading-snug">
                         {r.characteristics[0]}
                       </div>
                     </div>
-                    <span className="text-[10px] font-mono-tabular text-[#B8F3D9] shrink-0 pt-0.5">
+                    <span className="text-[10px] font-mono-tabular text-[#BAE6FD] shrink-0 pt-0.5">
                       {r.level}
                     </span>
                   </button>

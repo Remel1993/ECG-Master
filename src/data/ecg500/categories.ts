@@ -9,7 +9,7 @@ export const ECG_500_CATEGORIES: Ecg500CategoryMeta[] = [
     targetCount: 85,
     description:
       'Ritmo sinusal normal, bradicardia y taquicardia sinusal en distintos rangos, taquicardia sinusal inapropiada, arritmia sinusal respiratoria y no respiratoria, pausas, paro, bloqueos sinoauriculares tipo I y II, síndrome taquicardia-bradicardia, marcapasos migratorio, ritmo auricular ectópico, unión y escape.',
-    accentColor: '#20D69A',
+    accentColor: '#38BDF8',
   },
   {
     id: 'supraventriculares',
@@ -19,7 +19,7 @@ export const ECG_500_CATEGORIES: Ecg500CategoryMeta[] = [
     targetCount: 150,
     description:
       'Fibrilación auricular con respuesta controlada, rápida, lenta, preexcitada y síndrome de Frederick; flutter típico, variable y atípico; TRNAV, TRAV ortodrómica y antidrómica, taquicardia reciprocante de Coumel (PJRT), doble disparo nodal (DAVNNT), taquicardia ectópica de la unión (JET), TSV paroxística, taquicardia auricular focal/multifocal/con bloqueo y extrasistolia supraventricular.',
-    accentColor: '#B8F3D9',
+    accentColor: '#BAE6FD',
   },
   {
     id: 'ventriculares',

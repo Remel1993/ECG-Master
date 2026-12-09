@@ -58,7 +58,7 @@ export interface DiagramLoupePos {
 }
 
 export const DIAGRAM_INK_COLORS = [
-  { id: 'emerald', hex: '#20D69A', label: 'Verde esmeralda' },
+  { id: 'emerald', hex: '#38BDF8', label: 'Verde esmeralda' },
   { id: 'amber', hex: '#F59E0B', label: 'Ámbar' },
   { id: 'red', hex: '#E34F55', label: 'Rojo clínico' },
   { id: 'sky', hex: '#38BDF8', label: 'Azul cian' },
@@ -139,7 +139,7 @@ export interface UseDiagramAnnotatorOptions {
 }
 
 export function useDiagramAnnotator(options: UseDiagramAnnotatorOptions = {}) {
-  const { persistKey, defaultColor = '#20D69A' } = options;
+  const { persistKey, defaultColor = '#38BDF8' } = options;
 
   const [toolsOpen, setToolsOpen] = useState<boolean>(false);
   const [tool, setTool] = useState<DiagramTool>('explore');
@@ -386,7 +386,7 @@ export const DiagramAnnotatorToolbar: React.FC<DiagramAnnotatorToolbarProps> = (
   return (
     <div
       data-no-board-pan="true"
-      className="border border-[#263B35] bg-[#101A18] px-2 py-1.5 space-y-1.5"
+      className="border border-[#24344D] bg-[#0B1220] px-2 py-1.5 space-y-1.5"
     >
       {/* Main Interactive Tool Strip */}
       <div className="flex flex-wrap items-center justify-between gap-1.5">
@@ -408,10 +408,10 @@ export const DiagramAnnotatorToolbar: React.FC<DiagramAnnotatorToolbarProps> = (
                       ? 'bg-[#E34F55]/20 border-[#E34F55] text-[#FCA5A5]'
                       : isAiPen
                         ? 'bg-[#EF4444]/20 border-[#EF4444] text-[#FCA5A5] font-semibold'
-                        : 'bg-[#20D69A] border-[#20D69A] text-[#071611] font-semibold'
+                        : 'bg-[#38BDF8] border-[#38BDF8] text-[#061221] font-semibold'
                     : isAiPen
-                      ? 'bg-[#13201D] border-[#263B35] text-[#CFE0D9] hover:border-[#EF4444] hover:text-[#FCA5A5]'
-                      : 'bg-[#13201D] border-[#263B35] text-[#CFE0D9] hover:border-[#20D69A] hover:text-[#EAF3EF]'
+                      ? 'bg-[#0F172A] border-[#24344D] text-[#CBD9EC] hover:border-[#EF4444] hover:text-[#FCA5A5]'
+                      : 'bg-[#0F172A] border-[#24344D] text-[#CBD9EC] hover:border-[#38BDF8] hover:text-[#EDF4FC]'
                 }`}
               >
                 <Icon
@@ -433,8 +433,8 @@ export const DiagramAnnotatorToolbar: React.FC<DiagramAnnotatorToolbarProps> = (
             title="Auto-trazo: perfila trazos rectos, redondea círculos y detecta letras con lápiz o marcador"
             className={`min-h-[30px] px-2 py-1 border text-[11px] font-medium inline-flex items-center gap-1 transition-colors ${
               strokeAssist
-                ? 'bg-[#20D69A]/15 border-[#20D69A] text-[#20D69A]'
-                : 'bg-[#13201D] border-[#263B35] text-[#8FA89F] hover:text-[#EAF3EF]'
+                ? 'bg-[#38BDF8]/15 border-[#38BDF8] text-[#38BDF8]'
+                : 'bg-[#0F172A] border-[#24344D] text-[#889DBB] hover:text-[#EDF4FC]'
             }`}
           >
             <Wand2 className="w-3.5 h-3.5" aria-hidden="true" />
@@ -446,7 +446,7 @@ export const DiagramAnnotatorToolbar: React.FC<DiagramAnnotatorToolbarProps> = (
             onClick={undo}
             title="Deshacer último trazo"
             aria-label="Deshacer último trazo"
-            className="min-h-[30px] px-2 py-1 border border-[#263B35] bg-[#13201D] text-[11px] text-[#CFE0D9] hover:border-[#20D69A] disabled:opacity-35 inline-flex items-center gap-1"
+            className="min-h-[30px] px-2 py-1 border border-[#24344D] bg-[#0F172A] text-[11px] text-[#CBD9EC] hover:border-[#38BDF8] disabled:opacity-35 inline-flex items-center gap-1"
           >
             <Undo2 className="w-3.5 h-3.5" aria-hidden="true" />
           </button>
@@ -456,7 +456,7 @@ export const DiagramAnnotatorToolbar: React.FC<DiagramAnnotatorToolbarProps> = (
             onClick={clear}
             title="Borrar todas las anotaciones de esta lámina"
             aria-label="Limpiar anotaciones"
-            className="min-h-[30px] px-2 py-1 border border-[#263B35] bg-[#13201D] text-[11px] text-[#8FA89F] hover:border-[#E34F55] hover:text-[#E34F55] disabled:opacity-35 inline-flex items-center gap-1"
+            className="min-h-[30px] px-2 py-1 border border-[#24344D] bg-[#0F172A] text-[11px] text-[#889DBB] hover:border-[#E34F55] hover:text-[#E34F55] disabled:opacity-35 inline-flex items-center gap-1"
           >
             <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
             <span className="hidden sm:inline">Limpiar</span>
@@ -464,7 +464,7 @@ export const DiagramAnnotatorToolbar: React.FC<DiagramAnnotatorToolbarProps> = (
         </div>
       </div>
       {strokeAssistHint && (
-        <div className="flex items-center gap-1.5 text-[10px] font-mono-tabular text-[#20D69A]">
+        <div className="flex items-center gap-1.5 text-[10px] font-mono-tabular text-[#38BDF8]">
           <Wand2 className="w-3 h-3 shrink-0" aria-hidden="true" />
           <span>{strokeAssistHint}</span>
         </div>
@@ -472,7 +472,7 @@ export const DiagramAnnotatorToolbar: React.FC<DiagramAnnotatorToolbarProps> = (
 
       {/* Contextual Ink / Loupe Options Row (outside the diagram!) */}
       {(isInkTool || tool === 'loupe' || loupePinned) && (
-        <div className="flex flex-wrap items-center justify-between gap-2 pt-1.5 border-t border-[#263B35]">
+        <div className="flex flex-wrap items-center justify-between gap-2 pt-1.5 border-t border-[#24344D]">
           {isInkTool ? (
             <div className="flex flex-wrap items-center gap-2">
               <div className="flex items-center gap-1">
@@ -485,21 +485,21 @@ export const DiagramAnnotatorToolbar: React.FC<DiagramAnnotatorToolbarProps> = (
                     onClick={() => setInkColor(c.hex)}
                     className={`w-5 h-5 border transition-transform ${
                       inkColor === c.hex
-                        ? 'border-white scale-110 ring-1 ring-[#20D69A]'
-                        : 'border-[#345149]'
+                        ? 'border-white scale-110 ring-1 ring-[#38BDF8]'
+                        : 'border-[#334A6D]'
                     }`}
                     style={{ backgroundColor: c.hex }}
                   />
                 ))}
               </div>
 
-              <div className="flex flex-wrap items-center gap-1.5 border border-[#263B35] bg-[#13201D] px-2 py-1">
-                <span className="text-[10px] text-[#8FA89F] font-medium">
+              <div className="flex flex-wrap items-center gap-1.5 border border-[#24344D] bg-[#0F172A] px-2 py-1">
+                <span className="text-[10px] text-[#889DBB] font-medium">
                   {tool === 'highlighter' ? 'Marcador:' : 'Grosor:'}
                 </span>
                 <span
                   aria-hidden="true"
-                  className="inline-flex items-center justify-center w-5 h-5 bg-[#0B1412] border border-[#263B35] shrink-0"
+                  className="inline-flex items-center justify-center w-5 h-5 bg-[#080E1A] border border-[#24344D] shrink-0"
                 >
                   <span
                     className="rounded-full"
@@ -529,12 +529,12 @@ export const DiagramAnnotatorToolbar: React.FC<DiagramAnnotatorToolbarProps> = (
                       value={highlighterWidth}
                       aria-label="Grosor del marcador"
                       onChange={(e) => setHighlighterWidth(Number(e.target.value))}
-                      className="w-20 sm:w-24 accent-[#20D69A] cursor-pointer"
+                      className="w-20 sm:w-24 accent-[#38BDF8] cursor-pointer"
                     />
-                    <span className="text-[10px] font-mono-tabular text-[#B8F3D9] w-9 text-right">
+                    <span className="text-[10px] font-mono-tabular text-[#BAE6FD] w-9 text-right">
                       {highlighterWidth} px
                     </span>
-                    <div className="flex items-center border border-[#263B35] bg-[#101A18] divide-x divide-[#263B35]">
+                    <div className="flex items-center border border-[#24344D] bg-[#0B1220] divide-x divide-[#24344D]">
                       {DIAGRAM_HIGHLIGHTER_WIDTHS.map((hw) => (
                         <button
                           key={hw.id}
@@ -542,8 +542,8 @@ export const DiagramAnnotatorToolbar: React.FC<DiagramAnnotatorToolbarProps> = (
                           onClick={() => setHighlighterWidth(hw.value)}
                           className={`min-h-[24px] px-1.5 text-[10px] font-mono-tabular ${
                             Math.abs(highlighterWidth - hw.value) < 0.5
-                              ? 'bg-[#1F322D] text-[#20D69A] font-semibold'
-                              : 'text-[#8FA89F] hover:text-[#EAF3EF]'
+                              ? 'bg-[#1B2942] text-[#38BDF8] font-semibold'
+                              : 'text-[#889DBB] hover:text-[#EDF4FC]'
                           }`}
                         >
                           {hw.label}
@@ -561,12 +561,12 @@ export const DiagramAnnotatorToolbar: React.FC<DiagramAnnotatorToolbarProps> = (
                       value={strokeWidth}
                       aria-label="Grosor del lápiz"
                       onChange={(e) => setStrokeWidth(Number(e.target.value))}
-                      className="w-20 sm:w-24 accent-[#20D69A] cursor-pointer"
+                      className="w-20 sm:w-24 accent-[#38BDF8] cursor-pointer"
                     />
-                    <span className="text-[10px] font-mono-tabular text-[#B8F3D9] w-10 text-right">
+                    <span className="text-[10px] font-mono-tabular text-[#BAE6FD] w-10 text-right">
                       {strokeWidth.toFixed(1)} px
                     </span>
-                    <div className="flex items-center border border-[#263B35] bg-[#101A18] divide-x divide-[#263B35]">
+                    <div className="flex items-center border border-[#24344D] bg-[#0B1220] divide-x divide-[#24344D]">
                       {DIAGRAM_STROKE_WIDTHS.map((sw) => (
                         <button
                           key={sw.id}
@@ -574,8 +574,8 @@ export const DiagramAnnotatorToolbar: React.FC<DiagramAnnotatorToolbarProps> = (
                           onClick={() => setStrokeWidth(sw.value)}
                           className={`min-h-[24px] px-1.5 text-[10px] font-mono-tabular ${
                             Math.abs(strokeWidth - sw.value) < 0.25
-                              ? 'bg-[#1F322D] text-[#20D69A] font-semibold'
-                              : 'text-[#8FA89F] hover:text-[#EAF3EF]'
+                              ? 'bg-[#1B2942] text-[#38BDF8] font-semibold'
+                              : 'text-[#889DBB] hover:text-[#EDF4FC]'
                           }`}
                         >
                           {sw.label}
@@ -587,14 +587,14 @@ export const DiagramAnnotatorToolbar: React.FC<DiagramAnnotatorToolbarProps> = (
               </div>
             </div>
           ) : (
-            <div className="text-[11px] text-[#B8F3D9] font-mono-tabular">
+            <div className="text-[11px] text-[#BAE6FD] font-mono-tabular">
               Desliza sobre la lámina para inspeccionar con lupa óptica
             </div>
           )}
 
           {(tool === 'loupe' || loupePinned) && (
             <div className="flex items-center gap-1">
-              <span className="text-[10px] font-mono-tabular text-[#8FA89F] mr-0.5">Lupa:</span>
+              <span className="text-[10px] font-mono-tabular text-[#889DBB] mr-0.5">Lupa:</span>
               {[2, 2.5, 3, 4].map((lvl) => (
                 <button
                   key={lvl}
@@ -602,8 +602,8 @@ export const DiagramAnnotatorToolbar: React.FC<DiagramAnnotatorToolbarProps> = (
                   onClick={() => setLoupeZoom(lvl)}
                   className={`min-h-[26px] px-1.5 border text-[10px] font-mono-tabular transition-colors ${
                     loupeZoom === lvl
-                      ? 'bg-[#20D69A] border-[#20D69A] text-[#08110F] font-bold'
-                      : 'bg-[#13201D] border-[#263B35] text-[#CFE0D9] hover:border-[#20D69A]'
+                      ? 'bg-[#38BDF8] border-[#38BDF8] text-[#061221] font-bold'
+                      : 'bg-[#0F172A] border-[#24344D] text-[#CBD9EC] hover:border-[#38BDF8]'
                   }`}
                 >
                   {lvl}×
@@ -616,7 +616,7 @@ export const DiagramAnnotatorToolbar: React.FC<DiagramAnnotatorToolbarProps> = (
                 className={`min-h-[26px] px-2 border text-[10px] inline-flex items-center gap-1 disabled:opacity-40 ${
                   loupePinned
                     ? 'bg-[#F59E0B]/20 border-[#F59E0B] text-[#F59E0B]'
-                    : 'bg-[#13201D] border-[#263B35] text-[#CFE0D9] hover:text-[#EAF3EF]'
+                    : 'bg-[#0F172A] border-[#24344D] text-[#CBD9EC] hover:text-[#EDF4FC]'
                 }`}
               >
                 {loupePinned ? (
@@ -639,7 +639,7 @@ export const DiagramAnnotatorToolbar: React.FC<DiagramAnnotatorToolbarProps> = (
                     if (tool !== 'loupe') setLoupePos(null);
                   }}
                   aria-label="Cerrar lupa fijada"
-                  className="min-h-[26px] px-1.5 border border-[#263B35] bg-[#13201D] text-[#8FA89F] hover:text-[#E34F55]"
+                  className="min-h-[26px] px-1.5 border border-[#24344D] bg-[#0F172A] text-[#889DBB] hover:text-[#E34F55]"
                 >
                   <X className="w-3 h-3" aria-hidden="true" />
                 </button>
@@ -1049,8 +1049,8 @@ export const DiagramAnnotatorStage: React.FC<DiagramAnnotatorStageProps> = ({
               strokeOpacity={tk.major ? 0.92 : 0.72}
             />
           ))}
-          <circle cx={x1} cy={y1} r={dotR} fill={ann.color} stroke="#08110F" strokeWidth={1.1 * uiS} />
-          <circle cx={x2} cy={y2} r={dotR} fill={ann.color} stroke="#08110F" strokeWidth={1.1 * uiS} />
+          <circle cx={x1} cy={y1} r={dotR} fill={ann.color} stroke="#061221" strokeWidth={1.1 * uiS} />
+          <circle cx={x2} cy={y2} r={dotR} fill={ann.color} stroke="#061221" strokeWidth={1.1 * uiS} />
           <rect
             x={midX - boxW / 2}
             y={midY - boxH - badgeGap}
@@ -1247,21 +1247,21 @@ export const DiagramAnnotatorStage: React.FC<DiagramAnnotatorStageProps> = ({
                 cy={loupeGeo.ty}
                 r="5.5"
                 fill="none"
-                stroke="#20D69A"
+                stroke="#38BDF8"
                 strokeWidth="2"
               />
             </svg>
           )}
 
           <div
-            className="absolute z-20 pointer-events-none rounded-full overflow-hidden shadow-[0_8px_26px_rgba(0,0,0,0.65)] bg-[#07100E]"
+            className="absolute z-20 pointer-events-none rounded-full overflow-hidden shadow-[0_8px_26px_rgba(0,0,0,0.65)] bg-[#070C17]"
             style={{
               left: `${loupeGeo.lx - loupeGeo.r}px`,
               top: `${loupeGeo.ly - loupeGeo.r}px`,
               width: `${loupeGeo.r * 2}px`,
               height: `${loupeGeo.r * 2}px`,
               boxShadow:
-                '0 0 0 2px #20D69A, 0 0 0 5px #0B1412, 0 10px 28px rgba(0, 0, 0, 0.68)',
+                '0 0 0 2px #38BDF8, 0 0 0 5px #080E1A, 0 10px 28px rgba(0, 0, 0, 0.68)',
             }}
           >
             {/* Magnified Stage Mirror (underlying diagram + vector annotations) */}
@@ -1286,13 +1286,13 @@ export const DiagramAnnotatorStage: React.FC<DiagramAnnotatorStageProps> = ({
               aria-hidden="true"
             >
               <div className="relative w-6 h-6">
-                <span className="absolute left-0 right-0 top-1/2 h-px bg-[#20D69A]/60" />
-                <span className="absolute top-0 bottom-0 left-1/2 w-px bg-[#20D69A]/60" />
+                <span className="absolute left-0 right-0 top-1/2 h-px bg-[#38BDF8]/60" />
+                <span className="absolute top-0 bottom-0 left-1/2 w-px bg-[#38BDF8]/60" />
               </div>
             </div>
 
             {/* Crisp Zoom Factor Pill on Bottom Rim */}
-            <div className="absolute bottom-1.5 left-1/2 -translate-x-1/2 px-1.5 py-0.5 bg-[#0A1412]/95 border border-[#20D69A] text-[9.5px] font-mono-tabular font-bold text-[#20D69A] whitespace-nowrap">
+            <div className="absolute bottom-1.5 left-1/2 -translate-x-1/2 px-1.5 py-0.5 bg-[#070C17]/95 border border-[#38BDF8] text-[9.5px] font-mono-tabular font-bold text-[#38BDF8] whitespace-nowrap">
               {loupeZoom}×{loupePinned ? ' FIJA' : ''}
             </div>
           </div>
@@ -1303,7 +1303,7 @@ export const DiagramAnnotatorStage: React.FC<DiagramAnnotatorStageProps> = ({
       {pendingTextPt && (
         <div
           data-no-board-pan="true"
-          className="absolute inset-0 z-30 bg-[#080E0C]/55 flex items-center justify-center p-3"
+          className="absolute inset-0 z-30 bg-[#060B14]/55 flex items-center justify-center p-3"
           onClick={() => setPendingTextPt(null)}
         >
           <form
@@ -1312,9 +1312,9 @@ export const DiagramAnnotatorStage: React.FC<DiagramAnnotatorStageProps> = ({
               e.preventDefault();
               commitText();
             }}
-            className="w-full max-w-xs border border-[#20D69A] bg-[#13201D] p-3 space-y-2 shadow-xl"
+            className="w-full max-w-xs border border-[#38BDF8] bg-[#0F172A] p-3 space-y-2 shadow-xl"
           >
-            <div className="text-xs font-semibold text-[#EAF3EF]">
+            <div className="text-xs font-semibold text-[#EDF4FC]">
               Escribir etiqueta sobre la lámina
             </div>
             <input
@@ -1323,19 +1323,19 @@ export const DiagramAnnotatorStage: React.FC<DiagramAnnotatorStageProps> = ({
               value={pendingTextValue}
               onChange={(e) => setPendingTextValue(e.target.value)}
               placeholder='Ej: "Nodo AV", "ST ↑", "Vector septal"...'
-              className="w-full min-h-[36px] px-2.5 bg-[#101A18] border border-[#263B35] text-xs text-[#EAF3EF] focus:outline-none focus:border-[#20D69A]"
+              className="w-full min-h-[36px] px-2.5 bg-[#0B1220] border border-[#24344D] text-xs text-[#EDF4FC] focus:outline-none focus:border-[#38BDF8]"
             />
             <div className="flex items-center justify-end gap-1.5">
               <button
                 type="button"
                 onClick={() => setPendingTextPt(null)}
-                className="min-h-[32px] px-2.5 border border-[#263B35] bg-[#101A18] text-xs text-[#8FA89F]"
+                className="min-h-[32px] px-2.5 border border-[#24344D] bg-[#0B1220] text-xs text-[#889DBB]"
               >
                 Cancelar
               </button>
               <button
                 type="submit"
-                className="min-h-[32px] px-3 bg-[#20D69A] text-[#08110F] text-xs font-semibold"
+                className="min-h-[32px] px-3 bg-[#38BDF8] text-[#061221] text-xs font-semibold"
               >
                 Insertar
               </button>

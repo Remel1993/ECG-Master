@@ -38,15 +38,15 @@ const SEVERITY_META: Record<
   }
 > = {
   normal: {
-    container: 'border-[#20D69A]/30 bg-[#101A18]',
-    headerText: 'text-[#20D69A]',
-    badge: 'bg-[#20D69A]/15 border-[#20D69A]/40 text-[#20D69A]',
+    container: 'border-[#38BDF8]/30 bg-[#0B1220]',
+    headerText: 'text-[#38BDF8]',
+    badge: 'bg-[#38BDF8]/15 border-[#38BDF8]/40 text-[#38BDF8]',
     badgeLabel: 'Normal',
   },
   altered: {
-    container: 'border-[#38BDF8]/40 bg-[#0F1E26]',
-    headerText: 'text-[#7DD3FC]',
-    badge: 'bg-[#0EA5E9]/15 border-[#38BDF8]/40 text-[#7DD3FC]',
+    container: 'border-[#818CF8]/45 bg-[#121831]',
+    headerText: 'text-[#A5B4FC]',
+    badge: 'bg-[#6366F1]/15 border-[#818CF8]/45 text-[#A5B4FC]',
     badgeLabel: 'Modificado · Fisiológico',
   },
   pathological: {
@@ -78,9 +78,9 @@ function renderSeverityIcon(severity: EqualizerSeverity) {
     case 'pathological':
       return <AlertTriangle className="w-4 h-4 text-[#E5B85C] shrink-0" aria-hidden="true" />;
     case 'altered':
-      return <Info className="w-4 h-4 text-[#7DD3FC] shrink-0" aria-hidden="true" />;
+      return <Info className="w-4 h-4 text-[#A5B4FC] shrink-0" aria-hidden="true" />;
     default:
-      return <CheckCircle2 className="w-4 h-4 text-[#20D69A] shrink-0" aria-hidden="true" />;
+      return <CheckCircle2 className="w-4 h-4 text-[#38BDF8] shrink-0" aria-hidden="true" />;
   }
 }
 
@@ -129,7 +129,7 @@ export const EqualizerAlertPanel: React.FC<EqualizerAlertPanelProps> = ({
               {headline}
             </div>
             {report.hasAlterations && (
-              <div className="text-[10px] font-mono-tabular text-[#CFE0D9]/80">
+              <div className="text-[10px] font-mono-tabular text-[#CBD9EC]/80">
                 {report.alteredKeys.length}{' '}
                 {report.alteredKeys.length === 1
                   ? 'parámetro modificado'
@@ -145,7 +145,7 @@ export const EqualizerAlertPanel: React.FC<EqualizerAlertPanelProps> = ({
             type="button"
             onClick={() => setExpanded((v) => !v)}
             aria-label={expanded ? 'Contraer alertas médicas' : 'Expandir alertas médicas'}
-            className="p-1 border border-[#263B35] bg-[#101A18]/80 text-[#CFE0D9] hover:text-[#EAF3EF] shrink-0"
+            className="p-1 border border-[#24344D] bg-[#0B1220]/80 text-[#CBD9EC] hover:text-[#EDF4FC] shrink-0"
           >
             {expanded ? (
               <ChevronUp className="w-3.5 h-3.5" aria-hidden="true" />
@@ -157,13 +157,13 @@ export const EqualizerAlertPanel: React.FC<EqualizerAlertPanelProps> = ({
       </div>
 
       {visibleAlerts.length > 0 && (
-        <div className="space-y-1.5 pt-1 border-t border-[#263B35]/60">
+        <div className="space-y-1.5 pt-1 border-t border-[#24344D]/60">
           {visibleAlerts.map((item) => {
             const itemMeta = SEVERITY_META[item.severity];
             return (
               <div
                 key={item.id}
-                className="bg-[#0B1311]/75 border border-[#263B35]/80 px-2.5 py-2 space-y-1"
+                className="bg-[#080E1A]/75 border border-[#24344D]/80 px-2.5 py-2 space-y-1"
               >
                 <div className="flex items-center justify-between gap-2 flex-wrap">
                   <div className="flex items-center gap-1.5 min-w-0 flex-wrap">
@@ -173,11 +173,11 @@ export const EqualizerAlertPanel: React.FC<EqualizerAlertPanelProps> = ({
                       {itemMeta.badgeLabel}
                     </span>
                     {item.isConsciouslyAltered && item.severity !== 'altered' && (
-                      <span className="px-1.5 py-0.5 border border-[#38BDF8]/35 bg-[#0EA5E9]/10 text-[#7DD3FC] text-[10px] font-medium">
+                      <span className="px-1.5 py-0.5 border border-[#818CF8]/35 bg-[#6366F1]/10 text-[#A5B4FC] text-[10px] font-medium">
                         Alterado
                       </span>
                     )}
-                    <span className="font-semibold text-[#EAF3EF] text-[11px] leading-snug">
+                    <span className="font-semibold text-[#EDF4FC] text-[11px] leading-snug">
                       {item.title}
                     </span>
                   </div>
@@ -187,14 +187,14 @@ export const EqualizerAlertPanel: React.FC<EqualizerAlertPanelProps> = ({
                       type="button"
                       onClick={() => onResetSingleParam(item.key)}
                       title={`Regresar ${item.parameterLabel} a como estaba`}
-                      className="text-[10px] text-[#B8F3D9] hover:text-[#20D69A] inline-flex items-center gap-1 shrink-0"
+                      className="text-[10px] text-[#BAE6FD] hover:text-[#38BDF8] inline-flex items-center gap-1 shrink-0"
                     >
                       <RotateCcw className="w-3 h-3" aria-hidden="true" />
                       <span>Revertir</span>
                     </button>
                   )}
                 </div>
-                <p className="text-[11px] text-[#CFE0D9]/90 leading-snug">
+                <p className="text-[11px] text-[#CBD9EC]/90 leading-snug">
                   {item.comment}
                 </p>
               </div>
@@ -204,7 +204,7 @@ export const EqualizerAlertPanel: React.FC<EqualizerAlertPanelProps> = ({
             <button
               type="button"
               onClick={() => setExpanded(true)}
-              className="text-[11px] text-[#B8F3D9] hover:underline font-medium"
+              className="text-[11px] text-[#BAE6FD] hover:underline font-medium"
             >
               Ver {report.alerts.length - 2} alerta(s) adicional(es)...
             </button>
@@ -213,11 +213,11 @@ export const EqualizerAlertPanel: React.FC<EqualizerAlertPanelProps> = ({
       )}
 
       {report.overallSeverity === 'incompatible' && report.suggestedAlternative && (
-        <div className="bg-[#0B1311]/90 border border-[#F43F5E]/50 px-2.5 py-2 space-y-1.5">
+        <div className="bg-[#080E1A]/90 border border-[#F43F5E]/50 px-2.5 py-2 space-y-1.5">
           <div className="text-[11px] font-semibold text-[#FDA4AF]">
             Alternativa fisiológica más cercana: {report.suggestedAlternative.conflictSummary}
           </div>
-          <p className="text-[11px] text-[#CFE0D9]/90 leading-snug">
+          <p className="text-[11px] text-[#CBD9EC]/90 leading-snug">
             {report.suggestedAlternative.explanation}
           </p>
           {onApplyAlternative && (
@@ -234,12 +234,12 @@ export const EqualizerAlertPanel: React.FC<EqualizerAlertPanelProps> = ({
       )}
 
       {(report.hasAlterations || !report.isNormalSinusBaseline) && (
-        <div className="flex flex-wrap items-center gap-1.5 pt-1 border-t border-[#263B35]/60">
+        <div className="flex flex-wrap items-center gap-1.5 pt-1 border-t border-[#24344D]/60">
           {report.hasAlterations && (
             <button
               type="button"
               onClick={onRestoreBaseline}
-              className="min-h-[30px] px-2.5 py-1 border border-[#20D69A]/60 bg-[#20D69A]/15 hover:bg-[#20D69A]/25 text-[#B8F3D9] text-[11px] font-semibold inline-flex items-center gap-1.5 rounded-sm transition-colors"
+              className="min-h-[30px] px-2.5 py-1 border border-[#38BDF8]/60 bg-[#38BDF8]/15 hover:bg-[#38BDF8]/25 text-[#BAE6FD] text-[11px] font-semibold inline-flex items-center gap-1.5 rounded-sm transition-colors"
             >
               <RotateCcw className="w-3 h-3" aria-hidden="true" />
               <span>Regresar a como estaba</span>
@@ -249,9 +249,9 @@ export const EqualizerAlertPanel: React.FC<EqualizerAlertPanelProps> = ({
             <button
               type="button"
               onClick={onResetToNormal}
-              className="min-h-[30px] px-2.5 py-1 border border-[#263B35] bg-[#13201D] hover:border-[#20D69A] text-[#EAF3EF] text-[11px] font-medium inline-flex items-center gap-1.5 rounded-sm transition-colors"
+              className="min-h-[30px] px-2.5 py-1 border border-[#24344D] bg-[#0F172A] hover:border-[#38BDF8] text-[#EDF4FC] text-[11px] font-medium inline-flex items-center gap-1.5 rounded-sm transition-colors"
             >
-              <HeartPulse className="w-3 h-3 text-[#20D69A]" aria-hidden="true" />
+              <HeartPulse className="w-3 h-3 text-[#38BDF8]" aria-hidden="true" />
               <span>Volver a normalidad (RSN)</span>
             </button>
           )}

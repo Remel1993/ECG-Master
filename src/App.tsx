@@ -101,13 +101,13 @@ class ModuleErrorBoundary extends Component<ModuleErrorBoundaryProps, ModuleErro
     }
     const isNetwork = isChunkLoadError(this.state.error);
     return (
-      <div className="min-h-[260px] border border-[#263B35] bg-[#192824] p-6 flex flex-col items-center justify-center text-center gap-3">
-        <div className="text-sm font-semibold text-[#EAF3EF]">
+      <div className="min-h-[260px] border border-[#24344D] bg-[#131E33] p-6 flex flex-col items-center justify-center text-center gap-3">
+        <div className="text-sm font-semibold text-[#EDF4FC]">
           {isNetwork
             ? 'No se pudo cargar este módulo por una interrupción temporal.'
             : 'Ocurrió un problema inesperado al abrir este módulo.'}
         </div>
-        <p className="text-xs text-[#8FA89F] max-w-md leading-relaxed">
+        <p className="text-xs text-[#889DBB] max-w-md leading-relaxed">
           {isNetwork
             ? 'La aplicación puede haberse actualizado o perdido conexión brevemente. Reintenta o recarga la página.'
             : this.state.error.message}
@@ -119,14 +119,14 @@ class ModuleErrorBoundary extends Component<ModuleErrorBoundaryProps, ModuleErro
               this.setState({ error: null });
               this.props.onRetry();
             }}
-            className="px-3.5 py-2 bg-[#20D69A] hover:bg-[#19BD87] text-[#08110F] text-xs font-semibold rounded-sm cursor-pointer"
+            className="px-3.5 py-2 bg-[#38BDF8] hover:bg-[#0EA5E9] text-[#061221] text-xs font-semibold rounded-sm cursor-pointer"
           >
             Reintentar
           </button>
           <button
             type="button"
             onClick={() => window.location.reload()}
-            className="px-3.5 py-2 bg-[#13201D] border border-[#263B35] hover:border-[#20D69A] text-[#B8F3D9] text-xs font-medium rounded-sm cursor-pointer"
+            className="px-3.5 py-2 bg-[#0F172A] border border-[#24344D] hover:border-[#38BDF8] text-[#BAE6FD] text-xs font-medium rounded-sm cursor-pointer"
           >
             Recargar aplicación
           </button>
@@ -138,9 +138,9 @@ class ModuleErrorBoundary extends Component<ModuleErrorBoundaryProps, ModuleErro
 
 function ModuleLoadingFallback() {
   return (
-    <div className="min-h-[240px] border border-[#263B35] bg-[#192824] p-6 flex items-center justify-center">
-      <div className="flex items-center gap-2.5 text-xs font-mono-tabular text-[#8FA89F]">
-        <span className="w-2 h-2 rounded-full bg-[#20D69A] animate-pulse" aria-hidden="true" />
+    <div className="min-h-[240px] border border-[#24344D] bg-[#131E33] p-6 flex items-center justify-center">
+      <div className="flex items-center gap-2.5 text-xs font-mono-tabular text-[#889DBB]">
+        <span className="w-2 h-2 rounded-full bg-[#38BDF8] animate-pulse" aria-hidden="true" />
         <span>Cargando módulo...</span>
       </div>
     </div>

@@ -21,23 +21,23 @@ export interface EcgCanvasPalette {
 }
 
 export const MONITOR_PALETTE: EcgCanvasPalette = {
-  bg: '#0C1412',
-  gridMinor: 'rgba(38, 68, 60, 0.24)',
-  gridMajor: 'rgba(54, 96, 84, 0.42)',
-  divider: 'rgba(38, 59, 53, 0.9)',
+  bg: '#060C0A',
+  gridMinor: 'rgba(32, 214, 154, 0.08)',
+  gridMajor: 'rgba(32, 214, 154, 0.21)',
+  divider: 'rgba(34, 62, 52, 0.92)',
   tracePrimary: '#20D69A',
-  traceGlow: 'rgba(32, 214, 154, 0.10)',
-  traceSecondary: '#B8F3D9',
-  traceTip: '#E9FFF6',
+  traceGlow: 'rgba(32, 214, 154, 0.16)',
+  traceSecondary: '#38BDF8',
+  traceTip: '#B8F3D9',
   textPrimary: '#EAF3EF',
   textMuted: '#8FA89F',
   textAccent: '#B8F3D9',
   hrColor: '#20D69A',
   alertColor: '#E34F55',
   rulerColor: '#E5B85C',
-  stampBg: 'rgba(12, 20, 18, 0.84)',
-  activeBorder: 'rgba(32, 214, 154, 0.38)',
-  caliperColor: '#B8F3D9',
+  stampBg: 'rgba(6, 12, 10, 0.88)',
+  activeBorder: 'rgba(32, 214, 154, 0.45)',
+  caliperColor: '#38BDF8',
 };
 
 export const PAPER_PALETTE: EcgCanvasPalette = {
