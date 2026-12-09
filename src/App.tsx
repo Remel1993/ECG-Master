@@ -168,6 +168,31 @@ export default function App() {
     orient?.lock?.('portrait').catch(() => {});
   }, []);
 
+  useEffect(() => {
+    if (typeof document === 'undefined') return;
+    const clearTouchFocus = (e: PointerEvent) => {
+      if (e.pointerType !== 'touch') return;
+      requestAnimationFrame(() => {
+        const active = document.activeElement;
+        if (
+          active instanceof HTMLElement &&
+          !(active instanceof HTMLInputElement) &&
+          !(active instanceof HTMLTextAreaElement) &&
+          !(active instanceof HTMLSelectElement) &&
+          !active.isContentEditable
+        ) {
+          active.blur();
+        }
+      });
+    };
+    document.addEventListener('pointerup', clearTouchFocus, true);
+    document.addEventListener('pointercancel', clearTouchFocus, true);
+    return () => {
+      document.removeEventListener('pointerup', clearTouchFocus, true);
+      document.removeEventListener('pointercancel', clearTouchFocus, true);
+    };
+  }, []);
+
   const renderModule = () => {
     switch (activeModule) {
       case 'inicio':
