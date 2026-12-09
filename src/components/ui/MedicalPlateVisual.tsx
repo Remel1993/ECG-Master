@@ -741,11 +741,11 @@ export const PinnedMedicalPlateWidget: React.FC<PinnedMedicalPlateWidgetProps> =
   return (
     <div className="border border-[#24344D] bg-[#080E1A] overflow-hidden text-left">
       {/* Clean toolbar strictly outside the image */}
-      <div className="px-3 py-2 bg-[#0F172A] border-b border-[#24344D] flex items-center justify-between gap-2">
-        <span className="text-[10.5px] font-mono-tabular text-[#38BDF8] leading-snug">
+      <div className="px-3 py-2 bg-[#0F172A] border-b border-[#24344D] flex flex-wrap items-center justify-between gap-2">
+        <span className="text-[10.5px] font-mono-tabular text-[#38BDF8] leading-snug min-w-0">
           {plate.category}
         </span>
-        <div className="flex items-center gap-1.5 shrink-0">
+        <div className="flex flex-wrap items-center gap-1.5 max-w-full">
           <button
             type="button"
             onClick={(e) => {

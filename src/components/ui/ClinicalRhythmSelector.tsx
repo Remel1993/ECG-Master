@@ -55,7 +55,7 @@ export const ClinicalRhythmSelector: React.FC<ClinicalRhythmSelectorProps> = ({
   return (
     <div className="space-y-1.5" id={id}>
       {label && (
-        <div className="flex items-center justify-between gap-2 text-xs">
+        <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
           <span className="text-[#889DBB]">{label}</span>
           <span className="text-[11px] font-mono-tabular text-[#BAE6FD]">
             {activeCatalogIdx + 1} / {RHYTHM_CATALOG.length} patrones
@@ -130,11 +130,11 @@ export const ClinicalRhythmSelector: React.FC<ClinicalRhythmSelectorProps> = ({
               />
             </div>
 
-            <div className="flex items-center gap-1 overflow-x-auto no-scrollbar pb-0.5">
+            <div className="flex flex-wrap items-center gap-1 pb-0.5">
               <button
                 type="button"
                 onClick={() => setMegaCategory('all')}
-                className={`px-2 py-1 text-[11px] font-medium border whitespace-nowrap shrink-0 transition-colors rounded-sm ${
+                className={`px-2 py-1 text-[11px] font-medium border text-left leading-snug max-w-full transition-colors rounded-sm ${
                   megaCategory === 'all'
                     ? 'bg-[#38BDF8]/15 border-[#38BDF8] text-[#38BDF8]'
                     : 'bg-[#080E1A] border-[#24344D] text-[#889DBB] hover:text-[#EDF4FC]'
@@ -147,7 +147,7 @@ export const ClinicalRhythmSelector: React.FC<ClinicalRhythmSelectorProps> = ({
                   key={cat.id}
                   type="button"
                   onClick={() => setMegaCategory(cat.id)}
-                  className={`px-2 py-1 text-[11px] font-medium border whitespace-nowrap shrink-0 transition-colors rounded-sm ${
+                  className={`px-2 py-1 text-[11px] font-medium border text-left leading-snug max-w-full transition-colors rounded-sm ${
                     megaCategory === cat.id
                       ? 'bg-[#38BDF8]/15 border-[#38BDF8] text-[#38BDF8]'
                       : 'bg-[#080E1A] border-[#24344D] text-[#889DBB] hover:text-[#EDF4FC]'

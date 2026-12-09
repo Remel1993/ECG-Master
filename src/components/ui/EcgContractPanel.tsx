@@ -75,7 +75,7 @@ export const EcgContractPanel: React.FC<EcgContractPanelProps> = ({
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2 shrink-0">
+        <div className="flex flex-wrap items-center gap-2 max-w-full">
           <span
             className={`px-2 py-1 border text-[10px] font-mono-tabular font-semibold inline-flex items-center gap-1 ${
               allPassed
@@ -143,9 +143,9 @@ export const EcgContractPanel: React.FC<EcgContractPanelProps> = ({
               ({m.axisClassification})
             </div>
 
-            <div className="flex items-center gap-1.5 text-[11px]">
+            <div className="flex flex-wrap items-center gap-1.5 text-[11px] max-w-full">
               <span className="font-mono-tabular text-[#889DBB]">Umbral QTcF:</span>
-              <div className="flex items-center border border-[#24344D] bg-[#0B1220] divide-x divide-[#24344D]">
+              <div className="flex flex-wrap items-center border border-[#24344D] bg-[#0B1220] gap-px max-w-full">
                 <button
                   type="button"
                   onClick={() => onChangeSex('male')}
@@ -248,7 +248,7 @@ export const EcgContractPanel: React.FC<EcgContractPanelProps> = ({
 
           {/* 6-Item Mandatory Self-Check */}
           <div className="border border-[#24344D] bg-[#080E1A] p-3 space-y-2">
-            <div className="flex items-center justify-between gap-2">
+            <div className="flex flex-wrap items-center justify-between gap-2">
               <span className="text-[10px] font-mono-tabular uppercase tracking-wider text-[#38BDF8]">
                 Autochequeo obligatorio antes de rotular ({passedCount}/{totalChecks})
               </span>

@@ -191,10 +191,10 @@ export const ProgressView: React.FC = () => {
                 return (
                   <div
                     key={err.topic}
-                    className="bg-[#0B1220] px-3 py-2.5 flex items-center justify-between gap-2.5 text-xs"
+                    className="bg-[#0B1220] px-3 py-2.5 flex flex-wrap items-center justify-between gap-2.5 text-xs"
                   >
-                    <span className="text-[#EDF4FC] leading-snug min-w-0">{err.topic}</span>
-                    <div className="flex flex-col sm:flex-row items-end sm:items-center gap-1.5 sm:gap-2.5 shrink-0">
+                    <span className="text-[#EDF4FC] leading-snug min-w-0 flex-1">{err.topic}</span>
+                    <div className="flex flex-wrap items-center gap-1.5 sm:gap-2.5 max-w-full sm:shrink-0">
                       <span className="font-mono-tabular text-[#E34F55] font-semibold">
                         {err.count} {err.count === 1 ? 'fallo' : 'fallos'}
                       </span>
@@ -203,7 +203,7 @@ export const ProgressView: React.FC = () => {
                         onClick={handleSimulateFailedPattern}
                         title={`Simular el patrón que se falló: ${err.topic}`}
                         aria-label={`Simular patrón fallado: ${err.topic}`}
-                        className="min-h-[28px] px-2.5 py-1 bg-[#1B2942] border border-[#24344D] hover:border-[#38BDF8] text-[11px] font-medium text-[#38BDF8] inline-flex items-center gap-1 rounded-sm transition-colors whitespace-nowrap"
+                        className="min-h-[28px] px-2.5 py-1 bg-[#1B2942] border border-[#24344D] hover:border-[#38BDF8] text-[11px] font-medium text-[#38BDF8] inline-flex items-center gap-1 rounded-sm transition-colors text-left leading-snug"
                       >
                         <Play className="w-3 h-3 fill-current shrink-0" aria-hidden="true" />
                         <span>Simular patrón</span>
@@ -219,7 +219,7 @@ export const ProgressView: React.FC = () => {
 
       {/* Saved Best Scores per Mode */}
       <section className="border border-[#24344D] bg-[#131E33] p-5 space-y-3">
-        <div className="flex items-center justify-between gap-2">
+        <div className="flex flex-wrap items-center justify-between gap-2">
           <h3 className="text-xs font-semibold uppercase tracking-wider text-[#889DBB] flex items-center gap-2">
             <Trophy className="w-4 h-4 text-[#38BDF8]" aria-hidden="true" />
             <span>Puntuaciones guardadas por modo</span>
@@ -287,17 +287,17 @@ export const ProgressView: React.FC = () => {
                   key={ex.id}
                   type="button"
                   onClick={() => setActiveModule('evaluaciones')}
-                  className="w-full bg-[#0B1220] hover:bg-[#1B2942] px-3 py-2 flex items-center justify-between text-xs text-left transition-colors group cursor-pointer"
+                  className="w-full bg-[#0B1220] hover:bg-[#1B2942] px-3 py-2 flex items-center justify-between gap-2 text-xs text-left transition-colors group cursor-pointer"
                 >
-                  <div>
-                    <div className="text-[#EDF4FC] group-hover:text-[#38BDF8] font-medium transition-colors">
+                  <div className="min-w-0 flex-1">
+                    <div className="text-[#EDF4FC] group-hover:text-[#38BDF8] font-medium transition-colors leading-snug break-words">
                       {ex.modeLabel}
                     </div>
                     <div className="text-[11px] font-mono-tabular text-[#889DBB]">
                       {new Date(ex.timestamp).toLocaleDateString('es-ES')} · {ex.correctCount}/{ex.totalQuestions} · {ex.elapsedSec} s
                     </div>
                   </div>
-                  <span className="font-mono-tabular font-bold text-[#38BDF8]">{ex.percentage}%</span>
+                  <span className="font-mono-tabular font-bold text-[#38BDF8] shrink-0">{ex.percentage}%</span>
                 </button>
               ))}
             </div>
@@ -317,17 +317,17 @@ export const ProgressView: React.FC = () => {
                   key={sc.id}
                   type="button"
                   onClick={() => setActiveModule('emergencias')}
-                  className="w-full bg-[#0B1220] hover:bg-[#1B2942] px-3 py-2 flex items-center justify-between text-xs text-left transition-colors group cursor-pointer"
+                  className="w-full bg-[#0B1220] hover:bg-[#1B2942] px-3 py-2 flex items-center justify-between gap-2 text-xs text-left transition-colors group cursor-pointer"
                 >
-                  <div>
-                    <div className="text-[#EDF4FC] group-hover:text-[#38BDF8] font-medium transition-colors">
+                  <div className="min-w-0 flex-1">
+                    <div className="text-[#EDF4FC] group-hover:text-[#38BDF8] font-medium transition-colors leading-snug break-words">
                       {sc.scenarioTitle}
                     </div>
                     <div className="text-[11px] font-mono-tabular text-[#889DBB]">
                       {sc.optimalDecisions}/{sc.totalDecisions} decisiones óptimas
                     </div>
                   </div>
-                  <span className="font-mono-tabular font-bold text-[#BAE6FD]">{sc.scorePercent}%</span>
+                  <span className="font-mono-tabular font-bold text-[#BAE6FD] shrink-0">{sc.scorePercent}%</span>
                 </button>
               ))}
             </div>

@@ -316,7 +316,7 @@ export const DashboardView: React.FC = () => {
           {/* Next Lesson + 4 Quick Clinical Tools */}
           <section className="rounded-lg border border-[#24344D] bg-[#131E33] divide-y divide-[#24344D] overflow-hidden">
             <div className="p-4 sm:p-5 space-y-2.5">
-              <div className="flex items-center justify-between gap-2">
+              <div className="flex flex-wrap items-center justify-between gap-2">
                 <h3 className="text-xs font-semibold uppercase tracking-wider text-[#889DBB]">
                   Siguiente lección sugerida
                 </h3>

@@ -705,7 +705,7 @@ export const VisualFundamentalsView: React.FC = () => {
             {/* TAB 4: Atlas Evaluation Quiz */}
             {detailTab === 'evaluacion' && (
               <div className="p-3.5 sm:p-4 space-y-3.5">
-                <div className="flex items-center justify-between gap-2">
+                <div className="flex flex-wrap items-center justify-between gap-2">
                   <div>
                     <h4 className="text-sm font-semibold text-[#EDF4FC]">
                       Autoevaluación del atlas

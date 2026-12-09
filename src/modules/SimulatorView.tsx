@@ -423,7 +423,7 @@ export const SimulatorView: React.FC = () => {
             className="absolute inset-0 bg-[#060B14]/85"
           />
           <div className="relative z-10 w-full max-w-3xl max-h-[90dvh] flex flex-col rounded-lg border border-[#24344D] bg-[#131E33] divide-y divide-[#24344D] overflow-hidden">
-            <div className="px-4 py-3 flex items-center justify-between gap-3">
+            <div className="px-4 py-3 flex flex-wrap items-center justify-between gap-3">
               <div className="min-w-0">
                 <div className="text-sm font-semibold text-[#EDF4FC]">Captura ECG generada</div>
                 <div className="text-[11px] font-mono-tabular text-[#889DBB] break-all">
@@ -922,27 +922,29 @@ export const SimulatorView: React.FC = () => {
 
                   {/* Lead Strip Bar */}
                   <div className="px-3 py-2 border-t border-[#24344D] bg-[#131E33] flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-                    <div className="flex items-center gap-1 overflow-x-auto no-scrollbar pb-0.5 sm:pb-0 sm:flex-wrap">
-                      <span className="text-[10px] font-mono-tabular text-[#889DBB] mr-1 shrink-0">
+                    <div className="w-full sm:w-auto flex flex-col sm:flex-row sm:items-center gap-1.5 sm:gap-1 min-w-0">
+                      <span className="text-[10px] font-mono-tabular text-[#889DBB] sm:mr-1 shrink-0">
                         DERIV.
                       </span>
-                      {ALL_LEADS.map((lead) => (
-                        <button
-                          key={lead}
-                          type="button"
-                          onClick={() => updateMonitorSettings({ activeLead: lead })}
-                          className={`min-w-[38px] h-9 sm:h-auto sm:px-2 sm:py-1 text-xs font-mono-tabular font-medium border transition-colors shrink-0 rounded-md ${
-                            monitorSettings.activeLead === lead
-                              ? 'bg-[#38BDF8]/15 border-[#38BDF8] text-[#38BDF8]'
-                              : 'bg-[#0B1220] border-[#24344D] text-[#EDF4FC] hover:border-[#BAE6FD]'
-                          }`}
-                        >
-                          {lead}
-                        </button>
-                      ))}
+                      <div className="grid grid-cols-6 sm:flex sm:flex-wrap items-center gap-1 w-full sm:w-auto">
+                        {ALL_LEADS.map((lead) => (
+                          <button
+                            key={lead}
+                            type="button"
+                            onClick={() => updateMonitorSettings({ activeLead: lead })}
+                            className={`w-full sm:w-auto sm:min-w-[38px] h-9 sm:h-auto sm:px-2 sm:py-1 text-xs font-mono-tabular font-medium border transition-colors rounded-md ${
+                              monitorSettings.activeLead === lead
+                                ? 'bg-[#38BDF8]/15 border-[#38BDF8] text-[#38BDF8]'
+                                : 'bg-[#0B1220] border-[#24344D] text-[#EDF4FC] hover:border-[#BAE6FD]'
+                            }`}
+                          >
+                            {lead}
+                          </button>
+                        ))}
+                      </div>
                     </div>
 
-                    <div className="shrink-0">
+                    <div className="w-full sm:w-auto">
                       <ClinicalLeadSelector
                         label="Comparar:"
                         value={monitorSettings.compareLead}
@@ -1170,7 +1172,7 @@ export const SimulatorView: React.FC = () => {
                   {/* Constitutional Patient Variability Presets */}
                   {ecgParams.rhythmId !== 'asystole' && ecgParams.rhythmId !== 'vfib' && (
                     <div className="space-y-1">
-                      <div className="flex items-center justify-between gap-2 text-[10px] text-[#889DBB]">
+                      <div className="flex flex-wrap items-center justify-between gap-2 text-[10px] text-[#889DBB]">
                         <span>Variación clínica normal (Biotipo / Edad)</span>
                         <span className="font-mono-tabular text-[#BAE6FD]">
                           {CLINICAL_CONSTITUTION_PROFILES.find((p) =>
@@ -1302,7 +1304,7 @@ export const SimulatorView: React.FC = () => {
                     onChange={(v) => updateEcgParams({ axisDegrees: v })}
                   />
                   <div className="space-y-1.5">
-                    <div className="flex items-center justify-between gap-2">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
                       <span className="text-[#889DBB]">Inyección de extrasístoles</span>
                       <span className="font-mono-tabular text-[#BAE6FD]">
                         {ecgParams.ectopicType === 'none'
@@ -1432,7 +1434,7 @@ export const SimulatorView: React.FC = () => {
 
               {(paramTab === 'noise' || paramTab === 'all') && (
                 <div className="space-y-3.5">
-                  <div className="flex items-center justify-between gap-2 text-xs">
+                  <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
                     <span className="text-[#889DBB]">Perfil de artefacto clínico</span>
                     <span className="font-mono-tabular text-[#38BDF8]">Trazado clínico realista</span>
                   </div>

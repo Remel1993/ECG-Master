@@ -167,33 +167,33 @@ export const AcademyView: React.FC = () => {
       {/* Academy Workspace Toggle: Lecciones vs Atlas Anatómico */}
       <nav
         aria-label="Vistas de Academia ECG"
-        className={`border border-[#24344D] bg-[#0F172A] p-1.5 flex items-center gap-1.5 overflow-x-auto no-scrollbar sm:flex-wrap ${
+        className={`border border-[#24344D] bg-[#0F172A] p-1.5 flex flex-wrap items-center gap-1.5 ${
           mobileShowLesson && academyView === 'lessons' ? 'hidden lg:flex' : 'flex'
         }`}
       >
         <button
           type="button"
           onClick={() => setAcademyView('lessons')}
-          className={`min-h-[38px] px-3.5 py-1.5 text-xs font-semibold rounded-sm border transition-colors whitespace-nowrap shrink-0 inline-flex items-center gap-1.5 ${
+          className={`min-h-[38px] px-3 py-1.5 text-xs font-semibold rounded-sm border transition-colors text-left leading-snug max-w-full inline-flex items-center gap-1.5 ${
             academyView === 'lessons'
               ? 'bg-[#38BDF8]/15 border-[#38BDF8] text-[#38BDF8]'
               : 'bg-[#0B1220] border-[#24344D] text-[#889DBB] hover:text-[#EDF4FC]'
           }`}
         >
-          <BookOpen className="w-3.5 h-3.5" aria-hidden="true" />
-          Programa en 5 Niveles ({ACADEMY_LESSONS.length})
+          <BookOpen className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+          <span>Programa en 5 Niveles ({ACADEMY_LESSONS.length})</span>
         </button>
         <button
           type="button"
           onClick={() => setAcademyView('atlas')}
-          className={`min-h-[38px] px-3.5 py-1.5 text-xs font-semibold rounded-sm border transition-colors whitespace-nowrap shrink-0 inline-flex items-center gap-1.5 ${
+          className={`min-h-[38px] px-3 py-1.5 text-xs font-semibold rounded-sm border transition-colors text-left leading-snug max-w-full inline-flex items-center gap-1.5 ${
             academyView === 'atlas'
               ? 'bg-[#38BDF8]/15 border-[#38BDF8] text-[#38BDF8]'
               : 'bg-[#0B1220] border-[#24344D] text-[#889DBB] hover:text-[#EDF4FC]'
           }`}
         >
-          <HeartPulse className="w-3.5 h-3.5" aria-hidden="true" />
-          Atlas Anatómico (Electrodos y Conducción)
+          <HeartPulse className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+          <span>Atlas Anatómico (Electrodos y Conducción)</span>
         </button>
       </nav>
 
@@ -330,13 +330,13 @@ export const AcademyView: React.FC = () => {
 
         {/* Active Lesson Content */}
         <article className={`lg:col-span-8 divide-y divide-[#24344D] ${mobileShowLesson ? 'block' : 'hidden lg:block'}`}>
-          <div className="lg:hidden sticky top-12 z-20 px-3 py-2 bg-[#0F172A]/95 backdrop-blur border-b border-[#24344D] flex items-center justify-between gap-2">
+          <div className="lg:hidden sticky top-12 z-20 px-3 py-2 bg-[#0F172A]/95 backdrop-blur border-b border-[#24344D] flex flex-wrap items-center justify-between gap-2">
             <button
               type="button"
               onClick={() => setMobileShowLesson(false)}
-              className="min-h-[36px] px-2.5 py-1 bg-[#1B2942] hover:bg-[#233452] border border-[#38BDF8]/45 text-xs font-semibold text-[#EDF4FC] inline-flex items-center gap-1.5 rounded-sm"
+              className="min-h-[36px] px-2.5 py-1 bg-[#1B2942] hover:bg-[#233452] border border-[#38BDF8]/45 text-xs font-semibold text-[#EDF4FC] inline-flex items-center gap-1.5 rounded-sm min-w-0 max-w-full"
             >
-              <ArrowLeft className="w-3.5 h-3.5 text-[#38BDF8]" />
+              <ArrowLeft className="w-3.5 h-3.5 text-[#38BDF8] shrink-0" />
               <span>Volver a lecciones</span>
             </button>
             <span className="text-[11px] font-mono-tabular text-[#BAE6FD]">
@@ -376,7 +376,7 @@ export const AcademyView: React.FC = () => {
 
           <div className="p-3 sm:p-4 bg-[#0B1220] space-y-2.5">
             {activeLesson.examples && activeLesson.examples.length > 0 && (
-              <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5 sm:flex-wrap">
+              <div className="flex flex-wrap items-center gap-1.5">
                 <span className="text-[10px] font-mono-tabular text-[#889DBB] shrink-0 mr-1">
                   EJEMPLOS ({activeLesson.examples.length}):
                 </span>
@@ -385,7 +385,7 @@ export const AcademyView: React.FC = () => {
                     key={ex.id}
                     type="button"
                     onClick={() => setSelectedExampleIdx(idx)}
-                    className={`min-h-[32px] px-2.5 py-1 border text-xs font-medium transition-colors whitespace-nowrap shrink-0 rounded-sm ${
+                    className={`min-h-[32px] px-2.5 py-1 border text-xs font-medium transition-colors text-left leading-snug max-w-full rounded-sm ${
                       selectedExampleIdx === idx
                         ? 'bg-[#38BDF8]/15 border-[#38BDF8] text-[#38BDF8]'
                         : 'bg-[#0F172A] border-[#24344D] text-[#889DBB] hover:text-[#EDF4FC]'
@@ -433,7 +433,7 @@ export const AcademyView: React.FC = () => {
           </div>
 
           <div className="p-4 sm:p-5 bg-[#0F172A] space-y-4">
-            <div className="flex items-center justify-between">
+            <div className="flex flex-wrap items-center justify-between gap-2">
               <h4 className="text-sm font-semibold text-[#EDF4FC] flex items-center gap-2">
                 <BookOpen className="w-4 h-4 text-[#38BDF8]" aria-hidden="true" />
                 <span>Evaluación de la lección</span>

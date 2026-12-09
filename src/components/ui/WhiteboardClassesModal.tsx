@@ -299,7 +299,7 @@ export const WhiteboardClassesModal: React.FC<WhiteboardClassesModalProps> = ({
             </div>
           </div>
 
-          <div className="flex items-center gap-1.5 shrink-0">
+          <div className="flex flex-wrap items-center gap-1.5 max-w-full">
             <button
               type="button"
               onClick={() => setShowBuilder((v) => !v)}
@@ -401,8 +401,8 @@ export const WhiteboardClassesModal: React.FC<WhiteboardClassesModalProps> = ({
           </div>
 
           {/* 5 Regrouping Modes */}
-          <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pt-0.5">
-            <span className="text-[10px] font-mono-tabular text-[#889DBB] uppercase tracking-wider shrink-0 mr-1">
+          <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
+            <span className="text-[10px] font-mono-tabular text-[#889DBB] uppercase tracking-wider mr-1">
               Reagrupar:
             </span>
             {REGROUP_OPTIONS.map((opt) => {
@@ -416,7 +416,7 @@ export const WhiteboardClassesModal: React.FC<WhiteboardClassesModalProps> = ({
                     setCollapsedGroups({});
                   }}
                   aria-pressed={active}
-                  className={`min-h-[30px] px-2.5 border text-[11px] font-medium whitespace-nowrap transition-colors ${
+                  className={`min-h-[30px] px-2.5 border text-[11px] font-medium text-left leading-snug max-w-full transition-colors ${
                     active
                       ? 'bg-[#38BDF8] border-[#38BDF8] text-[#061221] font-semibold'
                       : 'bg-[#0F172A] border-[#24344D] text-[#CBD9EC] hover:border-[#38BDF8]'

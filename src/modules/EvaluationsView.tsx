@@ -209,11 +209,11 @@ export const EvaluationsView: React.FC = () => {
               Practica con el archivo de {ECG_CATALOG_TOTAL} trazados en 6 modalidades clínicas o realiza exámenes estructurados del banco clásico. Todos los intentos se guardan en tu historial local.
             </p>
           </div>
-          <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar sm:flex-wrap">
+          <div className="flex flex-wrap items-center gap-1.5">
             <button
               type="button"
               onClick={() => setEvalTab('training500')}
-              className={`min-h-[36px] px-3.5 py-1.5 text-xs font-semibold rounded-sm border whitespace-nowrap shrink-0 transition-colors ${
+              className={`min-h-[36px] px-3 py-1.5 text-xs font-semibold rounded-sm border text-left leading-snug max-w-full transition-colors ${
                 evalTab === 'training500'
                   ? 'bg-[#38BDF8]/15 border-[#38BDF8] text-[#38BDF8]'
                   : 'bg-[#0B1220] border-[#24344D] text-[#889DBB] hover:text-[#EDF4FC]'
@@ -224,7 +224,7 @@ export const EvaluationsView: React.FC = () => {
             <button
               type="button"
               onClick={() => setEvalTab('classic')}
-              className={`min-h-[36px] px-3.5 py-1.5 text-xs font-semibold rounded-sm border whitespace-nowrap shrink-0 transition-colors ${
+              className={`min-h-[36px] px-3 py-1.5 text-xs font-semibold rounded-sm border text-left leading-snug max-w-full transition-colors ${
                 evalTab === 'classic'
                   ? 'bg-[#BAE6FD]/15 border-[#BAE6FD] text-[#BAE6FD]'
                   : 'bg-[#0B1220] border-[#24344D] text-[#889DBB] hover:text-[#EDF4FC]'
@@ -255,7 +255,7 @@ export const EvaluationsView: React.FC = () => {
                       {m.questionCount} preguntas{m.timeLimitSec ? ` · Límite ${m.timeLimitSec} s` : ''}
                     </div>
                     {saved ? (
-                      <div className="px-2.5 py-1.5 bg-[#0B1220] border border-[#24344D] flex items-center justify-between gap-2 text-[11px] font-mono-tabular">
+                      <div className="px-2.5 py-1.5 bg-[#0B1220] border border-[#24344D] flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono-tabular">
                         <span className="inline-flex items-center gap-1 text-[#38BDF8] font-semibold">
                           <Trophy className="w-3 h-3 shrink-0" aria-hidden="true" />
                           Mejor {saved.bestPercent}% ({saved.bestCorrect}/{saved.bestTotal})
@@ -336,7 +336,7 @@ export const EvaluationsView: React.FC = () => {
               </div>
               <h2 className="text-lg sm:text-xl font-bold text-[#EDF4FC]">Resultados de la Evaluación</h2>
             </div>
-            <div className="flex items-center gap-2 w-full sm:w-auto">
+            <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
               <button
                 type="button"
                 onClick={() => startExam(result.mode)}
@@ -401,11 +401,11 @@ export const EvaluationsView: React.FC = () => {
             const ok = chosen === q.correctIndex;
             return (
               <div key={q.id} className="p-4 space-y-2 text-xs">
-                <div className="flex items-start justify-between gap-2">
-                  <div className="font-semibold text-[#EDF4FC]">
+                <div className="flex flex-wrap items-start justify-between gap-2">
+                  <div className="font-semibold text-[#EDF4FC] min-w-0 flex-1">
                     {idx + 1}. {q.prompt}
                   </div>
-                  <div className="flex items-center gap-2 shrink-0">
+                  <div className="flex flex-wrap items-center gap-2 shrink-0">
                     {q.ecgParams && (
                       <button
                         type="button"
@@ -554,7 +554,7 @@ export const EvaluationsView: React.FC = () => {
               })}
             </div>
 
-            <div className="flex items-center justify-between gap-3 pt-1">
+            <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
               <button
                 type="button"
                 disabled={currentIdx === 0}

@@ -9437,8 +9437,8 @@ export const WhiteboardView: React.FC = () => {
             className="w-full max-w-2xl max-h-[85dvh] border border-[#334A6D] bg-[#131E33] flex flex-col overflow-hidden"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="px-4 py-3 border-b border-[#24344D] flex items-center justify-between gap-2 bg-[#0F172A]">
-              <div>
+            <div className="px-4 py-3 border-b border-[#24344D] flex flex-wrap items-center justify-between gap-2 bg-[#0F172A]">
+              <div className="min-w-0 flex-1">
                 <h3 className="text-sm font-semibold text-[#EDF4FC]">
                   Seleccionar ECG Congelado o Fondo
                 </h3>
@@ -9450,7 +9450,7 @@ export const WhiteboardView: React.FC = () => {
                 type="button"
                 onClick={() => setPickerOpen(false)}
                 aria-label="Cerrar selector"
-                className="p-1.5 border border-[#24344D] bg-[#0B1220] text-[#CBD9EC] hover:text-[#EDF4FC]"
+                className="p-1.5 border border-[#24344D] bg-[#0B1220] text-[#CBD9EC] hover:text-[#EDF4FC] shrink-0"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -9738,15 +9738,15 @@ export const WhiteboardView: React.FC = () => {
             className="w-full max-w-3xl max-h-[88dvh] border border-[#334A6D] bg-[#131E33] flex flex-col overflow-hidden"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="px-4 py-2.5 border-b border-[#24344D] bg-[#0F172A] flex items-center justify-between">
-              <span className="text-xs sm:text-sm font-semibold text-[#EDF4FC]">
+            <div className="px-4 py-2.5 border-b border-[#24344D] bg-[#0F172A] flex flex-wrap items-center justify-between gap-2">
+              <span className="text-xs sm:text-sm font-semibold text-[#EDF4FC] min-w-0 flex-1">
                 Referencia Rápida · Medidas Normales P–QRS–T
               </span>
               <button
                 type="button"
                 onClick={() => setMeasuresOpen(false)}
                 aria-label="Cerrar tabla de medidas"
-                className="p-1.5 border border-[#24344D] bg-[#0B1220] text-[#CBD9EC]"
+                className="p-1.5 border border-[#24344D] bg-[#0B1220] text-[#CBD9EC] shrink-0"
               >
                 <X className="w-4 h-4" />
               </button>

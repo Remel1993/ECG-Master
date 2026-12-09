@@ -374,7 +374,7 @@ export const Ecg500TrainingPane: React.FC = () => {
             return (
               <div key={m.id} className="p-4 flex flex-col justify-between gap-3.5 bg-[#131E33]">
                 <div className="space-y-1.5">
-                  <div className="flex items-center justify-between gap-2">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
                     <div className="inline-flex items-center gap-2">
                       <Icon className={`w-4 h-4 ${m.accentClass}`} aria-hidden="true" />
                       <span className="text-sm font-semibold text-[#EDF4FC]">{m.title}</span>
@@ -388,7 +388,7 @@ export const Ecg500TrainingPane: React.FC = () => {
 
                 <div className="space-y-2.5">
                   {saved ? (
-                    <div className="px-2.5 py-1.5 bg-[#0B1220] border border-[#24344D] flex items-center justify-between gap-2 text-[11px] font-mono-tabular">
+                    <div className="px-2.5 py-1.5 bg-[#0B1220] border border-[#24344D] flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono-tabular">
                       <span className="inline-flex items-center gap-1 text-[#38BDF8] font-semibold">
                         <Trophy className="w-3 h-3 shrink-0" aria-hidden="true" />
                         Mejor {saved.bestPercent}% ({saved.bestCorrect}/{saved.bestTotal})

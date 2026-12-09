@@ -1048,7 +1048,7 @@ export const Ecg12LeadView: React.FC<Ecg12LeadViewProps> = ({
       {/* Hairline-divided clinical lead inspection & overlay comparator */}
       <div className="grid grid-cols-1 lg:grid-cols-2 border border-[#24344D] bg-[#131E33] divide-y lg:divide-y-0 lg:divide-x divide-[#24344D]">
         <div className="p-3.5">
-          <div className="flex items-center justify-between gap-2 mb-2.5">
+          <div className="flex flex-wrap items-center justify-between gap-2 mb-2.5">
             <h4 className="text-xs font-semibold text-[#EDF4FC]">
               Aislar derivación en monitor continuo
             </h4>

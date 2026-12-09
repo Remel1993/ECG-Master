@@ -115,8 +115,8 @@ export const SimulatorClinicalPanel: React.FC<SimulatorClinicalPanelProps> = ({
           )}
         </div>
 
-        <div className="flex flex-wrap items-center gap-2 shrink-0">
-          <div className="flex items-center rounded-md border border-[#24344D] bg-[#0B1220] divide-x divide-[#24344D] overflow-hidden">
+        <div className="flex flex-wrap items-center gap-2 max-w-full">
+          <div className="flex flex-wrap items-center rounded-md border border-[#24344D] bg-[#0B1220] gap-px max-w-full overflow-hidden">
             {([
               { id: 'all', label: 'Todo' },
               { id: 'criteria', label: 'Criterios ECG' },
@@ -126,7 +126,7 @@ export const SimulatorClinicalPanel: React.FC<SimulatorClinicalPanelProps> = ({
                 key={tab.id}
                 type="button"
                 onClick={() => setActiveTab(tab.id)}
-                className={`px-2.5 min-h-[34px] text-xs font-medium transition-colors whitespace-nowrap ${
+                className={`px-2.5 min-h-[34px] text-xs font-medium transition-colors ${
                   activeTab === tab.id
                     ? 'bg-[#1B2942] text-[#38BDF8]'
                     : 'text-[#889DBB] hover:text-[#EDF4FC]'
@@ -140,9 +140,9 @@ export const SimulatorClinicalPanel: React.FC<SimulatorClinicalPanelProps> = ({
           <button
             type="button"
             onClick={() => onOpenInLibrary(rhythm.id)}
-            className="px-2.5 min-h-[34px] border border-[#24344D] bg-[#0B1220] hover:border-[#BAE6FD] text-xs font-medium text-[#BAE6FD] inline-flex items-center gap-1.5 transition-colors rounded-md whitespace-nowrap"
+            className="px-2.5 min-h-[34px] border border-[#24344D] bg-[#0B1220] hover:border-[#BAE6FD] text-xs font-medium text-[#BAE6FD] inline-flex items-center gap-1.5 transition-colors rounded-md"
           >
-            <BookOpen className="w-3.5 h-3.5" aria-hidden="true" />
+            <BookOpen className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
             <span>Ficha completa</span>
           </button>
         </div>

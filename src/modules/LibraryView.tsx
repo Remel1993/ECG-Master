@@ -247,12 +247,12 @@ export const LibraryView: React.FC = () => {
       {/* Top Library Workspace Tabs */}
       <nav
         aria-label="Vistas de Biblioteca ECG"
-        className="rounded-lg border border-[#24344D] bg-[#0F172A] p-1.5 flex items-center gap-1.5 overflow-x-auto no-scrollbar sm:flex-wrap"
+        className="rounded-lg border border-[#24344D] bg-[#0F172A] p-1.5 grid grid-cols-2 sm:flex sm:flex-wrap items-stretch sm:items-center gap-1.5"
       >
         <button
           type="button"
           onClick={() => setWorkspaceTab('archivo500')}
-          className={`min-h-[38px] px-3.5 py-1.5 text-xs font-semibold rounded-md border transition-colors whitespace-nowrap shrink-0 ${
+          className={`min-h-[38px] px-2.5 sm:px-3.5 py-1.5 text-xs font-semibold rounded-md border transition-colors text-center leading-tight max-w-full ${
             workspaceTab === 'archivo500'
               ? 'bg-[#38BDF8]/15 border-[#38BDF8] text-[#38BDF8]'
               : 'bg-[#0B1220] border-[#24344D] text-[#889DBB] hover:text-[#EDF4FC]'
@@ -263,7 +263,7 @@ export const LibraryView: React.FC = () => {
         <button
           type="button"
           onClick={() => setWorkspaceTab('evoluciones')}
-          className={`min-h-[38px] px-3.5 py-1.5 text-xs font-semibold rounded-md border transition-colors whitespace-nowrap shrink-0 ${
+          className={`min-h-[38px] px-2.5 sm:px-3.5 py-1.5 text-xs font-semibold rounded-md border transition-colors text-center leading-tight max-w-full ${
             workspaceTab === 'evoluciones'
               ? 'bg-[#BAE6FD]/15 border-[#BAE6FD] text-[#BAE6FD]'
               : 'bg-[#0B1220] border-[#24344D] text-[#889DBB] hover:text-[#EDF4FC]'
@@ -274,7 +274,7 @@ export const LibraryView: React.FC = () => {
         <button
           type="button"
           onClick={() => setWorkspaceTab('base124')}
-          className={`min-h-[38px] px-3.5 py-1.5 text-xs font-semibold rounded-md border transition-colors whitespace-nowrap shrink-0 ${
+          className={`min-h-[38px] px-2.5 sm:px-3.5 py-1.5 text-xs font-semibold rounded-md border transition-colors text-center leading-tight max-w-full ${
             workspaceTab === 'base124'
               ? 'bg-[#38BDF8]/15 border-[#38BDF8] text-[#38BDF8]'
               : 'bg-[#0B1220] border-[#24344D] text-[#889DBB] hover:text-[#EDF4FC]'
@@ -285,7 +285,7 @@ export const LibraryView: React.FC = () => {
         <button
           type="button"
           onClick={() => setWorkspaceTab('atlas')}
-          className={`min-h-[38px] px-3.5 py-1.5 text-xs font-semibold rounded-md border transition-colors whitespace-nowrap shrink-0 ${
+          className={`min-h-[38px] px-2.5 sm:px-3.5 py-1.5 text-xs font-semibold rounded-md border transition-colors text-center leading-tight max-w-full ${
             workspaceTab === 'atlas'
               ? 'bg-[#38BDF8]/15 border-[#38BDF8] text-[#38BDF8]'
               : 'bg-[#0B1220] border-[#24344D] text-[#889DBB] hover:text-[#EDF4FC]'
@@ -353,13 +353,13 @@ export const LibraryView: React.FC = () => {
             </div>
 
             {(showCriteriaBar || searchQuery) && (
-              <div className="px-3 sm:px-4 py-2 bg-[#080E1A] flex items-center gap-1.5 overflow-x-auto no-scrollbar sm:flex-wrap">
+              <div className="px-3 sm:px-4 py-2 bg-[#080E1A] flex flex-wrap items-center gap-1.5">
                 {QUICK_CLINICAL_QUERIES.map((q) => (
                   <button
                     key={q}
                     type="button"
                     onClick={() => setSearchQuery(q)}
-                    className={`px-2 py-1 text-[11px] border whitespace-nowrap shrink-0 rounded-md transition-colors ${
+                    className={`px-2 py-1 text-[11px] border max-w-full rounded-md transition-colors ${
                       searchQuery.toLowerCase() === q.toLowerCase()
                         ? 'bg-[#BAE6FD]/15 border-[#BAE6FD] text-[#BAE6FD]'
                         : 'bg-[#0B1220] border-[#24344D] text-[#889DBB] hover:text-[#EDF4FC]'
@@ -372,7 +372,7 @@ export const LibraryView: React.FC = () => {
                   <button
                     type="button"
                     onClick={() => setSearchQuery('')}
-                    className="px-2 py-1 text-[11px] border border-[#24344D] text-[#E5B85C] hover:border-[#E5B85C] whitespace-nowrap shrink-0 rounded-md"
+                    className="px-2 py-1 text-[11px] border border-[#24344D] text-[#E5B85C] hover:border-[#E5B85C] rounded-md"
                   >
                     Limpiar
                   </button>
@@ -381,11 +381,11 @@ export const LibraryView: React.FC = () => {
             )}
 
             {/* Mega-Categories A-J */}
-            <div className="px-3 sm:px-4 py-2 flex items-center gap-1.5 overflow-x-auto no-scrollbar sm:flex-wrap bg-[#0F172A]">
+            <div className="px-3 sm:px-4 py-2 flex flex-wrap items-center gap-1.5 bg-[#0F172A]">
               <button
                 type="button"
                 onClick={() => setSelectedMegaCategory('all')}
-                className={`min-h-[32px] px-2.5 py-1 border text-xs font-medium transition-colors whitespace-nowrap shrink-0 rounded-md ${
+                className={`min-h-[32px] px-2.5 py-1 border text-xs font-medium transition-colors text-left leading-snug max-w-full rounded-md ${
                   selectedMegaCategory === 'all'
                     ? 'bg-[#38BDF8]/15 border-[#38BDF8] text-[#38BDF8]'
                     : 'bg-[#0B1220] border-[#24344D] text-[#889DBB] hover:text-[#EDF4FC]'
@@ -400,7 +400,7 @@ export const LibraryView: React.FC = () => {
                     key={cat.id}
                     type="button"
                     onClick={() => setSelectedMegaCategory(cat.id)}
-                    className={`min-h-[32px] px-2.5 py-1 border text-xs font-medium transition-colors whitespace-nowrap shrink-0 rounded-md ${
+                    className={`min-h-[32px] px-2.5 py-1 border text-xs font-medium transition-colors text-left leading-snug max-w-full rounded-md ${
                       selectedMegaCategory === cat.id
                         ? 'bg-[#38BDF8]/15 border-[#38BDF8] text-[#38BDF8]'
                         : 'bg-[#0B1220] border-[#24344D] text-[#889DBB] hover:text-[#EDF4FC]'
@@ -488,16 +488,16 @@ export const LibraryView: React.FC = () => {
               }`}
             >
               {/* Sticky Mobile Back & Stepper Bar */}
-              <div className="lg:hidden sticky top-12 z-20 px-3 py-2 bg-[#0F172A]/95 backdrop-blur border-b border-[#24344D] flex items-center justify-between gap-2">
+              <div className="lg:hidden sticky top-12 z-20 px-3 py-2 bg-[#0F172A]/95 backdrop-blur border-b border-[#24344D] flex flex-wrap items-center justify-between gap-2">
                 <button
                   type="button"
                   onClick={() => setMobileShowDetail(false)}
-                  className="min-h-[36px] px-2.5 py-1 bg-[#1B2942] hover:bg-[#233452] border border-[#38BDF8]/45 text-xs font-semibold text-[#EDF4FC] inline-flex items-center gap-1.5 rounded-md shrink-0"
+                  className="min-h-[36px] px-2.5 py-1 bg-[#1B2942] hover:bg-[#233452] border border-[#38BDF8]/45 text-xs font-semibold text-[#EDF4FC] inline-flex items-center gap-1.5 rounded-md min-w-0 max-w-full text-left leading-tight"
                 >
-                  <ArrowLeft className="w-3.5 h-3.5 text-[#38BDF8]" aria-hidden="true" />
+                  <ArrowLeft className="w-3.5 h-3.5 text-[#38BDF8] shrink-0" aria-hidden="true" />
                   <span>Volver a la lista ({searchHits.length})</span>
                 </button>
-                <div className="flex items-center gap-1.5 shrink-0">
+                <div className="flex items-center gap-1.5 shrink-0 ml-auto">
                   {activeHitIndex >= 0 && (
                     <span className="text-[11px] font-mono-tabular text-[#889DBB]">
                       {activeHitIndex + 1}/{searchHits.length}
@@ -778,7 +778,7 @@ export const LibraryView: React.FC = () => {
 
                 {/* Verifiable Citations */}
                 <div className="border-t border-[#24344D] pt-3 space-y-2">
-                  <div className="flex items-center justify-between gap-2">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
                     <h4 className="font-semibold text-[#BAE6FD] inline-flex items-center gap-1.5">
                       <BookMarked className="w-3.5 h-3.5" aria-hidden="true" />
                       <span>Bibliografía vinculada</span>

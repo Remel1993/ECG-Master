@@ -342,9 +342,9 @@ export const EmergenciesView: React.FC = () => {
 
   return (
     <div className="space-y-3 sm:space-y-4">
-      {/* Horizontal Swipeable Scenario Rail on Mobile, 4-Col Grid on Desktop */}
+      {/* Responsive Scenario Selector Grid */}
       <section className="border border-[#24344D] bg-[#131E33] divide-y divide-[#24344D]">
-        <div className="px-3.5 sm:px-4 py-2.5 flex items-center justify-between gap-2">
+        <div className="px-3.5 sm:px-4 py-2.5 flex flex-wrap items-center justify-between gap-2">
           <h2 className="text-sm sm:text-base font-semibold text-[#EDF4FC]">
             Escenarios de Emergencias Cardiovasculares
           </h2>
@@ -352,7 +352,7 @@ export const EmergenciesView: React.FC = () => {
             {EMERGENCY_SCENARIOS.length} casos
           </span>
         </div>
-        <div className="flex overflow-x-auto no-scrollbar lg:grid lg:grid-cols-4 divide-x divide-[#24344D] bg-[#0F172A]">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-px bg-[#24344D]">
           {EMERGENCY_SCENARIOS.map((sc) => {
             const active = sc.id === selectedScenario.id;
             const saved = modeScores[`emergency:${sc.id}`];
@@ -361,14 +361,14 @@ export const EmergenciesView: React.FC = () => {
                 key={sc.id}
                 type="button"
                 onClick={() => startScenario(sc)}
-                className={`min-w-[205px] lg:min-w-0 text-left px-3.5 py-2.5 transition-colors border-b border-[#24344D] shrink-0 ${
+                className={`w-full text-left px-3.5 py-2.5 transition-colors flex flex-col justify-between ${
                   active
-                    ? 'bg-[#E34F55]/12 text-[#EDF4FC] border-b-2 border-b-[#E34F55]'
-                    : 'text-[#889DBB] hover:text-[#EDF4FC] hover:bg-[#131E33]'
+                    ? 'bg-[#1B1722] text-[#EDF4FC] border-b-2 border-b-[#E34F55]'
+                    : 'bg-[#0F172A] text-[#889DBB] hover:text-[#EDF4FC] hover:bg-[#131E33]'
                 }`}
               >
                 <div className="text-xs font-semibold leading-snug">{sc.title}</div>
-                <div className="flex items-center justify-between gap-2 text-[11px] font-mono-tabular opacity-85 mt-0.5">
+                <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono-tabular opacity-85 mt-0.5">
                   <span>
                     {sc.category} · {sc.difficulty}
                   </span>
@@ -571,7 +571,7 @@ export const EmergenciesView: React.FC = () => {
             <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
               {/* Defibrillator / Cardioversion */}
               <div className="border border-[#24344D] bg-[#0B1220] p-2.5 space-y-2">
-                <div className="flex items-center justify-between text-[11px] font-mono-tabular">
+                <div className="flex flex-wrap items-center justify-between gap-1.5 text-[11px] font-mono-tabular">
                   <span className="font-semibold text-[#E5B85C] uppercase tracking-wider">
                     Desfibrilador / Cardioversor
                   </span>
@@ -588,8 +588,8 @@ export const EmergenciesView: React.FC = () => {
                   </button>
                 </div>
 
-                <div className="flex items-center justify-between gap-2">
-                  <div className="flex items-center border border-[#24344D] bg-[#131E33] divide-x divide-[#24344D]">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex flex-wrap items-center border border-[#24344D] bg-[#131E33] divide-x divide-[#24344D] max-w-full">
                     {([50, 100, 150, 200] as const).map((j) => (
                       <button
                         key={j}
@@ -609,9 +609,9 @@ export const EmergenciesView: React.FC = () => {
                   <button
                     type="button"
                     onClick={handleDeliverShock}
-                    className="min-h-[32px] px-2.5 py-1 bg-[#E34F55] hover:bg-[#CF4147] text-white text-xs font-semibold inline-flex items-center gap-1 rounded-sm shrink-0"
+                    className="min-h-[32px] px-2.5 py-1 bg-[#E34F55] hover:bg-[#CF4147] text-white text-xs font-semibold inline-flex items-center justify-center gap-1 rounded-sm"
                   >
-                    <Zap className="w-3.5 h-3.5" aria-hidden="true" />
+                    <Zap className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                     <span>Descarga</span>
                   </button>
                 </div>
@@ -619,7 +619,7 @@ export const EmergenciesView: React.FC = () => {
 
               {/* Transcutaneous Pacemaker */}
               <div className="border border-[#24344D] bg-[#0B1220] p-2.5 space-y-2">
-                <div className="flex items-center justify-between text-[11px] font-mono-tabular">
+                <div className="flex flex-wrap items-center justify-between gap-1.5 text-[11px] font-mono-tabular">
                   <span className="font-semibold text-[#38BDF8] uppercase tracking-wider">
                     Marcapasos Transcutáneo
                   </span>

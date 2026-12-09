@@ -96,7 +96,7 @@ export const ProfileView: React.FC = () => {
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2 shrink-0">
+        <div className="flex flex-wrap items-center gap-2 max-w-full">
           <button
             type="button"
             onClick={() => setActiveModule('progreso')}
@@ -286,7 +286,7 @@ export const ProfileView: React.FC = () => {
 
         <section className="lg:col-span-6 border border-[#24344D] bg-[#131E33] p-4 sm:p-5 flex flex-col justify-between gap-4">
           <div className="space-y-3">
-            <div className="flex items-center justify-between gap-2">
+            <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2">
                 <Trophy className="w-4 h-4 text-[#38BDF8]" aria-hidden="true" />
                 <h3 className="text-sm font-semibold text-[#EDF4FC]">

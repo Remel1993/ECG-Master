@@ -462,7 +462,7 @@ export const VisualAtlasStage: React.FC<VisualAtlasStageProps> = ({
       {/* Selected Hotspot Inspector */}
       {activeHotspot && (
         <div className="border border-[#24344D] bg-[#0F172A] p-3 space-y-1.5">
-          <div className="flex items-center justify-between gap-2">
+          <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2 min-w-0">
               <span className="inline-flex items-center justify-center w-6 h-6 border border-[#38BDF8] bg-[#38BDF8]/15 text-xs font-mono-tabular font-bold text-[#38BDF8] shrink-0">
                 {activeHotspot.index}
@@ -521,11 +521,11 @@ export const VisualAtlasStage: React.FC<VisualAtlasStageProps> = ({
             className="w-full max-w-5xl border border-[#334A6D] bg-[#0F172A] overflow-hidden"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="px-3.5 py-2.5 border-b border-[#24344D] flex items-center justify-between gap-2">
-              <div className="text-xs sm:text-sm font-semibold text-[#EDF4FC] leading-snug">
+            <div className="px-3.5 py-2.5 border-b border-[#24344D] flex flex-wrap items-center justify-between gap-2">
+              <div className="text-xs sm:text-sm font-semibold text-[#EDF4FC] leading-snug min-w-0">
                 {atlas.number}. {atlas.title}
               </div>
-              <div className="flex items-center gap-1.5 shrink-0">
+              <div className="flex flex-wrap items-center gap-1.5 max-w-full">
                 <button
                   type="button"
                   onClick={() => annotator.selectTool('loupe')}

@@ -690,7 +690,7 @@ export const ClinicalAnatomyAtlas: React.FC<ClinicalAnatomyAtlasProps> = ({
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2 shrink-0">
+        <div className="flex flex-wrap items-center gap-2 max-w-full">
           <button
             type="button"
             onClick={() => setActiveModule('fundamentos')}
@@ -983,7 +983,7 @@ export const ClinicalAnatomyAtlas: React.FC<ClinicalAnatomyAtlasProps> = ({
               </div>
 
               {/* Quick reference cheat row */}
-              <div className="border-t border-[#24344D] pt-3 flex items-center justify-between gap-2 text-[11px] text-[#889DBB]">
+              <div className="border-t border-[#24344D] pt-3 flex flex-wrap items-center justify-between gap-2 text-[11px] text-[#889DBB]">
                 <span>
                   LMC: Medioclavicular · LAA: Axilar anterior · LAM: Axilar media
                 </span>
@@ -1040,10 +1040,10 @@ export const ClinicalAnatomyAtlas: React.FC<ClinicalAnatomyAtlasProps> = ({
                   <button
                     type="button"
                     onClick={() => loadRhythmInSimulator(selectedNode.rhythmId)}
-                    className="w-full min-h-[38px] px-3 py-2 bg-[#38BDF8] hover:bg-[#60CFFF] text-[#080E1A] text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition-colors"
+                    className="w-full min-h-[38px] px-3 py-2 bg-[#38BDF8] hover:bg-[#60CFFF] text-[#080E1A] text-xs font-semibold inline-flex items-center justify-center gap-1.5 text-center leading-snug transition-colors"
                   >
-                    <Activity className="w-3.5 h-3.5" aria-hidden="true" />
-                    Abrir ejemplo en Simulador: {selectedNode.rhythmLabel}
+                    <Activity className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                    <span>Abrir ejemplo en Simulador: {selectedNode.rhythmLabel}</span>
                   </button>
                 </div>
 
@@ -1093,13 +1093,13 @@ export const ClinicalAnatomyAtlas: React.FC<ClinicalAnatomyAtlasProps> = ({
             className="w-full max-w-5xl border border-[#334A6D] bg-[#0F172A] overflow-hidden"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="px-3.5 py-2.5 border-b border-[#24344D] flex items-center justify-between gap-2">
-              <div className="text-xs sm:text-sm font-semibold text-[#EDF4FC] leading-snug">
+            <div className="px-3.5 py-2.5 border-b border-[#24344D] flex flex-wrap items-center justify-between gap-2">
+              <div className="text-xs sm:text-sm font-semibold text-[#EDF4FC] leading-snug min-w-0">
                 {tab === 'electrodes'
                   ? `Colocación de Electrodos (12 Derivaciones · ${standard.toUpperCase()})`
                   : 'Sistema de Conducción Eléctrico Cardíaco'}
               </div>
-              <div className="flex items-center gap-2 shrink-0">
+              <div className="flex flex-wrap items-center gap-2 max-w-full">
                 {!compact && (
                   <>
                     <button

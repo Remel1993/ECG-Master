@@ -495,9 +495,9 @@ export const BibliographyView: React.FC = () => {
                       setActiveTab('fuentes');
                       setLightboxPlate(null);
                     }}
-                    className="px-4 py-2.5 border border-[#24344D] hover:border-[#BAE6FD] text-xs sm:text-[13px] font-medium text-[#BAE6FD] inline-flex items-center gap-2 rounded-sm cursor-pointer"
+                    className="px-4 py-2.5 border border-[#24344D] hover:border-[#BAE6FD] text-xs sm:text-[13px] font-medium text-[#BAE6FD] inline-flex items-center gap-2 text-left leading-snug max-w-full rounded-sm cursor-pointer"
                   >
-                    <BookMarked className="w-4 h-4" />
+                    <BookMarked className="w-4 h-4 shrink-0" />
                     <span>
                       Consultar fuente bibliográfica: {getBibliographySourceById(lightboxPlate.sourceId)?.title}
                     </span>
@@ -678,7 +678,7 @@ export const BibliographyView: React.FC = () => {
 
           {/* Source Detail + High-Res Hero Plate + Linked Rhythms */}
           <div className={`lg:col-span-7 divide-y divide-[#24344D] ${mobileShowSource ? 'block' : 'hidden lg:block'}`}>
-            <div className="lg:hidden px-3 py-2.5 bg-[#0F172A] flex items-center justify-between gap-2">
+            <div className="lg:hidden px-3 py-2.5 bg-[#0F172A] flex flex-wrap items-center justify-between gap-2">
               <button
                 type="button"
                 onClick={() => setMobileShowSource(false)}
@@ -1172,17 +1172,17 @@ export const BibliographyView: React.FC = () => {
                 </div>
 
                 <div className="px-4 sm:px-5 py-3 bg-[#0B1220] flex flex-wrap items-center justify-between gap-3">
-                  <div className="text-xs text-[#ECC778] leading-relaxed flex-1 min-w-[240px]">
+                  <div className="text-xs text-[#ECC778] leading-relaxed flex-1 min-w-0 basis-full sm:basis-[240px]">
                     <strong>Nota clínica y calibración:</strong> {rule.clinicalCaveat}
                   </div>
-                  <div className="flex flex-wrap items-center gap-2 shrink-0">
+                  <div className="flex flex-wrap items-center gap-2 max-w-full">
                     {practiceRhythm && (
                       <button
                         type="button"
                         onClick={() => loadRhythmInSimulator(practiceRhythm.id, true)}
-                        className="px-3 py-1.5 bg-[#38BDF8]/12 border border-[#38BDF8]/40 hover:border-[#38BDF8] text-[11px] font-medium text-[#38BDF8] inline-flex items-center gap-1.5 rounded-sm cursor-pointer"
+                        className="px-3 py-1.5 bg-[#38BDF8]/12 border border-[#38BDF8]/40 hover:border-[#38BDF8] text-[11px] font-medium text-[#38BDF8] inline-flex items-center gap-1.5 text-left leading-snug max-w-full rounded-sm cursor-pointer"
                       >
-                        <Activity className="w-3.5 h-3.5" />
+                        <Activity className="w-3.5 h-3.5 shrink-0" />
                         <span>Practicar: {practiceRhythm.name}</span>
                       </button>
                     )}
