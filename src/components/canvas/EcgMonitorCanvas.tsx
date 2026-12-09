@@ -80,6 +80,7 @@ export const EcgMonitorCanvas: React.FC<EcgMonitorCanvasProps> = ({
 
   const [caliper, setCaliper] = useState<CaliperMeasurement | null>(null);
   const draggingCaliperRef = useRef(false);
+  const caliperDragTargetRef = useRef<'x1' | 'x2'>('x2');
   const [heightRuler, setHeightRuler] = useState<HeightRulerMeasurement | null>(null);
   const [rulerThumbSide, setRulerThumbSide] = useState<'right' | 'left'>('right');
   const [lockRulerX, setLockRulerX] = useState(false);
@@ -877,7 +878,11 @@ export const EcgMonitorCanvas: React.FC<EcgMonitorCanvasProps> = ({
     const ratio = Math.max(0, Math.min(1, (localX - traceStartX) / traceWidthPx));
 
     if (settings.heightRulerActive) {
-      e.currentTarget.setPointerCapture(e.pointerId);
+      try {
+        e.currentTarget.setPointerCapture(e.pointerId);
+      } catch {
+        // Ignore capture errors on synthetic pointers
+      }
       draggingHeightRulerRef.current = true;
       const hitSideRail =
         rulerThumbSide === 'right' ? localX >= rect.width - 46 : localX <= 46;
@@ -893,10 +898,32 @@ export const EcgMonitorCanvas: React.FC<EcgMonitorCanvasProps> = ({
         )
       );
     } else if (settings.caliperActive) {
-      e.currentTarget.setPointerCapture(e.pointerId);
+      try {
+        e.currentTarget.setPointerCapture(e.pointerId);
+      } catch {
+        // Ignore capture errors on synthetic pointers
+      }
       draggingCaliperRef.current = true;
+      if (caliper) {
+        const x1Px = traceStartX + caliper.x1Ratio * traceWidthPx;
+        const x2Px = traceStartX + caliper.x2Ratio * traceWidthPx;
+        const dist1 = Math.abs(localX - x1Px);
+        const dist2 = Math.abs(localX - x2Px);
+        if (Math.min(dist1, dist2) <= 28) {
+          const target: 'x1' | 'x2' = dist1 <= dist2 ? 'x1' : 'x2';
+          caliperDragTargetRef.current = target;
+          setCaliper((prev) => (prev ? { ...prev, [target]: ratio } : null));
+          return;
+        }
+      }
+      caliperDragTargetRef.current = 'x2';
       setCaliper({ x1Ratio: ratio, x2Ratio: ratio });
     } else if (!running) {
+      try {
+        e.currentTarget.setPointerCapture(e.pointerId);
+      } catch {
+        // Ignore capture errors on synthetic pointers
+      }
       draggingPanRef.current = {
         startX: e.clientX,
         initialOffsetSec: panOffsetSecRef.current,
@@ -925,7 +952,8 @@ export const EcgMonitorCanvas: React.FC<EcgMonitorCanvasProps> = ({
       );
     } else if (settings.caliperActive && draggingCaliperRef.current) {
       const ratio = Math.max(0, Math.min(1, (e.clientX - rect.left - traceStartX) / traceWidthPx));
-      setCaliper((prev) => (prev ? { ...prev, x2Ratio: ratio } : null));
+      const target = caliperDragTargetRef.current;
+      setCaliper((prev) => (prev ? { ...prev, [target]: ratio } : null));
     } else if (draggingPanRef.current && !running) {
       const dx = e.clientX - draggingPanRef.current.startX;
       const nextOffset = Math.max(
@@ -938,8 +966,12 @@ export const EcgMonitorCanvas: React.FC<EcgMonitorCanvasProps> = ({
   };
 
   const handlePointerUp = (e: React.PointerEvent<HTMLCanvasElement>) => {
-    if (e.currentTarget.hasPointerCapture(e.pointerId)) {
-      e.currentTarget.releasePointerCapture(e.pointerId);
+    try {
+      if (e.currentTarget.hasPointerCapture(e.pointerId)) {
+        e.currentTarget.releasePointerCapture(e.pointerId);
+      }
+    } catch {
+      // Ignore synthetic release errors
     }
     draggingCaliperRef.current = false;
     draggingHeightRulerRef.current = false;
@@ -984,7 +1016,15 @@ export const EcgMonitorCanvas: React.FC<EcgMonitorCanvasProps> = ({
         onPointerMove={handlePointerMove}
         onPointerUp={handlePointerUp}
         onPointerCancel={handlePointerUp}
-        onPointerLeave={handlePointerUp}
+        onPointerLeave={(e) => {
+          try {
+            if (!e.currentTarget.hasPointerCapture(e.pointerId)) {
+              handlePointerUp(e);
+            }
+          } catch {
+            handlePointerUp(e);
+          }
+        }}
         style={{ height: `${height}px` }}
         className={`block w-full ${
           settings.heightRulerActive
@@ -992,7 +1032,7 @@ export const EcgMonitorCanvas: React.FC<EcgMonitorCanvasProps> = ({
             : settings.caliperActive
             ? 'touch-none cursor-crosshair'
             : !running
-            ? 'touch-pan-y cursor-grab active:cursor-grabbing'
+            ? 'touch-none cursor-grab active:cursor-grabbing'
             : 'touch-pan-y cursor-default'
         }`}
       />

@@ -659,12 +659,17 @@ const MiniWaveformDiagram: React.FC<{ kind: NonNullable<CriteriaCardItem['diagra
 };
 
 /** Standalone interactive criteria card rendered when pinned directly on the whiteboard canvas */
-export const PinnedCriteriaWidget: React.FC<{ criteriaId: string }> = ({ criteriaId }) => {
+export const PinnedCriteriaWidget: React.FC<{
+  criteriaId: string;
+  checkedMap?: Record<number, boolean>;
+  onToggleCheck?: (idx: number) => void;
+}> = ({ criteriaId, checkedMap, onToggleCheck }) => {
   const card = useMemo(
     () => CRITERIA_LIBRARY.find((c) => c.id === criteriaId),
     [criteriaId]
   );
-  const [checked, setChecked] = useState<Record<number, boolean>>({});
+  const [localChecked, setLocalChecked] = useState<Record<number, boolean>>({});
+  const activeChecked = checkedMap ?? localChecked;
 
   if (!card) return null;
 
@@ -682,13 +687,21 @@ export const PinnedCriteriaWidget: React.FC<{ criteriaId: string }> = ({ criteri
 
       <ul className="space-y-1.5">
         {card.criteria.map((line, idx) => {
-          const isChecked = !!checked[idx];
+          const isChecked = !!activeChecked[idx];
           return (
             <li key={idx}>
               <button
                 type="button"
-                onClick={() => setChecked((prev) => ({ ...prev, [idx]: !prev[idx] }))}
-                className="w-full text-left flex items-start gap-2 text-[11px] leading-snug"
+                data-criteria-check="true"
+                aria-pressed={isChecked}
+                onClick={() => {
+                  if (onToggleCheck) {
+                    onToggleCheck(idx);
+                  } else {
+                    setLocalChecked((prev) => ({ ...prev, [idx]: !prev[idx] }));
+                  }
+                }}
+                className="pointer-events-auto cursor-pointer w-full text-left flex items-start gap-2 text-[11px] leading-snug py-0.5 rounded-sm hover:bg-[#131E33]/70 transition-colors"
               >
                 {isChecked ? (
                   <CheckSquare

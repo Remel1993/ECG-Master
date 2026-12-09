@@ -860,6 +860,7 @@ interface WhiteboardSessionSnapshot {
     innerW: number;
     maxInnerH: number;
     z?: number;
+    criteriaChecks?: Record<number, boolean>;
   }>;
   lastStoreParamsKey: string;
   liveSimActive?: boolean;
@@ -2362,6 +2363,7 @@ export const WhiteboardView: React.FC = () => {
     innerW: number; // logical CSS width for crisp internal layout
     maxInnerH: number; // max scrollable body height in logical CSS px
     z?: number;
+    criteriaChecks?: Record<number, boolean>;
   }
   const [pinnedWidgets, setPinnedWidgets] = useState<PinnedBoardWidget[]>(
     () => restored?.pinnedWidgets ?? []
@@ -2387,6 +2389,7 @@ export const WhiteboardView: React.FC = () => {
     origPanX: number;
     origPanY: number;
     didDrag: boolean;
+    dragThreshold?: number;
   } | null>(null);
   const suppressWidgetClickUntilRef = useRef<number>(0);
   const pageScrollGripRef = useRef<{
@@ -4057,6 +4060,29 @@ export const WhiteboardView: React.FC = () => {
   }, []);
 
   useEffect(() => {
+    activePointersRef.current.clear();
+    pinchStartRef.current = null;
+    wasPinchGestureRef.current = false;
+    isGestureActiveRef.current = false;
+    isDrawingRef.current = false;
+    activeDrawPointerIdRef.current = null;
+    draggingMarchRef.current = null;
+    draggingCaliperHandleRef.current = null;
+    caliperPreSnapshotRef.current = null;
+    erasePreSnapshotRef.current = null;
+    panDragStartRef.current = null;
+    panStartClientRef.current = null;
+    widgetPanDragRef.current = null;
+    draggingWidgetRef.current = null;
+    laserPointerIdRef.current = null;
+    if (pendingLaserTimerRef.current !== null) {
+      window.clearTimeout(pendingLaserTimerRef.current);
+      pendingLaserTimerRef.current = null;
+    }
+    pendingLaserRef.current = null;
+  }, [tool]);
+
+  useEffect(() => {
     if (typeof window === 'undefined') return;
     const onWinResize = () => {
       setIsPortraitSplit(window.innerWidth < 640);
@@ -4114,6 +4140,8 @@ export const WhiteboardView: React.FC = () => {
         isGestureActiveRef.current = false;
         wasPinchGestureRef.current = false;
         panDragStartRef.current = null;
+        widgetPanDragRef.current = null;
+        draggingWidgetRef.current = null;
         draggingMarchRef.current = null;
         draggingCaliperHandleRef.current = null;
         caliperPreSnapshotRef.current = null;
@@ -4448,10 +4476,15 @@ export const WhiteboardView: React.FC = () => {
 
   // Pointer events (supports single-finger draw, double-tap focal zoom, and 2-finger pinch-to-zoom/pan!)
   const handlePointerDown = (e: React.PointerEvent<HTMLCanvasElement>) => {
-    e.currentTarget.setPointerCapture(e.pointerId);
-    if (e.pointerType === 'mouse') {
+    try {
+      e.currentTarget.setPointerCapture(e.pointerId);
+    } catch {
+      // Ignore synthetic/iframe pointer capture errors
+    }
+    if (e.pointerType === 'mouse' || e.isPrimary) {
       activePointersRef.current.clear();
       pinchStartRef.current = null;
+      wasPinchGestureRef.current = false;
     }
     activePointersRef.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
 
@@ -4538,12 +4571,42 @@ export const WhiteboardView: React.FC = () => {
       }
       const { scale } = getViewTransform();
       const invS = 1 / Math.max(0.08, scale);
-      const hitR = 34 * invS;
-      const legBand = 24 * invS;
+      const hitR = 44 * invS;
+      const legBand = 32 * invS;
       const leftX = Math.min(mc.x1, mc.x2);
       const rightX = Math.max(mc.x1, mc.x2);
+      const midX = (leftX + rightX) / 2;
+      const d1Circle = Math.hypot(wp.x - mc.x1, wp.y - mc.y);
+      const d2Circle = Math.hypot(wp.x - mc.x2, wp.y - mc.y);
 
-      if (Math.hypot(wp.x - mc.x1, wp.y - mc.y) <= hitR || (Math.abs(wp.x - mc.x1) <= legBand && wp.y >= mc.y - 40 * invS && wp.y <= mc.y + 165 * invS)) {
+      // Grabbing the floating measurement badge directly above crossbar drags the whole caliper bridge
+      if (
+        wp.y >= mc.y - 54 * invS &&
+        wp.y <= mc.y - 14 * invS &&
+        Math.abs(wp.x - midX) <= Math.max(85 * invS, (rightX - leftX) / 2 + 12 * invS) &&
+        d1Circle > 24 * invS &&
+        d2Circle > 24 * invS
+      ) {
+        draggingMarchRef.current = {
+          part: 'bridge',
+          pointerId: e.pointerId,
+          startWorldX: wp.x,
+          startWorldY: wp.y,
+          origX1: mc.x1,
+          origX2: mc.x2,
+          origY: mc.y,
+        };
+        return;
+      }
+
+      const onLeg1Band =
+        Math.abs(wp.x - mc.x1) <= legBand && wp.y >= mc.y - 76 * invS && wp.y <= mc.y + 145 * invS;
+      const onLeg2Band =
+        Math.abs(wp.x - mc.x2) <= legBand && wp.y >= mc.y - 76 * invS && wp.y <= mc.y + 145 * invS;
+      const hitLeg1 = d1Circle <= hitR || onLeg1Band;
+      const hitLeg2 = d2Circle <= hitR || onLeg2Band;
+
+      if (hitLeg1 || hitLeg2) {
         if (mc.locked) {
           draggingMarchRef.current = {
             part: 'bridge',
@@ -4554,42 +4617,22 @@ export const WhiteboardView: React.FC = () => {
             origX2: mc.x2,
             origY: mc.y,
           };
-        } else {
-          draggingMarchRef.current = {
-            part: 'leg1',
-            pointerId: e.pointerId,
-            startWorldX: wp.x,
-            origX1: mc.x1,
-            origX2: mc.x2,
-          };
+          return;
         }
+        const score1 = d1Circle <= hitR ? d1Circle : Math.abs(wp.x - mc.x1) + 20 * invS;
+        const score2 = d2Circle <= hitR ? d2Circle : Math.abs(wp.x - mc.x2) + 20 * invS;
+        const chosenPart = hitLeg1 && (!hitLeg2 || score1 <= score2) ? 'leg1' : 'leg2';
+        draggingMarchRef.current = {
+          part: chosenPart,
+          pointerId: e.pointerId,
+          startWorldX: wp.x,
+          origX1: mc.x1,
+          origX2: mc.x2,
+        };
         return;
       }
 
-      if (Math.hypot(wp.x - mc.x2, wp.y - mc.y) <= hitR || (Math.abs(wp.x - mc.x2) <= legBand && wp.y >= mc.y - 40 * invS && wp.y <= mc.y + 165 * invS)) {
-        if (mc.locked) {
-          draggingMarchRef.current = {
-            part: 'bridge',
-            pointerId: e.pointerId,
-            startWorldX: wp.x,
-            startWorldY: wp.y,
-            origX1: mc.x1,
-            origX2: mc.x2,
-            origY: mc.y,
-          };
-        } else {
-          draggingMarchRef.current = {
-            part: 'leg2',
-            pointerId: e.pointerId,
-            startWorldX: wp.x,
-            origX1: mc.x1,
-            origX2: mc.x2,
-          };
-        }
-        return;
-      }
-
-      if (wp.x >= leftX - 18 * invS && wp.x <= rightX + 18 * invS && wp.y >= mc.y - 52 * invS && wp.y <= mc.y + 150 * invS) {
+      if (wp.x >= leftX - 24 * invS && wp.x <= rightX + 24 * invS && wp.y >= mc.y - 54 * invS && wp.y <= mc.y + 150 * invS) {
         draggingMarchRef.current = {
           part: 'bridge',
           pointerId: e.pointerId,
@@ -4721,33 +4764,22 @@ export const WhiteboardView: React.FC = () => {
         return;
       }
 
-      // 2) Check if user grabbed an existing caliper's A/B handle OR the ruler bar itself (screen-space generous radius)
+      // 2) Check if user grabbed an existing caliper's A/B handle (closest wins) OR the ruler bar itself
       const { scale } = getViewTransform();
       const invS = 1 / Math.max(0.08, scale);
-      const handleRadius = 42 * invS;
-      const barRadius = 26 * invS;
+      const handleRadius = 48 * invS;
+      const barRadius = 34 * invS;
       const currentAnns = annotationsRef.current;
       for (let i = currentAnns.length - 1; i >= 0; i--) {
         const a = currentAnns[i];
         if (a.tool !== 'caliper' || !a.start || !a.end) continue;
-        if (Math.hypot(wp.x - a.end.x, wp.y - a.end.y) <= handleRadius) {
+        const distEnd = Math.hypot(wp.x - a.end.x, wp.y - a.end.y);
+        const distStart = Math.hypot(wp.x - a.start.x, wp.y - a.start.y);
+        if (distEnd <= handleRadius || distStart <= handleRadius) {
           caliperPreSnapshotRef.current = currentAnns;
           draggingCaliperHandleRef.current = {
             id: a.id,
-            mode: 'end',
-            pointerId: e.pointerId,
-            startWorld: wp,
-            origStart: { ...a.start },
-            origEnd: { ...a.end },
-            moved: false,
-          };
-          return;
-        }
-        if (Math.hypot(wp.x - a.start.x, wp.y - a.start.y) <= handleRadius) {
-          caliperPreSnapshotRef.current = currentAnns;
-          draggingCaliperHandleRef.current = {
-            id: a.id,
-            mode: 'start',
+            mode: distEnd <= distStart ? 'end' : 'start',
             pointerId: e.pointerId,
             startWorld: wp,
             origStart: { ...a.start },
@@ -5085,6 +5117,13 @@ export const WhiteboardView: React.FC = () => {
   };
 
   const handlePointerUpOrCancel = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    try {
+      if (e.currentTarget.hasPointerCapture(e.pointerId)) {
+        e.currentTarget.releasePointerCapture(e.pointerId);
+      }
+    } catch {
+      // Ignore synthetic release errors
+    }
     const wasPinchingNow = Boolean(pinchStartRef.current);
     const wasPinchGesture = wasPinchGestureRef.current;
     activePointersRef.current.delete(e.pointerId);
@@ -5923,7 +5962,11 @@ export const WhiteboardView: React.FC = () => {
   const handleSplitDividerPointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
     e.preventDefault();
     e.stopPropagation();
-    e.currentTarget.setPointerCapture(e.pointerId);
+    try {
+      e.currentTarget.setPointerCapture(e.pointerId);
+    } catch {
+      // Ignore synthetic capture errors
+    }
     isDraggingSplitRef.current = true;
     setIsDraggingSplit(true);
   };
@@ -5950,8 +5993,12 @@ export const WhiteboardView: React.FC = () => {
 
   const handleSplitDividerPointerUp = (e: React.PointerEvent<HTMLDivElement>) => {
     if (!isDraggingSplitRef.current) return;
-    if (e.currentTarget.hasPointerCapture(e.pointerId)) {
-      e.currentTarget.releasePointerCapture(e.pointerId);
+    try {
+      if (e.currentTarget.hasPointerCapture(e.pointerId)) {
+        e.currentTarget.releasePointerCapture(e.pointerId);
+      }
+    } catch {
+      // Ignore synthetic release errors
     }
     isDraggingSplitRef.current = false;
     setIsDraggingSplit(false);
@@ -7856,9 +7903,10 @@ export const WhiteboardView: React.FC = () => {
                         bringWidgetToFront(w.id);
                         lastFocusWorldRef.current = clientToWorld(e.clientX, e.clientY);
                         if (e.pointerType === 'mouse' && e.button !== 0) return;
-                        if (e.pointerType === 'mouse') {
+                        if (e.pointerType === 'mouse' || e.isPrimary) {
                           activePointersRef.current.clear();
                           pinchStartRef.current = null;
+                          wasPinchGestureRef.current = false;
                         }
                         const targetEl = e.target as HTMLElement | null;
                         const isProtectedControl =
@@ -7869,6 +7917,13 @@ export const WhiteboardView: React.FC = () => {
                         if (isProtectedControl && activePointersRef.current.size === 0) {
                           return;
                         }
+                        const isClickableControl = Boolean(
+                          targetEl?.closest(
+                            widgetsLocked
+                              ? 'button, a, [data-criteria-check="true"]'
+                              : 'button, a, input, select, textarea, [data-criteria-check="true"], [data-no-board-pan="true"]'
+                          )
+                        );
                         activePointersRef.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
                         if (activePointersRef.current.size === 2) {
                           widgetPanDragRef.current = null;
@@ -7883,6 +7938,14 @@ export const WhiteboardView: React.FC = () => {
                         }
                         if (activePointersRef.current.size > 2) return;
 
+                        if (!isClickableControl) {
+                          try {
+                            e.currentTarget.setPointerCapture(e.pointerId);
+                          } catch {
+                            // Ignore capture errors on synthetic pointers
+                          }
+                        }
+
                         widgetPanDragRef.current = {
                           pointerId: e.pointerId,
                           startClientX: e.clientX,
@@ -7890,6 +7953,7 @@ export const WhiteboardView: React.FC = () => {
                           origPanX: panRef.current.x,
                           origPanY: panRef.current.y,
                           didDrag: false,
+                          dragThreshold: isClickableControl ? 8 : 4,
                         };
                       }}
                       onPointerMove={(e) => {
@@ -7905,7 +7969,8 @@ export const WhiteboardView: React.FC = () => {
                         if (!drag || drag.pointerId !== e.pointerId) return;
                         const dx = e.clientX - drag.startClientX;
                         const dy = e.clientY - drag.startClientY;
-                        if (!drag.didDrag && Math.hypot(dx, dy) >= 6) {
+                        const threshold = drag.dragThreshold ?? 4;
+                        if (!drag.didDrag && Math.hypot(dx, dy) >= threshold) {
                           drag.didDrag = true;
                           lastFocusWorldRef.current = null;
                           if (!e.currentTarget.hasPointerCapture(e.pointerId)) {
@@ -7960,11 +8025,18 @@ export const WhiteboardView: React.FC = () => {
                           if (drag.didDrag) {
                             suppressWidgetClickUntilRef.current = performance.now() + 280;
                           }
-                          if (e.currentTarget.hasPointerCapture(e.pointerId)) {
-                            e.currentTarget.releasePointerCapture(e.pointerId);
+                          try {
+                            if (e.currentTarget.hasPointerCapture(e.pointerId)) {
+                              e.currentTarget.releasePointerCapture(e.pointerId);
+                            }
+                          } catch {
+                            // Ignore release errors
                           }
                           widgetPanDragRef.current = null;
-                          if (wasTap && widgetsLocked && activePointersRef.current.size === 0) {
+                          const isCriteriaCheckTap = Boolean(
+                            (e.target as HTMLElement | null)?.closest('[data-criteria-check="true"]')
+                          );
+                          if (wasTap && widgetsLocked && !isCriteriaCheckTap && activePointersRef.current.size === 0) {
                             const now = performance.now();
                             const prev = lastTapRef.current;
                             if (prev && now - prev.t < 320 && Math.hypot(e.clientX - prev.x, e.clientY - prev.y) < 32) {
@@ -8040,7 +8112,11 @@ export const WhiteboardView: React.FC = () => {
                         onPointerDown={(e) => {
                           if (!interactive || widgetsLocked) return;
                           e.stopPropagation();
-                          e.currentTarget.setPointerCapture(e.pointerId);
+                          try {
+                            e.currentTarget.setPointerCapture(e.pointerId);
+                          } catch {
+                            // Ignore synthetic capture errors
+                          }
                           bringWidgetToFront(w.id);
                           draggingWidgetRef.current = {
                             mode: 'move',
@@ -8067,18 +8143,31 @@ export const WhiteboardView: React.FC = () => {
                         }}
                         onPointerUp={(e) => {
                           if (draggingWidgetRef.current?.id === w.id) {
-                            if (e.currentTarget.hasPointerCapture(e.pointerId)) {
-                              e.currentTarget.releasePointerCapture(e.pointerId);
+                            e.stopPropagation();
+                            try {
+                              if (e.currentTarget.hasPointerCapture(e.pointerId)) {
+                                e.currentTarget.releasePointerCapture(e.pointerId);
+                              }
+                            } catch {
+                              // Ignore synthetic release errors
                             }
                             draggingWidgetRef.current = null;
                           }
                         }}
-                        onPointerCancel={() => {
+                        onPointerCancel={(e) => {
                           if (draggingWidgetRef.current?.id === w.id) {
+                            e.stopPropagation();
+                            try {
+                              if (e.currentTarget.hasPointerCapture(e.pointerId)) {
+                                e.currentTarget.releasePointerCapture(e.pointerId);
+                              }
+                            } catch {
+                              // Ignore synthetic release errors
+                            }
                             draggingWidgetRef.current = null;
                           }
                         }}
-                        className={`px-2.5 py-1.5 bg-[#131E33] border-b border-[#24344D] flex items-center justify-between gap-2 touch-none select-none ${
+                        className={`min-h-[34px] px-2.5 py-1.5 bg-[#131E33] border-b border-[#24344D] flex items-center justify-between gap-2 touch-none select-none ${
                           widgetsLocked ? 'cursor-grab active:cursor-grabbing' : 'cursor-move'
                         }`}
                       >
@@ -8170,7 +8259,25 @@ export const WhiteboardView: React.FC = () => {
                           {w.kind === 'measures' && <EcgWaveMeasurementsCard compact />}
                           {w.kind === 'rhythm_guide' && <RhythmReadingCard compact />}
                           {w.kind === 'criteria_card' && w.criteriaId && (
-                            <PinnedCriteriaWidget criteriaId={w.criteriaId} />
+                            <PinnedCriteriaWidget
+                              criteriaId={w.criteriaId}
+                              checkedMap={w.criteriaChecks}
+                              onToggleCheck={(checkIdx) =>
+                                setPinnedWidgets((prev) =>
+                                  prev.map((item) =>
+                                    item.id === w.id
+                                      ? {
+                                          ...item,
+                                          criteriaChecks: {
+                                            ...(item.criteriaChecks ?? {}),
+                                            [checkIdx]: !item.criteriaChecks?.[checkIdx],
+                                          },
+                                        }
+                                      : item
+                                  )
+                                )
+                              }
+                            />
                           )}
                           {w.kind === 'fundamental_atlas' && w.atlasId && (
                             <VisualAtlasStage atlas={getVisualAtlasById(w.atlasId)} compact />
@@ -8192,7 +8299,11 @@ export const WhiteboardView: React.FC = () => {
                           title="Arrastra para cambiar tamaño"
                           onPointerDown={(e) => {
                             e.stopPropagation();
-                            e.currentTarget.setPointerCapture(e.pointerId);
+                            try {
+                              e.currentTarget.setPointerCapture(e.pointerId);
+                            } catch {
+                              // Ignore synthetic capture errors
+                            }
                             draggingWidgetRef.current = {
                               mode: 'resize',
                               id: w.id,
@@ -8214,23 +8325,33 @@ export const WhiteboardView: React.FC = () => {
                           }}
                           onPointerUp={(e) => {
                             if (draggingWidgetRef.current?.id === w.id) {
-                              if (e.currentTarget.hasPointerCapture(e.pointerId)) {
-                                e.currentTarget.releasePointerCapture(e.pointerId);
+                              e.stopPropagation();
+                              try {
+                                if (e.currentTarget.hasPointerCapture(e.pointerId)) {
+                                  e.currentTarget.releasePointerCapture(e.pointerId);
+                                }
+                              } catch {
+                                // Ignore synthetic release errors
                               }
                               draggingWidgetRef.current = null;
                             }
                           }}
                           onPointerCancel={(e) => {
                             if (draggingWidgetRef.current?.id === w.id) {
-                              if (e.currentTarget.hasPointerCapture(e.pointerId)) {
-                                e.currentTarget.releasePointerCapture(e.pointerId);
+                              e.stopPropagation();
+                              try {
+                                if (e.currentTarget.hasPointerCapture(e.pointerId)) {
+                                  e.currentTarget.releasePointerCapture(e.pointerId);
+                                }
+                              } catch {
+                                // Ignore synthetic release errors
                               }
                               draggingWidgetRef.current = null;
                             }
                           }}
-                          className="absolute bottom-0 right-0 w-6 h-6 cursor-nwse-resize touch-none flex items-end justify-end p-0.5 bg-[#131E33]/80 border-t border-l border-[#38BDF8]/70"
+                          className="absolute bottom-0 right-0 w-9 h-9 cursor-nwse-resize touch-none flex items-end justify-end p-1 bg-[#131E33]/85 border-t border-l border-[#38BDF8]/75"
                         >
-                          <div className="w-2.5 h-2.5 border-r-2 border-b-2 border-[#38BDF8]" />
+                          <div className="w-3 h-3 border-r-2 border-b-2 border-[#38BDF8]" />
                         </div>
                       )}
                     </div>
@@ -8319,7 +8440,10 @@ export const WhiteboardView: React.FC = () => {
                           )}
                           {w.kind === 'measures' && <EcgWaveMeasurementsCard compact />}
                           {w.kind === 'criteria_card' && w.criteriaId && (
-                            <PinnedCriteriaWidget criteriaId={w.criteriaId} />
+                            <PinnedCriteriaWidget
+                              criteriaId={w.criteriaId}
+                              checkedMap={w.criteriaChecks}
+                            />
                           )}
                           {w.kind === 'fundamental_atlas' && w.atlasId && (
                             <VisualAtlasStage atlas={getVisualAtlasById(w.atlasId)} compact />
@@ -9073,7 +9197,7 @@ export const WhiteboardView: React.FC = () => {
                     : tool === 'pan'
                       ? pinnedWidgets.length > 0
                         ? widgetsLocked
-                          ? 'Candado activo · Arrastra cualquier parte para mover la pizarra · Toca Candado para desbloquear'
+                          ? 'Candado activo · Arrastra para mover · Checks de criterios siguen activos'
                           : 'Toca los cuadros para mover la pantalla · Candado bloquea controles · 2 dedos para zoom'
                         : 'Arrastra para desplazar · 2 dedos para zoom'
                       : tool === 'text'
