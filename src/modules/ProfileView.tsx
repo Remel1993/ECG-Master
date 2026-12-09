@@ -6,16 +6,18 @@ import {
   CheckCircle2,
   ClipboardCheck,
   Database,
-  Flame,
   Save,
   Settings,
   Target,
   Trophy,
   User,
 } from 'lucide-react';
+import { SlidingDrawerBox } from '../components/ui/SlidingDrawerBox';
+import { StreakFireIcon } from '../components/ui/StreakFireIcon';
 import { useAppStore } from '../store/useAppStore';
 import { DifficultyLevel } from '../types/ecg';
 import { computeUserAnalytics } from '../utils/analytics';
+import { getStreakStatus } from '../utils/streak';
 
 const LEVELS: DifficultyLevel[] = ['Básico', 'Intermedio', 'Avanzado', 'Experto'];
 
@@ -34,6 +36,9 @@ export const ProfileView: React.FC = () => {
   const storageMode = useAppStore((s) => s.storageMode);
   const updateProfile = useAppStore((s) => s.updateProfile);
   const setActiveModule = useAppStore((s) => s.setActiveModule);
+  const openLevelAssessment = useAppStore((s) => s.openLevelAssessment);
+  const openEvaluationsTab = useAppStore((s) => s.openEvaluationsTab);
+  const lastLevelAssessment = persisted.lastLevelAssessment ?? null;
 
   const [name, setName] = useState(persisted.profile.name);
   const [role, setRole] = useState(persisted.profile.role);
@@ -43,6 +48,7 @@ export const ProfileView: React.FC = () => {
   const [savedFeedback, setSavedFeedback] = useState<string | null>(null);
 
   const analytics = useMemo(() => computeUserAnalytics(persisted), [persisted]);
+  const streakStatus = useMemo(() => getStreakStatus(persisted.profile), [persisted.profile]);
   const topScores = useMemo(
     () =>
       Object.values(persisted.modeScores ?? {})
@@ -120,7 +126,7 @@ export const ProfileView: React.FC = () => {
       <section className="border border-[#24344D] bg-[#131E33] grid grid-cols-2 lg:grid-cols-4 divide-y lg:divide-y-0 divide-x divide-[#24344D]">
         <button
           type="button"
-          onClick={() => setActiveModule('progreso')}
+          onClick={openLevelAssessment}
           className="p-4 space-y-1 text-left hover:bg-[#1B2942] transition-colors cursor-pointer"
         >
           <div className="flex items-center gap-1.5 text-xs text-[#889DBB]">
@@ -128,10 +134,12 @@ export const ProfileView: React.FC = () => {
             <span>Nivel real</span>
           </div>
           <div className="text-xl sm:text-2xl font-bold text-[#EDF4FC]">
-            {analytics.computedLevel}
+            {lastLevelAssessment ? lastLevelAssessment.determinedLevel : analytics.computedLevel}
           </div>
           <div className="text-[11px] font-mono-tabular text-[#38BDF8]">
-            {analytics.overallProgressPercent}% progreso global
+            {lastLevelAssessment
+              ? `Diagnóstico 30 preg.: ${lastLevelAssessment.percentage}%`
+              : `${analytics.overallProgressPercent}% progreso · Hacer examen 30 preg.`}
           </div>
         </button>
 
@@ -158,17 +166,27 @@ export const ProfileView: React.FC = () => {
           className="p-4 space-y-1 text-left hover:bg-[#1B2942] transition-colors cursor-pointer"
         >
           <div className="flex items-center gap-1.5 text-xs text-[#889DBB]">
-            <Flame className="w-3.5 h-3.5 text-[#E5B85C] shrink-0" aria-hidden="true" />
+            <StreakFireIcon active={streakStatus.isActive} className="w-4 h-4" />
             <span>Racha diaria</span>
           </div>
-          <div className="text-xl sm:text-2xl font-bold font-mono-tabular text-[#E5B85C]">
-            {persisted.profile.dailyStreak}{' '}
+          <div
+            className={`text-xl sm:text-2xl font-bold font-mono-tabular ${
+              streakStatus.isActive ? 'text-[#E5B85C]' : 'text-[#889DBB]'
+            }`}
+          >
+            {streakStatus.days}{' '}
             <span className="text-xs font-normal text-[#889DBB]">
-              {persisted.profile.dailyStreak === 1 ? 'día' : 'días'}
+              {streakStatus.days === 1 ? 'día' : 'días'}
             </span>
           </div>
           <div className="text-[11px] text-[#889DBB]">
-            {persisted.profile.dailyChallengeCompleted ? 'Reto diario completado' : 'Reto diario disponible'}
+            {streakStatus.completedToday
+              ? streakStatus.dailyChallengeDoneToday
+                ? 'Activa hoy · Reto completado'
+                : 'Activa hoy'
+              : streakStatus.pendingToday
+              ? 'Activa · Practica hoy para sumar'
+              : 'Inactiva · Completa el reto hoy'}
           </div>
         </button>
 
@@ -284,22 +302,18 @@ export const ProfileView: React.FC = () => {
           </div>
         </section>
 
-        <section className="lg:col-span-6 border border-[#24344D] bg-[#131E33] p-4 sm:p-5 flex flex-col justify-between gap-4">
-          <div className="space-y-3">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="flex items-center gap-2">
-                <Trophy className="w-4 h-4 text-[#38BDF8]" aria-hidden="true" />
-                <h3 className="text-sm font-semibold text-[#EDF4FC]">
-                  Mejores puntuaciones guardadas
-                </h3>
-              </div>
-              <span className="text-xs font-mono-tabular text-[#889DBB]">
-                {Object.keys(persisted.modeScores ?? {}).length} modos
-              </span>
-            </div>
-
+        <div className="lg:col-span-6 space-y-3">
+          <SlidingDrawerBox
+            title="Mejores puntuaciones guardadas"
+            badge={`${Object.keys(persisted.modeScores ?? {}).length} modos guardados${
+              topScores.length > 0 ? ` · Mejor ${topScores[0].bestPercent}%` : ''
+            }`}
+            icon={<Trophy className="w-4 h-4 text-[#38BDF8]" aria-hidden="true" />}
+            defaultOpen={false}
+            maxHeightClass="max-h-56"
+          >
             {topScores.length === 0 ? (
-              <div className="bg-[#0B1220] border border-[#24344D] p-4 space-y-3 text-xs text-[#889DBB]">
+              <div className="p-4 space-y-3 text-xs text-[#889DBB]">
                 <p className="leading-relaxed">
                   Todavía no has registrado puntuaciones. Completa una evaluación, una serie del Archivo ECG o un escenario de emergencia para guardar tus marcas aquí.
                 </p>
@@ -322,7 +336,7 @@ export const ProfileView: React.FC = () => {
                 </div>
               </div>
             ) : (
-              <div className="border border-[#24344D] divide-y divide-[#24344D] bg-[#0B1220] max-h-56 overflow-y-auto overscroll-contain">
+              <div className="divide-y divide-[#24344D]">
                 {topScores.map((ms) => {
                   const groupLabel =
                     ms.group === 'ecg500'
@@ -334,9 +348,15 @@ export const ProfileView: React.FC = () => {
                     <button
                       key={ms.modeKey}
                       type="button"
-                      onClick={() =>
-                        setActiveModule(ms.group === 'emergency' ? 'emergencias' : 'evaluaciones')
-                      }
+                      onClick={() => {
+                        if (ms.modeKey === 'level_assessment:30') {
+                          openLevelAssessment();
+                        } else if (ms.group === 'emergency') {
+                          setActiveModule('emergencias');
+                        } else {
+                          openEvaluationsTab(ms.group === 'ecg500' ? 'training500' : 'classic');
+                        }
+                      }}
                       className="w-full px-3.5 py-2.5 flex items-center justify-between gap-3 text-xs text-left hover:bg-[#1B2942] transition-colors group cursor-pointer"
                     >
                       <div className="min-w-0 space-y-0.5">
@@ -359,9 +379,9 @@ export const ProfileView: React.FC = () => {
                 })}
               </div>
             )}
-          </div>
+          </SlidingDrawerBox>
 
-          <div className="pt-3 border-t border-[#24344D] text-xs text-[#889DBB] flex flex-wrap items-center justify-between gap-2">
+          <div className="border border-[#24344D] bg-[#131E33] px-4 py-3 text-xs text-[#889DBB] flex flex-wrap items-center justify-between gap-2">
             <span>
               Última actividad:{' '}
               <button
@@ -373,7 +393,7 @@ export const ProfileView: React.FC = () => {
               </button>
             </span>
           </div>
-        </section>
+        </div>
       </div>
     </div>
   );

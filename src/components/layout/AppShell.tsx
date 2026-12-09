@@ -27,6 +27,8 @@ import { OfflineIndicator } from '../pwa/OfflineIndicator';
 import { PWAInstallButton } from '../pwa/PWAInstallButton';
 import { resetScrollToTop } from '../../utils/scrollUtils';
 import { runBackInterceptors, setBrowserBackGuardArmer } from '../../utils/backNavigation';
+import { getStreakStatus } from '../../utils/streak';
+import { StreakFireIcon } from '../ui/StreakFireIcon';
 import { ECG_500_CATEGORIES } from '../../data/ecg500/categories';
 
 const ECG_CATALOG_TOTAL = ECG_500_CATEGORIES.reduce((acc, c) => acc + c.targetCount, 0);
@@ -538,8 +540,13 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
                 <div className="text-xs font-semibold text-[#EDF4FC] leading-snug break-words">
                   {profile.name}
                 </div>
-                <div className="text-[11px] font-mono-tabular text-[#889DBB] leading-snug">
-                  {profile.learningLevel} · Racha {profile.dailyStreak} d
+                <div className="text-[11px] font-mono-tabular text-[#889DBB] leading-snug flex items-center gap-1 flex-wrap">
+                  <span>{profile.learningLevel}</span>
+                  <span aria-hidden="true">·</span>
+                  <span className="inline-flex items-center gap-1">
+                    <StreakFireIcon active={getStreakStatus(profile).isActive} className="w-3.5 h-3.5" />
+                    <span>Racha {getStreakStatus(profile).days} d</span>
+                  </span>
                 </div>
               </button>
               <p className="px-2 text-[10px] leading-relaxed text-[#647A99]">

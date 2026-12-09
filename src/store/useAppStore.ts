@@ -14,11 +14,13 @@ import {
   resolveExamModeKey,
   savePersistedData,
 } from '../persistence/db';
+import { advanceStreakForToday, getLocalDateKey } from '../utils/streak';
 import {
   AppSettings,
   EcgParameters,
   ExamResultRecord,
   LeadName,
+  LevelAssessmentRecord,
   MegaCategoryId,
   ModuleId,
   MonitorSettings,
@@ -40,7 +42,8 @@ export interface ModuleViewMemory {
   academyLevel?: 1 | 2 | 3 | 4 | 5;
   academyLessonId?: string;
   academyMobileShowLesson?: boolean;
-  evalTab?: 'training500' | 'classic';
+  evalTab?: 'nivelacion' | 'training500' | 'classic';
+  selectedSavedExamId?: string | null;
   bibTab?: 'fuentes' | 'atlas' | 'documentos' | 'reglas';
   bibSourceId?: string;
   bibMobileShowSource?: boolean;
@@ -88,6 +91,9 @@ interface AppState {
   updateViewMemory: (partial: Partial<ModuleViewMemory>) => void;
   openTwelveLeadViewer: () => void;
   openClinicalCases: () => void;
+  openLevelAssessment: () => void;
+  openExamFromHistory: (exam: ExamResultRecord) => void;
+  openEvaluationsTab: (tab: 'nivelacion' | 'training500' | 'classic') => void;
   clearPendingTraining500Mode: () => void;
   openAtlasInWhiteboard: (atlasId: string) => void;
   clearPendingWhiteboardAtlasId: () => void;
@@ -114,8 +120,9 @@ interface AppState {
   completeLesson: (lessonId: string, scorePercent: number) => Promise<void>;
   recordRhythmPractice: (rhythmId: RhythmId, isCorrect: boolean, responseTimeSec: number) => Promise<void>;
   recordExamResult: (result: ExamResultRecord) => Promise<void>;
+  recordLevelAssessment: (assessment: LevelAssessmentRecord, examRecord: ExamResultRecord) => Promise<void>;
   recordScenarioAttempt: (attempt: ScenarioAttemptRecord) => Promise<void>;
-  completeDailyChallenge: (isCorrect: boolean) => Promise<void>;
+  completeDailyChallenge: (isCorrect: boolean, chosenIndex?: number) => Promise<void>;
   updateProfile: (partial: Partial<UserProfile>) => Promise<void>;
   updateAppSettings: (partial: Partial<AppSettings>) => Promise<void>;
   importBackupData: (rawJson: string) => Promise<{ ok: boolean; error?: string }>;
@@ -346,6 +353,84 @@ export const useAppStore = create<AppState>((set, get) => ({
         navTransitionToken: state.navTransitionToken + 1,
         viewMemory: { ...state.viewMemory, evalTab: 'training500' },
         pendingTraining500Mode: 'casos',
+        persisted: nextPersisted,
+      };
+    });
+  },
+
+  openLevelAssessment: () => {
+    set((state) => {
+      const nextHistory = pushNavHistory(state, { module: 'evaluaciones' });
+      const nextPersisted: PersistedUserData = {
+        ...state.persisted,
+        lastModule: 'evaluaciones',
+        lastActivityLabel: 'Examen de Nivel Real (30 Preguntas)',
+      };
+      persistHelper(nextPersisted);
+      return {
+        activeModule: 'evaluaciones',
+        navigationHistory: nextHistory,
+        navTransitionToken: state.navTransitionToken + 1,
+        viewMemory: {
+          ...state.viewMemory,
+          evalTab: 'nivelacion',
+          selectedSavedExamId: null,
+        },
+        pendingTraining500Mode: null,
+        persisted: nextPersisted,
+      };
+    });
+  },
+
+  openExamFromHistory: (exam) => {
+    const isLevelExam =
+      exam.mode === 'level_assessment' || exam.modeKey === 'level_assessment:30';
+    set((state) => {
+      const nextHistory = pushNavHistory(state, { module: 'evaluaciones' });
+      const targetTab: 'nivelacion' | 'training500' | 'classic' = isLevelExam
+        ? 'nivelacion'
+        : exam.modeKey?.startsWith('ecg500:')
+        ? 'training500'
+        : 'classic';
+      const nextPersisted: PersistedUserData = {
+        ...state.persisted,
+        lastModule: 'evaluaciones',
+        lastActivityLabel: `Veredicto: ${exam.modeLabel}`,
+      };
+      persistHelper(nextPersisted);
+      return {
+        activeModule: 'evaluaciones',
+        navigationHistory: nextHistory,
+        navTransitionToken: state.navTransitionToken + 1,
+        viewMemory: {
+          ...state.viewMemory,
+          evalTab: targetTab,
+          selectedSavedExamId: isLevelExam ? null : exam.id,
+        },
+        pendingTraining500Mode: null,
+        persisted: nextPersisted,
+      };
+    });
+  },
+
+  openEvaluationsTab: (tab) => {
+    set((state) => {
+      const nextHistory = pushNavHistory(state, { module: 'evaluaciones' });
+      const nextPersisted: PersistedUserData = {
+        ...state.persisted,
+        lastModule: 'evaluaciones',
+      };
+      persistHelper(nextPersisted);
+      return {
+        activeModule: 'evaluaciones',
+        navigationHistory: nextHistory,
+        navTransitionToken: state.navTransitionToken + 1,
+        viewMemory: {
+          ...state.viewMemory,
+          evalTab: tab,
+          selectedSavedExamId: null,
+        },
+        pendingTraining500Mode: null,
         persisted: nextPersisted,
       };
     });
@@ -634,6 +719,7 @@ export const useAppStore = create<AppState>((set, get) => ({
       : [...state.persisted.completedLessons, lessonId];
     const nextPersisted: PersistedUserData = {
       ...state.persisted,
+      profile: advanceStreakForToday(state.persisted.profile),
       completedLessons,
       lessonScores: {
         ...state.persisted.lessonScores,
@@ -658,6 +744,7 @@ export const useAppStore = create<AppState>((set, get) => ({
 
     const nextPersisted: PersistedUserData = {
       ...state.persisted,
+      profile: advanceStreakForToday(state.persisted.profile),
       rhythmPractice: {
         ...state.persisted.rhythmPractice,
         [rhythmId]: {
@@ -693,12 +780,51 @@ export const useAppStore = create<AppState>((set, get) => ({
     });
     const nextPersisted: PersistedUserData = {
       ...state.persisted,
+      profile: advanceStreakForToday(state.persisted.profile),
       examHistory: [enrichedResult, ...state.persisted.examHistory].slice(0, 50),
       modeScores: {
         ...state.persisted.modeScores,
         [modeKey]: nextModeScore,
       },
       lastActivityLabel: `Evaluación (${result.modeLabel}): ${result.percentage}%`,
+    };
+    set({ persisted: nextPersisted });
+    await savePersistedData(nextPersisted);
+  },
+
+  recordLevelAssessment: async (assessment, examRecord) => {
+    const state = get();
+    const { modeKey, group, cleanLabel } = resolveExamModeKey(examRecord);
+    const enrichedResult: ExamResultRecord = {
+      ...examRecord,
+      modeKey,
+    };
+    const nextModeScore = applyModeScoreAttempt(state.persisted.modeScores[modeKey], {
+      modeKey,
+      group,
+      modeLabel: cleanLabel,
+      correct: examRecord.correctCount,
+      total: examRecord.totalQuestions,
+      percent: examRecord.percentage,
+      timeSec: examRecord.elapsedSec,
+      timestamp: examRecord.timestamp,
+    });
+    const prevHistory = state.persisted.levelAssessmentHistory ?? [];
+    const historySummary: LevelAssessmentRecord = {
+      ...assessment,
+      questionReviews: undefined,
+    };
+    const nextPersisted: PersistedUserData = {
+      ...state.persisted,
+      profile: advanceStreakForToday(state.persisted.profile),
+      lastLevelAssessment: assessment,
+      levelAssessmentHistory: [historySummary, ...prevHistory].slice(0, 15),
+      examHistory: [enrichedResult, ...state.persisted.examHistory].slice(0, 50),
+      modeScores: {
+        ...state.persisted.modeScores,
+        [modeKey]: nextModeScore,
+      },
+      lastActivityLabel: `Diagnóstico de nivel (30 preg.): ${assessment.determinedLevel} (${assessment.percentage}%)`,
     };
     set({ persisted: nextPersisted });
     await savePersistedData(nextPersisted);
@@ -719,6 +845,7 @@ export const useAppStore = create<AppState>((set, get) => ({
     });
     const nextPersisted: PersistedUserData = {
       ...state.persisted,
+      profile: advanceStreakForToday(state.persisted.profile),
       scenarioHistory: [attempt, ...state.persisted.scenarioHistory].slice(0, 50),
       modeScores: {
         ...state.persisted.modeScores,
@@ -730,23 +857,18 @@ export const useAppStore = create<AppState>((set, get) => ({
     await savePersistedData(nextPersisted);
   },
 
-  completeDailyChallenge: async (isCorrect) => {
+  completeDailyChallenge: async (isCorrect, chosenIndex) => {
     const state = get();
-    const today = new Date().toISOString().slice(0, 10);
-    const alreadyToday = state.persisted.profile.lastDailyChallengeDate === today;
-    const nextStreak = alreadyToday
-      ? state.persisted.profile.dailyStreak
-      : isCorrect
-      ? state.persisted.profile.dailyStreak + 1
-      : state.persisted.profile.dailyStreak;
+    const today = getLocalDateKey();
+    const advancedProfile = advanceStreakForToday(state.persisted.profile);
 
     const nextPersisted: PersistedUserData = {
       ...state.persisted,
       profile: {
-        ...state.persisted.profile,
+        ...advancedProfile,
         lastDailyChallengeDate: today,
         dailyChallengeCompleted: true,
-        dailyStreak: nextStreak,
+        ...(chosenIndex !== undefined ? { lastDailyChallengeChoice: chosenIndex } : {}),
       },
       lastActivityLabel: isCorrect ? 'Reto diario superado' : 'Reto diario completado',
     };

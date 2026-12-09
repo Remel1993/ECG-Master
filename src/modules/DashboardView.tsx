@@ -19,6 +19,9 @@ import { RHYTHM_CATALOG } from '../data/rhythms';
 import { useIsMobile } from '../hooks/useIsMobile';
 import { useAppStore } from '../store/useAppStore';
 import { computeUserAnalytics } from '../utils/analytics';
+import { StreakFireIcon } from '../components/ui/StreakFireIcon';
+import { SlidingDrawerBox } from '../components/ui/SlidingDrawerBox';
+import { getStreakStatus } from '../utils/streak';
 
 const ECG_CATALOG_TOTAL = ECG_500_CATEGORIES.reduce((acc, c) => acc + c.targetCount, 0);
 
@@ -28,6 +31,8 @@ export const DashboardView: React.FC = () => {
   const setActiveModule = useAppStore((s) => s.setActiveModule);
   const openTwelveLeadViewer = useAppStore((s) => s.openTwelveLeadViewer);
   const openClinicalCases = useAppStore((s) => s.openClinicalCases);
+  const openLevelAssessment = useAppStore((s) => s.openLevelAssessment);
+  const openExamFromHistory = useAppStore((s) => s.openExamFromHistory);
   const openMegaCategoryInLibrary = useAppStore((s) => s.openMegaCategoryInLibrary);
   const openRhythmInLibrary = useAppStore((s) => s.openRhythmInLibrary);
   const openAcademyLesson = useAppStore((s) => s.openAcademyLesson);
@@ -43,11 +48,12 @@ export const DashboardView: React.FC = () => {
     return RHYTHM_CATALOG[dayIdx % RHYTHM_CATALOG.length];
   }, []);
 
-  const [challengeAnswer, setChallengeAnswer] = useState<number | null>(null);
-  const todayStr = new Date().toISOString().slice(0, 10);
-  const dailyDoneToday =
-    persisted.profile.lastDailyChallengeDate === todayStr &&
-    persisted.profile.dailyChallengeCompleted;
+  const [localChallengeAnswer, setLocalChallengeAnswer] = useState<number | null>(null);
+  const streakStatus = useMemo(() => getStreakStatus(persisted.profile), [persisted.profile]);
+  const dailyDoneToday = streakStatus.dailyChallengeDoneToday;
+  const challengeAnswer =
+    localChallengeAnswer ??
+    (dailyDoneToday ? (persisted.profile.lastDailyChallengeChoice ?? dailyRhythm.exercise.correctIndex) : null);
 
   const nextLesson = useMemo(
     () =>
@@ -62,10 +68,10 @@ export const DashboardView: React.FC = () => {
 
   const handleDailyAnswer = async (idx: number) => {
     if (challengeAnswer !== null) return;
-    setChallengeAnswer(idx);
+    setLocalChallengeAnswer(idx);
     const isCorrect = idx === dailyRhythm.exercise.correctIndex;
     await recordRhythmPractice(dailyRhythm.id, isCorrect, 6);
-    await completeDailyChallenge(isCorrect);
+    await completeDailyChallenge(isCorrect, idx);
   };
 
   return (
@@ -80,10 +86,27 @@ export const DashboardView: React.FC = () => {
                 onClick={() => setActiveModule('perfil')}
                 className="text-[#BAE6FD] hover:text-[#38BDF8] hover:underline transition-colors cursor-pointer"
               >
-                {persisted.profile.role} · Nivel {analytics.computedLevel}
+                {persisted.profile.role} · Nivel{' '}
+                {persisted.lastLevelAssessment?.determinedLevel ?? analytics.computedLevel}
               </button>
               <span aria-hidden="true">·</span>
-              <span>Racha {persisted.profile.dailyStreak} d</span>
+              <span
+                className={`inline-flex items-center gap-1 ${
+                  streakStatus.isActive ? 'text-[#EDF4FC] font-semibold' : 'text-[#889DBB]'
+                }`}
+                title={
+                  streakStatus.completedToday
+                    ? 'Racha activa completada hoy'
+                    : streakStatus.pendingToday
+                    ? 'Racha activa: practica hoy para sumarle un día'
+                    : 'Completa una lección, examen o reto diario para activar tu racha'
+                }
+              >
+                <StreakFireIcon active={streakStatus.isActive} className="w-4 h-4" />
+                <span>
+                  Racha {streakStatus.days} {streakStatus.days === 1 ? 'día' : 'días'}
+                </span>
+              </span>
             </div>
 
             <h2 className="text-xl sm:text-2xl font-bold tracking-tight text-[#EDF4FC] text-balance">
@@ -385,13 +408,15 @@ export const DashboardView: React.FC = () => {
             </div>
           </section>
 
-          {/* Pending Rhythms + Recent Results */}
-          <section className="rounded-lg border border-[#24344D] bg-[#131E33] divide-y divide-[#24344D] overflow-hidden">
-            <div className="p-4 sm:p-5 space-y-2.5">
-              <div className="flex items-center justify-between">
-                <h3 className="text-xs font-semibold uppercase tracking-wider text-[#889DBB]">
-                  Ritmos pendientes de dominar
-                </h3>
+          {/* Pending Rhythms & Recent Results in Sliding Drawers */}
+          <div className="space-y-3">
+            <SlidingDrawerBox
+              title="Ritmos pendientes de dominar"
+              badge={`${analytics.pendingRhythms.length} ritmos por dominar`}
+              icon={<Activity className="w-4 h-4 text-[#38BDF8]" aria-hidden="true" />}
+              defaultOpen={false}
+              maxHeightClass="max-h-56"
+              headerRightExtra={
                 <button
                   type="button"
                   onClick={() => openMegaCategoryInLibrary('all')}
@@ -399,47 +424,61 @@ export const DashboardView: React.FC = () => {
                 >
                   Ver todos
                 </button>
-              </div>
-              <div className="divide-y divide-[#24344D]">
-                {analytics.pendingRhythms.slice(0, 3).map((r) => (
-                  <div key={r.id} className="py-2.5 flex items-center justify-between gap-2">
-                    <button
-                      type="button"
-                      onClick={() => openRhythmInLibrary(r.id)}
-                      className="min-w-0 flex-1 text-left group cursor-pointer"
-                    >
-                      <div className="text-xs font-medium text-[#EDF4FC] group-hover:text-[#38BDF8] transition-colors leading-snug">
-                        {r.name}
-                      </div>
-                      <div className="text-[11px] text-[#889DBB]">{r.category} · Ver ficha</div>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => loadRhythmInSimulator(r.id, true)}
-                      className="min-h-[34px] px-3 py-1 bg-[#0B1220] hover:bg-[#1B2942] border border-[#24344D] hover:border-[#38BDF8] text-[11px] font-medium text-[#38BDF8] shrink-0 rounded-md cursor-pointer"
-                    >
-                      Simular
-                    </button>
-                  </div>
-                ))}
-              </div>
-            </div>
+              }
+            >
+              {analytics.pendingRhythms.length === 0 ? (
+                <div className="p-4 text-xs text-[#20D69A]">
+                  ¡Has dominado todos los ritmos del catálogo base!
+                </div>
+              ) : (
+                <div className="divide-y divide-[#24344D] px-3.5 sm:px-4">
+                  {analytics.pendingRhythms.map((r) => (
+                    <div key={r.id} className="py-2.5 flex items-center justify-between gap-2">
+                      <button
+                        type="button"
+                        onClick={() => openRhythmInLibrary(r.id)}
+                        className="min-w-0 flex-1 text-left group cursor-pointer"
+                      >
+                        <div className="text-xs font-medium text-[#EDF4FC] group-hover:text-[#38BDF8] transition-colors leading-snug">
+                          {r.name}
+                        </div>
+                        <div className="text-[11px] text-[#889DBB]">{r.category} · Ver ficha</div>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => loadRhythmInSimulator(r.id, true)}
+                        className="min-h-[34px] px-3 py-1 bg-[#131E33] hover:bg-[#1B2942] border border-[#24344D] hover:border-[#38BDF8] text-[11px] font-medium text-[#38BDF8] shrink-0 rounded-md cursor-pointer"
+                      >
+                        Simular
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </SlidingDrawerBox>
 
-            <div className="p-4 sm:p-5 space-y-2.5 bg-[#0F172A]/60">
-              <div className="flex items-center justify-between">
-                <h3 className="text-xs font-semibold uppercase tracking-wider text-[#889DBB]">
-                  Resultados recientes
-                </h3>
+            <SlidingDrawerBox
+              title="Resultados recientes"
+              badge={
+                persisted.examHistory.length === 0
+                  ? 'Sin evaluaciones guardadas'
+                  : `${persisted.examHistory.length} evaluaciones · Toca para ver veredicto`
+              }
+              icon={<ClipboardCheck className="w-4 h-4 text-[#BAE6FD]" aria-hidden="true" />}
+              defaultOpen={false}
+              maxHeightClass="max-h-56"
+              headerRightExtra={
                 <button
                   type="button"
-                  onClick={() => setActiveModule('evaluaciones')}
-                  className="text-xs text-[#BAE6FD] hover:underline"
+                  onClick={openLevelAssessment}
+                  className="text-xs text-[#20D69A] hover:underline font-medium"
                 >
-                  Evaluaciones
+                  Examen (30)
                 </button>
-              </div>
+              }
+            >
               {persisted.examHistory.length === 0 ? (
-                <div className="text-xs text-[#889DBB] space-y-2">
+                <div className="p-4 text-xs text-[#889DBB] space-y-2">
                   <p>Sin evaluaciones registradas todavía.</p>
                   <button
                     type="button"
@@ -451,13 +490,13 @@ export const DashboardView: React.FC = () => {
                   </button>
                 </div>
               ) : (
-                <div className="divide-y divide-[#24344D]">
-                  {persisted.examHistory.slice(0, 3).map((ex) => (
+                <div className="divide-y divide-[#24344D] px-3.5 sm:px-4">
+                  {persisted.examHistory.slice(0, 12).map((ex) => (
                     <button
                       key={ex.id}
                       type="button"
-                      onClick={() => setActiveModule('progreso')}
-                      className="w-full py-2 flex items-center justify-between text-xs text-left hover:bg-[#1B2942] px-1.5 -mx-1.5 rounded-md transition-colors group cursor-pointer"
+                      onClick={() => openExamFromHistory(ex)}
+                      className="w-full py-2.5 flex items-center justify-between text-xs text-left hover:bg-[#131E33] px-2 -mx-2 rounded-md transition-colors group cursor-pointer"
                     >
                       <div className="min-w-0 pr-2">
                         <div className="font-medium text-[#EDF4FC] group-hover:text-[#38BDF8] transition-colors leading-snug">
@@ -468,7 +507,7 @@ export const DashboardView: React.FC = () => {
                         </div>
                       </div>
                       <span
-                        className={`font-mono-tabular font-bold ${
+                        className={`font-mono-tabular font-bold shrink-0 ${
                           ex.percentage >= 70 ? 'text-[#38BDF8]' : 'text-[#E5B85C]'
                         }`}
                       >
@@ -478,8 +517,8 @@ export const DashboardView: React.FC = () => {
                   ))}
                 </div>
               )}
-            </div>
-          </section>
+            </SlidingDrawerBox>
+          </div>
         </div>
       </div>
     </div>

@@ -568,7 +568,8 @@ export type ExamModeId =
   | 'casos_clinicos'
   | 'patrones_trampa'
   | 'marcapasos_urgencias'
-  | 'contrarreloj';
+  | 'contrarreloj'
+  | 'level_assessment';
 
 export interface ExamQuestion {
   id: string;
@@ -602,6 +603,69 @@ export interface ExamResultRecord {
   elapsedSec: number;
   categoryBreakdown: Record<string, { correct: number; total: number }>;
   incorrectTopics: string[];
+}
+
+export interface LevelTierStats {
+  correct: number;
+  total: number;
+  percent: number;
+}
+
+export interface LevelQuestionReview {
+  questionId: string;
+  index: number;
+  category: string;
+  difficulty: DifficultyLevel;
+  prompt: string;
+  chosenIndex?: number;
+  chosenOption?: string;
+  correctOption: string;
+  isCorrect: boolean;
+  explanation: string;
+  studyTopic: string;
+  timeSpentSec?: number;
+  ecgParams?: Partial<EcgParameters>;
+  lead?: LeadName;
+  twelveLead?: boolean;
+}
+
+export interface LevelGapCriterion {
+  label: string;
+  currentText: string;
+  targetText: string;
+  met: boolean;
+}
+
+export interface NextLevelTargetInfo {
+  targetLevel: DifficultyLevel;
+  criteria: LevelGapCriterion[];
+}
+
+export interface LevelAssessmentRecord {
+  id: string;
+  timestamp: number;
+  determinedLevel: DifficultyLevel;
+  subBadge: string;
+  totalQuestions: number;
+  answeredCount: number;
+  correctCount: number;
+  incorrectCount: number;
+  percentage: number;
+  elapsedSec: number;
+  isPartial: boolean;
+  levelBreakdown: Record<DifficultyLevel, LevelTierStats>;
+  categoryBreakdown: Record<string, { correct: number; total: number }>;
+  strengths: string[];
+  weakestTopics: string[];
+  headline: string;
+  clinicalSummary: string;
+  recommendations: string[];
+  avgTimePerQuestionSec?: number;
+  avgTimeCorrectSec?: number | null;
+  avgTimeIncorrectSec?: number | null;
+  nextLevelTarget?: NextLevelTargetInfo | null;
+  clinicalInsights?: string[];
+  questionReviews?: LevelQuestionReview[];
 }
 
 export type ModeScoreGroup = 'ecg500' | 'classic' | 'emergency';
@@ -657,7 +721,9 @@ export interface UserProfile {
   learningLevel: DifficultyLevel;
   dailyStreak: number;
   lastDailyChallengeDate: string | null;
+  lastStreakDate?: string | null;
   dailyChallengeCompleted: boolean;
+  lastDailyChallengeChoice?: number;
 }
 
 export interface AppSettings {
@@ -682,6 +748,8 @@ export interface PersistedUserData {
   examHistory: ExamResultRecord[];
   scenarioHistory: ScenarioAttemptRecord[];
   modeScores: Record<string, ModeScoreRecord>;
+  lastLevelAssessment?: LevelAssessmentRecord | null;
+  levelAssessmentHistory?: LevelAssessmentRecord[];
   labPresets: LabPreset[];
   lastActivityLabel: string;
   lastModule: ModuleId;

@@ -1,7 +1,19 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { CheckCircle2, ClipboardCheck, Clock, RotateCcw, Trophy, XCircle } from 'lucide-react';
+import {
+  Award,
+  CheckCircle2,
+  ChevronRight,
+  ClipboardCheck,
+  Clock,
+  Play,
+  RotateCcw,
+  Trophy,
+  XCircle,
+} from 'lucide-react';
 import { Ecg12LeadView } from '../components/canvas/Ecg12LeadView';
 import { MiniEcgStrip } from '../components/canvas/MiniEcgStrip';
+import { LevelAssessmentPane } from '../components/ui/LevelAssessmentPane';
+import { SlidingDrawerBox } from '../components/ui/SlidingDrawerBox';
 import {
   EXAM_MODE_INFO,
   buildRandomizedExam,
@@ -13,6 +25,7 @@ import { useAppStore } from '../store/useAppStore';
 import { ExamModeId, ExamQuestion, ExamResultRecord } from '../types/ecg';
 import { resetScrollToTop } from '../utils/scrollUtils';
 import { notifySubViewPushed, useBackInterceptor } from '../utils/backNavigation';
+import { resolveTopicSimulation } from '../utils/topicSimulator';
 
 import { ECG_500_CATEGORIES } from '../data/ecg500/categories';
 import { Ecg500TrainingPane } from './Ecg500TrainingPane';
@@ -31,10 +44,11 @@ export const EvaluationsView: React.FC = () => {
   const viewMemory = useAppStore((s) => s.viewMemory);
   const updateViewMemory = useAppStore((s) => s.updateViewMemory);
 
-  const [evalTab, setEvalTab] = useState<'training500' | 'classic'>(
+  const [evalTab, setEvalTab] = useState<'nivelacion' | 'training500' | 'classic'>(
     () => viewMemory.evalTab ?? 'training500'
   );
-  const [evalTabHistory, setEvalTabHistory] = useState<Array<'training500' | 'classic'>>([]);
+  const [evalTabHistory, setEvalTabHistory] = useState<Array<'nivelacion' | 'training500' | 'classic'>>([]);
+  const [levelSessionActive, setLevelSessionActive] = useState(false);
   const [activeMode, setActiveMode] = useState<ExamModeId | null>(null);
   const [questions, setQuestions] = useState<ExamQuestion[]>([]);
   const [currentIdx, setCurrentIdx] = useState(0);
@@ -42,28 +56,39 @@ export const EvaluationsView: React.FC = () => {
   const [elapsedSec, setElapsedSec] = useState(0);
   const [result, setResult] = useState<ExamResultRecord | null>(null);
   const [isNewRecord, setIsNewRecord] = useState(false);
-  const prevEvalTabRef = useRef<'training500' | 'classic'>(evalTab);
-  const isPoppingEvalTabRef = useRef(false);
 
-  useEffect(() => {
-    updateViewMemory({ evalTab });
-    if (prevEvalTabRef.current !== evalTab) {
-      if (!isPoppingEvalTabRef.current) {
-        setEvalTabHistory((h) => [...h.slice(-9), prevEvalTabRef.current]);
-        notifySubViewPushed();
-      }
-      isPoppingEvalTabRef.current = false;
-      prevEvalTabRef.current = evalTab;
+  const selectedSavedExam = viewMemory.selectedSavedExamId
+    ? examHistory.find((ex) => ex.id === viewMemory.selectedSavedExamId) ?? null
+    : null;
+
+  const selectEvalTab = (nextTab: 'nivelacion' | 'training500' | 'classic') => {
+    if (nextTab !== evalTab) {
+      setEvalTabHistory((h) => [...h.slice(-9), evalTab]);
+      notifySubViewPushed();
+      setEvalTab(nextTab);
     }
-  }, [evalTab, updateViewMemory]);
+    updateViewMemory({ evalTab: nextTab, selectedSavedExamId: null });
+  };
 
   useEffect(() => {
-    if (activeMode) {
+    if (viewMemory.evalTab && viewMemory.evalTab !== evalTab) {
+      setEvalTab(viewMemory.evalTab);
+      setActiveMode(null);
+      setResult(null);
+    }
+  }, [viewMemory.evalTab, evalTab]);
+
+  useEffect(() => {
+    if (activeMode || selectedSavedExam) {
       notifySubViewPushed();
     }
-  }, [activeMode]);
+  }, [activeMode, selectedSavedExam]);
 
   useBackInterceptor(() => {
+    if (selectedSavedExam) {
+      updateViewMemory({ selectedSavedExamId: null });
+      return true;
+    }
     if (result) {
       setResult(null);
       setActiveMode(null);
@@ -76,8 +101,8 @@ export const EvaluationsView: React.FC = () => {
     if (evalTabHistory.length > 0) {
       const prevTab = evalTabHistory[evalTabHistory.length - 1];
       setEvalTabHistory((h) => h.slice(0, -1));
-      isPoppingEvalTabRef.current = true;
       setEvalTab(prevTab);
+      updateViewMemory({ evalTab: prevTab, selectedSavedExamId: null });
       return true;
     }
     return false;
@@ -88,8 +113,9 @@ export const EvaluationsView: React.FC = () => {
       setActiveMode(null);
       setResult(null);
       setEvalTab('training500');
+      updateViewMemory({ evalTab: 'training500', selectedSavedExamId: null });
     }
-  }, [pendingTraining500Mode]);
+  }, [pendingTraining500Mode, updateViewMemory]);
 
   const answersRef = useRef(answers);
   const questionsRef = useRef(questions);
@@ -104,7 +130,7 @@ export const EvaluationsView: React.FC = () => {
 
   useLayoutEffect(() => {
     resetScrollToTop();
-  }, [activeMode, currentIdx, result, evalTab]);
+  }, [activeMode, currentIdx, result, evalTab, viewMemory.selectedSavedExamId]);
 
   const finalizeExam = async (finalTimeSec?: number, answeredOnly = false) => {
     const mode = activeModeRef.current;
@@ -198,44 +224,201 @@ export const EvaluationsView: React.FC = () => {
   };
 
   if (!activeMode) {
+    if (selectedSavedExam) {
+      const recommendations = generateStudyRecommendations(selectedSavedExam.incorrectTopics);
+      const categories = Object.entries(selectedSavedExam.categoryBreakdown ?? {});
+      const isClassicRetryable = EXAM_MODE_INFO.some((m) => m.id === selectedSavedExam.mode);
+
+      return (
+        <div className="space-y-4">
+          <section className="border border-[#24344D] bg-[#131E33] divide-y divide-[#24344D]">
+            <div className="p-4 sm:p-5 flex flex-wrap items-center justify-between gap-3">
+              <div className="space-y-1 min-w-0">
+                <div className="text-xs font-mono-tabular text-[#BAE6FD]">
+                  Evaluación guardada · {new Date(selectedSavedExam.timestamp).toLocaleDateString('es-ES')}
+                </div>
+                <h2 className="text-lg sm:text-xl font-bold text-[#EDF4FC] leading-snug break-words">
+                  {selectedSavedExam.modeLabel}
+                </h2>
+              </div>
+              <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
+                {isClassicRetryable && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      updateViewMemory({ selectedSavedExamId: null });
+                      startExam(selectedSavedExam.mode);
+                    }}
+                    className="flex-1 sm:flex-initial min-h-[40px] px-3.5 py-2 bg-[#38BDF8] text-[#061221] hover:bg-[#60CFFF] text-xs font-semibold inline-flex items-center justify-center gap-1.5 rounded-sm"
+                  >
+                    <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
+                    <span>Repetir modalidad</span>
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => updateViewMemory({ selectedSavedExamId: null })}
+                  className="flex-1 sm:flex-initial min-h-[40px] px-3.5 py-2 bg-[#1B2942] border border-[#24344D] text-xs font-medium text-[#EDF4FC] rounded-sm"
+                >
+                  Volver a evaluaciones
+                </button>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-2 sm:grid-cols-4 divide-y sm:divide-y-0 divide-x divide-[#24344D] bg-[#0B1220]">
+              <div className="p-3.5 sm:p-4">
+                <div className="text-xs text-[#889DBB]">Correctas</div>
+                <div className="text-xl sm:text-2xl font-bold font-mono-tabular text-[#20D69A]">
+                  {selectedSavedExam.correctCount}
+                </div>
+              </div>
+              <div className="p-3.5 sm:p-4">
+                <div className="text-xs text-[#889DBB]">Incorrectas</div>
+                <div className="text-xl sm:text-2xl font-bold font-mono-tabular text-[#E34F55]">
+                  {selectedSavedExam.incorrectCount}
+                </div>
+              </div>
+              <div className="p-3.5 sm:p-4">
+                <div className="text-xs text-[#889DBB]">Calificación</div>
+                <div className="text-xl sm:text-2xl font-bold font-mono-tabular text-[#BAE6FD]">
+                  {selectedSavedExam.percentage}%
+                </div>
+              </div>
+              <div className="p-3.5 sm:p-4">
+                <div className="text-xs text-[#889DBB]">Tiempo empleado</div>
+                <div className="text-xl sm:text-2xl font-bold font-mono-tabular text-[#EDF4FC]">
+                  {selectedSavedExam.elapsedSec} s
+                </div>
+              </div>
+            </div>
+
+            {categories.length > 0 && (
+              <div className="p-4 sm:p-5 space-y-2.5 bg-[#131E33]">
+                <h3 className="text-xs font-semibold uppercase tracking-wider text-[#889DBB]">
+                  Desglose por categoría
+                </h3>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                  {categories.map(([cat, stats]) => {
+                    const pct = stats.total > 0 ? Math.round((stats.correct / stats.total) * 100) : 0;
+                    return (
+                      <div
+                        key={cat}
+                        className="border border-[#24344D] bg-[#0B1220] px-3 py-2 space-y-1.5 rounded-sm"
+                      >
+                        <div className="flex items-center justify-between text-xs">
+                          <span className="text-[#EDF4FC] font-medium">{cat}</span>
+                          <span className="font-mono-tabular text-[#38BDF8]">
+                            {stats.correct}/{stats.total} ({pct}%)
+                          </span>
+                        </div>
+                        <div className="h-1.5 w-full bg-[#1B2942] rounded-full overflow-hidden">
+                          <div className="h-full bg-[#38BDF8]" style={{ width: `${pct}%` }} />
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+
+            {selectedSavedExam.incorrectTopics.length > 0 && (
+              <div className="p-4 sm:p-5 space-y-2.5 bg-[#0F172A]">
+                <h3 className="text-xs font-semibold text-[#E5B85C]">
+                  Temas fallados para practicar en Simulador
+                </h3>
+                <div className="border border-[#24344D] divide-y divide-[#24344D] bg-[#0B1220]">
+                  {Array.from(new Set(selectedSavedExam.incorrectTopics)).map((topic) => (
+                    <div
+                      key={topic}
+                      className="px-3 py-2 flex flex-wrap items-center justify-between gap-2 text-xs"
+                    >
+                      <span className="text-[#EDF4FC]">{topic}</span>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const target = resolveTopicSimulation(topic);
+                          loadEcgParamsInSimulator(target.params, target.label, true);
+                        }}
+                        className="px-2.5 py-1 bg-[#1B2942] border border-[#24344D] hover:border-[#38BDF8] text-[#38BDF8] text-[11px] font-medium inline-flex items-center gap-1 rounded-sm"
+                      >
+                        <Play className="w-3 h-3 fill-current" aria-hidden="true" />
+                        <span>Simular patrón</span>
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            <div className="p-4 space-y-1.5 bg-[#0F172A]">
+              <h3 className="text-xs font-semibold text-[#BAE6FD]">Recomendaciones de estudio</h3>
+              <ul className="list-disc pl-4 space-y-1 text-xs text-[#EDF4FC]">
+                {recommendations.map((rec) => (
+                  <li key={rec}>{rec}</li>
+                ))}
+              </ul>
+            </div>
+          </section>
+        </div>
+      );
+    }
+
+    const showChrome = !(evalTab === 'nivelacion' && levelSessionActive);
+
     return (
       <div className="space-y-3 sm:space-y-4">
-        <section className="border border-[#24344D] bg-[#131E33] p-3.5 sm:p-4 space-y-3">
-          <div className="space-y-1">
-            <h2 className="text-sm sm:text-base font-semibold text-[#EDF4FC]">
-              Centro de Entrenamiento y Evaluaciones ECG
-            </h2>
-            <p className="text-xs text-[#889DBB]">
-              Practica con el archivo de {ECG_CATALOG_TOTAL} trazados en 6 modalidades clínicas o realiza exámenes estructurados del banco clásico. Todos los intentos se guardan en tu historial local.
-            </p>
-          </div>
-          <div className="flex flex-wrap items-center gap-1.5">
-            <button
-              type="button"
-              onClick={() => setEvalTab('training500')}
-              className={`min-h-[36px] px-3 py-1.5 text-xs font-semibold rounded-sm border text-left leading-snug max-w-full transition-colors ${
-                evalTab === 'training500'
-                  ? 'bg-[#38BDF8]/15 border-[#38BDF8] text-[#38BDF8]'
-                  : 'bg-[#0B1220] border-[#24344D] text-[#889DBB] hover:text-[#EDF4FC]'
-              }`}
-            >
-              Entrenamiento {ECG_CATALOG_TOTAL} ECG (6 Modos)
-            </button>
-            <button
-              type="button"
-              onClick={() => setEvalTab('classic')}
-              className={`min-h-[36px] px-3 py-1.5 text-xs font-semibold rounded-sm border text-left leading-snug max-w-full transition-colors ${
-                evalTab === 'classic'
-                  ? 'bg-[#BAE6FD]/15 border-[#BAE6FD] text-[#BAE6FD]'
-                  : 'bg-[#0B1220] border-[#24344D] text-[#889DBB] hover:text-[#EDF4FC]'
-              }`}
-            >
-              Evaluaciones Clásicas ({EXAM_MODE_INFO.length} Modos)
-            </button>
-          </div>
-        </section>
+        {showChrome && (
+          <section className="border border-[#24344D] bg-[#131E33] p-3.5 sm:p-4 space-y-3">
+            <div className="space-y-1">
+              <h2 className="text-sm sm:text-base font-semibold text-[#EDF4FC]">
+                Centro de Entrenamiento y Evaluaciones ECG
+              </h2>
+              <p className="text-xs text-[#889DBB]">
+                Mide tu nivel real con el examen diagnóstico de 30 preguntas, practica en los {ECG_CATALOG_TOTAL} trazados o realiza exámenes estructurados del banco clásico.
+              </p>
+            </div>
+            <div className="flex flex-wrap items-center gap-1.5">
+              <button
+                type="button"
+                onClick={() => selectEvalTab('nivelacion')}
+                className={`min-h-[36px] px-3 py-1.5 text-xs font-semibold rounded-sm border text-left leading-snug max-w-full inline-flex items-center gap-1.5 transition-colors ${
+                  evalTab === 'nivelacion'
+                    ? 'bg-[#20D69A]/15 border-[#20D69A] text-[#20D69A]'
+                    : 'bg-[#0B1220] border-[#24344D] text-[#889DBB] hover:text-[#EDF4FC]'
+                }`}
+              >
+                <Award className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                <span>Examen de Nivel (30 Preguntas)</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => selectEvalTab('training500')}
+                className={`min-h-[36px] px-3 py-1.5 text-xs font-semibold rounded-sm border text-left leading-snug max-w-full transition-colors ${
+                  evalTab === 'training500'
+                    ? 'bg-[#38BDF8]/15 border-[#38BDF8] text-[#38BDF8]'
+                    : 'bg-[#0B1220] border-[#24344D] text-[#889DBB] hover:text-[#EDF4FC]'
+                }`}
+              >
+                Entrenamiento {ECG_CATALOG_TOTAL} ECG (6 Modos)
+              </button>
+              <button
+                type="button"
+                onClick={() => selectEvalTab('classic')}
+                className={`min-h-[36px] px-3 py-1.5 text-xs font-semibold rounded-sm border text-left leading-snug max-w-full transition-colors ${
+                  evalTab === 'classic'
+                    ? 'bg-[#BAE6FD]/15 border-[#BAE6FD] text-[#BAE6FD]'
+                    : 'bg-[#0B1220] border-[#24344D] text-[#889DBB] hover:text-[#EDF4FC]'
+                }`}
+              >
+                Evaluaciones Clásicas ({EXAM_MODE_INFO.length} Modos)
+              </button>
+            </div>
+          </section>
+        )}
 
-        {evalTab === 'training500' ? (
+        {evalTab === 'nivelacion' ? (
+          <LevelAssessmentPane onSessionActiveChange={setLevelSessionActive} />
+        ) : evalTab === 'training500' ? (
           <Ecg500TrainingPane />
         ) : (
           <div className="border border-[#24344D] bg-[#24344D] grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-px">
@@ -284,38 +467,58 @@ export const EvaluationsView: React.FC = () => {
           </div>
         )}
 
-        {examHistory.length > 0 && (
-          <section className="border border-[#24344D] bg-[#131E33] p-4 space-y-3">
-            <h3 className="text-xs font-semibold uppercase tracking-wider text-[#889DBB]">
-              Historial reciente de evaluaciones
-            </h3>
-            <div className="overflow-x-auto">
-              <table className="w-full text-left text-xs">
-                <thead className="text-[#889DBB] border-b border-[#24344D]">
-                  <tr>
-                    <th className="py-2 pr-4">Modalidad</th>
-                    <th className="py-2 pr-4">Aciertos</th>
-                    <th className="py-2 pr-4">Porcentaje</th>
-                    <th className="py-2">Tiempo</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-[#24344D]">
-                  {examHistory.slice(0, 6).map((ex) => (
-                    <tr key={ex.id}>
-                      <td className="py-2 pr-4 text-[#EDF4FC] font-medium">{ex.modeLabel}</td>
-                      <td className="py-2 pr-4 font-mono-tabular text-[#889DBB]">
-                        {ex.correctCount}/{ex.totalQuestions}
-                      </td>
-                      <td className="py-2 pr-4 font-mono-tabular font-semibold text-[#38BDF8]">
+        {showChrome && examHistory.length > 0 && (
+          <SlidingDrawerBox
+            title="Historial reciente de evaluaciones"
+            badge={`${examHistory.length} ${examHistory.length === 1 ? 'examen guardado' : 'exámenes guardados'} · Toca para ver veredicto`}
+            icon={<ClipboardCheck className="w-4 h-4 text-[#38BDF8]" aria-hidden="true" />}
+            defaultOpen={false}
+            maxHeightClass="max-h-56"
+          >
+            <div className="divide-y divide-[#24344D]">
+              {examHistory.slice(0, 12).map((ex) => {
+                const isLevel =
+                  ex.mode === 'level_assessment' || ex.modeKey === 'level_assessment:30';
+                return (
+                  <button
+                    key={ex.id}
+                    type="button"
+                    onClick={() => {
+                      if (isLevel) {
+                        selectEvalTab('nivelacion');
+                        resetScrollToTop();
+                      } else {
+                        updateViewMemory({ selectedSavedExamId: ex.id });
+                      }
+                    }}
+                    className="w-full px-3.5 py-2.5 flex items-center justify-between gap-3 text-xs text-left hover:bg-[#1B2942] transition-colors group cursor-pointer"
+                  >
+                    <div className="min-w-0 flex-1 space-y-0.5">
+                      <div className="text-[#EDF4FC] group-hover:text-[#38BDF8] font-medium leading-snug break-words transition-colors">
+                        {ex.modeLabel}
+                      </div>
+                      <div className="text-[11px] font-mono-tabular text-[#889DBB]">
+                        {new Date(ex.timestamp).toLocaleDateString('es-ES')} · {ex.correctCount}/
+                        {ex.totalQuestions} · {ex.elapsedSec} s
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-2 shrink-0">
+                      <span className="font-mono-tabular font-bold text-[#38BDF8]">
                         {ex.percentage}%
-                      </td>
-                      <td className="py-2 font-mono-tabular text-[#889DBB]">{ex.elapsedSec} s</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
+                      </span>
+                      <span className="text-[11px] text-[#BAE6FD] hidden sm:inline">
+                        Ver veredicto
+                      </span>
+                      <ChevronRight
+                        className="w-4 h-4 text-[#889DBB] group-hover:text-[#38BDF8] transition-colors"
+                        aria-hidden="true"
+                      />
+                    </div>
+                  </button>
+                );
+              })}
             </div>
-          </section>
+          </SlidingDrawerBox>
         )}
       </div>
     );

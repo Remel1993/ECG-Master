@@ -7,6 +7,7 @@ import {
   ScenarioAttemptRecord,
   UserProfile,
 } from '../types/ecg';
+import { normalizeStreakProfile } from '../utils/streak';
 
 const DB_NAME = 'ecg_master_db';
 const DB_VERSION = 1;
@@ -18,8 +19,9 @@ export const DEFAULT_PROFILE: UserProfile = {
   name: 'Estudiante Clínico',
   role: 'Médico / Estudiante de Ciencias de la Salud',
   learningLevel: 'Básico',
-  dailyStreak: 1,
+  dailyStreak: 0,
   lastDailyChallengeDate: null,
+  lastStreakDate: null,
   dailyChallengeCompleted: false,
 };
 
@@ -45,6 +47,8 @@ export const INITIAL_PERSISTED_DATA: PersistedUserData = {
   examHistory: [],
   scenarioHistory: [],
   modeScores: {},
+  lastLevelAssessment: null,
+  levelAssessmentHistory: [],
   labPresets: [],
   lastActivityLabel: 'Inicio de sesión de entrenamiento',
   lastModule: 'inicio',
@@ -72,6 +76,14 @@ export function resolveExamModeKey(exam: Pick<ExamResultRecord, 'id' | 'mode' | 
       : 'classic';
     const cleanLabel = exam.modeLabel.replace(/\s*\(\d+\s+trazados\)\s*$/i, '').trim();
     return { modeKey: exam.modeKey, group, cleanLabel };
+  }
+
+  if (exam.mode === 'level_assessment') {
+    return {
+      modeKey: 'level_assessment:30',
+      group: 'classic',
+      cleanLabel: 'Examen de Nivel Real (30 Preguntas)',
+    };
   }
 
   if (exam.id.startsWith('ecg500_')) {
@@ -272,6 +284,34 @@ export async function resetPersistedData(): Promise<PersistedUserData> {
 export function mergeWithDefaults(partial: Partial<PersistedUserData>): PersistedUserData {
   const examHistory = Array.isArray(partial.examHistory) ? partial.examHistory : [];
   const scenarioHistory = Array.isArray(partial.scenarioHistory) ? partial.scenarioHistory : [];
+  const rhythmPractice = partial.rhythmPractice ?? {};
+
+  let rawProfile: UserProfile = { ...DEFAULT_PROFILE, ...(partial.profile ?? {}) };
+  if (
+    partial.profile?.lastStreakDate === undefined &&
+    !partial.profile?.lastDailyChallengeDate
+  ) {
+    let latestTs = 0;
+    for (const ex of examHistory) {
+      if (ex.timestamp > latestTs) latestTs = ex.timestamp;
+    }
+    for (const sc of scenarioHistory) {
+      if (sc.timestamp > latestTs) latestTs = sc.timestamp;
+    }
+    for (const rp of Object.values(rhythmPractice)) {
+      if (rp.lastPracticedAt > latestTs) latestTs = rp.lastPracticedAt;
+    }
+    if (latestTs > 0) {
+      const d = new Date(latestTs);
+      const localKey = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+      rawProfile = {
+        ...rawProfile,
+        lastStreakDate: localKey,
+        dailyStreak: Math.max(1, rawProfile.dailyStreak),
+      };
+    }
+  }
+
   return {
     ...INITIAL_PERSISTED_DATA,
     ...partial,
@@ -279,14 +319,20 @@ export function mergeWithDefaults(partial: Partial<PersistedUserData>): Persiste
       (partial.lastModule as string | undefined) === 'laboratorio'
         ? 'simulador'
         : (partial.lastModule ?? 'inicio'),
-    profile: { ...DEFAULT_PROFILE, ...(partial.profile ?? {}) },
+    profile: normalizeStreakProfile(rawProfile),
     settings: { ...DEFAULT_SETTINGS, ...(partial.settings ?? {}), noisePreset: 'intense' },
     completedLessons: Array.isArray(partial.completedLessons) ? partial.completedLessons : [],
     lessonScores: partial.lessonScores ?? {},
-    rhythmPractice: partial.rhythmPractice ?? {},
+    rhythmPractice,
     examHistory,
     scenarioHistory,
     modeScores: backfillModeScores(partial.modeScores, examHistory, scenarioHistory),
+    lastLevelAssessment: partial.lastLevelAssessment ?? null,
+    levelAssessmentHistory: Array.isArray(partial.levelAssessmentHistory) && partial.levelAssessmentHistory.length > 0
+      ? partial.levelAssessmentHistory
+      : partial.lastLevelAssessment
+      ? [{ ...partial.lastLevelAssessment, questionReviews: undefined }]
+      : [],
     labPresets: Array.isArray(partial.labPresets) ? partial.labPresets : [],
   };
 }

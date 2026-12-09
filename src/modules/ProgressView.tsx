@@ -1,5 +1,18 @@
 import React, { useMemo } from 'react';
-import { Award, BarChart3, BookOpen, ChevronRight, Clock, Play, Target, Trophy } from 'lucide-react';
+import {
+  AlertTriangle,
+  Award,
+  BarChart3,
+  BookOpen,
+  ChevronRight,
+  ClipboardCheck,
+  Clock,
+  Play,
+  ShieldAlert,
+  Target,
+  Trophy,
+} from 'lucide-react';
+import { SlidingDrawerBox } from '../components/ui/SlidingDrawerBox';
 import { useAppStore } from '../store/useAppStore';
 import { MegaCategoryId } from '../types/ecg';
 import { computeUserAnalytics } from '../utils/analytics';
@@ -17,6 +30,9 @@ function mapCategoryToMega(label: string): 'all' | MegaCategoryId {
 export const ProgressView: React.FC = () => {
   const persisted = useAppStore((s) => s.persisted);
   const setActiveModule = useAppStore((s) => s.setActiveModule);
+  const openLevelAssessment = useAppStore((s) => s.openLevelAssessment);
+  const openExamFromHistory = useAppStore((s) => s.openExamFromHistory);
+  const openEvaluationsTab = useAppStore((s) => s.openEvaluationsTab);
   const openMegaCategoryInLibrary = useAppStore((s) => s.openMegaCategoryInLibrary);
   const loadEcgParamsInSimulator = useAppStore((s) => s.loadEcgParamsInSimulator);
   const analytics = useMemo(() => computeUserAnalytics(persisted), [persisted]);
@@ -109,20 +125,16 @@ export const ProgressView: React.FC = () => {
         </button>
       </section>
 
-      {/* Category Mastery Chart + Recurring Errors */}
-      <div className="border border-[#24344D] bg-[#131E33] grid grid-cols-1 lg:grid-cols-12 divide-y lg:divide-y-0 lg:divide-x divide-[#24344D]">
-        <section className="lg:col-span-7 p-4 sm:p-5 space-y-4">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <h3 className="text-xs font-semibold uppercase tracking-wider text-[#889DBB] flex items-center gap-2">
-              <BarChart3 className="w-4 h-4 text-[#BAE6FD] shrink-0" aria-hidden="true" />
-              <span>Progreso y precisión por categoría</span>
-            </h3>
-            <span className="text-xs font-mono-tabular text-[#889DBB]">
-              {analytics.rhythmsPracticedCount}/{analytics.totalRhythmsCount} ritmos practicados
-            </span>
-          </div>
-
-          <div className="space-y-1.5">
+      {/* Collapsible & Internally-Scrollable Score & Progress Drawers */}
+      <div className="space-y-2.5">
+        <SlidingDrawerBox
+          title="Progreso y precisión por categoría"
+          badge={`${analytics.rhythmsPracticedCount}/${analytics.totalRhythmsCount} ritmos practicados`}
+          icon={<BarChart3 className="w-4 h-4 text-[#BAE6FD]" aria-hidden="true" />}
+          defaultOpen={false}
+          maxHeightClass="max-h-64"
+        >
+          <div className="p-3 sm:p-4 space-y-1.5">
             {analytics.categoryMastery.map((cat) => {
               const pct = cat.total > 0 ? Math.round((cat.practiced / cat.total) * 100) : 0;
               return (
@@ -135,7 +147,10 @@ export const ProgressView: React.FC = () => {
                   <div className="flex flex-wrap items-center justify-between text-xs gap-x-2 gap-y-0.5 min-w-0">
                     <span className="text-[#EDF4FC] group-hover:text-[#38BDF8] font-medium transition-colors inline-flex items-center gap-1 min-w-0 break-words">
                       <span className="break-words">{cat.category}</span>
-                      <ChevronRight className="w-3 h-3 shrink-0 opacity-0 group-hover:opacity-100 text-[#38BDF8] transition-opacity" aria-hidden="true" />
+                      <ChevronRight
+                        className="w-3 h-3 shrink-0 opacity-0 group-hover:opacity-100 text-[#38BDF8] transition-opacity"
+                        aria-hidden="true"
+                      />
                     </span>
                     <span className="font-mono-tabular text-[#889DBB] shrink-0">
                       {cat.practiced}/{cat.total} practicados · Precisión:{' '}
@@ -144,7 +159,7 @@ export const ProgressView: React.FC = () => {
                       </span>
                     </span>
                   </div>
-                  <div className="h-2 bg-[#0B1220] border border-[#24344D] group-hover:border-[#38BDF8]/50 overflow-hidden transition-colors">
+                  <div className="h-2 bg-[#131E33] border border-[#24344D] group-hover:border-[#38BDF8]/50 overflow-hidden transition-colors">
                     <div
                       className="h-full bg-[#BAE6FD] group-hover:bg-[#38BDF8] transition-all"
                       style={{ width: `${pct}%` }}
@@ -154,22 +169,117 @@ export const ProgressView: React.FC = () => {
               );
             })}
           </div>
-        </section>
+        </SlidingDrawerBox>
 
-        <section className="lg:col-span-5 p-5 space-y-3">
-          <div className="flex items-center justify-between gap-2">
-            <h3 className="text-xs font-semibold uppercase tracking-wider text-[#889DBB]">
-              Errores recurrentes
-            </h3>
-            {analytics.recurringErrors.length > 0 && (
-              <span className="text-xs font-mono-tabular text-[#889DBB]">
-                {analytics.recurringErrors.length}{' '}
-                {analytics.recurringErrors.length === 1 ? 'tema' : 'temas'}
-              </span>
-            )}
-          </div>
+        <SlidingDrawerBox
+          title="Puntuaciones guardadas por modo"
+          badge={`${savedModeScores.length} ${savedModeScores.length === 1 ? 'modo guardado' : 'modos guardados'}`}
+          icon={<Trophy className="w-4 h-4 text-[#38BDF8]" aria-hidden="true" />}
+          defaultOpen={false}
+          maxHeightClass="max-h-60"
+        >
+          {savedModeScores.length === 0 ? (
+            <p className="p-4 text-xs text-[#889DBB]">
+              Aún no tienes puntuaciones guardadas. Completa cualquier modo del Archivo ECG, Evaluaciones Clásicas o Emergencias para registrar tu mejor marca.
+            </p>
+          ) : (
+            <div className="divide-y divide-[#24344D]">
+              {savedModeScores.map((ms) => {
+                const groupLabel =
+                  ms.group === 'ecg500'
+                    ? 'Archivo ECG'
+                    : ms.group === 'emergency'
+                    ? 'Emergencia'
+                    : 'Clásico';
+                return (
+                  <button
+                    key={ms.modeKey}
+                    type="button"
+                    onClick={() => {
+                      if (ms.modeKey === 'level_assessment:30') {
+                        openLevelAssessment();
+                      } else if (ms.group === 'emergency') {
+                        setActiveModule('emergencias');
+                      } else {
+                        openEvaluationsTab(ms.group === 'ecg500' ? 'training500' : 'classic');
+                      }
+                    }}
+                    className="w-full hover:bg-[#1B2942] px-3.5 py-2.5 flex items-center justify-between gap-3 text-xs text-left transition-colors group cursor-pointer"
+                  >
+                    <div className="min-w-0 space-y-0.5">
+                      <div className="text-[#EDF4FC] group-hover:text-[#38BDF8] font-medium leading-snug break-words transition-colors">
+                        {ms.modeLabel}
+                      </div>
+                      <div className="text-[11px] font-mono-tabular text-[#889DBB]">
+                        {groupLabel} · Últ. {ms.lastPercent}% · {ms.attempts}{' '}
+                        {ms.attempts === 1 ? 'intento' : 'intentos'}
+                      </div>
+                    </div>
+                    <div className="text-right shrink-0 font-mono-tabular">
+                      <div className="text-sm font-bold text-[#38BDF8]">{ms.bestPercent}%</div>
+                      <div className="text-[10px] text-[#889DBB]">
+                        {ms.bestCorrect}/{ms.bestTotal}
+                      </div>
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+          )}
+        </SlidingDrawerBox>
+
+        <SlidingDrawerBox
+          title="Evaluaciones realizadas"
+          badge={`${persisted.examHistory.length} ${persisted.examHistory.length === 1 ? 'evaluación' : 'evaluaciones'} · Toca para abrir veredicto`}
+          icon={<ClipboardCheck className="w-4 h-4 text-[#BAE6FD]" aria-hidden="true" />}
+          defaultOpen={false}
+          maxHeightClass="max-h-60"
+        >
+          {persisted.examHistory.length === 0 ? (
+            <p className="p-4 text-xs text-[#889DBB]">Aún no has finalizado ninguna evaluación.</p>
+          ) : (
+            <div className="divide-y divide-[#24344D]">
+              {persisted.examHistory.map((ex) => (
+                <button
+                  key={ex.id}
+                  type="button"
+                  onClick={() => openExamFromHistory(ex)}
+                  className="w-full hover:bg-[#1B2942] px-3.5 py-2.5 flex items-center justify-between gap-2 text-xs text-left transition-colors group cursor-pointer"
+                >
+                  <div className="min-w-0 flex-1">
+                    <div className="text-[#EDF4FC] group-hover:text-[#38BDF8] font-medium transition-colors leading-snug break-words">
+                      {ex.modeLabel}
+                    </div>
+                    <div className="text-[11px] font-mono-tabular text-[#889DBB]">
+                      {new Date(ex.timestamp).toLocaleDateString('es-ES')} · {ex.correctCount}/
+                      {ex.totalQuestions} · {ex.elapsedSec} s
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-1.5 shrink-0">
+                    <span className="font-mono-tabular font-bold text-[#38BDF8]">
+                      {ex.percentage}%
+                    </span>
+                    <ChevronRight className="w-4 h-4 text-[#889DBB] group-hover:text-[#38BDF8]" />
+                  </div>
+                </button>
+              ))}
+            </div>
+          )}
+        </SlidingDrawerBox>
+
+        <SlidingDrawerBox
+          title="Errores recurrentes"
+          badge={
+            analytics.recurringErrors.length > 0
+              ? `${analytics.recurringErrors.length} ${analytics.recurringErrors.length === 1 ? 'tema' : 'temas'} para simular`
+              : 'Sin errores registrados'
+          }
+          icon={<AlertTriangle className="w-4 h-4 text-[#E5B85C]" aria-hidden="true" />}
+          defaultOpen={false}
+          maxHeightClass="max-h-60"
+        >
           {analytics.recurringErrors.length === 0 ? (
-            <div className="text-xs text-[#889DBB] space-y-3 py-2">
+            <div className="p-4 text-xs text-[#889DBB] space-y-3">
               <p>
                 No hay errores recurrentes registrados todavía. A medida que realices evaluaciones, aquí aparecerán los temas que requieran repaso específico.
               </p>
@@ -182,7 +292,7 @@ export const ProgressView: React.FC = () => {
               </button>
             </div>
           ) : (
-            <div className="border border-[#24344D] divide-y divide-[#24344D] max-h-52 overflow-y-auto overscroll-contain">
+            <div className="divide-y divide-[#24344D]">
               {analytics.recurringErrors.map((err) => {
                 const handleSimulateFailedPattern = () => {
                   const target = resolveTopicSimulation(err.topic);
@@ -191,7 +301,7 @@ export const ProgressView: React.FC = () => {
                 return (
                   <div
                     key={err.topic}
-                    className="bg-[#0B1220] px-3 py-2.5 flex flex-wrap items-center justify-between gap-2.5 text-xs"
+                    className="px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2.5 text-xs"
                   >
                     <span className="text-[#EDF4FC] leading-snug min-w-0 flex-1">{err.topic}</span>
                     <div className="flex flex-wrap items-center gap-1.5 sm:gap-2.5 max-w-full sm:shrink-0">
@@ -214,110 +324,27 @@ export const ProgressView: React.FC = () => {
               })}
             </div>
           )}
-        </section>
-      </div>
+        </SlidingDrawerBox>
 
-      {/* Saved Best Scores per Mode */}
-      <section className="border border-[#24344D] bg-[#131E33] p-5 space-y-3">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <h3 className="text-xs font-semibold uppercase tracking-wider text-[#889DBB] flex items-center gap-2">
-            <Trophy className="w-4 h-4 text-[#38BDF8]" aria-hidden="true" />
-            <span>Puntuaciones guardadas por modo</span>
-          </h3>
-          <span className="text-xs font-mono-tabular text-[#889DBB]">
-            {savedModeScores.length} {savedModeScores.length === 1 ? 'modo' : 'modos'}
-          </span>
-        </div>
-        {savedModeScores.length === 0 ? (
-          <p className="text-xs text-[#889DBB]">
-            Aún no tienes puntuaciones guardadas. Completa cualquier modo del Archivo ECG, Evaluaciones Clásicas o Emergencias para registrar tu mejor marca.
-          </p>
-        ) : (
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2 max-h-56 overflow-y-auto overscroll-contain pr-0.5">
-            {savedModeScores.map((ms) => {
-              const groupLabel =
-                ms.group === 'ecg500'
-                  ? 'Archivo ECG'
-                  : ms.group === 'emergency'
-                  ? 'Emergencia'
-                  : 'Clásico';
-              return (
-                <button
-                  key={ms.modeKey}
-                  type="button"
-                  onClick={() =>
-                    setActiveModule(ms.group === 'emergency' ? 'emergencias' : 'evaluaciones')
-                  }
-                  className="bg-[#0B1220] hover:bg-[#1B2942] border border-[#24344D] hover:border-[#38BDF8]/60 px-3 py-2.5 flex items-center justify-between gap-3 text-xs text-left transition-colors group cursor-pointer"
-                >
-                  <div className="min-w-0 space-y-0.5">
-                    <div className="text-[#EDF4FC] group-hover:text-[#38BDF8] font-medium leading-snug break-words transition-colors">
-                      {ms.modeLabel}
-                    </div>
-                    <div className="text-[11px] font-mono-tabular text-[#889DBB]">
-                      {groupLabel} · Últ. {ms.lastPercent}% · {ms.attempts}{' '}
-                      {ms.attempts === 1 ? 'intento' : 'intentos'}
-                    </div>
-                  </div>
-                  <div className="text-right shrink-0 font-mono-tabular">
-                    <div className="text-sm font-bold text-[#38BDF8]">{ms.bestPercent}%</div>
-                    <div className="text-[10px] text-[#889DBB]">
-                      {ms.bestCorrect}/{ms.bestTotal}
-                    </div>
-                  </div>
-                </button>
-              );
-            })}
-          </div>
-        )}
-      </section>
-
-      {/* Exam & Scenario Real Logs */}
-      <div className="border border-[#24344D] bg-[#131E33] grid grid-cols-1 lg:grid-cols-2 divide-y lg:divide-y-0 lg:divide-x divide-[#24344D]">
-        <section className="p-5 space-y-3">
-          <h3 className="text-xs font-semibold uppercase tracking-wider text-[#889DBB]">
-            Evaluaciones realizadas
-          </h3>
-          {persisted.examHistory.length === 0 ? (
-            <p className="text-xs text-[#889DBB]">Aún no has finalizado ninguna evaluación.</p>
-          ) : (
-            <div className="border border-[#24344D] divide-y divide-[#24344D] max-h-64 overflow-y-auto overscroll-contain">
-              {persisted.examHistory.map((ex) => (
-                <button
-                  key={ex.id}
-                  type="button"
-                  onClick={() => setActiveModule('evaluaciones')}
-                  className="w-full bg-[#0B1220] hover:bg-[#1B2942] px-3 py-2 flex items-center justify-between gap-2 text-xs text-left transition-colors group cursor-pointer"
-                >
-                  <div className="min-w-0 flex-1">
-                    <div className="text-[#EDF4FC] group-hover:text-[#38BDF8] font-medium transition-colors leading-snug break-words">
-                      {ex.modeLabel}
-                    </div>
-                    <div className="text-[11px] font-mono-tabular text-[#889DBB]">
-                      {new Date(ex.timestamp).toLocaleDateString('es-ES')} · {ex.correctCount}/{ex.totalQuestions} · {ex.elapsedSec} s
-                    </div>
-                  </div>
-                  <span className="font-mono-tabular font-bold text-[#38BDF8] shrink-0">{ex.percentage}%</span>
-                </button>
-              ))}
-            </div>
-          )}
-        </section>
-
-        <section className="p-5 space-y-3">
-          <h3 className="text-xs font-semibold uppercase tracking-wider text-[#889DBB]">
-            Escenarios de emergencia completados
-          </h3>
+        <SlidingDrawerBox
+          title="Escenarios de emergencia completados"
+          badge={`${persisted.scenarioHistory.length} ${persisted.scenarioHistory.length === 1 ? 'escenario' : 'escenarios'}`}
+          icon={<ShieldAlert className="w-4 h-4 text-[#E34F55]" aria-hidden="true" />}
+          defaultOpen={false}
+          maxHeightClass="max-h-56"
+        >
           {persisted.scenarioHistory.length === 0 ? (
-            <p className="text-xs text-[#889DBB]">Aún no has completado escenarios de emergencias.</p>
+            <p className="p-4 text-xs text-[#889DBB]">
+              Aún no has completado escenarios de emergencias.
+            </p>
           ) : (
-            <div className="border border-[#24344D] divide-y divide-[#24344D] max-h-64 overflow-y-auto overscroll-contain">
+            <div className="divide-y divide-[#24344D]">
               {persisted.scenarioHistory.map((sc) => (
                 <button
                   key={sc.id}
                   type="button"
                   onClick={() => setActiveModule('emergencias')}
-                  className="w-full bg-[#0B1220] hover:bg-[#1B2942] px-3 py-2 flex items-center justify-between gap-2 text-xs text-left transition-colors group cursor-pointer"
+                  className="w-full hover:bg-[#1B2942] px-3.5 py-2.5 flex items-center justify-between gap-2 text-xs text-left transition-colors group cursor-pointer"
                 >
                   <div className="min-w-0 flex-1">
                     <div className="text-[#EDF4FC] group-hover:text-[#38BDF8] font-medium transition-colors leading-snug break-words">
@@ -327,12 +354,14 @@ export const ProgressView: React.FC = () => {
                       {sc.optimalDecisions}/{sc.totalDecisions} decisiones óptimas
                     </div>
                   </div>
-                  <span className="font-mono-tabular font-bold text-[#BAE6FD] shrink-0">{sc.scorePercent}%</span>
+                  <span className="font-mono-tabular font-bold text-[#BAE6FD] shrink-0">
+                    {sc.scorePercent}%
+                  </span>
                 </button>
               ))}
             </div>
           )}
-        </section>
+        </SlidingDrawerBox>
       </div>
     </div>
   );
