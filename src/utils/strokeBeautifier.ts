@@ -18,6 +18,9 @@ export interface RecentStrokeHint {
   timestamp: number;
   kind?: BeautifiedStrokeKind;
   tool?: 'pen' | 'highlighter';
+  start?: StrokePoint;
+  end?: StrokePoint;
+  isShading?: boolean;
 }
 
 export type BeautifiedStrokeKind =
@@ -41,6 +44,7 @@ export interface BeautifyStrokeResult {
   kind: BeautifiedStrokeKind;
   bbox: StrokeBBox;
   label: string;
+  isShading?: boolean;
 }
 
 export function computeStrokeBBox(pts: StrokePoint[]): StrokeBBox {
@@ -169,6 +173,272 @@ function bboxGap(a: StrokeBBox, b: StrokeBBox): number {
   const dx = Math.max(0, a.minX - b.maxX, b.minX - a.maxX);
   const dy = Math.max(0, a.minY - b.maxY, b.minY - a.maxY);
   return Math.hypot(dx, dy);
+}
+
+function bboxesOverlap(a: StrokeBBox, b: StrokeBBox, padWorld = 0): boolean {
+  return (
+    a.minX - padWorld <= b.maxX &&
+    a.maxX + padWorld >= b.minX &&
+    a.minY - padWorld <= b.maxY &&
+    a.maxY + padWorld >= b.minY
+  );
+}
+
+function bboxOverlapRatio(a: StrokeBBox, b: StrokeBBox): number {
+  const ix = Math.max(0, Math.min(a.maxX, b.maxX) - Math.max(a.minX, b.minX));
+  const iy = Math.max(0, Math.min(a.maxY, b.maxY) - Math.max(a.minY, b.minY));
+  const inter = ix * iy;
+  if (inter <= 0) return 0;
+  const areaA = Math.max(1, a.width * a.height);
+  const areaB = Math.max(1, b.width * b.height);
+  return inter / Math.min(areaA, areaB);
+}
+
+function undirectedOrientDiff(aRad: number, bRad: number): number {
+  let d = Math.abs(aRad - bRad) % Math.PI;
+  if (d > Math.PI / 2) d = Math.PI - d;
+  return d;
+}
+
+/**
+ * Detects intentional single-stroke shading/scribbling (back-and-forth zigzags,
+ * multi-loop fill scribbles, or dense repeated passes inside one region).
+ */
+function isSingleStrokeShadingScribble(
+  rawPoints: StrokePoint[],
+  bbox: StrokeBBox,
+  scale: number,
+  polyLen: number,
+  turnStats: { netAngle: number; absAngle: number; sharpCorners: number; inflections: number }
+): boolean {
+  const screenDiag = bbox.diag * scale;
+  if (rawPoints.length < 4 || screenDiag < 12) return false;
+
+  const densityRatio = polyLen / Math.max(1e-4, bbox.diag);
+
+  // Multi-turn spiral/loop shading (>= 1.45 revolutions)
+  if (Math.abs(turnStats.netAngle) >= Math.PI * 2.9) return true;
+  if (turnStats.absAngle >= Math.PI * 3.4 && densityRatio >= 3.6) return true;
+
+  // Heavy dense ink scribble inside a bounded area
+  if (densityRatio >= 4.2 && screenDiag >= 18 && turnStats.absAngle >= 5.5) return true;
+
+  // Macro back-and-forth reversal count (resistant to tiny sensor jitter)
+  const minMacroSegWorld = Math.max(3.5 / scale, Math.min(16 / scale, bbox.diag * 0.045));
+  const vecs: Array<{ dx: number; dy: number; len: number }> = [];
+  let anchor = rawPoints[0];
+  for (let i = 1; i < rawPoints.length; i++) {
+    const dx = rawPoints[i].x - anchor.x;
+    const dy = rawPoints[i].y - anchor.y;
+    const len = Math.hypot(dx, dy);
+    if (len >= minMacroSegWorld) {
+      vecs.push({ dx, dy, len });
+      anchor = rawPoints[i];
+    }
+  }
+  if (vecs.length > 0) {
+    const tailDx = rawPoints[rawPoints.length - 1].x - anchor.x;
+    const tailDy = rawPoints[rawPoints.length - 1].y - anchor.y;
+    const tailLen = Math.hypot(tailDx, tailDy);
+    if (tailLen >= minMacroSegWorld * 0.55) {
+      vecs.push({ dx: tailDx, dy: tailDy, len: tailLen });
+    }
+  }
+
+  let macroReversals = 0;
+  for (let i = 1; i < vecs.length; i++) {
+    const a = vecs[i - 1];
+    const b = vecs[i];
+    const cosTheta = (a.dx * b.dx + a.dy * b.dy) / (a.len * b.len);
+    if (cosTheta <= -0.25) {
+      macroReversals++;
+    }
+  }
+
+  if (macroReversals >= 6) return true;
+  if (macroReversals >= 4 && densityRatio >= 2.85) return true;
+
+  if (macroReversals >= 3 && densityRatio >= 3.0) {
+    let totalAbsDx = 0;
+    let totalAbsDy = 0;
+    for (let i = 1; i < rawPoints.length; i++) {
+      totalAbsDx += Math.abs(rawPoints[i].x - rawPoints[i - 1].x);
+      totalAbsDy += Math.abs(rawPoints[i].y - rawPoints[i - 1].y);
+    }
+    const xPassFactor = totalAbsDx / Math.max(4 / scale, bbox.width);
+    const yPassFactor = totalAbsDy / Math.max(4 / scale, bbox.height);
+    if (Math.min(xPassFactor, yPassFactor) >= 1.85) return true;
+  }
+
+  return false;
+}
+
+/**
+ * Detects deliberate multi-stroke shading / hatching ("rayando múltiples veces para sombrear"):
+ * - Continuation right over/beside an active shading zone
+ * - Rapid back-and-forth strokes directly overlapping in opposite/parallel directions
+ * - Cross-hatching or repeated overlapping strokes in the same patch
+ * - 3+ tightly spaced parallel hatching strokes (excluding short perpendicular-spine letters like 'E')
+ * - Dense 5+ rapid strokes clustered in the exact same small/medium patch
+ */
+function isMultiStrokeShadingPattern(
+  rawPoints: StrokePoint[],
+  bbox: StrokeBBox,
+  scale: number,
+  recentStrokes: RecentStrokeHint[] | undefined,
+  nowMs: number
+): boolean {
+  if (!recentStrokes || recentStrokes.length === 0 || rawPoints.length < 2) return false;
+
+  const recentPen = recentStrokes.filter(
+    (h) => (!h.tool || h.tool === 'pen') && nowMs - h.timestamp <= 3600
+  );
+  if (recentPen.length === 0) return false;
+
+  const start = rawPoints[0];
+  const end = rawPoints[rawPoints.length - 1];
+  const dx = end.x - start.x;
+  const dy = end.y - start.y;
+  const chord = Math.hypot(dx, dy);
+  const chordPx = chord * scale;
+  const angle = Math.atan2(dy, dx);
+  const screenDiag = bbox.diag * scale;
+  const cx = (bbox.minX + bbox.maxX) / 2;
+  const cy = (bbox.minY + bbox.maxY) / 2;
+  const padWorld = 6 / scale;
+
+  // 1. Continuation of an already-detected shading zone right nearby
+  for (let i = recentPen.length - 1; i >= 0; i--) {
+    const h = recentPen[i];
+    if (
+      h.isShading &&
+      nowMs - h.timestamp <= 2800 &&
+      bboxGap(bbox, h.bbox) * scale <= Math.max(30, Math.min(72, screenDiag * 0.65))
+    ) {
+      return true;
+    }
+  }
+
+  // Gather nearby & overlapping strokes
+  const overlapping: RecentStrokeHint[] = [];
+  const parallelNearby: RecentStrokeHint[] = [];
+  const tightCluster: RecentStrokeHint[] = [];
+
+  for (let i = 0; i < recentPen.length; i++) {
+    const h = recentPen[i];
+    const ageMs = nowMs - h.timestamp;
+    const gapPx = bboxGap(bbox, h.bbox) * scale;
+    const hCx = (h.bbox.minX + h.bbox.maxX) / 2;
+    const hCy = (h.bbox.minY + h.bbox.maxY) / 2;
+    const centroidDistPx = Math.hypot(cx - hCx, cy - hCy) * scale;
+
+    if (gapPx <= 22 && centroidDistPx <= Math.max(52, screenDiag * 1.15)) {
+      tightCluster.push(h);
+    }
+
+    const overlaps = bboxesOverlap(bbox, h.bbox, padWorld);
+    if (overlaps) {
+      overlapping.push(h);
+
+      // Immediate rapid back-and-forth double scrub directly on top of the previous stroke
+      if (ageMs <= 1300 && h.start && h.end && chordPx >= 14) {
+        const hdx = h.end.x - h.start.x;
+        const hdy = h.end.y - h.start.y;
+        const hChord = Math.hypot(hdx, hdy);
+        const hChordPx = hChord * scale;
+        if (hChordPx >= 14 && Math.min(chord, hChord) / Math.max(chord, hChord) >= 0.4) {
+          const dotCos = (dx * hdx + dy * hdy) / (chord * hChord);
+          const overlapFrac = bboxOverlapRatio(bbox, h.bbox);
+          if (
+            (dotCos <= -0.58 && (overlapFrac >= 0.3 || centroidDistPx <= 20)) ||
+            (Math.abs(dotCos) >= 0.9 && centroidDistPx <= 14 && overlapFrac >= 0.35)
+          ) {
+            return true;
+          }
+        }
+      }
+    }
+
+    // Parallel hatching check (e.g., ///, \\\, ---, ||| strokes close together)
+    if (
+      ageMs <= 3200 &&
+      h.start &&
+      h.end &&
+      chordPx >= 12 &&
+      gapPx <= 28 &&
+      centroidDistPx <= Math.max(46, screenDiag * 0.95)
+    ) {
+      const hdx = h.end.x - h.start.x;
+      const hdy = h.end.y - h.start.y;
+      const hChord = Math.hypot(hdx, hdy);
+      if (
+        hChord * scale >= 12 &&
+        Math.min(chord, hChord) / Math.max(chord, hChord) >= 0.42
+      ) {
+        const hAngle = Math.atan2(hdy, hdx);
+        if (undirectedOrientDiff(angle, hAngle) <= 0.48) {
+          parallelNearby.push(h);
+        }
+      }
+    }
+  }
+
+  // 2. Heavy overlapping fill / cross-hatching (>= 4 strokes overlapping in the same box)
+  if (overlapping.length >= 3) return true;
+
+  // 3+ strokes overlapping where prior strokes also overlap each other or aren't perpendicular ('H' safe)
+  if (overlapping.length >= 2 && chordPx >= 14) {
+    let nonPerpCount = 0;
+    let mutuallyOverlapping = false;
+    for (let i = 0; i < overlapping.length; i++) {
+      const hi = overlapping[i];
+      if (hi.start && hi.end) {
+        const hdx = hi.end.x - hi.start.x;
+        const hdy = hi.end.y - hi.start.y;
+        const hLen = Math.hypot(hdx, hdy);
+        if (hLen * scale >= 10) {
+          if (undirectedOrientDiff(angle, Math.atan2(hdy, hdx)) <= 0.65) {
+            nonPerpCount++;
+          }
+        }
+      }
+      for (let j = i + 1; j < overlapping.length; j++) {
+        if (bboxesOverlap(overlapping[i].bbox, overlapping[j].bbox, padWorld)) {
+          mutuallyOverlapping = true;
+        }
+      }
+    }
+    if (nonPerpCount >= 2 || (mutuallyOverlapping && overlapping.length >= 2)) {
+      return true;
+    }
+  }
+
+  // 3. Parallel hatching (3rd+ closely spaced parallel stroke, or 4th+ in wider cluster)
+  if (parallelNearby.length >= 3) return true;
+  if (parallelNearby.length === 2) {
+    // Check if the last 2 consecutive strokes were parallel (e.g., ///) and check against small 'E' glyph
+    const lastTwo = recentPen.slice(-2);
+    const lastTwoAreParallel =
+      lastTwo.length === 2 && parallelNearby.includes(lastTwo[0]) && parallelNearby.includes(lastTwo[1]);
+    if (lastTwoAreParallel) {
+      const hasSmallPerpendicularSpine =
+        bbox.height * scale <= 70 &&
+        recentPen.some((h) => {
+          if (!h.start || !h.end) return false;
+          const hdx = h.end.x - h.start.x;
+          const hdy = h.end.y - h.start.y;
+          if (Math.hypot(hdx, hdy) * scale < 14) return false;
+          const isPerp = undirectedOrientDiff(angle, Math.atan2(hdy, hdx)) >= 1.05;
+          return isPerp && bboxesOverlap(bbox, h.bbox, padWorld * 1.5);
+        });
+      if (!hasSmallPerpendicularSpine) return true;
+    }
+  }
+
+  // 4. Dense random scribble cluster (5th+ stroke inside the exact same tight patch)
+  if (tightCluster.length >= 4) return true;
+
+  return false;
 }
 
 /**
@@ -400,7 +670,7 @@ function tryFitCircleOrEllipse(
 
   const uniform = resampleByArcLength(pts, 44);
   const stats = computeTurningStats(uniform);
-  if (Math.abs(stats.netAngle) < 3.65) return null;
+  if (Math.abs(stats.netAngle) < 3.65 || Math.abs(stats.netAngle) > Math.PI * 2.85) return null;
 
   const ring = uniform.slice(0, -1);
   const n = ring.length;
@@ -489,12 +759,23 @@ export function beautifyFreehandStroke(
   options: BeautifyStrokeOptions
 ): BeautifyStrokeResult {
   const bbox = computeStrokeBBox(rawPoints);
+
+  // El marcador nunca utiliza la IA de estilizado
+  if (options.tool === 'highlighter') {
+    return {
+      points: rawPoints.map((p) => ({ ...p })),
+      kind: 'raw',
+      bbox,
+      label: '',
+    };
+  }
+
   if (rawPoints.length < 3) {
     return {
       points: rawPoints.map((p) => ({ ...p })),
       kind: 'raw',
       bbox,
-      label: 'Trazo libre',
+      label: '',
     };
   }
 
@@ -511,6 +792,24 @@ export function beautifyFreehandStroke(
   const screenDiag = bbox.diag * scale;
   const straightness = polyLen > 1e-4 ? chord / polyLen : 0;
 
+  const uniform = resampleByArcLength(rawPoints, Math.min(40, Math.max(14, rawPoints.length)));
+  const turnStats = computeTurningStats(uniform);
+
+  // Si el usuario está rayando/sombreando adrede (en un solo trazo de vaivén o múltiples trazos seguidos),
+  // nunca activar la IA de estilizado y conservar el trazo intacto.
+  if (
+    isSingleStrokeShadingScribble(rawPoints, bbox, scale, polyLen, turnStats) ||
+    isMultiStrokeShadingPattern(rawPoints, bbox, scale, options.recentStrokes, nowMs)
+  ) {
+    return {
+      points: rawPoints.map((p) => ({ ...p })),
+      kind: 'raw',
+      bbox,
+      label: '',
+      isShading: true,
+    };
+  }
+
   let maxDev = 0;
   for (let i = 1; i < rawPoints.length - 1; i++) {
     const d = perpendicularDistance(rawPoints[i], start, end);
@@ -518,17 +817,17 @@ export function beautifyFreehandStroke(
   }
   const maxDevScreen = maxDev * scale;
 
-  const isLongStraightHighlighterOrUnderline =
-    screenChord >= (options.tool === 'highlighter' ? 40 : 68) &&
+  const isLongStraightUnderline =
+    screenChord >= 68 &&
     straightness >= 0.94 &&
     maxDevScreen <= Math.max(6.5, screenChord * 0.055);
 
-  const uniform = resampleByArcLength(rawPoints, Math.min(40, Math.max(14, rawPoints.length)));
-  const turnStats = computeTurningStats(uniform);
-
   // Detect handwriting cluster & glyph morphology
   const recentHints = (options.recentStrokes ?? []).filter(
-    (h) => nowMs - h.timestamp <= 2400 && (!h.tool || h.tool === options.tool || h.kind === 'handwriting')
+    (h) =>
+      nowMs - h.timestamp <= 2400 &&
+      !h.isShading &&
+      (!h.tool || h.tool === 'pen' || h.kind === 'handwriting')
   );
   const nearRecentTextCluster = recentHints.some((h) => {
     const hScreenH = h.bbox.height * scale;
@@ -568,20 +867,17 @@ export function beautifyFreehandStroke(
     !nearRecentTextCluster;
 
   const looksLikeHandwriting =
-    !isLongStraightHighlighterOrUnderline &&
+    !isLongStraightUnderline &&
     !isStandaloneCircle &&
     (cursiveWordShape ||
       compactGlyphShape ||
       (nearRecentTextCluster && screenH <= 130 && screenW <= 220));
 
   // 1. Single straight stroke rectification
-  const singleLineMinPx = options.tool === 'highlighter' ? 20 : 24;
   if (
-    screenChord >= singleLineMinPx &&
+    screenChord >= 24 &&
     (straightness >= 0.942 || maxDevScreen <= Math.max(6.2, screenChord * 0.055)) &&
-    (!nearRecentTextCluster ||
-      screenChord >= 92 ||
-      (options.tool === 'highlighter' && screenChord >= 42))
+    (!nearRecentTextCluster || screenChord >= 92)
   ) {
     const snapped = snapStraightSegment(start, end);
     return {
@@ -637,18 +933,18 @@ export function beautifyFreehandStroke(
     }
   }
 
-  // 4. Handwriting stylization (letters & numbers with pen or highlighter)
+  // 4. Handwriting stylization (letters & numbers with pen)
   if (looksLikeHandwriting) {
     const stylized = stylizeHandwritingPoints(rawPoints, scale);
     return {
       points: stylized,
       kind: 'handwriting',
       bbox,
-      label: options.tool === 'highlighter' ? 'Letras estilizadas (marcador)' : 'Letras estilizadas (lápiz)',
+      label: 'Letras estilizadas (lápiz)',
     };
   }
 
-  // 5. Open round curve smoothing (C-arcs, smooth brackets, curved highlights)
+  // 5. Open round curve smoothing (C-arcs, smooth brackets, curved lines)
   if (
     screenDiag >= 36 &&
     turnStats.sharpCorners <= 1 &&

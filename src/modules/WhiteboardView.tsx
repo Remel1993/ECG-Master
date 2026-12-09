@@ -299,9 +299,9 @@ const STROKE_WIDTHS = [
 ];
 
 const HIGHLIGHTER_WIDTHS = [
-  { id: 'sm', value: 12, label: '12' },
-  { id: 'md', value: 20, label: '20' },
-  { id: 'lg', value: 30, label: '30' },
+  { id: 'sm', value: 6, label: '6' },
+  { id: 'md', value: 14, label: '14' },
+  { id: 'lg', value: 24, label: '24' },
   { id: 'xl', value: 42, label: '42' },
 ];
 
@@ -371,29 +371,213 @@ function drawAlignedGrid(
   ctx.stroke();
 }
 
-let erasedStrokeScratchCanvas: HTMLCanvasElement | null = null;
-function getErasedStrokeScratchCanvas(wPx: number, hPx: number): HTMLCanvasElement {
-  if (!erasedStrokeScratchCanvas) {
-    erasedStrokeScratchCanvas = document.createElement('canvas');
+interface AnnBounds {
+  minX: number;
+  minY: number;
+  maxX: number;
+  maxY: number;
+}
+
+const annBoundsCache = new WeakMap<
+  Annotation,
+  {
+    ptsLen: number;
+    sx?: number;
+    sy?: number;
+    ex?: number;
+    ey?: number;
+    box: AnnBounds | null;
   }
-  const maxArea = 4_200_000;
-  const targetW = Math.min(3200, Math.max(erasedStrokeScratchCanvas.width, wPx));
-  const targetH = Math.min(3200, Math.max(erasedStrokeScratchCanvas.height, hPx));
-  if (targetW * targetH > maxArea) {
-    if (erasedStrokeScratchCanvas.width !== wPx) erasedStrokeScratchCanvas.width = wPx;
-    if (erasedStrokeScratchCanvas.height !== hPx) erasedStrokeScratchCanvas.height = hPx;
-  } else {
-    if (erasedStrokeScratchCanvas.width !== targetW) erasedStrokeScratchCanvas.width = targetW;
-    if (erasedStrokeScratchCanvas.height !== targetH) erasedStrokeScratchCanvas.height = targetH;
+>();
+
+const freehandPathCache = new WeakMap<
+  Annotation,
+  {
+    ptsRef: Point[];
+    ptsLen: number;
+    path: Path2D;
   }
-  return erasedStrokeScratchCanvas;
+>();
+
+interface ErasedBitmapEntry {
+  canvas: HTMLCanvasElement;
+  pointsRef: Point[];
+  ptsLen: number;
+  color: string;
+  strokeW: number;
+  minX: number;
+  minY: number;
+  bw: number;
+  bh: number;
+  scale: number;
+  wPx: number;
+  hPx: number;
+  erasedRef: ErasedStroke[];
+  erasedLen: number;
+  firstErRef: ErasedStroke | null;
+  lastErRef: ErasedStroke | null;
+  lastErPtsLen: number;
+  lastPassId?: number;
+  lastPunchedPt: Point | null;
+}
+
+const erasedStrokeBitmapCache = new Map<string, ErasedBitmapEntry>();
+const MAX_ERASED_BITMAP_CACHE = 48;
+let visibilityTestCanvas: HTMLCanvasElement | null = null;
+const textWidthCache = new Map<string, number>();
+
+function measureTextWidthCached(
+  ctx: CanvasRenderingContext2D,
+  font: string,
+  text: string
+): number {
+  ctx.font = font;
+  const key = `${font}|${text}`;
+  const cached = textWidthCache.get(key);
+  if (cached !== undefined) return cached;
+  const w = ctx.measureText(text).width;
+  if (textWidthCache.size >= 400) {
+    const firstKey = textWidthCache.keys().next().value;
+    if (firstKey !== undefined) textWidthCache.delete(firstKey);
+  }
+  textWidthCache.set(key, w);
+  return w;
+}
+
+const mergedEcgParamsCache = new WeakMap<
+  EcgParameters,
+  Map<NoisePreset, { merged: EcgParameters; key: string }>
+>();
+const ecgParamsKeyOnlyCache = new WeakMap<EcgParameters, string>();
+
+function getMergedEcgParamsWithKey(
+  rawParams: EcgParameters,
+  noisePreset: NoisePreset
+): { merged: EcgParameters; key: string } {
+  let byPreset = mergedEcgParamsCache.get(rawParams);
+  if (!byPreset) {
+    byPreset = new Map();
+    mergedEcgParamsCache.set(rawParams, byPreset);
+  }
+  const cached = byPreset.get(noisePreset);
+  if (cached) return cached;
+  const merged = applyNoisePreset({ ...DEFAULT_ECG_PARAMS, ...rawParams }, noisePreset);
+  const key = JSON.stringify(merged);
+  ecgParamsKeyOnlyCache.set(merged, key);
+  const entry = { merged, key };
+  byPreset.set(noisePreset, entry);
+  return entry;
+}
+
+function getEcgParamsKeyFast(params: EcgParameters): string {
+  let key = ecgParamsKeyOnlyCache.get(params);
+  if (key === undefined) {
+    key = JSON.stringify(params);
+    ecgParamsKeyOnlyCache.set(params, key);
+  }
+  return key;
 }
 
 function getStrokeRenderedWidth(ann: Annotation): number {
   return ann.tool === 'highlighter' ? (ann.width ?? 4) * 4.4 : (ann.width ?? 4);
 }
 
-function drawFreehandStrokePath(ctx: CanvasRenderingContext2D, pts: Point[]) {
+function getAnnotationBounds(ann: Annotation): AnnBounds | null {
+  if (ann.tool === 'caliper') return null;
+  const ptsLen = ann.points?.length ?? 0;
+  const cached = annBoundsCache.get(ann);
+  if (
+    cached &&
+    cached.ptsLen === ptsLen &&
+    cached.sx === ann.start?.x &&
+    cached.sy === ann.start?.y &&
+    cached.ex === ann.end?.x &&
+    cached.ey === ann.end?.y
+  ) {
+    return cached.box;
+  }
+
+  let box: AnnBounds | null = null;
+  if (ann.tool === 'pen' || ann.tool === 'highlighter') {
+    const pts = ann.points;
+    if (pts && pts.length > 0) {
+      const pad = getStrokeRenderedWidth(ann) * 0.5 + 6;
+      let minX = Infinity;
+      let minY = Infinity;
+      let maxX = -Infinity;
+      let maxY = -Infinity;
+      for (let i = 0; i < pts.length; i++) {
+        const p = pts[i];
+        if (p.x < minX) minX = p.x;
+        if (p.y < minY) minY = p.y;
+        if (p.x > maxX) maxX = p.x;
+        if (p.y > maxY) maxY = p.y;
+      }
+      box = { minX: minX - pad, minY: minY - pad, maxX: maxX + pad, maxY: maxY + pad };
+    }
+  } else if ((ann.tool === 'arrow' || ann.tool === 'circle') && ann.start && ann.end) {
+    const pad = Math.max(24, (ann.width ?? 4) * 5);
+    box = {
+      minX: Math.min(ann.start.x, ann.end.x) - pad,
+      minY: Math.min(ann.start.y, ann.end.y) - pad,
+      maxX: Math.max(ann.start.x, ann.end.x) + pad,
+      maxY: Math.max(ann.start.y, ann.end.y) + pad,
+    };
+  } else if (ann.tool === 'text' && ann.start && ann.text) {
+    const fontSize = Math.round(20 + (ann.width ?? 4) * 2.2);
+    const approxW = Math.max(80, ann.text.length * fontSize * 0.72 + 32);
+    const approxH = fontSize + 24;
+    box = {
+      minX: ann.start.x - 16,
+      minY: ann.start.y - approxH / 2 - 12,
+      maxX: ann.start.x + approxW,
+      maxY: ann.start.y + approxH / 2 + 12,
+    };
+  }
+
+  annBoundsCache.set(ann, {
+    ptsLen,
+    sx: ann.start?.x,
+    sy: ann.start?.y,
+    ex: ann.end?.x,
+    ey: ann.end?.y,
+    box,
+  });
+  return box;
+}
+
+function getFreehandPath2D(ann: Annotation, pts: Point[]): Path2D | null {
+  if (typeof Path2D === 'undefined') return null;
+  const cached = freehandPathCache.get(ann);
+  if (cached && cached.ptsRef === pts && cached.ptsLen === pts.length) {
+    return cached.path;
+  }
+  const path = new Path2D();
+  if (pts.length === 1) {
+    path.moveTo(pts[0].x, pts[0].y);
+    path.lineTo(pts[0].x + 0.1, pts[0].y + 0.1);
+  } else {
+    path.moveTo(pts[0].x, pts[0].y);
+    for (let i = 1; i < pts.length - 1; i++) {
+      const mx = (pts[i].x + pts[i + 1].x) / 2;
+      const my = (pts[i].y + pts[i + 1].y) / 2;
+      path.quadraticCurveTo(pts[i].x, pts[i].y, mx, my);
+    }
+    const last = pts[pts.length - 1];
+    path.lineTo(last.x, last.y);
+  }
+  freehandPathCache.set(ann, { ptsRef: pts, ptsLen: pts.length, path });
+  return path;
+}
+
+function drawFreehandStrokePath(ctx: CanvasRenderingContext2D, pts: Point[], ann?: Annotation) {
+  if (ann && pts.length > 1) {
+    const cachedPath = getFreehandPath2D(ann, pts);
+    if (cachedPath) {
+      ctx.stroke(cachedPath);
+      return;
+    }
+  }
   ctx.beginPath();
   if (pts.length === 1) {
     ctx.moveTo(pts[0].x, pts[0].y);
@@ -409,6 +593,32 @@ function drawFreehandStrokePath(ctx: CanvasRenderingContext2D, pts: Point[]) {
     ctx.lineTo(last.x, last.y);
   }
   ctx.stroke();
+}
+
+function punchSingleErasedSegment(
+  sCtx: CanvasRenderingContext2D,
+  from: Point,
+  to: Point,
+  radius: number,
+  isPointOnly: boolean
+) {
+  sCtx.globalCompositeOperation = 'destination-out';
+  sCtx.fillStyle = '#000000';
+  sCtx.strokeStyle = '#000000';
+  sCtx.globalAlpha = 1;
+  sCtx.lineCap = 'round';
+  sCtx.lineJoin = 'round';
+  if (isPointOnly) {
+    sCtx.beginPath();
+    sCtx.arc(from.x, from.y, radius, 0, Math.PI * 2);
+    sCtx.fill();
+  } else {
+    sCtx.lineWidth = radius * 2;
+    sCtx.beginPath();
+    sCtx.moveTo(from.x, from.y);
+    sCtx.lineTo(to.x, to.y);
+    sCtx.stroke();
+  }
 }
 
 function punchErasedStrokes(sCtx: CanvasRenderingContext2D, erasedStrokes: ErasedStroke[]) {
@@ -441,7 +651,9 @@ function renderAnnotationToCtx(
   ctx: CanvasRenderingContext2D,
   ann: Annotation,
   pxPerMm: number | null,
-  viewScale = 0.45
+  viewScale = 0.45,
+  isGesture = false,
+  isDraft = false
 ) {
   ctx.save();
   ctx.lineCap = 'round';
@@ -456,53 +668,167 @@ function renderAnnotationToCtx(
     const strokeW = getStrokeRenderedWidth(ann);
     const erased = ann.erasedStrokes;
     if (erased && erased.length > 0) {
-      const pad = strokeW * 0.5 + 4;
-      let minX = Infinity;
-      let minY = Infinity;
-      let maxX = -Infinity;
-      let maxY = -Infinity;
-      for (let i = 0; i < pts.length; i++) {
-        const p = pts[i];
-        if (p.x < minX) minX = p.x;
-        if (p.y < minY) minY = p.y;
-        if (p.x > maxX) maxX = p.x;
-        if (p.y > maxY) maxY = p.y;
+      const bounds = getAnnotationBounds(ann);
+      if (!bounds) {
+        ctx.restore();
+        return;
       }
-      minX -= pad;
-      minY -= pad;
-      maxX += pad;
-      maxY += pad;
-      const bw = Math.max(1, maxX - minX);
-      const bh = Math.max(1, maxY - minY);
+      const minX = bounds.minX;
+      const minY = bounds.minY;
+      const bw = Math.max(1, bounds.maxX - minX);
+      const bh = Math.max(1, bounds.maxY - minY);
 
       const m = ctx.getTransform();
       const ctxScale = Math.max(Math.hypot(m.a, m.b), Math.hypot(m.c, m.d), 1);
-      const maxArea = 4_200_000;
+      const maxArea = 1_200_000;
       const areaScale = Math.sqrt(maxArea / Math.max(1, bw * bh));
-      const safeScale = Math.max(0.25, Math.min(ctxScale, 3200 / bw, 3200 / bh, areaScale));
-      const wPx = Math.max(1, Math.ceil(bw * safeScale));
-      const hPx = Math.max(1, Math.ceil(bh * safeScale));
+      const safeScale = Math.max(0.25, Math.min(ctxScale, 2048 / bw, 2048 / bh, areaScale));
 
-      const scratch = getErasedStrokeScratchCanvas(wPx, hPx);
-      const sCtx = scratch.getContext('2d');
-      if (sCtx) {
-        sCtx.save();
-        sCtx.setTransform(1, 0, 0, 1, 0, 0);
-        sCtx.clearRect(0, 0, wPx, hPx);
-        sCtx.scale(safeScale, safeScale);
-        sCtx.translate(-minX, -minY);
-        sCtx.lineCap = 'round';
-        sCtx.lineJoin = 'round';
-        sCtx.strokeStyle = ann.color;
-        sCtx.lineWidth = strokeW;
-        sCtx.globalAlpha = 1;
-        sCtx.globalCompositeOperation = 'source-over';
-        drawFreehandStrokePath(sCtx, pts);
-        punchErasedStrokes(sCtx, erased);
-        sCtx.restore();
+      const cached = erasedStrokeBitmapCache.get(ann.id);
+      const lastEr = erased[erased.length - 1];
+      const lastErLen = lastEr?.points.length ?? 0;
+      const baseMatches = Boolean(
+        cached &&
+          cached.pointsRef === pts &&
+          cached.ptsLen === pts.length &&
+          cached.color === ann.color &&
+          cached.strokeW === strokeW
+      );
 
+      let entry: ErasedBitmapEntry | null = null;
+      if (baseMatches && cached) {
+        const scaleOkay = isGesture || (safeScale <= cached.scale * 1.45 && safeScale >= cached.scale * 0.45);
+        if (
+          cached.erasedRef === erased ||
+          (cached.erasedLen === erased.length &&
+            cached.lastErPtsLen === lastErLen &&
+            cached.lastPassId === lastEr?.passId &&
+            cached.firstErRef === erased[0] &&
+            cached.lastErRef === lastEr)
+        ) {
+          if (scaleOkay) {
+            entry = cached;
+          }
+        } else if (
+          lastEr &&
+          cached.erasedLen === erased.length &&
+          erased.length >= 1 &&
+          (erased.length === 1 || erased[0] === cached.firstErRef) &&
+          lastEr.passId !== undefined &&
+          lastEr.passId === cached.lastPassId &&
+          lastErLen === cached.lastErPtsLen + 1 &&
+          cached.lastPunchedPt
+        ) {
+          // Incremental O(1) punch during active eraser drag on the same stroke
+          const sCtx = cached.canvas.getContext('2d');
+          const newPt = lastEr.points[lastErLen - 1];
+          if (sCtx && newPt) {
+            sCtx.save();
+            sCtx.setTransform(cached.scale, 0, 0, cached.scale, -cached.minX * cached.scale, -cached.minY * cached.scale);
+            punchSingleErasedSegment(sCtx, cached.lastPunchedPt, newPt, lastEr.radius, false);
+            sCtx.restore();
+            cached.erasedRef = erased;
+            cached.lastErRef = lastEr;
+            cached.lastErPtsLen = lastErLen;
+            cached.lastPunchedPt = newPt;
+            entry = cached;
+          }
+        } else if (
+          lastEr &&
+          erased.length === cached.erasedLen + 1 &&
+          cached.erasedLen >= 1 &&
+          erased[cached.erasedLen - 1] === cached.lastErRef &&
+          lastEr.passId !== undefined &&
+          lastEr.points.length >= 1
+        ) {
+          const sCtx = cached.canvas.getContext('2d');
+          if (sCtx) {
+            sCtx.save();
+            sCtx.setTransform(cached.scale, 0, 0, cached.scale, -cached.minX * cached.scale, -cached.minY * cached.scale);
+            punchErasedStrokes(sCtx, [lastEr]);
+            sCtx.restore();
+            cached.erasedRef = erased;
+            cached.erasedLen = erased.length;
+            cached.lastErRef = lastEr;
+            cached.lastErPtsLen = lastErLen;
+            cached.lastPassId = lastEr.passId;
+            cached.lastPunchedPt = lastEr.points[lastErLen - 1] ?? null;
+            entry = cached;
+          }
+        }
+      }
+
+      if (!entry) {
+        const wPx = Math.max(1, Math.ceil(bw * safeScale));
+        const hPx = Math.max(1, Math.ceil(bh * safeScale));
+        const offCanvas = cached && baseMatches && cached.wPx === wPx && cached.hPx === hPx
+          ? cached.canvas
+          : document.createElement('canvas');
+        if (offCanvas.width !== wPx) offCanvas.width = wPx;
+        if (offCanvas.height !== hPx) offCanvas.height = hPx;
+        const sCtx = offCanvas.getContext('2d');
+        if (sCtx) {
+          sCtx.save();
+          sCtx.setTransform(1, 0, 0, 1, 0, 0);
+          sCtx.clearRect(0, 0, wPx, hPx);
+          sCtx.scale(safeScale, safeScale);
+          sCtx.translate(-minX, -minY);
+          sCtx.lineCap = 'round';
+          sCtx.lineJoin = 'round';
+          sCtx.strokeStyle = ann.color;
+          sCtx.lineWidth = strokeW;
+          sCtx.globalAlpha = 1;
+          sCtx.globalCompositeOperation = 'source-over';
+          drawFreehandStrokePath(sCtx, pts, ann);
+          punchErasedStrokes(sCtx, erased);
+          sCtx.restore();
+
+          entry = {
+            canvas: offCanvas,
+            pointsRef: pts,
+            ptsLen: pts.length,
+            color: ann.color,
+            strokeW,
+            minX,
+            minY,
+            bw,
+            bh,
+            scale: safeScale,
+            wPx,
+            hPx,
+            erasedRef: erased,
+            erasedLen: erased.length,
+            firstErRef: erased[0] ?? null,
+            lastErRef: lastEr ?? null,
+            lastErPtsLen: lastErLen,
+            lastPassId: lastEr?.passId,
+            lastPunchedPt: lastEr && lastErLen > 0 ? lastEr.points[lastErLen - 1] : null,
+          };
+          erasedStrokeBitmapCache.delete(ann.id);
+          erasedStrokeBitmapCache.set(ann.id, entry);
+          if (erasedStrokeBitmapCache.size > MAX_ERASED_BITMAP_CACHE) {
+            const oldest = erasedStrokeBitmapCache.keys().next().value;
+            if (oldest !== undefined) erasedStrokeBitmapCache.delete(oldest);
+          }
+        }
+      } else {
+        erasedStrokeBitmapCache.delete(ann.id);
+        erasedStrokeBitmapCache.set(ann.id, entry);
+      }
+
+      if (entry) {
         ctx.globalAlpha = ann.tool === 'highlighter' ? 0.32 : 1;
-        ctx.drawImage(scratch, 0, 0, wPx, hPx, minX, minY, wPx / safeScale, hPx / safeScale);
+        ctx.drawImage(
+          entry.canvas,
+          0,
+          0,
+          entry.wPx,
+          entry.hPx,
+          entry.minX,
+          entry.minY,
+          entry.wPx / entry.scale,
+          entry.hPx / entry.scale
+        );
         ctx.restore();
         return;
       }
@@ -511,7 +837,7 @@ function renderAnnotationToCtx(
     ctx.strokeStyle = ann.color;
     ctx.lineWidth = strokeW;
     ctx.globalAlpha = ann.tool === 'highlighter' ? 0.32 : 1;
-    drawFreehandStrokePath(ctx, pts);
+    drawFreehandStrokePath(ctx, pts, isDraft ? undefined : ann);
   } else if (ann.tool === 'arrow' && ann.start && ann.end) {
     const { start, end } = ann;
     const angle = Math.atan2(end.y - start.y, end.x - start.x);
@@ -823,6 +1149,18 @@ function hitTestAnnotationSegment(
   const minSegY = Math.min(segStart.y, segEnd.y);
   const maxSegY = Math.max(segStart.y, segEnd.y);
 
+  const bounds = getAnnotationBounds(ann);
+  if (bounds) {
+    if (
+      bounds.maxX + threshold < minSegX ||
+      bounds.minX - threshold > maxSegX ||
+      bounds.maxY + threshold < minSegY ||
+      bounds.minY - threshold > maxSegY
+    ) {
+      return false;
+    }
+  }
+
   if (ann.tool === 'pen' || ann.tool === 'highlighter') {
     const pts = ann.points ?? [];
     if (pts.length === 0) return false;
@@ -1032,32 +1370,26 @@ function hasAnyVisibleStrokePixels(ann: Annotation): boolean {
     return true;
   }
   const pts = ann.points ?? [];
-  if (pts.length === 0) return false;
+  const bounds = getAnnotationBounds(ann);
+  if (!bounds) return true;
+  const minX = bounds.minX;
+  const minY = bounds.minY;
+  const bw = Math.max(1, bounds.maxX - minX);
+  const bh = Math.max(1, bounds.maxY - minY);
   const strokeW = getStrokeRenderedWidth(ann);
-  const pad = strokeW * 0.5 + 4;
-  let minX = Infinity;
-  let minY = Infinity;
-  let maxX = -Infinity;
-  let maxY = -Infinity;
-  for (let i = 0; i < pts.length; i++) {
-    const p = pts[i];
-    if (p.x < minX) minX = p.x;
-    if (p.y < minY) minY = p.y;
-    if (p.x > maxX) maxX = p.x;
-    if (p.y > maxY) maxY = p.y;
-  }
-  minX -= pad;
-  minY -= pad;
-  maxX += pad;
-  maxY += pad;
-  const bw = Math.max(1, maxX - minX);
-  const bh = Math.max(1, maxY - minY);
-  const testScale = Math.max(0.25, Math.min(1, 1024 / bw, 1024 / bh));
+  const minVisibilityScale = Math.min(1, 1.3 / Math.max(1, strokeW));
+  const testScale = Math.max(minVisibilityScale, Math.min(1, 256 / bw, 256 / bh));
   const wPx = Math.max(1, Math.ceil(bw * testScale));
   const hPx = Math.max(1, Math.ceil(bh * testScale));
 
-  const scratch = getErasedStrokeScratchCanvas(wPx, hPx);
-  const sCtx = scratch.getContext('2d', { willReadFrequently: true }) ?? scratch.getContext('2d');
+  if (!visibilityTestCanvas) {
+    visibilityTestCanvas = document.createElement('canvas');
+  }
+  if (visibilityTestCanvas.width !== wPx) visibilityTestCanvas.width = wPx;
+  if (visibilityTestCanvas.height !== hPx) visibilityTestCanvas.height = hPx;
+  const sCtx =
+    visibilityTestCanvas.getContext('2d', { willReadFrequently: true }) ??
+    visibilityTestCanvas.getContext('2d');
   if (!sCtx) return true;
 
   sCtx.save();
@@ -1071,7 +1403,7 @@ function hasAnyVisibleStrokePixels(ann: Annotation): boolean {
   sCtx.lineWidth = strokeW;
   sCtx.globalAlpha = 1;
   sCtx.globalCompositeOperation = 'source-over';
-  drawFreehandStrokePath(sCtx, pts);
+  drawFreehandStrokePath(sCtx, pts, ann);
   punchErasedStrokes(sCtx, ann.erasedStrokes);
   sCtx.restore();
 
@@ -1655,14 +1987,20 @@ function drawLiveEcgTracesToCtx(
   spec: BgRenderSpec,
   simTimeSec: number,
   isSweeping: boolean,
-  evalSample: (tSec: number, lead: LeadName, params: EcgParameters, mode: 'single' | 'twelve') => number
+  evalSample: (
+    tSec: number,
+    lead: LeadName,
+    params: EcgParameters,
+    mode: 'single' | 'twelve',
+    paramsKey?: string
+  ) => number
 ) {
   const { bgKind, boardTheme, selectedLead, noisePreset, ecgSource } = spec;
   if (bgKind !== 'ecg_strip' && bgKind !== 'ecg_12lead') return;
 
   const palette = getEcgPalette(boardTheme);
-  const mergedParams = applyNoisePreset(
-    { ...DEFAULT_ECG_PARAMS, ...ecgSource.params },
+  const { merged: mergedParams, key: mergedParamsKey } = getMergedEcgParamsWithKey(
+    ecgSource.params,
     noisePreset
   );
 
@@ -1685,19 +2023,22 @@ function drawLiveEcgTracesToCtx(
     const cycleBase = Math.floor(simTimeSec / visibleDuration) * visibleDuration;
     const gapPx = isSweeping ? 26 : 0;
     const traceEndX = traceStartX + traceW;
-    const stepPx = 1.0;
+    const stepPx = 1.5;
 
     const strokeSegment = (xFrom: number, xTo: number, timeBase: number, alpha: number) => {
       if (xTo - xFrom < 0.8) return;
       ctx.beginPath();
       for (let x = xFrom; x < xTo; x += stepPx) {
         const t = timeBase + (x - traceStartX) / pxPerSec;
-        const y = baseline - evalSample(t, selectedLead, mergedParams, 'single') * pxPerMv;
+        const y = baseline - evalSample(t, selectedLead, mergedParams, 'single', mergedParamsKey) * pxPerMv;
         if (x === xFrom) ctx.moveTo(x, y);
         else ctx.lineTo(x, y);
       }
       const tEnd = timeBase + (xTo - traceStartX) / pxPerSec;
-      ctx.lineTo(xTo, baseline - evalSample(tEnd, selectedLead, mergedParams, 'single') * pxPerMv);
+      ctx.lineTo(
+        xTo,
+        baseline - evalSample(tEnd, selectedLead, mergedParams, 'single', mergedParamsKey) * pxPerMv
+      );
 
       if (palette.traceGlow !== 'transparent') {
         ctx.globalAlpha = alpha * 0.34;
@@ -1723,7 +2064,7 @@ function drawLiveEcgTracesToCtx(
     }
 
     if (isSweeping) {
-      const tipMv = evalSample(simTimeSec, selectedLead, mergedParams, 'single');
+      const tipMv = evalSample(simTimeSec, selectedLead, mergedParams, 'single', mergedParamsKey);
       const tipY = baseline - tipMv * pxPerMv;
       ctx.globalAlpha = 1;
       ctx.fillStyle = palette.traceTip;
@@ -1760,7 +2101,7 @@ function drawLiveEcgTracesToCtx(
   const sweepPosSec = ((simTimeSec % visibleDuration) + visibleDuration) % visibleDuration;
   const cycleBase = Math.floor(simTimeSec / visibleDuration) * visibleDuration;
   const gapSec = isSweeping ? 0.18 : 0;
-  const stepPx = 1.0;
+  const stepPx = 1.5;
 
   const strokeTimedLead = (
     leadName: LeadName,
@@ -1776,12 +2117,15 @@ function drawLiveEcgTracesToCtx(
     ctx.beginPath();
     for (let x = xStart; x < xEnd; x += stepPx) {
       const localSec = (x - leftPad) / pxPerSec;
-      const y = by - evalSample(timeOffsetSec + localSec, leadName, mergedParams, 'twelve') * pxPerMv;
+      const y = by - evalSample(timeOffsetSec + localSec, leadName, mergedParams, 'twelve', mergedParamsKey) * pxPerMv;
       if (x === xStart) ctx.moveTo(x, y);
       else ctx.lineTo(x, y);
     }
     const endLocalSec = (xEnd - leftPad) / pxPerSec;
-    ctx.lineTo(xEnd, by - evalSample(timeOffsetSec + endLocalSec, leadName, mergedParams, 'twelve') * pxPerMv);
+    ctx.lineTo(
+      xEnd,
+      by - evalSample(timeOffsetSec + endLocalSec, leadName, mergedParams, 'twelve', mergedParamsKey) * pxPerMv
+    );
     ctx.globalAlpha = alpha;
     ctx.strokeStyle = palette.tracePrimary;
     ctx.lineWidth = 2.0;
@@ -1841,12 +2185,12 @@ function drawLiveEcgTracesToCtx(
     ctx.fillStyle = palette.traceTip;
     rowBaselines.forEach((by, rIdx) => {
       const leadName = TWELVE_LEAD_GRID[rIdx][activeColIdx];
-      const mv = evalSample(simTimeSec, leadName, mergedParams, 'twelve');
+      const mv = evalSample(simTimeSec, leadName, mergedParams, 'twelve', mergedParamsKey);
       ctx.beginPath();
       ctx.arc(sweepX, by - mv * pxPerMv, 3.6, 0, Math.PI * 2);
       ctx.fill();
     });
-    const rTipMv = evalSample(simTimeSec, 'II', mergedParams, 'twelve');
+    const rTipMv = evalSample(simTimeSec, 'II', mergedParams, 'twelve', mergedParamsKey);
     ctx.beginPath();
     ctx.arc(sweepX, rhythmBaseline - rTipMv * pxPerMv, 3.6, 0, Math.PI * 2);
     ctx.fill();
@@ -1951,10 +2295,7 @@ function renderBoardTracingOverlay(
     return;
   }
 
-  const mergedParams = applyNoisePreset(
-    { ...DEFAULT_ECG_PARAMS, ...ecgSource.params },
-    noisePreset
-  );
+  const { merged: mergedParams } = getMergedEcgParamsWithKey(ecgSource.params, noisePreset);
 
   if (bgKind === 'ecg_strip') {
     const pxPerMm = 9.4;
@@ -1972,9 +2313,9 @@ function renderBoardTracingOverlay(
     const metaFont = adaptiveFont(17, 10, 22);
     const hrFont = adaptiveFont(26, 13, 32);
 
-    ctx.font = `700 ${leadFont.toFixed(2)}px "IBM Plex Mono", monospace`;
+    const leadFontCss = `700 ${leadFont.toFixed(2)}px "IBM Plex Mono", monospace`;
     const leadText = `DERIV. ${selectedLead}`;
-    const leadTextW = ctx.measureText(leadText).width;
+    const leadTextW = measureTextWidthCached(ctx, leadFontCss, leadText);
     ctx.fillStyle = palette.stampBg;
     ctx.fillRect(28, headerTopY - leadFont * 0.9, leadTextW + 12 * uiS, leadFont * 1.25);
     ctx.fillStyle = palette.textPrimary;
@@ -1984,8 +2325,8 @@ function renderBoardTracingOverlay(
     if (!hideDiagnosis) {
       const hr = getDisplayedHeartRate(mergedParams);
       const hrText = hr !== null ? `FC ${hr} lpm` : 'FC —';
-      ctx.font = `700 ${hrFont.toFixed(2)}px "IBM Plex Mono", monospace`;
-      hrTextW = ctx.measureText(hrText).width;
+      const hrFontCss = `700 ${hrFont.toFixed(2)}px "IBM Plex Mono", monospace`;
+      hrTextW = measureTextWidthCached(ctx, hrFontCss, hrText);
       ctx.fillStyle = palette.stampBg;
       ctx.fillRect(
         WORLD_W - 34 - hrTextW - 10 * uiS,
@@ -2138,8 +2479,8 @@ function renderBoardTracingOverlay(
       hr !== null
         ? `FC ${hr} lpm · PR ${ecgSource.prLabel} · QRS ${ecgSource.qrsLabel} · QTc ${ecgSource.qtcLabel}`
         : 'FC —';
-    ctx.font = `700 ${hrFont.toFixed(2)}px "IBM Plex Mono", monospace`;
-    rightTextW = ctx.measureText(hrLine).width;
+    const hrFontCss = `700 ${hrFont.toFixed(2)}px "IBM Plex Mono", monospace`;
+    rightTextW = measureTextWidthCached(ctx, hrFontCss, hrLine);
     ctx.fillStyle = hr !== null ? palette.hrColor : palette.alertColor;
     ctx.textAlign = 'right';
     ctx.fillText(hrLine, WORLD_W - 36, 48, Math.min(WORLD_W * 0.52, rightTextW + 8));
@@ -2160,11 +2501,12 @@ function renderBoardTracingOverlay(
   );
 
   // Crisp zoom-adaptive lead labels inside every 12-lead cell
-  ctx.font = `700 ${leadFont.toFixed(2)}px "IBM Plex Mono", monospace`;
+  const leadFontCss = `700 ${leadFont.toFixed(2)}px "IBM Plex Mono", monospace`;
+  ctx.font = leadFontCss;
   rowBaselines.forEach((by, rIdx) => {
     TWELVE_LEAD_GRID[rIdx].forEach((leadName, cIdx) => {
       const startX = leftPad + cIdx * colW;
-      const lw = ctx.measureText(leadName).width + 8 * uiS;
+      const lw = measureTextWidthCached(ctx, leadFontCss, leadName) + 8 * uiS;
       const lh = leadFont * 1.28;
       const lx = startX + 6;
       const ly = by - 70;
@@ -2177,7 +2519,7 @@ function renderBoardTracingOverlay(
 
   // Rhythm strip label + dynamic time ticks (0s..10s, plus 0.2s on zoom)
   const rLabel = 'II (Tira general de ritmo · 10 s)';
-  const rLabelW = ctx.measureText(rLabel).width + 10 * uiS;
+  const rLabelW = measureTextWidthCached(ctx, leadFontCss, rLabel) + 10 * uiS;
   ctx.fillStyle = palette.stampBg;
   ctx.fillRect(leftPad + 5, rhythmBaseline - 68 - leadFont * 0.95, rLabelW, leadFont * 1.28);
   ctx.fillStyle = palette.textPrimary;
@@ -2379,6 +2721,8 @@ export const WhiteboardView: React.FC = () => {
   const [fullscreen, setFullscreen] = useState<boolean>(false);
   const [liveFocusMode, setLiveFocusMode] = useState<boolean>(false);
   const [liveStyleOpen, setLiveStyleOpen] = useState<boolean>(false);
+  const liveStyleOpenRef = useRef<boolean>(false);
+  liveStyleOpenRef.current = liveStyleOpen;
   const [confirmClear, setConfirmClear] = useState<boolean>(false);
   const [liveSimActive, setLiveSimActive] = useState<boolean>(
     () => restored?.liveSimActive ?? false
@@ -2482,6 +2826,7 @@ export const WhiteboardView: React.FC = () => {
   const zoomBadgeHeaderRef = useRef<HTMLSpanElement>(null);
   const zoomBadgeToolbarRef = useRef<HTMLSpanElement>(null);
   const centrarBtnZoomRef = useRef<HTMLSpanElement>(null);
+  const marchingReadoutRef = useRef<HTMLSpanElement>(null);
   const widgetElemRefs = useRef<Map<string, HTMLDivElement>>(new Map());
   const redrawRafRef = useRef<number>(0);
   const dirtyBgRef = useRef<boolean>(false);
@@ -2676,8 +3021,8 @@ export const WhiteboardView: React.FC = () => {
   );
   const [stageSize, setStageSize] = useState<{ w: number; h: number }>({ w: 800, h: 480 });
   const draggingWidgetRef = useRef<
-    | { mode: 'move'; id: string; startClientX: number; startClientY: number; origX: number; origY: number }
-    | { mode: 'resize'; id: string; startClientX: number; origW: number }
+    | { mode: 'move'; id: string; startClientX: number; startClientY: number; origX: number; origY: number; liveX: number; liveY: number }
+    | { mode: 'resize'; id: string; startClientX: number; origW: number; liveW: number }
     | null
   >(null);
   const widgetPanDragRef = useRef<{
@@ -3258,9 +3603,15 @@ export const WhiteboardView: React.FC = () => {
   }, []);
 
   const evalLiveSample = useCallback(
-    (tSec: number, lead: LeadName, mergedParams: EcgParameters, mode: 'single' | 'twelve'): number => {
+    (
+      tSec: number,
+      lead: LeadName,
+      mergedParams: EcgParameters,
+      mode: 'single' | 'twelve',
+      precomputedKey?: string
+    ): number => {
       const t = Math.max(0, tSec);
-      const pKey = JSON.stringify(mergedParams);
+      const pKey = precomputedKey ?? getEcgParamsKeyFast(mergedParams);
 
       const lookupChunk = (chunk: LiveEcgChunkCache | null): number | null => {
         if (!chunk || chunk.mode !== mode || chunk.paramsKey !== pKey) return null;
@@ -3527,10 +3878,15 @@ export const WhiteboardView: React.FC = () => {
     overlayHasDrawnRef.current = true;
 
     const { scale, ox, oy } = getViewTransform();
+    const isGesture = isGestureActiveRef.current;
+    const viewMinX = -ox / scale;
+    const viewMinY = -oy / scale;
+    const viewMaxX = (cw - ox) / scale;
+    const viewMaxY = (ch - oy) / scale;
 
-    // Cache committed annotations bitmap while actively drawing a stroke so 60-120Hz moves only draw the live stroke
+    // Cache committed annotations bitmap whenever stationary (covers drawing, eraser, laser, loupe, marching)
     const canUseCommittedCache =
-      isDrawingRef.current && Boolean(curDraft) && activeAnns.length > 0;
+      activeAnns.length > 0 && !isGesture && !draggingCaliperHandleRef.current;
     if (canUseCommittedCache) {
       let cache = committedOverlayCacheRef.current;
       const cacheValid =
@@ -3557,7 +3913,12 @@ export const WhiteboardView: React.FC = () => {
           cCtx.translate(ox, oy);
           cCtx.scale(scale, scale);
           for (let i = 0; i < activeAnns.length; i++) {
-            renderAnnotationToCtx(cCtx, activeAnns[i], activePxPerMm, scale);
+            const ann = activeAnns[i];
+            const b = getAnnotationBounds(ann);
+            if (b && (b.maxX < viewMinX || b.minX > viewMaxX || b.maxY < viewMinY || b.minY > viewMaxY)) {
+              continue;
+            }
+            renderAnnotationToCtx(cCtx, ann, activePxPerMm, scale, false, false);
           }
           cCtx.restore();
         }
@@ -3577,30 +3938,31 @@ export const WhiteboardView: React.FC = () => {
       if (cache) {
         ctx.drawImage(cache.canvas, 0, 0);
       }
-    } else if (!isDrawingRef.current) {
+    } else if (isGesture || draggingCaliperHandleRef.current) {
       committedOverlayCacheRef.current = null;
     }
 
     ctx.save();
     ctx.scale(dpr, dpr);
     ctx.imageSmoothingEnabled = true;
-    ctx.imageSmoothingQuality = isGestureActiveRef.current ? 'low' : 'medium';
+    ctx.imageSmoothingQuality = isGesture ? 'low' : 'medium';
 
-    const viewMinX = -ox / scale;
-    const viewMinY = -oy / scale;
-    const viewMaxX = (cw - ox) / scale;
-    const viewMaxY = (ch - oy) / scale;
     ctx.translate(ox, oy);
     ctx.scale(scale, scale);
 
     // Draw saved annotations (or just active draft if committed layer was blitted from cache)
     if (!canUseCommittedCache) {
       for (let i = 0; i < activeAnns.length; i++) {
-        renderAnnotationToCtx(ctx, activeAnns[i], activePxPerMm, scale);
+        const ann = activeAnns[i];
+        const b = getAnnotationBounds(ann);
+        if (b && (b.maxX < viewMinX || b.minX > viewMaxX || b.maxY < viewMinY || b.minY > viewMaxY)) {
+          continue;
+        }
+        renderAnnotationToCtx(ctx, ann, activePxPerMm, scale, isGesture, false);
       }
     }
     if (curDraft) {
-      renderAnnotationToCtx(ctx, curDraft, activePxPerMm, scale);
+      renderAnnotationToCtx(ctx, curDraft, activePxPerMm, scale, isGesture, true);
     }
 
     // Draw temporary fading laser pointer trail (never saved to annotations or PNG)
@@ -4498,6 +4860,7 @@ export const WhiteboardView: React.FC = () => {
       }
       if (draggingMarchRef.current?.pointerId === pointerId) {
         draggingMarchRef.current = null;
+        setMarching({ ...marchingRef.current });
       }
       if (draggingCaliperHandleRef.current?.pointerId === pointerId) {
         if (caliperPreSnapshotRef.current && draggingCaliperHandleRef.current.moved) {
@@ -4516,7 +4879,10 @@ export const WhiteboardView: React.FC = () => {
         panDragStartRef.current = null;
         widgetPanDragRef.current = null;
         draggingWidgetRef.current = null;
-        draggingMarchRef.current = null;
+        if (draggingMarchRef.current) {
+          draggingMarchRef.current = null;
+          setMarching({ ...marchingRef.current });
+        }
         draggingCaliperHandleRef.current = null;
         caliperPreSnapshotRef.current = null;
         activeDrawPointerIdRef.current = null;
@@ -4547,7 +4913,10 @@ export const WhiteboardView: React.FC = () => {
       panDragStartRef.current = null;
       widgetPanDragRef.current = null;
       draggingWidgetRef.current = null;
-      draggingMarchRef.current = null;
+      if (draggingMarchRef.current) {
+        draggingMarchRef.current = null;
+        setMarching({ ...marchingRef.current });
+      }
       draggingCaliperHandleRef.current = null;
       caliperPreSnapshotRef.current = null;
       activeDrawPointerIdRef.current = null;
@@ -4868,6 +5237,9 @@ export const WhiteboardView: React.FC = () => {
       e.currentTarget.setPointerCapture(e.pointerId);
     } catch {
       // Ignore synthetic/iframe pointer capture errors
+    }
+    if (liveStyleOpenRef.current && tool !== 'pan') {
+      setLiveStyleOpen(false);
     }
     if (e.pointerType === 'mouse' || e.isPrimary) {
       activePointersRef.current.clear();
@@ -5366,25 +5738,40 @@ export const WhiteboardView: React.FC = () => {
       const wp = clientToWorld(e.clientX, e.clientY);
       const sens = drag.part !== 'bridge' && caliperFineModeRef.current ? 0.5 : 1;
       const dx = (wp.x - drag.startWorldX) * sens;
+      const prevMc = marchingRef.current;
+      let nextMc: MarchingCaliperState;
       if (drag.part === 'bridge') {
         const dy = wp.y - drag.startWorldY;
-        setMarching((prev) => ({
-          ...prev,
+        nextMc = {
+          ...prevMc,
           x1: drag.origX1 + dx,
           x2: drag.origX2 + dx,
           y: Math.max(40, Math.min(WORLD_H - 60, drag.origY + dy)),
-        }));
+        };
       } else if (drag.part === 'leg1') {
-        setMarching((prev) => ({
-          ...prev,
+        nextMc = {
+          ...prevMc,
           x1: drag.origX1 + dx,
-        }));
+        };
       } else {
-        setMarching((prev) => ({
-          ...prev,
+        nextMc = {
+          ...prevMc,
           x2: drag.origX2 + dx,
-        }));
+        };
       }
+      marchingRef.current = nextMc;
+      if (marchingReadoutRef.current) {
+        const span = Math.abs(nextMc.x2 - nextMc.x1);
+        if (!activePxPerMm || activePxPerMm <= 0) {
+          marchingReadoutRef.current.textContent = `${Math.round(span)} px`;
+        } else {
+          const mm = span / activePxPerMm;
+          const ms = Math.round(mm * 40);
+          const bpm = ms >= 160 && ms <= 2500 ? ` · ${Math.round(60000 / ms)} lpm` : '';
+          marchingReadoutRef.current.textContent = `${ms} ms · ${mm.toFixed(1)} mm${bpm}`;
+        }
+      }
+      scheduleOverlayRedraw();
       return;
     }
 
@@ -5475,6 +5862,7 @@ export const WhiteboardView: React.FC = () => {
           ? nativeEvt.getCoalescedEvents()
           : null;
       const radius = eraserSizeRef.current / Math.max(1, zoomRef.current * 0.6);
+      const minEraseStep = Math.max(1.5, radius * 0.22);
       const passId = erasePassIdRef.current;
       let curr = annotationsRef.current;
       let prevPt = lastEraserWorldRef.current ?? wp;
@@ -5484,6 +5872,9 @@ export const WhiteboardView: React.FC = () => {
         for (let ci = 0; ci < coalesced.length; ci++) {
           const ce = coalesced[ci];
           const subWp = clientToWorld(ce.clientX, ce.clientY);
+          if (Math.hypot(subWp.x - prevPt.x, subWp.y - prevPt.y) < minEraseStep) {
+            continue;
+          }
           const res = applyEraserSegmentToAnnotations(
             curr,
             prevPt,
@@ -5499,7 +5890,7 @@ export const WhiteboardView: React.FC = () => {
           prevPt = subWp;
         }
       }
-      if (curr.length > 0) {
+      if (curr.length > 0 && (Math.hypot(wp.x - prevPt.x, wp.y - prevPt.y) >= 0.4 || !coalesced?.length)) {
         const res = applyEraserSegmentToAnnotations(
           curr,
           prevPt,
@@ -5528,7 +5919,8 @@ export const WhiteboardView: React.FC = () => {
     if (curr.tool === 'pen' || curr.tool === 'highlighter') {
       const pts = curr.points ?? [];
       const last = pts[pts.length - 1];
-      if (last && Math.hypot(wp.x - last.x, wp.y - last.y) < 1.8) return;
+      const minStep = Math.max(1.4, 2.2 / Math.max(0.35, getViewTransform().scale));
+      if (last && Math.hypot(wp.x - last.x, wp.y - last.y) < minStep) return;
       pts.push(wp);
       curr.points = pts;
       scheduleOverlayRedraw();
@@ -5621,6 +6013,7 @@ export const WhiteboardView: React.FC = () => {
     }
     if (draggingMarchRef.current && e.pointerId === draggingMarchRef.current.pointerId) {
       draggingMarchRef.current = null;
+      setMarching({ ...marchingRef.current });
       return;
     }
     if (tool === 'loupe' && e.pointerType === 'touch' && !loupePinned) {
@@ -5684,28 +6077,34 @@ export const WhiteboardView: React.FC = () => {
 
       if (
         strokeAssistRef.current &&
-        (curDraft.tool === 'pen' || curDraft.tool === 'highlighter') &&
+        curDraft.tool === 'pen' &&
         curDraft.points &&
         curDraft.points.length >= 3
       ) {
         const nowMs = Date.now();
         const beautified = beautifyFreehandStroke(curDraft.points, {
-          tool: curDraft.tool,
+          tool: 'pen',
           viewScale: scale,
           recentStrokes: recentStrokeHintsRef.current,
           nowMs,
         });
-        finished = { ...curDraft, points: beautified.points };
+        if (!beautified.isShading && beautified.label) {
+          finished = { ...curDraft, points: beautified.points };
+          triggerStrokeFeedback(beautified.label, beautified.kind);
+        }
+        const pts = curDraft.points;
         recentStrokeHintsRef.current = [
-          ...recentStrokeHintsRef.current.slice(-7),
+          ...recentStrokeHintsRef.current.slice(-13),
           {
             bbox: beautified.bbox,
             timestamp: nowMs,
             kind: beautified.kind,
-            tool: curDraft.tool,
+            tool: 'pen',
+            start: pts[0],
+            end: pts[pts.length - 1],
+            isShading: beautified.isShading,
           },
         ];
-        triggerStrokeFeedback(beautified.label, beautified.kind);
       }
 
       draftAnnRef.current = null;
@@ -5983,6 +6382,7 @@ export const WhiteboardView: React.FC = () => {
     draftAnnRef.current = null;
     setDraftAnn(null);
     annotationsRef.current = [];
+    erasedStrokeBitmapCache.clear();
     undoSnapshotsRef.current = [];
     redoSnapshotsRef.current = [];
     recentStrokeHintsRef.current = [];
@@ -7256,14 +7656,14 @@ export const WhiteboardView: React.FC = () => {
                       tool === 'eraser'
                         ? Math.max(5, Math.min(17, eraserSize * 0.22))
                         : tool === 'highlighter'
-                          ? Math.max(6, Math.min(18, highlighterWidth * 0.4))
+                          ? Math.max(4, Math.min(18, highlighterWidth * 0.34))
                           : Math.max(3, Math.min(17, strokeWidth))
                     }px`,
                     height: `${
                       tool === 'eraser'
                         ? Math.max(5, Math.min(17, eraserSize * 0.22))
                         : tool === 'highlighter'
-                          ? Math.max(6, Math.min(18, highlighterWidth * 0.4))
+                          ? Math.max(4, Math.min(18, highlighterWidth * 0.34))
                           : Math.max(3, Math.min(17, strokeWidth))
                     }px`,
                   }}
@@ -7303,16 +7703,34 @@ export const WhiteboardView: React.FC = () => {
                 </>
               ) : tool === 'highlighter' ? (
                 <>
+                  <button
+                    type="button"
+                    onClick={() => setHighlighterWidth((w) => Math.max(4, w - 2))}
+                    aria-label="Hacer punta del marcador más fina"
+                    title="Punta más fina"
+                    className="min-h-[26px] min-w-[24px] px-1 rounded border border-[#24344D] bg-[#0F172A] text-xs font-bold text-[#CBD9EC] hover:border-[#38BDF8]"
+                  >
+                    −
+                  </button>
                   <input
                     type="range"
-                    min={8}
-                    max={48}
+                    min={4}
+                    max={64}
                     step={1}
                     value={highlighterWidth}
                     aria-label="Grosor del marcador"
                     onChange={(e) => setHighlighterWidth(Number(e.target.value))}
                     className="w-16 sm:w-20 accent-[#38BDF8] cursor-pointer touch-none"
                   />
+                  <button
+                    type="button"
+                    onClick={() => setHighlighterWidth((w) => Math.min(64, w + 2))}
+                    aria-label="Hacer punta del marcador más gruesa"
+                    title="Punta más gruesa"
+                    className="min-h-[26px] min-w-[24px] px-1 rounded border border-[#24344D] bg-[#0F172A] text-xs font-bold text-[#CBD9EC] hover:border-[#38BDF8]"
+                  >
+                    +
+                  </button>
                   <span className="text-[10px] font-mono-tabular text-[#BAE6FD] w-8 text-right shrink-0">
                     {highlighterWidth}px
                   </span>
@@ -7374,7 +7792,7 @@ export const WhiteboardView: React.FC = () => {
               type="button"
               onClick={() => setStrokeAssist((v) => !v)}
               aria-pressed={strokeAssist}
-              title="Asistente de trazos: perfila líneas rectas, redondea círculos/óvalos y detecta escritura a mano con lápiz y marcador"
+              title="Asistente de trazos con lápiz: perfila líneas rectas, redondea círculos/óvalos y detecta escritura a mano (sin alterar sombreados ni marcador)"
               className={`min-h-[28px] px-2 rounded-md border text-[11px] font-semibold inline-flex items-center gap-1 shrink-0 whitespace-nowrap transition-colors ${
                 strokeAssist
                   ? 'bg-[#38BDF8]/15 border-[#38BDF8] text-[#38BDF8]'
@@ -8150,7 +8568,10 @@ export const WhiteboardView: React.FC = () => {
               >
                 {marching.mode === 'RR' ? 'R-R' : 'P-P'}
               </button>
-              <span className="font-mono-tabular text-[10px] text-[#EDF4FC] px-1 whitespace-nowrap">
+              <span
+                ref={marchingReadoutRef}
+                className="font-mono-tabular text-[10px] text-[#EDF4FC] px-1 whitespace-nowrap"
+              >
                 {marchingReadout}
               </span>
               <button
@@ -8559,6 +8980,8 @@ export const WhiteboardView: React.FC = () => {
                             startClientY: e.clientY,
                             origX: w.x,
                             origY: w.y,
+                            liveX: w.x,
+                            liveY: w.y,
                           };
                         }}
                         onPointerMove={(e) => {
@@ -8567,16 +8990,18 @@ export const WhiteboardView: React.FC = () => {
                           e.stopPropagation();
                           const dxWorld = (e.clientX - d.startClientX) / curScale;
                           const dyWorld = (e.clientY - d.startClientY) / curScale;
-                          setPinnedWidgets((prev) =>
-                            prev.map((item) =>
-                              item.id === w.id
-                                ? { ...item, x: d.origX + dxWorld, y: d.origY + dyWorld }
-                                : item
-                            )
-                          );
+                          d.liveX = d.origX + dxWorld;
+                          d.liveY = d.origY + dyWorld;
+                          const el = widgetElemRefs.current.get(w.id);
+                          if (el) {
+                            const nextLeftPx = ox + d.liveX * curScale;
+                            const nextTopPx = oy + d.liveY * curScale;
+                            el.style.transform = `translate3d(${nextLeftPx}px, ${nextTopPx}px, 0) scale(${cssScale})`;
+                          }
                         }}
                         onPointerUp={(e) => {
-                          if (draggingWidgetRef.current?.id === w.id) {
+                          const d = draggingWidgetRef.current;
+                          if (d?.id === w.id && d.mode === 'move') {
                             e.stopPropagation();
                             try {
                               if (e.currentTarget.hasPointerCapture(e.pointerId)) {
@@ -8586,10 +9011,17 @@ export const WhiteboardView: React.FC = () => {
                               // Ignore synthetic release errors
                             }
                             draggingWidgetRef.current = null;
+                            const { liveX, liveY } = d;
+                            setPinnedWidgets((prev) =>
+                              prev.map((item) =>
+                                item.id === w.id ? { ...item, x: liveX, y: liveY } : item
+                              )
+                            );
                           }
                         }}
                         onPointerCancel={(e) => {
-                          if (draggingWidgetRef.current?.id === w.id) {
+                          const d = draggingWidgetRef.current;
+                          if (d?.id === w.id && d.mode === 'move') {
                             e.stopPropagation();
                             try {
                               if (e.currentTarget.hasPointerCapture(e.pointerId)) {
@@ -8599,6 +9031,12 @@ export const WhiteboardView: React.FC = () => {
                               // Ignore synthetic release errors
                             }
                             draggingWidgetRef.current = null;
+                            const { liveX, liveY } = d;
+                            setPinnedWidgets((prev) =>
+                              prev.map((item) =>
+                                item.id === w.id ? { ...item, x: liveX, y: liveY } : item
+                              )
+                            );
                           }
                         }}
                         className={`min-h-[34px] px-2.5 py-1.5 bg-[#131E33] border-b border-[#24344D] flex items-center justify-between gap-2 touch-none select-none ${
@@ -8743,6 +9181,7 @@ export const WhiteboardView: React.FC = () => {
                               id: w.id,
                               startClientX: e.clientX,
                               origW: w.w,
+                              liveW: w.w,
                             };
                           }}
                           onPointerMove={(e) => {
@@ -8753,12 +9192,16 @@ export const WhiteboardView: React.FC = () => {
                               420,
                               Math.min(2200, Math.round(d.origW + (e.clientX - d.startClientX) / curScale))
                             );
-                            setPinnedWidgets((prev) =>
-                              prev.map((item) => (item.id === w.id ? { ...item, w: nextW } : item))
-                            );
+                            d.liveW = nextW;
+                            const el = widgetElemRefs.current.get(w.id);
+                            if (el) {
+                              const nextCssScale = (nextW * curScale) / w.innerW;
+                              el.style.transform = `translate3d(${leftPx}px, ${topPx}px, 0) scale(${nextCssScale})`;
+                            }
                           }}
                           onPointerUp={(e) => {
-                            if (draggingWidgetRef.current?.id === w.id) {
+                            const d = draggingWidgetRef.current;
+                            if (d?.id === w.id && d.mode === 'resize') {
                               e.stopPropagation();
                               try {
                                 if (e.currentTarget.hasPointerCapture(e.pointerId)) {
@@ -8768,10 +9211,15 @@ export const WhiteboardView: React.FC = () => {
                                 // Ignore synthetic release errors
                               }
                               draggingWidgetRef.current = null;
+                              const { liveW } = d;
+                              setPinnedWidgets((prev) =>
+                                prev.map((item) => (item.id === w.id ? { ...item, w: liveW } : item))
+                              );
                             }
                           }}
                           onPointerCancel={(e) => {
-                            if (draggingWidgetRef.current?.id === w.id) {
+                            const d = draggingWidgetRef.current;
+                            if (d?.id === w.id && d.mode === 'resize') {
                               e.stopPropagation();
                               try {
                                 if (e.currentTarget.hasPointerCapture(e.pointerId)) {
@@ -8781,6 +9229,10 @@ export const WhiteboardView: React.FC = () => {
                                 // Ignore synthetic release errors
                               }
                               draggingWidgetRef.current = null;
+                              const { liveW } = d;
+                              setPinnedWidgets((prev) =>
+                                prev.map((item) => (item.id === w.id ? { ...item, w: liveW } : item))
+                              );
                             }
                           }}
                           className="absolute bottom-0 right-0 w-9 h-9 cursor-nwse-resize touch-none flex items-end justify-end p-1 bg-[#131E33]/85 border-t border-l border-[#38BDF8]/75"
@@ -9159,14 +9611,14 @@ export const WhiteboardView: React.FC = () => {
                           tool === 'eraser'
                             ? Math.max(6, Math.min(18, eraserSize * 0.22))
                             : tool === 'highlighter'
-                              ? Math.max(6, Math.min(18, highlighterWidth * 0.4))
+                              ? Math.max(4, Math.min(18, highlighterWidth * 0.34))
                               : Math.max(3, Math.min(17, strokeWidth))
                         }px`,
                         height: `${
                           tool === 'eraser'
                             ? Math.max(6, Math.min(18, eraserSize * 0.22))
                             : tool === 'highlighter'
-                              ? Math.max(6, Math.min(18, highlighterWidth * 0.4))
+                              ? Math.max(4, Math.min(18, highlighterWidth * 0.34))
                               : Math.max(3, Math.min(17, strokeWidth))
                         }px`,
                       }}
@@ -9232,16 +9684,34 @@ export const WhiteboardView: React.FC = () => {
                 </div>
               ) : tool === 'highlighter' ? (
                 <div className="space-y-1.5">
-                  <input
-                    type="range"
-                    min={8}
-                    max={48}
-                    step={1}
-                    value={highlighterWidth}
-                    aria-label="Grosor del marcador"
-                    onChange={(e) => setHighlighterWidth(Number(e.target.value))}
-                    className="w-full accent-[#38BDF8] cursor-pointer"
-                  />
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setHighlighterWidth((w) => Math.max(4, w - 2))}
+                      aria-label="Hacer punta del marcador más fina"
+                      className="min-h-[28px] min-w-[30px] rounded-md border border-[#24344D] bg-[#131E33] text-xs font-bold text-[#CBD9EC] hover:border-[#38BDF8]"
+                    >
+                      −
+                    </button>
+                    <input
+                      type="range"
+                      min={4}
+                      max={64}
+                      step={1}
+                      value={highlighterWidth}
+                      aria-label="Grosor del marcador"
+                      onChange={(e) => setHighlighterWidth(Number(e.target.value))}
+                      className="flex-1 accent-[#38BDF8] cursor-pointer"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setHighlighterWidth((w) => Math.min(64, w + 2))}
+                      aria-label="Hacer punta del marcador más gruesa"
+                      className="min-h-[28px] min-w-[30px] rounded-md border border-[#24344D] bg-[#131E33] text-xs font-bold text-[#CBD9EC] hover:border-[#38BDF8]"
+                    >
+                      +
+                    </button>
+                  </div>
                   <div className="grid grid-cols-4 gap-1">
                     {HIGHLIGHTER_WIDTHS.map((hw) => (
                       <button
@@ -9479,8 +9949,20 @@ export const WhiteboardView: React.FC = () => {
                       type="button"
                       onClick={() => setLiveStyleOpen((v) => !v)}
                       aria-pressed={liveStyleOpen}
-                      aria-label={tool === 'eraser' ? 'Tamaño del borrador' : 'Grosor de pluma'}
-                      title={tool === 'eraser' ? 'Tamaño del borrador' : 'Grosor de pluma y color'}
+                      aria-label={
+                        tool === 'eraser'
+                          ? 'Tamaño del borrador'
+                          : tool === 'highlighter'
+                            ? 'Grosor del marcador'
+                            : 'Grosor de pluma'
+                      }
+                      title={
+                        tool === 'eraser'
+                          ? 'Tamaño del borrador'
+                          : tool === 'highlighter'
+                            ? 'Grosor del marcador y color'
+                            : 'Grosor de pluma y color'
+                      }
                       className={`min-w-[42px] h-8 px-1.5 shrink-0 rounded-lg border flex items-center justify-center gap-1 transition-colors ${
                         liveStyleOpen
                           ? 'bg-[#38BDF8]/20 border-[#38BDF8] text-[#38BDF8]'
@@ -9499,14 +9981,14 @@ export const WhiteboardView: React.FC = () => {
                               tool === 'eraser'
                                 ? Math.max(5, Math.min(13, eraserSize * 0.16))
                                 : tool === 'highlighter'
-                                  ? Math.max(6, Math.min(13, highlighterWidth * 0.34))
+                                  ? Math.max(4, Math.min(13, highlighterWidth * 0.28))
                                   : Math.max(3, Math.min(12, strokeWidth * 0.78))
                             }px`,
                             height: `${
                               tool === 'eraser'
                                 ? Math.max(5, Math.min(13, eraserSize * 0.16))
                                 : tool === 'highlighter'
-                                  ? Math.max(6, Math.min(13, highlighterWidth * 0.34))
+                                  ? Math.max(4, Math.min(13, highlighterWidth * 0.28))
                                   : Math.max(3, Math.min(12, strokeWidth * 0.78))
                             }px`,
                           }}

@@ -430,7 +430,7 @@ export const DiagramAnnotatorToolbar: React.FC<DiagramAnnotatorToolbarProps> = (
             type="button"
             onClick={() => setStrokeAssist((v) => !v)}
             aria-pressed={strokeAssist}
-            title="Auto-trazo: perfila trazos rectos, redondea círculos y detecta letras con lápiz o marcador"
+            title="Auto-trazo con lápiz: perfila trazos rectos, redondea círculos y detecta letras (sin alterar sombreados ni marcador)"
             className={`min-h-[30px] px-2 py-1 border text-[11px] font-medium inline-flex items-center gap-1 transition-colors ${
               strokeAssist
                 ? 'bg-[#38BDF8]/15 border-[#38BDF8] text-[#38BDF8]'
@@ -886,29 +886,34 @@ export const DiagramAnnotatorStage: React.FC<DiagramAnnotatorStageProps> = ({
       let finalAnn = curr;
       if (
         strokeAssist &&
-        (curr.tool === 'pen' || curr.tool === 'highlighter') &&
+        curr.tool === 'pen' &&
         curr.points &&
         curr.points.length >= 3
       ) {
         const nowMs = Date.now();
         const stageScale = stageSize.w / Math.max(1, viewW);
         const beautified = beautifyFreehandStroke(curr.points, {
-          tool: curr.tool,
+          tool: 'pen',
           viewScale: stageScale,
           recentStrokes: recentStrokeHintsRef.current,
           nowMs,
         });
-        finalAnn = { ...curr, points: beautified.points };
+        if (!beautified.isShading && beautified.label) {
+          finalAnn = { ...curr, points: beautified.points };
+          notifyStrokeHint(beautified.label);
+        }
         recentStrokeHintsRef.current = [
-          ...recentStrokeHintsRef.current.slice(-7),
+          ...recentStrokeHintsRef.current.slice(-13),
           {
             bbox: beautified.bbox,
             timestamp: nowMs,
             kind: beautified.kind,
-            tool: curr.tool,
+            tool: 'pen',
+            start: curr.points[0],
+            end: curr.points[curr.points.length - 1],
+            isShading: beautified.isShading,
           },
         ];
-        notifyStrokeHint(beautified.label);
       }
       setAnnotations((prev) => [...prev, finalAnn]);
     }
