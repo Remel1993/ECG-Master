@@ -427,4 +427,203 @@ export const ECG_TEMPORAL_SEQUENCES: EcgTemporalSequence[] = [
       },
     ],
   },
+  {
+    id: 'evo_hypokalemia_spectrum',
+    title: 'Depleción Progresiva de Potasio hasta Torsades de Pointes',
+    pathology: 'Hipopotasemia Moderada a Severa con Inestabilidad Ventricular',
+    description:
+      'Espectro electrocardiográfico desde el descenso incipiente del ST y onda U visible hasta la fusión T-U gigante, ectopia precoz y degeneración en taquicardia helicoidal.',
+    stages: [
+      {
+        stageLabel: 'Estadio 1 · Hipopotasemia Moderada (K+ 2.8 mEq/L)',
+        timeOffsetLabel: 'K+ 2.8 mEq/L',
+        ecgId: 'ECG-920',
+        clinicalNote:
+          'Aplanamiento inicial de la onda T, descenso leve del segmento ST y aparición de onda U prominente en V2–V4.',
+      },
+      {
+        stageLabel: 'Estadio 2 · Hipopotasemia Severa con Ectopia Precoz',
+        timeOffsetLabel: 'K+ 2.2 mEq/L',
+        ecgId: 'ECG-908',
+        clinicalNote:
+          'Onda U supera ampliamente en amplitud a la onda T con aparición de posdespolarizaciones precoces y extrasistolia ventricular.',
+      },
+      {
+        stageLabel: 'Estadio 3 · Hipopotasemia Crítica (Onda U Gigante)',
+        timeOffsetLabel: 'K+ 2.0 mEq/L',
+        ecgId: 'ECG-906',
+        clinicalNote:
+          'Depresión marcada del ST (-1.8 mm) y onda U gigante creando aparente prolongación extrema del intervalo QU.',
+      },
+      {
+        stageLabel: 'Estadio 4 · Fusión T-U Extrema Post-Insulina',
+        timeOffsetLabel: 'K+ 1.9 mEq/L',
+        ecgId: 'ECG-907',
+        clinicalNote:
+          'Fusión casi completa entre onda T aplanada y U gigante con altísima vulnerabilidad a fenómeno R-sobre-U.',
+      },
+      {
+        stageLabel: 'Estadio 5 · Tormenta de Torsades de Pointes',
+        timeOffsetLabel: 'Complicación arrítmica',
+        ecgId: 'ECG-993',
+        clinicalNote:
+          'Taquicardia ventricular polimórfica helicoidal pausa-dependiente que requiere sulfato de magnesio IV, reposición de K+ y desfibrilación si inestable.',
+      },
+    ],
+  },
+  {
+    id: 'evo_inferior_rv_dressler',
+    title: 'IAM Inferior-VD, Aneurisma Diafragmático y Síndrome de Dressler',
+    pathology: 'Oclusión Proximal de Coronaria Derecha y Secuelas Tardías',
+    description:
+      'Historia natural desde el infarto inferior aislado y la extensión biventricular derecha hasta el remodelado aneurismático inferior o pericarditis autoinmune tardía (Dressler).',
+    stages: [
+      {
+        stageLabel: 'Fase 1 · IAMCEST Inferior Agudo',
+        timeOffsetLabel: 't = 2 h',
+        ecgId: 'ECG-879',
+        clinicalNote:
+          'Elevación convexa del ST en II, III y aVF (III > II) con depresión especular marcada en I y aVL.',
+      },
+      {
+        stageLabel: 'Fase 2 · Extensión Biventricular (IAM Inferior + VD)',
+        timeOffsetLabel: 'Oclusión proximal ACD',
+        ecgId: 'ECG-854',
+        clinicalNote:
+          'Supradesnivel concomitante en V1 acompañando al infarto inferior; contraindica vasodilatadores venosos por dependencia de precarga.',
+      },
+      {
+        stageLabel: 'Fase 3 · Remodelado con Aneurisma Inferior Crónico',
+        timeOffsetLabel: 'Mes 4',
+        ecgId: 'ECG-864',
+        clinicalNote:
+          'Persistencia crónica de ondas Q profundas y elevación fija del ST en II, III y aVF sin cambios evolutivos agudos.',
+      },
+      {
+        stageLabel: 'Fase 4 · Síndrome de Dressler Post-IAM',
+        timeOffsetLabel: 'Semana 4',
+        ecgId: 'ECG-867',
+        clinicalNote:
+          'Pericarditis inflamatoria tardía autoinmune con descenso del segmento PR y elevación cóncava difusa superpuesta a cicatriz previa.',
+      },
+    ],
+  },
+  {
+    id: 'evo_pacemaker_emergencies',
+    title: 'Estimulación Secuencial DDD y Emergencias de Marcapasos',
+    pathology: 'Espectro de Normofunción a Disfunción Crítica del Generador',
+    description:
+      'Comparación clínica entre estimulación bicameral normofuncionante, fallos de captura y sensado, taquicardia en asa sin fin (PMT) y fallo electrónico desbocado ("runaway").',
+    stages: [
+      {
+        stageLabel: 'Basal · Marcapasos Bicameral DDD Normofuncionante',
+        timeOffsetLabel: 'Seguimiento normal',
+        ecgId: 'ECG-996',
+        clinicalNote:
+          'Estimulación secuencial auricular y ventricular con captura 1:1 y sincronía auriculoventricular preservada.',
+      },
+      {
+        stageLabel: 'Fallo 1 · Fallo de Captura Ventricular Intermitente',
+        timeOffsetLabel: 'Umbral elevado',
+        ecgId: 'ECG-997',
+        clinicalNote:
+          'Espículas de estimulación visibles a tiempo sin despolarización ventricular subsiguiente por microdesplazamiento o fibrosis del electrodo.',
+      },
+      {
+        stageLabel: 'Fallo 2 · Fallo de Sensado (Infrasensado)',
+        timeOffsetLabel: 'Riesgo R-sobre-T',
+        ecgId: 'ECG-998',
+        clinicalNote:
+          'El generador ignora los complejos QRS propios y emite espículas asincrónicas fijas con riesgo de caer en período vulnerable.',
+      },
+      {
+        stageLabel: 'Fallo 3 · Taquicardia Mediada por Marcapasos (PMT)',
+        timeOffsetLabel: 'Asa sin fin DDD',
+        ecgId: 'ECG-976',
+        clinicalNote:
+          'Retroconducción VA sensada como onda P que dispara estimulación ventricular al límite superior; revierte al colocar imán (modo DOO/VOO).',
+      },
+      {
+        stageLabel: 'Emergencia · Marcapasos Desbocado ("Runaway")',
+        timeOffsetLabel: 'Fallo crítico hardware',
+        ecgId: 'ECG-979',
+        clinicalNote:
+          'Descarga acelerada y errática por agotamiento severo o daño electrónico del generador que requiere desconexión quirúrgica urgente.',
+      },
+    ],
+  },
+  {
+    id: 'evo_chagas_conduction',
+    title: 'Evolución del Daño Miocárdico y de Conducción en Enfermedad de Chagas',
+    pathology: 'Miocardiopatía Chagásica Crónica',
+    description:
+      'Progresión típica de la fibrosis chagásica desde disfunción sinusal y bloqueo bifascicular hasta alta carga arrítmica ventricular, bloqueo trifascicular y bloqueo AV completo.',
+    stages: [
+      {
+        stageLabel: 'Estadio 1 · Disfunción Sinusal + BRDHH + HBAI Inicial',
+        timeOffsetLabel: 'Fase temprana',
+        ecgId: 'ECG-947',
+        clinicalNote:
+          'Bradicardia relativa combinada con bloqueo completo de rama derecha y hemibloqueo anterior izquierdo (-58°).',
+      },
+      {
+        stageLabel: 'Estadio 2 · Miocardiopatía Chagásica con Ectopia Ventricular',
+        timeOffsetLabel: 'Fase intermedia',
+        ecgId: 'ECG-945',
+        clinicalNote:
+          'Tríada clásica de Chagas: BRDHH + HBAI + extrasistolia ventricular frecuente por focos fibrosos inferolaterales y apicales.',
+      },
+      {
+        stageLabel: 'Estadio 3 · Bloqueo Trifascicular Verdadero (Mobitz II)',
+        timeOffsetLabel: 'Fase avanzada',
+        ecgId: 'ECG-814',
+        clinicalNote:
+          'Aparición de bloqueos súbitos 3:2 en el fascículo posterior único restante, con indicación urgente de marcapasos definitivo.',
+      },
+      {
+        stageLabel: 'Estadio 4 · Bloqueo AV Completo Establecido',
+        timeOffsetLabel: 'Fase terminal conducción',
+        ecgId: 'ECG-827',
+        clinicalNote:
+          'Disociación AV completa con escape ventricular o hisiano lento independiente de la actividad auricular.',
+      },
+    ],
+  },
+  {
+    id: 'evo_cardiac_memory_vs_ischemia',
+    title: 'Memoria Cardíaca de Chatterjee frente a Isquemia Subendocárdica',
+    pathology: 'Diagnóstico Diferencial de Inversión Profunda de Ondas T',
+    description:
+      'Secuencia docente para distinguir la inversión de T benigna post-estimulación o post-BRIHH intermitente (T positiva en I/aVL) de la isquemia multivaso real.',
+    stages: [
+      {
+        stageLabel: 'Fase 1 · Estimulación Apical Crónica de VD (Marcapasos VVI)',
+        timeOffsetLabel: 'Durante estimulación',
+        ecgId: 'ECG-995',
+        clinicalNote:
+          'Activación ventricular anómala desde el ápex derecho que induce remodelado eléctrico transitorio de canales de potasio.',
+      },
+      {
+        stageLabel: 'Fase 2 · Memoria Cardíaca Post-Estimulación (T+ en aVL/I)',
+        timeOffsetLabel: 'Tras recuperar ritmo propio',
+        ecgId: 'ECG-939',
+        clinicalNote:
+          'Ondas T profundamente negativas en V2–V4 y cara inferior imitando isquemia, pero con T claramente positiva en I y aVL (criterio de Shvilkin).',
+      },
+      {
+        stageLabel: 'Fase 3 · Memoria Cardíaca Post-BRIHH Intermitente',
+        timeOffsetLabel: 'Variante post-bloqueo',
+        ecgId: 'ECG-941',
+        clinicalNote:
+          'Persistencia transitoria de ondas T negativas en precordiales derechas y medias siguiendo la polaridad del QRS bloqueado previo.',
+      },
+      {
+        stageLabel: 'Contraste · Isquemia Subendocárdica Circunferencial Real',
+        timeOffsetLabel: 'SCASEST alto riesgo',
+        ecgId: 'ECG-846',
+        clinicalNote:
+          'A diferencia de la memoria cardíaca, cursa con depresión horizontal difusa del ST en ≥ 6 derivaciones, ascenso en aVR y clínica anginosa.',
+      },
+    ],
+  },
 ];

@@ -13,6 +13,7 @@ import { CAT6_ELECTROLYTES_RECORDS } from './cat6Electrolytes';
 import { CAT7_SYNDROMES_RECORDS } from './cat7Syndromes';
 import { CAT8_EMERGENCIES_RECORDS } from './cat8Emergencies';
 import { CAT_EXPANSION_200_RECORDS } from './catExpansion200';
+import { CAT_EXPANSION_300_RECORDS } from './catExpansion300';
 import { ECG_500_CATEGORIES, getEcg500CategoryMeta } from './categories';
 import { ECG_TEMPORAL_SEQUENCES } from './evolutions';
 
@@ -28,6 +29,7 @@ export const ECG_500_CATALOG: Ecg500Record[] = [
   ...CAT7_SYNDROMES_RECORDS,
   ...CAT8_EMERGENCIES_RECORDS,
   ...CAT_EXPANSION_200_RECORDS,
+  ...CAT_EXPANSION_300_RECORDS,
 ];
 
 const ECG_500_BY_ID = new Map<string, Ecg500Record>(

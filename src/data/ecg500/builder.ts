@@ -57,27 +57,37 @@ function inferDefaultUrgency(
     baseRhythmId === 'bidirectional_vt' ||
     baseRhythmId === 'pea' ||
     baseRhythmId === 'agonal_rhythm' ||
-    baseRhythmId === 'hyperkalemia_sine_wave'
+    baseRhythmId === 'hyperkalemia_sine_wave' ||
+    baseRhythmId === 'cpvt' ||
+    baseRhythmId === 'pacemaker_runaway'
   ) {
     return 'Crítica / Emergencia Vital';
   }
   if (
     catId === 'isquemia' ||
     baseRhythmId === 'avb_3' ||
+    baseRhythmId === 'frederick_syndrome' ||
     baseRhythmId === 'avb_2_mobitz2' ||
     baseRhythmId === 'avb_2_advanced' ||
+    baseRhythmId === 'trifascicular_complete' ||
     baseRhythmId === 'wpw_afib' ||
     baseRhythmId === 'brugada_type1' ||
     baseRhythmId === 'hyperkalemia' ||
     baseRhythmId === 'spiked_helmet_sign' ||
     baseRhythmId === 'ccb_bb_toxicity' ||
     baseRhythmId === 'digitalis_toxicity' ||
+    baseRhythmId === 'sodium_channel_blocker_toxicity' ||
     baseRhythmId === 'avrt_antidromic' ||
     baseRhythmId === 'vt_fascicular_verapamil' ||
+    baseRhythmId === 'fascicular_vt_anterior' ||
     baseRhythmId === 'vt_outflow_tract' ||
+    baseRhythmId === 'junctional_ectopic_tachy' ||
+    baseRhythmId === 'pacemaker_pmt' ||
     baseRhythmId === 'myopericarditis' ||
     baseRhythmId === 'hyperkalemia_moderate' ||
+    baseRhythmId === 'hypokalemia_severe' ||
     baseRhythmId === 'hypocalcemia_severe' ||
+    baseRhythmId === 'hypercalcemia_severe' ||
     baseRhythmId === 'hypermagnesemia' ||
     hr > 165 ||
     (hr > 0 && hr < 35)
@@ -143,12 +153,15 @@ export function buildEcg500CategoryRecords(
       baseDef.pWaves.toLowerCase().includes('ausent');
 
     const prIntervalMs =
-      hasNoP &&
-      params.rhythmId !== 'avb_3' &&
-      params.rhythmId !== 'avb_2_mobitz1' &&
-      params.rhythmId !== 'avb_2_mobitz2'
-        ? null
-        : hasRegularZeroRate
+      (hasNoP &&
+        params.rhythmId !== 'avb_3' &&
+        params.rhythmId !== 'avb_2_mobitz1' &&
+        params.rhythmId !== 'avb_2_mobitz2' &&
+        params.rhythmId !== 'trifascicular_complete') ||
+      hasRegularZeroRate ||
+      params.rhythmId === 'junctional_ectopic_tachy' ||
+      params.rhythmId === 'fascicular_vt_anterior' ||
+      params.rhythmId === 'pacemaker_runaway'
         ? null
         : params.prIntervalMs;
 
@@ -190,14 +203,26 @@ export function buildEcg500CategoryRecords(
 
     const pToQrsRatio =
       spec.pToQrsRatio ??
-      (params.rhythmId === 'avb_2_2to1' || params.rhythmId === 'pat_with_block'
+      (params.rhythmId === 'dual_av_nodal_double_fire'
+        ? '1 P : 2 QRS (doble disparo nodal)'
+        : params.rhythmId === 'avb_2_2to1' || params.rhythmId === 'pat_with_block'
         ? '2:1'
         : params.rhythmId === 'avb_2_advanced'
         ? '3:1 o mayor'
+        : params.rhythmId === 'trifascicular_complete'
+        ? '3:2 / Mobitz II'
         : params.rhythmId === 'avb_2_mobitz1'
         ? 'Variable tipo Wenckebach (4:3 / 5:4 / 3:2)'
         : params.rhythmId === 'avb_2_mobitz2'
         ? 'Intermitente (3:2 / 4:3 con PR fijo)'
+        : params.rhythmId === 'frederick_syndrome'
+        ? 'Disociado (ondas f sin P + escape regular)'
+        : params.rhythmId === 'junctional_ectopic_tachy' || params.rhythmId === 'fascicular_vt_anterior'
+        ? 'Disociación AV (QRS > P)'
+        : params.rhythmId === 'pacemaker_pmt'
+        ? '1:1 retrógrado (P\' → espícula)'
+        : params.rhythmId === 'pacemaker_runaway'
+        ? 'Variable / disociada'
         : params.rhythmId === 'avb_3'
         ? 'Disociación AV completa (P > QRS)'
         : hasNoP

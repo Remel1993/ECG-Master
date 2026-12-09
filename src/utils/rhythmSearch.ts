@@ -110,15 +110,20 @@ const CLINICAL_CRITERIA: ClinicalCriterionMatcher[] = [
   },
   {
     label: 'Elevación del segmento ST',
-    patterns: [/elevacion\s*(del\s*)?st/, /supradesnivel\s*(del\s*)?st/, /stemi/, /iamcest/, /scacest/, /sgarbossa/, /brugada/, /pericarditis/, /helmet/, /casco\s*prusiano/],
+    patterns: [/elevacion\s*(del\s*)?st/, /supradesnivel\s*(del\s*)?st/, /stemi/, /iamcest/, /scacest/, /sgarbossa/, /brugada/, /pericarditis/, /dressler/, /helmet/, /casco\s*prusiano/],
     test: (r, blob) =>
       r.defaultParams.stDeviationMv >= 0.12 ||
       r.id === 'sgarbossa_lbbb' ||
       r.id === 'brugada_type1' ||
       r.id === 'brugada_type2' ||
+      r.id === 'brugada_phenocopy' ||
       r.id === 'lmca_avr_pattern' ||
       r.id === 'spiked_helmet_sign' ||
       r.id === 'myopericarditis' ||
+      r.id === 'dressler_syndrome' ||
+      r.id === 'ventricular_aneurysm_inferior' ||
+      r.id === 'stemi_circumflex_lateral' ||
+      r.id === 'stemi_biventricular' ||
       blob.includes('elevacion') ||
       blob.includes('supradesnivel'),
     boost: 11,
@@ -139,6 +144,7 @@ const CLINICAL_CRITERIA: ClinicalCriterionMatcher[] = [
     patterns: [/onda\s*u\b/, /hipopotasemia/, /andersen/, /tawil/, /lqt7/],
     test: (r, blob) =>
       r.id === 'hypokalemia' ||
+      r.id === 'hypokalemia_severe' ||
       r.id === 'hypomagnesemia' ||
       r.id === 'andersen_tawil' ||
       blob.includes('onda u'),
@@ -208,14 +214,14 @@ const CLINICAL_CRITERIA: ClinicalCriterionMatcher[] = [
   },
   {
     label: 'Trastorno electrolítico / endocrino / fármaco / tóxico',
-    patterns: [/hiperpotasemia/, /hiperkalemia/, /sinusoidal/, /hipopotasemia/, /hipercalcemia/, /hipocalcemia/, /hipomagnesemia/, /hipermagnesemia/, /acidosis/, /cetoacidosis/, /hipotermia/, /hipotiroidismo/, /mixedema/, /osborn/, /digital/, /digoxina/, /betabloqueant/, /calcioantagonista/, /triciclic/, /amitriptilina/, /bicarbonato/],
-    test: (r) => r.megaCategory === 'electrolitos_metabolicos' || r.id === 'bidirectional_vt',
+    patterns: [/hiperpotasemia/, /hiperkalemia/, /sinusoidal/, /hipopotasemia/, /hipercalcemia/, /hipocalcemia/, /hipomagnesemia/, /hipermagnesemia/, /acidosis/, /cetoacidosis/, /hipotermia/, /hipotiroidismo/, /mixedema/, /osborn/, /digital/, /digoxina/, /betabloqueant/, /calcioantagonista/, /triciclic/, /amitriptilina/, /bicarbonato/, /flecainida/, /cocaina/, /canales\s*de\s*sodio/],
+    test: (r) => r.megaCategory === 'electrolitos_metabolicos' || r.id === 'bidirectional_vt' || r.id === 'cpvt',
     boost: 12,
   },
   {
-    label: 'Aberrancia de Ashman / Fenómeno R-sobre-T',
-    patterns: [/ashman/, /aberranci/, /largo[\s-]+corto/, /r[\s-]+sobre[\s-]+t/, /r[\s-]+on[\s-]+t/],
-    test: (r) => r.id === 'ashman_phenomenon' || r.id === 'pvc_r_on_t',
+    label: 'Aberrancia de Ashman / Fase 3 / Fase 4 / Fenómeno R-sobre-T',
+    patterns: [/ashman/, /aberranci/, /fase\s*3/, /fase\s*4/, /largo[\s-]+corto/, /r[\s-]+sobre[\s-]+t/, /r[\s-]+on[\s-]+t/],
+    test: (r) => r.id === 'ashman_phenomenon' || r.id === 'phase3_aberrancy' || r.id === 'phase4_aberrancy' || r.id === 'pvc_r_on_t',
     boost: 14,
   },
   {
@@ -298,8 +304,25 @@ const CLINICAL_CRITERIA: ClinicalCriterionMatcher[] = [
     boost: 16,
   },
   {
+    label: 'Síndromes Especiales (Frederick, Double Fire, Cabrera/Chapman, Memoria Cardíaca, Chagas, Ebstein, Katz-Wachtel)',
+    patterns: [/frederick/, /double\s*fire/, /cabrera/, /chapman/, /chatterjee/, /memoria\s*cardiaca/, /chagas/, /ebstein/, /himalaya/, /katz[\s-]*wachtel/, /biventricular/, /cpvt/, /runaway/, /\bpmt\b/],
+    test: (r) =>
+      r.id === 'frederick_syndrome' ||
+      r.id === 'dual_av_nodal_double_fire' ||
+      r.id === 'cabrera_chapman_lbbb' ||
+      r.id === 'cardiac_memory' ||
+      r.id === 'chagas_cardiomyopathy' ||
+      r.id === 'ebstein_anomaly' ||
+      r.id === 'katz_wachtel' ||
+      r.id === 'stemi_biventricular' ||
+      r.id === 'cpvt' ||
+      r.id === 'pacemaker_pmt' ||
+      r.id === 'pacemaker_runaway',
+    boost: 16,
+  },
+  {
     label: 'Artefacto, dextrocardia o error técnico',
-    patterns: [/artefacto/, /electrodo/, /inversion/, /60\s*hz/, /temblor/, /suelto/, /dextrocardia/, /situs\s*inversus/],
+    patterns: [/artefacto/, /electrodo/, /inversion/, /60\s*hz/, /temblor/, /suelto/, /dextrocardia/, /situs\s*inversus/, /plana\s*en\s*ii/, /la[\s-]*ll/, /ra[\s-]*rl/],
     test: (r) => r.megaCategory === 'artefactos_simulaciones' || r.id === 'dextrocardia',
     boost: 14,
   },

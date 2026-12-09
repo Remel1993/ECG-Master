@@ -25,6 +25,7 @@ import {
 import { analyzeSignal } from '../audit/signalAnalyzer';
 import { auditEcg500Catalog } from '../utils/ecg500Audit';
 import { CAT_EXPANSION_200_RECORDS } from '../data/ecg500/catExpansion200';
+import { CAT_EXPANSION_300_RECORDS } from '../data/ecg500/catExpansion300';
 
 test('Einthoven and Goldberger mathematical identities hold across all 12 leads and all rhythms', () => {
   for (const r of RHYTHM_CATALOG) {
@@ -210,7 +211,7 @@ test('Pacemaker rhythms (AAI, DDD, failure to capture, undersensing) synthesize 
 });
 
 test('Expanded A-J patterns exhibit distinct textbook electrophysiological signatures', () => {
-  assert.equal(RHYTHM_CATALOG.length, 168, 'Catalog must contain all 168 rhythms across sections A-J');
+  assert.equal(RHYTHM_CATALOG.length, 200, 'Catalog must contain all 200 rhythms across sections A-J');
 
   // LA/RA lead reversal flips Lead I negative while keeping V5 upright
   const reversal = RHYTHM_CATALOG.find((r) => r.id === 'lead_reversal_la_ra')!.defaultParams;
@@ -498,7 +499,7 @@ test('ClinicalValidationEngine and ECGCalibrationEngine enforce 8-point physiolo
   const badLbbb = sanitizeClinicalEcgParams({ ...DEFAULT_ECG_PARAMS, rhythmId: 'lbbb', qrsDurationMs: 80 });
   assert.ok(badLbbb.correctedParams.qrsDurationMs >= 120);
 
-  // All 168 catalog rhythms pass the 8-point clinical validation report cleanly
+  // All 200 catalog rhythms pass the 8-point clinical validation report cleanly
   for (const r of RHYTHM_CATALOG) {
     const report = validateClinicalEcg(r.defaultParams);
     assert.equal(report.valid, true, `Clinical validation failed for ${r.id}: ${report.checks.filter((c) => !c.passed).map((c) => c.id).join(', ')}`);
@@ -949,7 +950,7 @@ test('Master Electrophysiology Contract enforces Fridericia primary QTc, PR vs R
   const afibAlt = suggestCoherentAlternative(afibWithP);
   assert.ok(afibAlt !== null && afibAlt.alternativeParams.pWaveMv === 0);
 
-  // 6. Full 168-rhythm Output Contract & 6-point self-check sweep
+  // 6. Full 200-rhythm Output Contract & 6-point self-check sweep
   for (const r of RHYTHM_CATALOG) {
     const c = analyzeAndLabelGeneratedEcg(r.defaultParams);
     assert.ok(c.ritmo.length > 0 && c.mecanismo.length > 0, `Empty contract fields for ${r.id}`);
@@ -1093,9 +1094,10 @@ test('Expanded electrophysiology rhythms (Coumel PJRT, antidromic AVRT, Spiked H
   assert.ok(digSeries.every((v) => Number.isFinite(v)) && Math.min(...digSeries) < -0.10, 'Expected scooped ST/negative excursion in digitalis_toxicity');
 });
 
-test('Expanded 700-ECG catalog passes full structural, bibliography, unique signature, and clinical validation audits', () => {
-  assert.equal(CAT_EXPANSION_200_RECORDS.length, 200, 'Expansion module must contain 200 records (ECG-501..ECG-700)');
-  for (const rec of CAT_EXPANSION_200_RECORDS) {
+test('1,000-ECG expanded catalog passes full structural, bibliography, unique signature, and clinical validation audits', () => {
+  assert.equal(CAT_EXPANSION_200_RECORDS.length, 200, 'Expansion module 200 must contain 200 records (ECG-501..ECG-700)');
+  assert.equal(CAT_EXPANSION_300_RECORDS.length, 300, 'Expansion module 300 must contain 300 records (ECG-701..ECG-1000)');
+  for (const rec of [...CAT_EXPANSION_200_RECORDS, ...CAT_EXPANSION_300_RECORDS]) {
     const val = validateClinicalEcg(rec.params);
     assert.equal(
       val.valid,
@@ -1105,10 +1107,93 @@ test('Expanded 700-ECG catalog passes full structural, bibliography, unique sign
   }
 
   const report = auditEcg500Catalog();
-  assert.equal(report.totalCount, 700);
-  assert.equal(report.uniqueParamSignatures, 700, `Expected 700 unique parameter signatures, errors: ${report.errors.join(' | ')}`);
+  assert.equal(report.totalCount, 1000);
+  assert.equal(report.uniqueParamSignatures, 1000, `Expected 1000 unique parameter signatures, errors: ${report.errors.join(' | ')}`);
   assert.equal(report.valid, true, `Catalog audit errors: ${report.errors.join(' | ')}`);
 });
+
+test('32 new 1,000-ECG expansion rhythms (double fire, lead reversals, cardiac memory, Katz-Wachtel, Na+ blocker, Ebstein, Frederick, severe hypoK, Dressler, circumferential NSTEMI) render authentic electrophysiology', () => {
+  const clean = (id: Parameters<typeof generateTwelveLeadChunk>[0]['rhythmId']) => {
+    const p = RHYTHM_CATALOG.find((r) => r.id === id)!.defaultParams;
+    return { ...p, noiseLevel: 0, baselineWander: 0 };
+  };
+
+  // 1. Dual AV nodal non-reentrant tachycardia (Double Fire): 1 P wave per 2 narrow QRS
+  const df = clean('dual_av_nodal_double_fire');
+  const dfRes = analyzeSignal(generateSignal(df, 'II', 10, 500), 500, 'II');
+  assert.ok(dfRes.qrsCount >= 18, `Expected ~20-26 paired QRS in 10s for double fire, got ${dfRes.qrsCount}`);
+  assert.ok((dfRes.meanQrsDurationMs ?? 999) < 120, `Expected narrow QRS in double fire, got ${dfRes.meanQrsDurationMs}`);
+  assert.ok(
+    dfRes.anterogradeP.presenceRatio >= 0.35 && dfRes.anterogradeP.presenceRatio <= 0.65,
+    `Expected ~50% P presence (1 P per 2 QRS) in double fire, got ${dfRes.anterogradeP.presenceRatio}`
+  );
+
+  // 2. LA-LL lead reversal: swaps I <-> II, inverts III relative to baseline, preserves aVR and Einthoven/Goldberger
+  const laLl = clean('lead_reversal_la_ll');
+  const nsrLike = { ...laLl, rhythmId: 'nsr' as const };
+  const sRev = sampleAllLeadsAtTime(0.28, laLl);
+  const sOrig = sampleAllLeadsAtTime(0.28, nsrLike);
+  assert.ok(Math.abs(sRev.I - sOrig.II) < 1e-4, 'LA-LL reversal must swap Lead I with original Lead II');
+  assert.ok(Math.abs(sRev.II - sOrig.I) < 1e-4, 'LA-LL reversal must swap Lead II with original Lead I');
+  assert.ok(Math.abs(sRev.III + sOrig.III) < 1e-4, 'LA-LL reversal must invert Lead III');
+  assert.ok(Math.abs(sRev.aVR - sOrig.aVR) < 1e-4, 'LA-LL reversal must preserve aVR');
+
+  // 3. RA-RL flatline lead reversal: Lead II near flatline while V2 and III stay active
+  const rlFlat = clean('lead_reversal_rl_flatline');
+  const rlII = Array.from(generateLeadSeries('II', rlFlat, 2.0, 500, 0));
+  const rlV2 = Array.from(generateLeadSeries('V2', rlFlat, 2.0, 500, 0));
+  assert.ok(Math.max(...rlII.map(Math.abs)) < 0.05, 'Expected near-flat Lead II in RA-RL reversal');
+  assert.ok(Math.max(...rlV2.map(Math.abs)) > 0.45, 'Expected active precordial V2 QRS in RA-RL reversal');
+
+  // 4. Cardiac memory (Chatterjee): positive T wave in aVL/I vs deep negative T wave in V3/II
+  const cm = clean('cardiac_memory');
+  const cmAvl = analyzeSignal(generateSignal(cm, 'aVL', 10, 500), 500, 'aVL');
+  const cmV3 = analyzeSignal(generateSignal(cm, 'V3', 10, 500), 500, 'V3');
+  assert.equal(cmAvl.tWave.polarity, 'positive', 'Expected positive T wave in aVL for cardiac memory');
+  assert.equal(cmV3.tWave.polarity, 'negative', 'Expected deep negative T wave in V3 for cardiac memory');
+
+  // 5. Katz-Wachtel phenomenon: giant biphasic RS excursion (>= 2.5 mV p2p) in V3
+  const kw = clean('katz_wachtel');
+  const kwV3 = Array.from(generateLeadSeries('V3', kw, 1.0, 500, 0));
+  assert.ok(Math.max(...kwV3) - Math.min(...kwV3) >= 2.4, 'Expected giant biphasic RS complex in V3 for Katz-Wachtel');
+
+  // 6. Sodium channel blocker toxicity: wide QRS + prominent terminal R wave in aVR
+  const nacb = clean('sodium_channel_blocker_toxicity');
+  const nacbAvr = Array.from(generateLeadSeries('aVR', nacb, 0.8, 500, 0));
+  assert.ok(nacb.qrsDurationMs >= 140, 'Expected wide QRS in Na+ blocker toxicity');
+  assert.ok(Math.max(...nacbAvr) > 0.25, `Expected prominent terminal R in aVR, got ${Math.max(...nacbAvr)}`);
+
+  // 7. Severe hypokalemia: marked ST depression + prominent giant U wave (> 0.28 mV) in V3
+  const hkSev = clean('hypokalemia_severe');
+  const hkSevV3 = Array.from(generateLeadSeries('V3', hkSev, 0.9, 500, 0));
+  assert.ok(Math.min(...hkSevV3.slice(145, 195)) < -0.10, 'Expected marked ST depression in severe hypokalemia V3');
+  assert.ok(Math.max(...hkSevV3.slice(260, 350)) > 0.28, 'Expected giant U wave in severe hypokalemia V3');
+
+  // 8. Ebstein anomaly: Himalayan tall P wave (> 0.30 mV) in II + wide RBBB QRS
+  const eb = clean('ebstein_anomaly');
+  const ebII = analyzeSignal(generateSignal(eb, 'II', 10, 500), 500, 'II');
+  assert.ok((ebII.anterogradeP.meanAmplitudeMv ?? 0) >= 0.28, `Expected Himalayan P wave in Ebstein II, got ${ebII.anterogradeP.meanAmplitudeMv}`);
+
+  // 9. Frederick syndrome: absent sinus P + slow regular wide escape rhythm
+  const fred = clean('frederick_syndrome');
+  const fredRes = analyzeSignal(generateSignal(fred, 'II', 10, 500), 500, 'II');
+  assert.equal(fredRes.regularityLabel, 'regular');
+  assert.ok((fredRes.heartRateBpm ?? 999) <= 50, `Expected slow ventricular escape HR in Frederick syndrome, got ${fredRes.heartRateBpm}`);
+  assert.ok(fredRes.anterogradeP.presenceRatio <= 0.25, 'Expected absent organized sinus P in Frederick syndrome');
+
+  // 10. Circumferential subendocardial NSTEMI: ST elevation in aVR paired with diffuse ST depression in V5
+  const circ = clean('ischemia_circumferential_nstemi');
+  const circAvr = analyzeSignal(generateSignal(circ, 'aVR', 10, 500), 500, 'aVR');
+  const circV5 = analyzeSignal(generateSignal(circ, 'V5', 10, 500), 500, 'V5');
+  assert.ok((circAvr.stDeviation.meanMv ?? 0) > 0.08, `Expected ST elevation in aVR, got ${circAvr.stDeviation.meanMv}`);
+  assert.ok((circV5.stDeviation.meanMv ?? 0) < -0.10, `Expected diffuse ST depression in V5, got ${circV5.stDeviation.meanMv}`);
+
+  // 11. Dressler syndrome: finite diffuse concave ST elevation + QS precordial scar
+  const dres = clean('dressler_syndrome');
+  const dresII = analyzeSignal(generateSignal(dres, 'II', 10, 500), 500, 'II');
+  assert.ok((dresII.stDeviation.meanMv ?? 0) > 0.08, `Expected concave ST elevation in Dressler II, got ${dresII.stDeviation.meanMv}`);
+});
+
 
 
 

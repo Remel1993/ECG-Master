@@ -168,11 +168,14 @@ function computeFrontalAxisMeasurement(
     if (gold > goldbergerMax) goldbergerMax = gold;
   }
 
-  // LA-RA reversal & dextrocardia intentionally mirror Lead I in the horizontal/frontal projection
+  // LA-RA reversal & dextrocardia mirror Lead I across +90° (180 - axis);
+  // LA-LL reversal swaps I <-> II, reflecting the frontal axis across +30° (60 - axis).
   const isMirroredLimb =
     params.rhythmId === 'lead_reversal_la_ra' || params.rhythmId === 'dextrocardia';
   const expectedAxisDeg = isMirroredLimb
     ? round1(normalizeDeg(180 - params.axisDegrees))
+    : params.rhythmId === 'lead_reversal_la_ll'
+    ? round1(normalizeDeg(60 - params.axisDegrees))
     : params.axisDegrees;
 
   const diff =

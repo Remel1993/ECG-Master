@@ -6,9 +6,9 @@ export const ECG_500_CATEGORIES: Ecg500CategoryMeta[] = [
     code: 1,
     title: 'Categoría 1 · Ritmos Sinusales y Variantes',
     shortTitle: 'Ritmos Sinusales',
-    targetCount: 60,
+    targetCount: 85,
     description:
-      'Ritmo sinusal normal, bradicardia y taquicardia sinusal en distintos rangos, taquicardia sinusal inapropiada, arritmia sinusal respiratoria y no respiratoria, pausas, paro, bloqueos sinoauriculares, marcapasos migratorio, ritmo auricular ectópico, unión y escape.',
+      'Ritmo sinusal normal, bradicardia y taquicardia sinusal en distintos rangos, taquicardia sinusal inapropiada, arritmia sinusal respiratoria y no respiratoria, pausas, paro, bloqueos sinoauriculares tipo I y II, síndrome taquicardia-bradicardia, marcapasos migratorio, ritmo auricular ectópico, unión y escape.',
     accentColor: '#20D69A',
   },
   {
@@ -16,9 +16,9 @@ export const ECG_500_CATEGORIES: Ecg500CategoryMeta[] = [
     code: 2,
     title: 'Categoría 2 · Arritmias Supraventriculares',
     shortTitle: 'Supraventriculares',
-    targetCount: 105,
+    targetCount: 150,
     description:
-      'Fibrilación auricular con respuesta controlada, rápida, lenta y preexcitada; flutter típico, variable y atípico; TRNAV, TRAV ortodrómica y antidrómica, taquicardia reciprocante de Coumel (PJRT), TSV paroxística, taquicardia auricular focal/multifocal/con bloqueo, extrasístoles, bigeminismo y trigeminismo auricular.',
+      'Fibrilación auricular con respuesta controlada, rápida, lenta, preexcitada y síndrome de Frederick; flutter típico, variable y atípico; TRNAV, TRAV ortodrómica y antidrómica, taquicardia reciprocante de Coumel (PJRT), doble disparo nodal (DAVNNT), taquicardia ectópica de la unión (JET), TSV paroxística, taquicardia auricular focal/multifocal/con bloqueo y extrasistolia supraventricular.',
     accentColor: '#B8F3D9',
   },
   {
@@ -26,9 +26,9 @@ export const ECG_500_CATEGORIES: Ecg500CategoryMeta[] = [
     code: 3,
     title: 'Categoría 3 · Arritmias Ventriculares',
     shortTitle: 'Ventriculares',
-    targetCount: 100,
+    targetCount: 140,
     description:
-      'Extrasístoles ventriculares unifocales, interpoladas y multifocales, bigeminismo, trigeminismo, parejas, tripletas, fenómeno R-sobre-T, TV monomórfica, TV fascicular idiopática de Belhassen, TV del TSVD, TV polimórfica, TV bidireccional, Torsades de Pointes, fibrilación ventricular, ritmo idioventricular, RIVA y escape ventricular.',
+      'Extrasístoles ventriculares unifocales, interpoladas y multifocales, bigeminismo, trigeminismo, parejas, fenómeno R-sobre-T, aberrancias de fase 3/4 y Ashman, TV monomórfica, TV fascicular posterior (Belhassen) y anterior, TV del TSVD, TV polimórfica, TV bidireccional, CPVT, Torsades de Pointes, RIVA y escape ventricular.',
     accentColor: '#E34F55',
   },
   {
@@ -36,9 +36,9 @@ export const ECG_500_CATEGORIES: Ecg500CategoryMeta[] = [
     code: 4,
     title: 'Categoría 4 · Bloqueos y Trastornos de Conducción',
     shortTitle: 'Bloqueos y Conducción',
-    targetCount: 75,
+    targetCount: 110,
     description:
-      'Bloqueos AV de 1.º, 2.º grado (Mobitz I, Mobitz II, 2:1, alto grado) y 3.º grado; disociación AV isorrítmica; bloqueos interauriculares parcial y avanzado (Bayés); BRD completo e incompleto, BRI completo, hemibloqueos, bloqueos bifasciculares y trifasciculares, WPW, LGL y preexcitación de Mahaim.',
+      'Bloqueos AV de 1.º, 2.º grado (Mobitz I, Mobitz II, 2:1, alto grado) y 3.º grado; disociación AV isorrítmica; bloqueos interauriculares parcial y avanzado (Bayés); BRD y BRI completos e incompletos, hemibloqueos, bloqueos bifasciculares y trifasciculares avanzados, WPW constante e intermitente, LGL y preexcitación de Mahaim.',
     accentColor: '#E5B85C',
   },
   {
@@ -46,9 +46,9 @@ export const ECG_500_CATEGORIES: Ecg500CategoryMeta[] = [
     code: 5,
     title: 'Categoría 5 · Isquemia e Infarto',
     shortTitle: 'Isquemia e Infarto',
-    targetCount: 130,
+    targetCount: 190,
     description:
-      'Isquemia subendocárdica y transmural, IAMCEST en todos los territorios coronarios (septal aislado, anterior, anterior extenso, anterolateral, lateral alto/bajo, inferior, inferolateral, posterior, posterolateral, infarto auricular y VD), evolución temporal del IAM, SCASEST, ondas Q, cambios recíprocos, Wellens, De Winter, Aslanger y Sgarbossa.',
+      'Isquemia subendocárdica focal y circunferencial difusa (↑ST aVR), IAMCEST en todos los territorios (septal, anterior extenso, circunflejo lateral, inferior, biventricular/VD, posterior y auricular aislado), evolución temporal, aneurismas anterior e inferior, síndrome de Dressler, Wellens, De Winter, Aslanger, Sgarbossa y signos de Cabrera/Chapman.',
     accentColor: '#E87176',
   },
   {
@@ -56,9 +56,9 @@ export const ECG_500_CATEGORIES: Ecg500CategoryMeta[] = [
     code: 6,
     title: 'Categoría 6 · Alteraciones Electrolíticas y Metabólicas',
     shortTitle: 'Electrolitos / Fármacos',
-    targetCount: 70,
+    targetCount: 100,
     description:
-      'Progresión completa de hiperpotasemia (leve, moderada, grave y onda sinusoidal), hipopotasemia con onda U, hipocalcemia moderada y severa, hipercalcemia, hipo e hipermagnesemia, hipotermia con onda J de Osborn, acidosis metabólica y toxicidad por digoxina, betabloqueantes, calcioantagonistas y tricíclicos.',
+      'Progresión completa de hiperpotasemia (leve, moderada, grave y sinusoidal), hipopotasemia moderada y severa (onda U gigante), hipocalcemia e hipercalcemia severas (onda J), hipo/hipermagnesemia, hipotermia, hipotiroidismo, acidosis metabólica y toxicidad por digoxina, BB/CA, tricíclicos y bloqueadores de Na+.',
     accentColor: '#ECC778',
   },
   {
@@ -66,9 +66,9 @@ export const ECG_500_CATEGORIES: Ecg500CategoryMeta[] = [
     code: 7,
     title: 'Categoría 7 · Síndromes y Patrones Especiales',
     shortTitle: 'Síndromes Especiales',
-    targetCount: 85,
+    targetCount: 125,
     description:
-      'Síndrome de Brugada, QT largo/corto, repolarización precoz, S1Q3T3, hipertrofias y crecimientos cavitarios, pericarditis aguda en estadios I–IV, miopericarditis, signo del casco prusiano (Spiked Helmet), Takotsubo, síndrome de Kounis, ondas T cerebrales, Andersen-Tawil, derrame/alternancia eléctrica y marcapasos.',
+      'Síndrome y fenocopia de Brugada, memoria cardíaca de Chatterjee, QT largo/corto, repolarización precoz, miocardiopatía hipertrófica septal y apical, Chagas, anomalía de Ebstein, signo de Katz-Wachtel, S1Q3T3, pericarditis I–IV, miopericarditis, casco prusiano (Spiked Helmet), Takotsubo, Kounis, ondas T cerebrales y Andersen-Tawil.',
     accentColor: '#2DD4BF',
   },
   {
@@ -76,9 +76,9 @@ export const ECG_500_CATEGORIES: Ecg500CategoryMeta[] = [
     code: 8,
     title: 'Categoría 8 · Ritmos de Paro y Emergencias',
     shortTitle: 'Paro y Emergencias',
-    targetCount: 75,
+    targetCount: 100,
     description:
-      'Fibrilación ventricular fina y gruesa, TV sin pulso, asistolia, actividad eléctrica sin pulso, ritmos agónicos y escapes extremos, BAV completo inestable, Torsades de Pointes, IAM anterior extenso crítico, signo del Casco Prusiano y toxicidades farmacológicas graves.',
+      'Fibrilación ventricular fina y gruesa, TV sin pulso, asistolia, AESP, ritmos agónicos, BAV completo y síndrome de Frederick inestable, CPVT, Torsades de Pointes, toxicidades graves, disfunciones críticas de marcapasos (PMT, marcapasos desbocado, fallos de captura/sensado) e inversiones técnicas de electrodos (LA/RA, LA/LL, RA/RL).',
     accentColor: '#F97316',
   },
 ];
