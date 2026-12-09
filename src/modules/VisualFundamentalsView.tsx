@@ -470,12 +470,12 @@ export const VisualFundamentalsView: React.FC = () => {
                           <div
                             className={`border p-2.5 text-xs flex items-start gap-2 ${
                               ok
-                                ? 'border-[#38BDF8] bg-[#38BDF8]/10 text-[#EDF4FC]'
+                                ? 'border-[#20D69A] bg-[#20D69A]/10 text-[#EDF4FC]'
                                 : 'border-[#E34F55] bg-[#E34F55]/10 text-[#EDF4FC]'
                             }`}
                           >
                             {ok ? (
-                              <CheckCircle2 className="w-4 h-4 text-[#38BDF8] shrink-0 mt-0.5" />
+                              <CheckCircle2 className="w-4 h-4 text-[#20D69A] shrink-0 mt-0.5" />
                             ) : (
                               <XCircle className="w-4 h-4 text-[#E34F55] shrink-0 mt-0.5" />
                             )}
@@ -507,13 +507,13 @@ export const VisualFundamentalsView: React.FC = () => {
                               key={opt.id}
                               type="button"
                               onClick={() => setExerciseChoiceId(opt.id)}
-                              className={`w-full p-2.5 border text-left text-xs transition-colors ${
-                                picked
-                                  ? opt.correct
-                                    ? 'border-[#38BDF8] bg-[#38BDF8]/15 text-[#EDF4FC]'
-                                    : 'border-[#E34F55] bg-[#E34F55]/15 text-[#EDF4FC]'
-                                  : 'border-[#24344D] bg-[#0B1220] text-[#CBD9EC] hover:bg-[#1B2942]'
-                              }`}
+                                className={`w-full p-2.5 border text-left text-xs transition-colors ${
+                                  picked
+                                    ? opt.correct
+                                      ? 'border-[#20D69A] bg-[#20D69A]/15 text-[#20D69A]'
+                                      : 'border-[#E34F55] bg-[#E34F55]/15 text-[#E34F55]'
+                                    : 'border-[#24344D] bg-[#0B1220] text-[#CBD9EC] hover:bg-[#1B2942]'
+                                }`}
                             >
                               <div className="font-medium">{opt.label}</div>
                               {picked && (
@@ -676,7 +676,7 @@ export const VisualFundamentalsView: React.FC = () => {
                     </p>
                   </div>
                   {quizSubmitted && (
-                    <div className="text-xs font-mono-tabular font-bold text-[#38BDF8]">
+                    <div className="text-xs font-mono-tabular font-bold text-[#20D69A]">
                       {
                         activeAtlas.quizQuestions.filter(
                           (q) => quizAnswers[q.id] === q.correctIndex
@@ -705,9 +705,9 @@ export const VisualFundamentalsView: React.FC = () => {
                             'border-[#24344D] bg-[#0B1220] text-[#CBD9EC] hover:bg-[#1B2942]';
                           if (quizSubmitted) {
                             if (isCorrect) {
-                              cls = 'border-[#38BDF8] bg-[#38BDF8]/15 text-[#EDF4FC]';
+                              cls = 'border-[#20D69A] bg-[#20D69A]/15 text-[#20D69A] font-medium';
                             } else if (isSelected && !isCorrect) {
-                              cls = 'border-[#E34F55] bg-[#E34F55]/15 text-[#EDF4FC]';
+                              cls = 'border-[#E34F55] bg-[#E34F55]/15 text-[#E34F55]';
                             }
                           } else if (isSelected) {
                             cls = 'border-[#38BDF8] bg-[#1B2942] text-[#38BDF8]';
@@ -723,9 +723,15 @@ export const VisualFundamentalsView: React.FC = () => {
                                   [q.id]: optIdx,
                                 }))
                               }
-                              className={`w-full p-2.5 border text-left text-xs transition-colors ${cls}`}
+                              className={`w-full p-2.5 border text-left text-xs transition-colors flex items-center justify-between gap-2 ${cls}`}
                             >
-                              {opt}
+                              <span>{opt}</span>
+                              {quizSubmitted && isCorrect && (
+                                <CheckCircle2 className="w-4 h-4 text-[#20D69A] shrink-0" aria-hidden="true" />
+                              )}
+                              {quizSubmitted && isSelected && !isCorrect && (
+                                <XCircle className="w-4 h-4 text-[#E34F55] shrink-0" aria-hidden="true" />
+                              )}
                             </button>
                           );
                         })}

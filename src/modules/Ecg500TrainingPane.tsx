@@ -458,7 +458,7 @@ export const Ecg500TrainingPane: React.FC = () => {
           <div className="grid grid-cols-2 sm:grid-cols-4 divide-y sm:divide-y-0 divide-x divide-[#24344D] bg-[#0B1220]">
             <div className="p-3.5 sm:p-4">
               <div className="text-xs text-[#889DBB]">Aciertos</div>
-              <div className="text-xl sm:text-2xl font-bold font-mono-tabular text-[#38BDF8]">
+              <div className="text-xl sm:text-2xl font-bold font-mono-tabular text-[#20D69A]">
                 {finishedResult.correctCount}
               </div>
             </div>
@@ -502,7 +502,7 @@ export const Ecg500TrainingPane: React.FC = () => {
                 </div>
                 <div className="flex items-center gap-2 shrink-0">
                   {ok ? (
-                    <span className="inline-flex items-center gap-1 text-[#38BDF8]">
+                    <span className="inline-flex items-center gap-1 text-[#20D69A]">
                       <CheckCircle2 className="w-4 h-4" /> Correcto
                     </span>
                   ) : (
@@ -657,7 +657,7 @@ export const Ecg500TrainingPane: React.FC = () => {
               const correct = idx === currentQ.correctIndex;
               let cls = 'bg-[#0B1220] text-[#EDF4FC] hover:bg-[#1B2942]';
               if (isAnswered) {
-                if (correct) cls = 'bg-[#38BDF8]/15 text-[#38BDF8] font-semibold';
+                if (correct) cls = 'bg-[#20D69A]/15 text-[#20D69A] font-semibold';
                 else if (chosen) cls = 'bg-[#E34F55]/15 text-[#E34F55]';
                 else cls = 'bg-[#0B1220] text-[#889DBB]';
               }
@@ -670,7 +670,7 @@ export const Ecg500TrainingPane: React.FC = () => {
                   className={`w-full min-h-[46px] text-left px-3.5 sm:px-4 py-3 text-xs sm:text-sm transition-colors flex items-center justify-between gap-2 ${cls}`}
                 >
                   <span>{opt}</span>
-                  {isAnswered && correct && <CheckCircle2 className="w-4 h-4 text-[#38BDF8] shrink-0" />}
+                  {isAnswered && correct && <CheckCircle2 className="w-4 h-4 text-[#20D69A] shrink-0" />}
                   {isAnswered && chosen && !correct && (
                     <XCircle className="w-4 h-4 text-[#E34F55] shrink-0" />
                   )}
@@ -687,7 +687,7 @@ export const Ecg500TrainingPane: React.FC = () => {
                 <div className="space-y-1">
                   <div
                     className={`font-semibold ${
-                      isCorrectAnswer ? 'text-[#38BDF8]' : 'text-[#E34F55]'
+                      isCorrectAnswer ? 'text-[#20D69A]' : 'text-[#E34F55]'
                     }`}
                   >
                     1. Diagnóstico correcto ({rec.id}): {rec.diagnosisName}

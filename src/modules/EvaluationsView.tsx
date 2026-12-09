@@ -358,7 +358,7 @@ export const EvaluationsView: React.FC = () => {
           <div className="grid grid-cols-2 sm:grid-cols-4 divide-y sm:divide-y-0 divide-x divide-[#24344D] bg-[#0B1220]">
             <div className="p-3.5 sm:p-4">
               <div className="text-xs text-[#889DBB]">Correctas</div>
-              <div className="text-xl sm:text-2xl font-bold font-mono-tabular text-[#38BDF8]">
+              <div className="text-xl sm:text-2xl font-bold font-mono-tabular text-[#20D69A]">
                 {result.correctCount}
               </div>
             </div>
@@ -422,7 +422,7 @@ export const EvaluationsView: React.FC = () => {
                       </button>
                     )}
                     {ok ? (
-                      <CheckCircle2 className="w-4 h-4 text-[#38BDF8] shrink-0" />
+                      <CheckCircle2 className="w-4 h-4 text-[#20D69A] shrink-0" />
                     ) : (
                       <XCircle className="w-4 h-4 text-[#E34F55] shrink-0" />
                     )}
@@ -430,13 +430,13 @@ export const EvaluationsView: React.FC = () => {
                 </div>
                 <div className="text-[#889DBB]">
                   Tu respuesta:{' '}
-                  <span className={ok ? 'text-[#38BDF8]' : 'text-[#E34F55]'}>
+                  <span className={ok ? 'text-[#20D69A] font-medium' : 'text-[#E34F55] font-medium'}>
                     {chosen !== undefined ? q.options[chosen] : 'Sin responder'}
                   </span>
                   {!ok && (
                     <>
                       {' · '}Respuesta correcta:{' '}
-                      <span className="text-[#38BDF8]">{q.options[q.correctIndex]}</span>
+                      <span className="text-[#20D69A] font-medium">{q.options[q.correctIndex]}</span>
                     </>
                   )}
                 </div>

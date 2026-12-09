@@ -10,6 +10,7 @@ import {
   Library,
   PenTool,
   Stethoscope,
+  XCircle,
 } from 'lucide-react';
 import { MiniEcgStrip } from '../components/canvas/MiniEcgStrip';
 import { ACADEMY_LESSONS } from '../data/academy';
@@ -266,7 +267,7 @@ export const DashboardView: React.FC = () => {
               let btnStyle = 'bg-[#0B1220] text-[#EDF4FC] hover:bg-[#1B2942]';
               if (challengeAnswer !== null) {
                 if (isCorrect) {
-                  btnStyle = 'bg-[#38BDF8]/15 text-[#38BDF8] font-medium';
+                  btnStyle = 'bg-[#20D69A]/15 text-[#20D69A] font-medium';
                 } else if (selected) {
                   btnStyle = 'bg-[#E34F55]/15 text-[#E34F55]';
                 } else {
@@ -280,9 +281,15 @@ export const DashboardView: React.FC = () => {
                   type="button"
                   disabled={challengeAnswer !== null}
                   onClick={() => handleDailyAnswer(idx)}
-                  className={`w-full min-h-[44px] text-left px-3.5 py-2.5 text-xs sm:text-sm transition-colors ${btnStyle}`}
+                  className={`w-full min-h-[44px] text-left px-3.5 py-2.5 text-xs sm:text-sm transition-colors flex items-center justify-between gap-2 ${btnStyle}`}
                 >
-                  {opt}
+                  <span>{opt}</span>
+                  {challengeAnswer !== null && isCorrect && (
+                    <CheckCircle2 className="w-4 h-4 text-[#20D69A] shrink-0" aria-hidden="true" />
+                  )}
+                  {challengeAnswer !== null && selected && !isCorrect && (
+                    <XCircle className="w-4 h-4 text-[#E34F55] shrink-0" aria-hidden="true" />
+                  )}
                 </button>
               );
             })}

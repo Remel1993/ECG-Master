@@ -11,12 +11,12 @@
     --bg-panel: #131E33;
     --bg-surface: #1B2942;
     --border-hairline: #24344D;
-    --text-primary: #EDF4FC;
-    --text-secondary: #889DBB;
+    --text-primary: #F3F8FE;
+    --text-secondary: #ACC0DC;
     --ecg-blue: #38BDF8;
     --ecg-blue-soft: #BAE6FD;
     --clinical-amber: #E5B85C;
-    --clinical-red: #E34F55;
+    --clinical-red: #FF7D85;
   }
 
   html, body {
@@ -127,6 +127,31 @@
   }
 }
 
+/* Dark mode typography contrast boost (keeps OLED and paper ECG colors intact) */
+html:not(.theme-light) .text-\[\#EDF4FC\] { color: #F3F8FE !important; }
+html:not(.theme-light) .text-\[\#EDF4FC\]\/90 { color: #EAF2FC !important; }
+html:not(.theme-light) .text-\[\#EDF4FC\]\/85 { color: #DCE8F7 !important; }
+html:not(.theme-light) .text-\[\#CBD9EC\],
+html:not(.theme-light) .group:hover .group-hover\:text-\[\#CBD9EC\] { color: #D6E3F3 !important; }
+html:not(.theme-light) .text-\[\#CBD9EC\]\/90 { color: #CEDDF0 !important; }
+html:not(.theme-light) .text-\[\#CBD9EC\]\/80 { color: #C2D4EB !important; }
+html:not(.theme-light) .text-\[\#9EB2CE\],
+html:not(.theme-light) .text-\[\#9FB8AF\] { color: #C2D3E8 !important; }
+html:not(.theme-light) .text-\[\#889DBB\] { color: #AEC2DE !important; }
+html:not(.theme-light) .text-\[\#889DBB\]\/80 { color: #9FB5D4 !important; }
+html:not(.theme-light) .text-\[\#889DBB\]\/60 { color: #91A9CA !important; }
+html:not(.theme-light) .text-\[\#647A99\] { color: #94ACC9 !important; }
+html:not(.theme-light) .placeholder\:text-\[\#889DBB\]::placeholder,
+html:not(.theme-light) .placeholder\:text-\[\#647A99\]::placeholder { color: #94ACC9 !important; }
+html:not(.theme-light) .text-\[\#E34F55\],
+html:not(.theme-light) .hover\:text-\[\#E34F55\]:hover,
+html:not(.theme-light) .text-\[\#EF4444\] { color: #FF7D85 !important; }
+html:not(.theme-light) .text-\[\#E87176\] { color: #FF8E95 !important; }
+html:not(.theme-light) .text-\[\#818CF8\],
+html:not(.theme-light) .hover\:text-\[\#818CF8\]:hover { color: #A5B4FC !important; }
+html:not(.theme-light) .text-\[\#F59E0B\] { color: #FBBF24 !important; }
+html:not(.theme-light) .text-\[\#E5B85C\] { color: #F2C96B !important; }
+
 /* Clinical Light Mode (preserves ECG canvas monitor/paper rendering) */
 html.theme-light {
   color-scheme: light;
@@ -135,18 +160,18 @@ html.theme-light {
   --bg-panel: #FFFFFF;
   --bg-surface: #E2ECF8;
   --border-hairline: #C7D7EB;
-  --text-primary: #0F1E36;
-  --text-secondary: #475E7E;
+  --text-primary: #0B172B;
+  --text-secondary: #2F466B;
   --ecg-blue: #0284C7;
-  --ecg-blue-soft: #0369A1;
-  --clinical-amber: #9A670E;
-  --clinical-red: #C62832;
+  --ecg-blue-soft: #035C91;
+  --clinical-amber: #784308;
+  --clinical-red: #B91C1C;
 }
 
 html.theme-light,
 html.theme-light body {
   background-color: #F3F7FC;
-  color: #0F1E36;
+  color: #0B172B;
 }
 
 /* Surfaces */
@@ -190,6 +215,7 @@ html.theme-light .bg-\[\#060B14\]\/82,
 html.theme-light .bg-\[\#060B14\]\/80:not(.fixed):not(.inset-0) { background-color: rgba(255, 255, 255, 0.94) !important; }
 html.theme-light .bg-\[\#2B121B\] { background-color: #FFF1F2 !important; }
 html.theme-light .bg-\[\#EDF4FC\]\/15 { background-color: rgba(15, 30, 54, 0.09) !important; }
+html.theme-light .bg-\[\#060C0A\] { background-color: #060C0A !important; }
 
 /* Hover / active surfaces */
 html.theme-light .hover\:bg-\[\#0F172A\]:hover { background-color: #DFE9F5 !important; }
@@ -262,6 +288,7 @@ html.theme-light .border-\[\#818CF8\]\/60,
 html.theme-light .border-\[\#818CF8\]\/70 { border-color: rgba(79, 70, 229, 0.5) !important; }
 
 html.theme-light .border-\[\#0EA5E9\] { border-color: #0284C7 !important; }
+html.theme-light .border-\[\#20D69A\] { border-color: #047857 !important; }
 
 html.theme-light .border-\[\#E5B85C\],
 html.theme-light .border-\[\#F59E0B\],
@@ -304,43 +331,68 @@ html.theme-light .accent-\[\#E34F55\] { accent-color: #C62832 !important; }
 /* Typography */
 html.theme-light .text-\[\#EDF4FC\],
 html.theme-light .text-\[\#EDF4FC\]\/90,
-html.theme-light .text-\[\#EDF4FC\]\/85 { color: #0F1E36 !important; }
+html.theme-light .text-\[\#EDF4FC\]\/85,
+html.theme-light .text-\[\#EAF3EF\],
+html.theme-light .text-\[\#DCEAE4\],
+html.theme-light .text-\[\#D8E7E1\],
+html.theme-light .text-\[\#D4E3DD\] { color: #0B172B !important; }
 html.theme-light .text-\[\#CBD9EC\],
-html.theme-light .group:hover .group-hover\:text-\[\#CBD9EC\] { color: #1E3354 !important; }
-html.theme-light .text-\[\#9EB2CE\] { color: #364F73 !important; }
+html.theme-light .text-\[\#CBD9EC\]\/90,
+html.theme-light .text-\[\#CBD9EC\]\/80,
+html.theme-light .group:hover .group-hover\:text-\[\#CBD9EC\] { color: #172B4A !important; }
+html.theme-light .text-\[\#9EB2CE\],
+html.theme-light .text-\[\#9FB8AF\] { color: #243B5E !important; }
 html.theme-light .text-\[\#889DBB\],
-html.theme-light .text-\[\#889DBB\]\/80 { color: #475E7E !important; }
-html.theme-light .text-\[\#647A99\] { color: #526A8C !important; }
+html.theme-light .text-\[\#889DBB\]\/80,
+html.theme-light .text-\[\#8FA89F\] { color: #2F466B !important; }
+html.theme-light .text-\[\#647A99\],
+html.theme-light .text-\[\#64748B\],
+html.theme-light .text-\[\#889DBB\]\/60 { color: #3D557A !important; }
 html.theme-light .text-\[\#38BDF8\],
-html.theme-light .group:hover .group-hover\:text-\[\#38BDF8\] { color: #0369A1 !important; }
-html.theme-light .text-\[\#BAE6FD\] { color: #075985 !important; }
+html.theme-light .text-\[\#7DD3FC\],
+html.theme-light .group:hover .group-hover\:text-\[\#38BDF8\] { color: #035C91 !important; }
+html.theme-light .text-\[\#BAE6FD\] { color: #0A4A73 !important; }
 html.theme-light .text-\[\#818CF8\],
-html.theme-light .text-\[\#A5B4FC\] { color: #4338CA !important; }
-html.theme-light .text-\[\#7DD3FC\] { color: #0369A1 !important; }
+html.theme-light .text-\[\#A5B4FC\] { color: #3730A3 !important; }
+html.theme-light .text-\[\#20D69A\],
+html.theme-light .text-\[\#B8F3D9\] { color: #065F46 !important; }
 html.theme-light .text-\[\#E5B85C\],
 html.theme-light .text-\[\#ECC778\],
+html.theme-light .text-\[\#FCD34D\],
 html.theme-light .text-\[\#FCD34D\]\/90,
-html.theme-light .text-\[\#F59E0B\] { color: #854D0E !important; }
+html.theme-light .text-\[\#F59E0B\],
+html.theme-light .text-\[\#F5D78E\],
+html.theme-light .text-\[\#FFE4A0\] { color: #784308 !important; }
 html.theme-light .text-\[\#E34F55\],
 html.theme-light .text-\[\#E87176\],
 html.theme-light .text-\[\#FF858A\],
 html.theme-light .text-\[\#FCA5A5\],
-html.theme-light .text-\[\#EF4444\] { color: #B91C1C !important; }
+html.theme-light .text-\[\#EF4444\],
+html.theme-light .text-\[\#F87171\] { color: #B91C1C !important; }
 html.theme-light .text-\[\#FDA4AF\],
 html.theme-light .text-\[\#FECDD3\] { color: #9D174D !important; }
-html.theme-light .hover\:text-\[\#EDF4FC\]:hover { color: #0F1E36 !important; }
-html.theme-light .hover\:text-\[\#38BDF8\]:hover { color: #0369A1 !important; }
-html.theme-light .hover\:text-\[\#818CF8\]:hover { color: #4338CA !important; }
+html.theme-light .hover\:text-\[\#EDF4FC\]:hover { color: #0B172B !important; }
+html.theme-light .hover\:text-\[\#38BDF8\]:hover { color: #035C91 !important; }
+html.theme-light .hover\:text-\[\#818CF8\]:hover { color: #3730A3 !important; }
 html.theme-light .hover\:text-\[\#E34F55\]:hover,
 html.theme-light .hover\:text-\[\#FCA5A5\]:hover { color: #B91C1C !important; }
 html.theme-light .placeholder\:text-\[\#889DBB\]::placeholder,
-html.theme-light .placeholder\:text-\[\#647A99\]::placeholder { color: #526A8C !important; }
+html.theme-light .placeholder\:text-\[\#647A99\]::placeholder { color: #3D557A !important; }
+
+/* Preserve authentic phosphor-green & bright telemetry inside OLED panels */
+html.theme-light .bg-\[\#060C0A\] .text-\[\#EAF3EF\] { color: #EAF3EF !important; }
+html.theme-light .bg-\[\#060C0A\] .text-\[\#B8F3D9\] { color: #B8F3D9 !important; }
+html.theme-light .bg-\[\#060C0A\] .text-\[\#8FA89F\] { color: #8FA89F !important; }
+html.theme-light .bg-\[\#060C0A\] .text-\[\#20D69A\] { color: #20D69A !important; }
+html.theme-light .bg-\[\#060C0A\] .text-\[\#E5B85C\] { color: #E5B85C !important; }
+html.theme-light .bg-\[\#060C0A\] .bg-\[\#131E33\] .text-\[\#20D69A\] { color: #065F46 !important; }
 
 /* Solid CTA & highlight buttons stay crisp & high-contrast */
 html.theme-light .bg-\[\#38BDF8\] {
   background-color: #0284C7 !important;
   color: #FFFFFF !important;
 }
+html.theme-light .bg-\[\#38BDF8\].text-\[\#05141C\],
 html.theme-light .bg-\[\#38BDF8\].text-\[\#061221\],
 html.theme-light .bg-\[\#38BDF8\].text-\[\#071611\],
 html.theme-light .bg-\[\#38BDF8\].text-\[\#08110F\] {
@@ -365,9 +417,18 @@ html.theme-light .bg-\[\#818CF8\].text-\[\#061221\] {
   color: #FFFFFF !important;
 }
 html.theme-light .bg-\[\#E5B85C\],
+html.theme-light .bg-\[\#E5B85C\].text-\[\#1A1305\],
 html.theme-light .bg-\[\#E5B85C\].text-\[\#0B1220\],
 html.theme-light .bg-\[\#E5B85C\].text-\[\#061221\] {
   background-color: #B45309 !important;
+  color: #FFFFFF !important;
+}
+html.theme-light .bg-\[\#F43F5E\] {
+  background-color: #BE123C !important;
+  color: #FFFFFF !important;
+}
+html.theme-light .hover\:bg-\[\#E11D48\]:hover {
+  background-color: #9F1239 !important;
   color: #FFFFFF !important;
 }
 
@@ -403,6 +464,8 @@ html.theme-light .hover\:bg-\[\#6366F1\]\/22:hover { background-color: rgba(79, 
 html.theme-light .bg-\[\#0EA5E9\]\/10,
 html.theme-light .bg-\[\#0EA5E9\]\/12,
 html.theme-light .bg-\[\#0EA5E9\]\/15 { background-color: rgba(2, 132, 199, 0.10) !important; }
+html.theme-light .bg-\[\#20D69A\]\/10 { background-color: rgba(4, 120, 87, 0.10) !important; }
+html.theme-light .bg-\[\#20D69A\]\/15 { background-color: rgba(4, 120, 87, 0.14) !important; }
 
 html.theme-light .bg-\[\#E5B85C\]\/\[0\.04\],
 html.theme-light .bg-\[\#E5B85C\]\/8,
@@ -433,7 +496,7 @@ html.theme-light .bg-\[\#E34F55\]\/18,
 html.theme-light .bg-\[\#E34F55\]\/20,
 html.theme-light .bg-\[\#E34F55\]\/25,
 html.theme-light .bg-\[\#EF4444\]\/20,
-html.theme-light .hover\:bg-\[\#E34F55\]\/25:hover { background-color: rgba(185, 28, 28, 0.16) !important; }
+html.theme-light .hover\:bg-\[\#E34F55\]\/25:hover { background-color: rgba(185, 28, 28, 0.13) !important; }
 
 /* Scrollbars in light mode */
 html.theme-light ::-webkit-scrollbar-track { background: #E8F0FA; }

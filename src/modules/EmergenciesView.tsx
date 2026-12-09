@@ -733,17 +733,19 @@ export const EmergenciesView: React.FC = () => {
             <div
               className={`p-3.5 sm:p-4 text-xs space-y-1 ${
                 lastDecision.isOptimal
-                  ? 'bg-[#38BDF8]/8 text-[#EDF4FC]'
+                  ? 'bg-[#20D69A]/10 text-[#EDF4FC]'
                   : 'bg-[#E34F55]/10 text-[#EDF4FC]'
               }`}
             >
               <div className="font-semibold flex items-center gap-1.5">
                 {lastDecision.isOptimal ? (
-                  <CheckCircle2 className="w-4 h-4 text-[#38BDF8]" aria-hidden="true" />
+                  <CheckCircle2 className="w-4 h-4 text-[#20D69A]" aria-hidden="true" />
                 ) : (
                   <AlertTriangle className="w-4 h-4 text-[#E34F55]" aria-hidden="true" />
                 )}
-                <span>Retroalimentación de la decisión anterior</span>
+                <span className={lastDecision.isOptimal ? 'text-[#20D69A]' : 'text-[#E34F55]'}>
+                  Retroalimentación de la decisión anterior
+                </span>
               </div>
               <p className="text-[#CBD9EC] leading-relaxed">{lastDecision.feedback}</p>
               <div className="text-[11px] font-mono-tabular text-[#BAE6FD]">
@@ -811,11 +813,13 @@ export const EmergenciesView: React.FC = () => {
                   <div key={idx} className="bg-[#0B1220] p-3 text-xs space-y-1">
                     <div className="flex items-center gap-1.5 font-semibold">
                       {item.optimal ? (
-                        <CheckCircle2 className="w-3.5 h-3.5 text-[#38BDF8]" />
+                        <CheckCircle2 className="w-3.5 h-3.5 text-[#20D69A] shrink-0" />
                       ) : (
-                        <XCircle className="w-3.5 h-3.5 text-[#E34F55]" />
+                        <XCircle className="w-3.5 h-3.5 text-[#E34F55] shrink-0" />
                       )}
-                      <span className="text-[#EDF4FC]">{item.choice}</span>
+                      <span className={item.optimal ? 'text-[#20D69A]' : 'text-[#E34F55]'}>
+                        {item.choice}
+                      </span>
                     </div>
                     <p className="text-[#889DBB]">{item.feedback}</p>
                   </div>

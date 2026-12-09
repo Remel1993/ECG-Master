@@ -10,6 +10,7 @@ import {
   ChevronUp,
   Search,
   Sparkles,
+  XCircle,
 } from 'lucide-react';
 import { MiniEcgStrip } from '../components/canvas/MiniEcgStrip';
 import { ClinicalAnatomyAtlas } from '../components/ui/ClinicalAnatomyAtlas';
@@ -724,7 +725,7 @@ export const LibraryView: React.FC = () => {
                     const isCorrect = idx === selectedRhythm.exercise.correctIndex;
                     let style = 'bg-[#0B1220] text-[#EDF4FC] hover:bg-[#1B2942]';
                     if (exerciseChoice !== null) {
-                      if (isCorrect) style = 'bg-[#38BDF8]/15 text-[#38BDF8] font-medium';
+                      if (isCorrect) style = 'bg-[#20D69A]/15 text-[#20D69A] font-medium';
                       else if (isSelected) style = 'bg-[#E34F55]/15 text-[#E34F55]';
                       else style = 'bg-[#0B1220] text-[#889DBB]';
                     }
@@ -734,9 +735,15 @@ export const LibraryView: React.FC = () => {
                         type="button"
                         disabled={exerciseChoice !== null}
                         onClick={() => handleAnswerExercise(idx)}
-                        className={`w-full min-h-[44px] text-left px-3.5 py-2.5 text-xs transition-colors ${style}`}
+                        className={`w-full min-h-[44px] text-left px-3.5 py-2.5 text-xs transition-colors flex items-center justify-between gap-2 ${style}`}
                       >
-                        {opt}
+                        <span>{opt}</span>
+                        {exerciseChoice !== null && isCorrect && (
+                          <CheckCircle2 className="w-4 h-4 text-[#20D69A] shrink-0" aria-hidden="true" />
+                        )}
+                        {exerciseChoice !== null && isSelected && !isCorrect && (
+                          <XCircle className="w-4 h-4 text-[#E34F55] shrink-0" aria-hidden="true" />
+                        )}
                       </button>
                     );
                   })}
