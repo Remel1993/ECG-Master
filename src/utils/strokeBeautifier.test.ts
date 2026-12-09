@@ -234,3 +234,96 @@ test('never activates AI stylization when purposefully scribbling or hatching mu
   assert.equal(rh4.isShading, true);
   assert.deepEqual(rh4.points, h4);
 });
+
+test('activates AI only for fast quick-release strokes and skips slow or delayed-release strokes', () => {
+  // 1. Fast straight line (228 px in 180 ms, lifted 15 ms later) -> AI activates
+  const fastLine = Array.from({ length: 20 }, (_, i) => ({
+    x: 100 + i * 12,
+    y: 200 + Math.sin(i * 0.7) * 2.5,
+    t: 1000 + i * 9,
+  }));
+  const resFastLine = beautifyFreehandStroke(fastLine, {
+    tool: 'pen',
+    viewScale: 1,
+    strokeStartMs: 1000,
+    releaseMs: 1186,
+  });
+  assert.equal(resFastLine.kind, 'line');
+  assert.equal(resFastLine.points.length, 2);
+
+  // 2. Fast circle (circumference ~360 px in 430 ms, lifted immediately) -> AI activates
+  const fastCircle = Array.from({ length: 36 }, (_, i) => {
+    const a = (i / 35) * Math.PI * 1.92;
+    return {
+      x: 400 + 60 * Math.cos(a),
+      y: 300 + 58 * Math.sin(a),
+      t: 2000 + i * 12,
+    };
+  });
+  const resFastCircle = beautifyFreehandStroke(fastCircle, {
+    tool: 'pen',
+    viewScale: 1,
+    strokeStartMs: 2000,
+    releaseMs: 2440,
+  });
+  assert.equal(resFastCircle.kind, 'circle');
+
+  // 3. Slow straight line (228 px over 1020 ms -> ~223 px/s) -> AI must NOT activate
+  const slowLine = Array.from({ length: 20 }, (_, i) => ({
+    x: 100 + i * 12,
+    y: 200 + Math.sin(i * 0.7) * 2.5,
+    t: 3000 + i * 52,
+  }));
+  const resSlowLine = beautifyFreehandStroke(slowLine, {
+    tool: 'pen',
+    viewScale: 1,
+    strokeStartMs: 3000,
+    releaseMs: 4020,
+  });
+  assert.equal(resSlowLine.kind, 'raw');
+  assert.equal(resSlowLine.label, '');
+  assert.deepEqual(resSlowLine.points, slowLine);
+
+  // 4. Fast line, but user held finger still for 260 ms before lifting -> AI must NOT activate
+  const resDelayedRelease = beautifyFreehandStroke(fastLine, {
+    tool: 'pen',
+    viewScale: 1,
+    strokeStartMs: 1000,
+    releaseMs: 1431,
+  });
+  assert.equal(resDelayedRelease.kind, 'raw');
+  assert.equal(resDelayedRelease.label, '');
+  assert.deepEqual(resDelayedRelease.points, fastLine);
+
+  // 5. Fast line with micro-jitter dwell at endpoint for 280 ms before release -> AI must NOT activate
+  const jitterHoldLine = [
+    ...fastLine,
+    { x: fastLine[fastLine.length - 1].x + 2, y: fastLine[fastLine.length - 1].y + 1, t: 1320 },
+    { x: fastLine[fastLine.length - 1].x + 1, y: fastLine[fastLine.length - 1].y + 2, t: 1440 },
+  ];
+  const resJitterHold = beautifyFreehandStroke(jitterHoldLine, {
+    tool: 'pen',
+    viewScale: 1,
+    strokeStartMs: 1000,
+    releaseMs: 1460,
+  });
+  assert.equal(resJitterHold.kind, 'raw');
+  assert.equal(resJitterHold.label, '');
+  assert.deepEqual(resJitterHold.points, jitterHoldLine);
+
+  // 6. Mid-stroke pause (> 280 ms) -> AI must NOT activate
+  const pausedLine = Array.from({ length: 20 }, (_, i) => ({
+    x: 100 + i * 12,
+    y: 200,
+    t: 5000 + i * 10 + (i >= 10 ? 340 : 0),
+  }));
+  const resPaused = beautifyFreehandStroke(pausedLine, {
+    tool: 'pen',
+    viewScale: 1,
+    strokeStartMs: 5000,
+    releaseMs: 5545,
+  });
+  assert.equal(resPaused.kind, 'raw');
+  assert.equal(resPaused.label, '');
+  assert.deepEqual(resPaused.points, pausedLine);
+});

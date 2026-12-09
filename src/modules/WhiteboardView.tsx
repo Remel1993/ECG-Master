@@ -251,6 +251,7 @@ type BoardBgKind =
 interface Point {
   x: number;
   y: number;
+  t?: number;
 }
 
 interface ErasedStroke {
@@ -2892,6 +2893,7 @@ export const WhiteboardView: React.FC = () => {
     moved: boolean;
   } | null>(null);
   const activeDrawPointerIdRef = useRef<number | null>(null);
+  const strokeStartMsRef = useRef<number | null>(null);
   const [imageReadyVersion, setImageReadyVersion] = useState(0);
 
   useEffect(() => {
@@ -5603,6 +5605,8 @@ export const WhiteboardView: React.FC = () => {
 
     isDrawingRef.current = true;
     activeDrawPointerIdRef.current = e.pointerId;
+    const strokeStartPerf = performance.now();
+    strokeStartMsRef.current = strokeStartPerf;
     const id = `ann_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
     if (tool === 'pen' || tool === 'highlighter') {
       const initStroke: Annotation = {
@@ -5610,7 +5614,7 @@ export const WhiteboardView: React.FC = () => {
         tool,
         color: inkColor,
         width: tool === 'highlighter' ? highlighterWidth / 4.4 : strokeWidth,
-        points: [wp],
+        points: [{ ...wp, t: strokeStartPerf }],
       };
       draftAnnRef.current = initStroke;
       if (bgKind === 'empty' && annotationsRef.current.length === 0) {
@@ -5921,7 +5925,7 @@ export const WhiteboardView: React.FC = () => {
       const last = pts[pts.length - 1];
       const minStep = Math.max(1.4, 2.2 / Math.max(0.35, getViewTransform().scale));
       if (last && Math.hypot(wp.x - last.x, wp.y - last.y) < minStep) return;
-      pts.push(wp);
+      pts.push({ ...wp, t: performance.now() });
       curr.points = pts;
       scheduleOverlayRedraw();
     } else {
@@ -6072,8 +6076,14 @@ export const WhiteboardView: React.FC = () => {
         return;
       }
 
+      const releaseMs = performance.now();
+      const strokeStartMs = strokeStartMsRef.current ?? undefined;
+      strokeStartMsRef.current = null;
+
       let finished: Annotation =
-        curDraft.points ? { ...curDraft, points: [...curDraft.points] } : { ...curDraft };
+        curDraft.points
+          ? { ...curDraft, points: curDraft.points.map(({ x, y }) => ({ x, y })) }
+          : { ...curDraft };
 
       if (
         strokeAssistRef.current &&
@@ -6087,9 +6097,11 @@ export const WhiteboardView: React.FC = () => {
           viewScale: scale,
           recentStrokes: recentStrokeHintsRef.current,
           nowMs,
+          strokeStartMs,
+          releaseMs,
         });
         if (!beautified.isShading && beautified.label) {
-          finished = { ...curDraft, points: beautified.points };
+          finished = { ...curDraft, points: beautified.points.map(({ x, y }) => ({ x, y })) };
           triggerStrokeFeedback(beautified.label, beautified.kind);
         }
         const pts = curDraft.points;
@@ -6100,8 +6112,8 @@ export const WhiteboardView: React.FC = () => {
             timestamp: nowMs,
             kind: beautified.kind,
             tool: 'pen',
-            start: pts[0],
-            end: pts[pts.length - 1],
+            start: { x: pts[0].x, y: pts[0].y },
+            end: { x: pts[pts.length - 1].x, y: pts[pts.length - 1].y },
             isShading: beautified.isShading,
           },
         ];
@@ -6144,6 +6156,7 @@ export const WhiteboardView: React.FC = () => {
     if (e.pointerId === activeDrawPointerIdRef.current || activePointersRef.current.size === 0) {
       activeDrawPointerIdRef.current = null;
       isDrawingRef.current = false;
+      strokeStartMsRef.current = null;
     }
   };
 
@@ -7792,7 +7805,7 @@ export const WhiteboardView: React.FC = () => {
               type="button"
               onClick={() => setStrokeAssist((v) => !v)}
               aria-pressed={strokeAssist}
-              title="Asistente de trazos con lápiz: perfila líneas rectas, redondea círculos/óvalos y detecta escritura a mano (sin alterar sombreados ni marcador)"
+              title="Asistente de trazos con lápiz (solo en trazos rápidos y soltando pronto; si es lento o tardas en soltar el dedo, conserva el trazo libre)"
               className={`min-h-[28px] px-2 rounded-md border text-[11px] font-semibold inline-flex items-center gap-1 shrink-0 whitespace-nowrap transition-colors ${
                 strokeAssist
                   ? 'bg-[#38BDF8]/15 border-[#38BDF8] text-[#38BDF8]'
@@ -10025,7 +10038,7 @@ export const WhiteboardView: React.FC = () => {
                       onClick={() => setStrokeAssist((v) => !v)}
                       aria-pressed={strokeAssist}
                       aria-label="Asistente de trazos (rectos, redondos y escritura)"
-                      title="Auto-trazo: perfila rectos, redondea círculos y detecta letras"
+                      title="Auto-trazo rápido: perfila rectos, redondea círculos y detecta letras (si dibujas lento o tardas en soltar, queda libre)"
                       className={`w-8 h-8 shrink-0 rounded-lg border flex items-center justify-center transition-colors ${
                         strokeAssist
                           ? 'bg-[#38BDF8]/20 border-[#38BDF8] text-[#38BDF8]'

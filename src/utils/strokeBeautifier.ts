@@ -1,6 +1,7 @@
 export interface StrokePoint {
   x: number;
   y: number;
+  t?: number;
 }
 
 export interface StrokeBBox {
@@ -37,6 +38,9 @@ export interface BeautifyStrokeOptions {
   viewScale: number;
   recentStrokes?: RecentStrokeHint[];
   nowMs?: number;
+  strokeStartMs?: number;
+  releaseMs?: number;
+  lastMoveMs?: number;
 }
 
 export interface BeautifyStrokeResult {
@@ -754,6 +758,100 @@ function tryFitCircleOrEllipse(
   };
 }
 
+const MAX_STROKE_DURATION_MS = 1050;
+const MAX_SHORT_STROKE_DURATION_MS = 320;
+const MAX_RELEASE_GAP_MS = 190;
+const MAX_TRAILING_DWELL_MS = 230;
+const MAX_MID_STROKE_PAUSE_MS = 280;
+const MIN_DRAWING_SPEED_PX_PER_SEC = 250;
+const MIN_SHORT_STROKE_SPEED_PX_PER_SEC = 140;
+const TAIL_WINDOW_MS = 220;
+const MIN_TAIL_TRAVEL_PX = 18;
+
+/**
+ * Evaluates stroke velocity and finger-release timing.
+ * AI beautification activates ONLY for fast strokes with an immediate release:
+ * slow drawing, mid-stroke pauses, or holding/delaying before lifting the finger disable AI.
+ */
+function isFastQuickReleaseStroke(
+  rawPoints: StrokePoint[],
+  screenLen: number,
+  scale: number,
+  options: BeautifyStrokeOptions
+): boolean {
+  const firstPtT = rawPoints[0]?.t;
+  const lastPtT = rawPoints[rawPoints.length - 1]?.t;
+  const startT = options.strokeStartMs ?? firstPtT;
+  const endT = options.releaseMs;
+
+  if (startT === undefined || endT === undefined) {
+    return true;
+  }
+
+  const totalDurationMs = Math.max(1, endT - startT);
+  const effectiveLastMoveT = lastPtT ?? options.lastMoveMs ?? endT;
+  const releaseGapMs = Math.max(0, endT - effectiveLastMoveT);
+
+  if (releaseGapMs > MAX_RELEASE_GAP_MS) {
+    return false;
+  }
+
+  if (lastPtT !== undefined && screenLen > 12) {
+    const endPt = rawPoints[rawPoints.length - 1];
+    let dwellStartT = lastPtT;
+    for (let i = rawPoints.length - 2; i >= 1; i--) {
+      const pt = rawPoints[i];
+      if (pt.t === undefined) break;
+      const distScreen = Math.hypot(pt.x - endPt.x, pt.y - endPt.y) * scale;
+      if (distScreen > 6) break;
+      dwellStartT = pt.t;
+    }
+    if (endT - dwellStartT > MAX_TRAILING_DWELL_MS) {
+      return false;
+    }
+  }
+
+  if (totalDurationMs > MAX_STROKE_DURATION_MS) {
+    return false;
+  }
+
+  for (let i = 1; i < rawPoints.length; i++) {
+    const prevT = rawPoints[i - 1].t;
+    const currT = rawPoints[i].t;
+    if (prevT !== undefined && currT !== undefined && currT - prevT > MAX_MID_STROKE_PAUSE_MS) {
+      return false;
+    }
+  }
+
+  // Catch slow deceleration / lingering at the end of a stroke before finger lift
+  if (totalDurationMs > TAIL_WINDOW_MS + 20 && screenLen >= 40) {
+    const cutoffT = endT - TAIL_WINDOW_MS;
+    let tailLenWorld = 0;
+    let hasTimedTail = false;
+    for (let i = rawPoints.length - 1; i >= 1; i--) {
+      const curr = rawPoints[i];
+      const prev = rawPoints[i - 1];
+      if (curr.t === undefined || prev.t === undefined) break;
+      hasTimedTail = true;
+      if (curr.t <= cutoffT) break;
+      tailLenWorld += Math.hypot(curr.x - prev.x, curr.y - prev.y);
+    }
+    if (hasTimedTail && tailLenWorld * scale < MIN_TAIL_TRAVEL_PX) {
+      return false;
+    }
+  }
+
+  const overallSpeedPxPerSec = screenLen / (totalDurationMs / 1000);
+  if (screenLen < 45) {
+    if (totalDurationMs > MAX_SHORT_STROKE_DURATION_MS) return false;
+    if (overallSpeedPxPerSec < MIN_SHORT_STROKE_SPEED_PX_PER_SEC) return false;
+  } else {
+    if (overallSpeedPxPerSec < MIN_DRAWING_SPEED_PX_PER_SEC) return false;
+  }
+
+  return true;
+}
+
 export function beautifyFreehandStroke(
   rawPoints: StrokePoint[],
   options: BeautifyStrokeOptions
@@ -807,6 +905,17 @@ export function beautifyFreehandStroke(
       bbox,
       label: '',
       isShading: true,
+    };
+  }
+
+  // La IA de estilizado solo debe usarse cuando el trazo es rápido y se suelta pronto el dedo;
+  // si el trazo es lento o se tarda en soltar el dedo, conservar el dibujo libre intacto.
+  if (!isFastQuickReleaseStroke(rawPoints, screenLen, scale, options)) {
+    return {
+      points: rawPoints.map((p) => ({ ...p })),
+      kind: 'raw',
+      bbox,
+      label: '',
     };
   }
 

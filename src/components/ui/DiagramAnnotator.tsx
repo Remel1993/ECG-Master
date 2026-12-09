@@ -38,6 +38,7 @@ export type DiagramTool =
 export interface DiagramPoint {
   x: number;
   y: number;
+  t?: number;
 }
 
 export interface DiagramAnnotation {
@@ -430,7 +431,7 @@ export const DiagramAnnotatorToolbar: React.FC<DiagramAnnotatorToolbarProps> = (
             type="button"
             onClick={() => setStrokeAssist((v) => !v)}
             aria-pressed={strokeAssist}
-            title="Auto-trazo con lápiz: perfila trazos rectos, redondea círculos y detecta letras (sin alterar sombreados ni marcador)"
+            title="Auto-trazo rápido con lápiz: perfila trazos rectos, redondea círculos y detecta letras (si es lento o tardas en soltar el dedo, queda libre)"
             className={`min-h-[30px] px-2 py-1 border text-[11px] font-medium inline-flex items-center gap-1 transition-colors ${
               strokeAssist
                 ? 'bg-[#38BDF8]/15 border-[#38BDF8] text-[#38BDF8]'
@@ -699,6 +700,7 @@ export const DiagramAnnotatorStage: React.FC<DiagramAnnotatorStageProps> = ({
   const containerRef = useRef<HTMLDivElement>(null);
   const [stageSize, setStageSize] = useState<{ w: number; h: number }>({ w: 600, h: 450 });
   const isDrawingRef = useRef(false);
+  const strokeStartMsRef = useRef<number | null>(null);
   const draftRef = useRef<DiagramAnnotation | null>(null);
   draftRef.current = draftAnn;
 
@@ -793,6 +795,8 @@ export const DiagramAnnotatorStage: React.FC<DiagramAnnotatorStageProps> = ({
     }
 
     isDrawingRef.current = true;
+    const strokeStart = performance.now();
+    strokeStartMsRef.current = strokeStart;
     try {
       e.currentTarget.setPointerCapture(e.pointerId);
     } catch {
@@ -801,22 +805,26 @@ export const DiagramAnnotatorStage: React.FC<DiagramAnnotatorStageProps> = ({
 
     const id = `dann_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
     if (tool === 'pen' || tool === 'highlighter') {
-      setDraftAnn({
+      const nextDraft: DiagramAnnotation = {
         id,
         tool,
         color: inkColor,
         width: tool === 'highlighter' ? highlighterWidth / 4.2 : strokeWidth,
-        points: [pt],
-      });
+        points: [{ ...pt, t: strokeStart }],
+      };
+      draftRef.current = nextDraft;
+      setDraftAnn(nextDraft);
     } else {
-      setDraftAnn({
+      const nextDraft: DiagramAnnotation = {
         id,
         tool,
         color: inkColor,
         width: strokeWidth,
         start: pt,
         end: pt,
-      });
+      };
+      draftRef.current = nextDraft;
+      setDraftAnn(nextDraft);
     }
   };
 
@@ -854,10 +862,17 @@ export const DiagramAnnotatorStage: React.FC<DiagramAnnotatorStageProps> = ({
       const pts = curr.points ?? [];
       const last = pts[pts.length - 1];
       if (!last || Math.hypot(pt.x - last.x, pt.y - last.y) >= 2.2) {
-        setDraftAnn({ ...curr, points: [...pts, pt] });
+        const nextDraft: DiagramAnnotation = {
+          ...curr,
+          points: [...pts, { ...pt, t: performance.now() }],
+        };
+        draftRef.current = nextDraft;
+        setDraftAnn(nextDraft);
       }
     } else {
-      setDraftAnn({ ...curr, end: pt });
+      const nextDraft: DiagramAnnotation = { ...curr, end: pt };
+      draftRef.current = nextDraft;
+      setDraftAnn(nextDraft);
     }
   };
 
@@ -871,6 +886,9 @@ export const DiagramAnnotatorStage: React.FC<DiagramAnnotatorStageProps> = ({
     }
     if (!isDrawingRef.current) return;
     isDrawingRef.current = false;
+    const releaseMs = performance.now();
+    const strokeStartMs = strokeStartMsRef.current ?? undefined;
+    strokeStartMsRef.current = null;
 
     const curr = draftRef.current;
     if (!curr) return;
@@ -883,7 +901,9 @@ export const DiagramAnnotatorStage: React.FC<DiagramAnnotatorStageProps> = ({
     }
 
     if (valid) {
-      let finalAnn = curr;
+      let finalAnn: DiagramAnnotation = curr.points
+        ? { ...curr, points: curr.points.map(({ x, y }) => ({ x, y })) }
+        : curr;
       if (
         strokeAssist &&
         curr.tool === 'pen' &&
@@ -897,9 +917,11 @@ export const DiagramAnnotatorStage: React.FC<DiagramAnnotatorStageProps> = ({
           viewScale: stageScale,
           recentStrokes: recentStrokeHintsRef.current,
           nowMs,
+          strokeStartMs,
+          releaseMs,
         });
         if (!beautified.isShading && beautified.label) {
-          finalAnn = { ...curr, points: beautified.points };
+          finalAnn = { ...curr, points: beautified.points.map(({ x, y }) => ({ x, y })) };
           notifyStrokeHint(beautified.label);
         }
         recentStrokeHintsRef.current = [
@@ -909,14 +931,18 @@ export const DiagramAnnotatorStage: React.FC<DiagramAnnotatorStageProps> = ({
             timestamp: nowMs,
             kind: beautified.kind,
             tool: 'pen',
-            start: curr.points[0],
-            end: curr.points[curr.points.length - 1],
+            start: { x: curr.points[0].x, y: curr.points[0].y },
+            end: {
+              x: curr.points[curr.points.length - 1].x,
+              y: curr.points[curr.points.length - 1].y,
+            },
             isShading: beautified.isShading,
           },
         ];
       }
       setAnnotations((prev) => [...prev, finalAnn]);
     }
+    draftRef.current = null;
     setDraftAnn(null);
   };
 
