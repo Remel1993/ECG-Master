@@ -321,9 +321,9 @@ export const VisualFundamentalsView: React.FC = () => {
                               <span className="font-mono-tabular text-[#38BDF8]">
                                 {String(item.number).padStart(2, '0')}.
                               </span>
-                              <span className="truncate">{item.title}</span>
+                              <span className="leading-snug">{item.title}</span>
                             </div>
-                            <p className="text-[11px] text-[#889DBB] line-clamp-2 leading-snug">
+                            <p className="text-[11px] text-[#889DBB] leading-snug">
                               {item.subtitle}
                             </p>
                             <div className="text-[10px] font-mono-tabular text-[#BAE6FD]">
@@ -422,7 +422,7 @@ export const VisualFundamentalsView: React.FC = () => {
                     }`}
                   >
                     <Icon className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-                    <span className="truncate">{tab.label}</span>
+                    <span className="leading-tight text-center">{tab.label}</span>
                   </button>
                 );
               })}

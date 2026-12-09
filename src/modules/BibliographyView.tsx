@@ -410,7 +410,7 @@ export const BibliographyView: React.FC = () => {
               <div className="text-[11px] font-mono-tabular uppercase tracking-wider text-[#38BDF8]">
                 Clase Magistral · Lámina {currentIndex + 1} de {totalPlates} · {lightboxPlate.category}
               </div>
-              <h2 className="text-sm sm:text-base font-bold text-[#EDF4FC] truncate">
+              <h2 className="text-sm sm:text-base font-bold text-[#EDF4FC] leading-snug">
                 {lightboxPlate.title}
               </h2>
             </div>
@@ -475,7 +475,7 @@ export const BibliographyView: React.FC = () => {
                           }}
                           className="px-3.5 py-2.5 bg-[#0F172A] border border-[#24344D] hover:border-[#38BDF8] text-xs sm:text-[13px] font-medium text-[#EDF4FC] hover:text-[#38BDF8] inline-flex items-center justify-between gap-2 rounded-sm cursor-pointer text-left"
                         >
-                          <span className="truncate">{r.name}</span>
+                          <span className="leading-snug">{r.name}</span>
                           <Activity className="w-4 h-4 text-[#38BDF8] shrink-0" />
                         </button>
                       );
@@ -655,17 +655,17 @@ export const BibliographyView: React.FC = () => {
                     )}
                     <div className="min-w-0 flex-1 space-y-0.5">
                       <div className="flex items-center justify-between gap-2 text-[10px] font-mono-tabular">
-                        <span className="text-[#BAE6FD] truncate">{src.type}</span>
+                        <span className="text-[#BAE6FD] leading-snug">{src.type}</span>
                         <span className="text-[#38BDF8] shrink-0">{linkedCount} ritmos</span>
                       </div>
                       <div
-                        className={`text-xs sm:text-sm font-semibold leading-snug line-clamp-2 ${
+                        className={`text-xs sm:text-sm font-semibold leading-snug ${
                           isSelected ? 'text-[#38BDF8]' : 'text-[#EDF4FC]'
                         }`}
                       >
                         {src.title}
                       </div>
-                      <div className="text-[11px] text-[#889DBB] truncate">
+                      <div className="text-[11px] text-[#889DBB] leading-snug">
                         {src.author} · {src.year}
                       </div>
                     </div>

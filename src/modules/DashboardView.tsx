@@ -358,7 +358,7 @@ export const DashboardView: React.FC = () => {
                 className="min-h-[42px] px-3 py-2 rounded-md border border-[#24344D] bg-[#131E33] hover:border-[#38BDF8] text-left text-xs font-medium text-[#EDF4FC] hover:text-[#38BDF8] inline-flex items-center gap-2 transition-colors"
               >
                 <Layers className="w-3.5 h-3.5 text-[#38BDF8] shrink-0" aria-hidden="true" />
-                <span className="truncate">Visor 12 Deriv.</span>
+                <span className="leading-tight">Visor 12 Deriv.</span>
               </button>
               <button
                 type="button"
@@ -366,7 +366,7 @@ export const DashboardView: React.FC = () => {
                 className="min-h-[42px] px-3 py-2 rounded-md border border-[#24344D] bg-[#131E33] hover:border-[#38BDF8] text-left text-xs font-medium text-[#EDF4FC] hover:text-[#38BDF8] inline-flex items-center gap-2 transition-colors"
               >
                 <Stethoscope className="w-3.5 h-3.5 text-[#BAE6FD] shrink-0" aria-hidden="true" />
-                <span className="truncate">Casos Clínicos</span>
+                <span className="leading-tight">Casos Clínicos</span>
               </button>
               <button
                 type="button"
@@ -374,7 +374,7 @@ export const DashboardView: React.FC = () => {
                 className="min-h-[42px] px-3 py-2 rounded-md border border-[#24344D] bg-[#131E33] hover:border-[#E34F55] text-left text-xs font-medium text-[#EDF4FC] hover:text-[#FF858A] inline-flex items-center gap-2 transition-colors"
               >
                 <AlertTriangle className="w-3.5 h-3.5 text-[#E34F55] shrink-0" aria-hidden="true" />
-                <span className="truncate">Emergencias ACLS</span>
+                <span className="leading-tight">Emergencias ACLS</span>
               </button>
               <button
                 type="button"
@@ -382,7 +382,7 @@ export const DashboardView: React.FC = () => {
                 className="min-h-[42px] px-3 py-2 rounded-md border border-[#24344D] bg-[#131E33] hover:border-[#38BDF8] text-left text-xs font-medium text-[#EDF4FC] hover:text-[#38BDF8] inline-flex items-center gap-2 transition-colors"
               >
                 <PenTool className="w-3.5 h-3.5 text-[#38BDF8] shrink-0" aria-hidden="true" />
-                <span className="truncate">Pizarra Clínica</span>
+                <span className="leading-tight">Pizarra Clínica</span>
               </button>
             </div>
           </section>

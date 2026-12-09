@@ -285,11 +285,11 @@ export const EqualizerStatusStrip: React.FC<EqualizerStatusStripProps> = ({
     <div
       role="status"
       aria-live="polite"
-      className={`h-9 px-2.5 border ${meta.container} flex items-center justify-between gap-2 overflow-hidden select-none`}
+      className={`min-h-[36px] px-2.5 py-1.5 border ${meta.container} flex items-center justify-between gap-2 select-none`}
     >
       <div className="flex items-center gap-1.5 min-w-0">
         {renderSeverityIcon(report.overallSeverity)}
-        <span className={`text-[11px] font-semibold truncate ${meta.headerText}`}>
+        <span className={`text-[11px] font-semibold leading-snug ${meta.headerText}`}>
           {summaryText}
         </span>
       </div>

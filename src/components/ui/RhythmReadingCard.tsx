@@ -564,7 +564,7 @@ export const RhythmReadingCard: React.FC<RhythmReadingCardProps> = ({ compact = 
         <div className="flex items-center gap-1.5 min-w-0">
           <ListChecks className="w-3.5 h-3.5 text-[#38BDF8] shrink-0" aria-hidden="true" />
           <div className="min-w-0">
-            <div className="text-[11px] font-semibold text-[#EDF4FC] truncate">
+            <div className="text-[11px] font-semibold text-[#EDF4FC] leading-snug">
               Lectura Sistemática del Ritmo
             </div>
             <div className="text-[9.5px] font-mono-tabular text-[#889DBB]">

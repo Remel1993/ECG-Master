@@ -802,8 +802,8 @@ export const LibraryView: React.FC = () => {
                           onClick={() => openBibliographySource(cite.sourceId)}
                           className="text-left border border-[#24344D] hover:border-[#38BDF8] bg-[#0B1220] hover:bg-[#131E33] p-2.5 space-y-0.5 text-[11px] transition-colors group cursor-pointer rounded-md"
                         >
-                          <div className="font-semibold text-[#EDF4FC] group-hover:text-[#38BDF8] transition-colors flex items-center justify-between gap-2">
-                            <span className="truncate">{src.title}</span>
+                          <div className="font-semibold text-[#EDF4FC] group-hover:text-[#38BDF8] transition-colors flex items-start justify-between gap-2">
+                            <span className="leading-snug">{src.title}</span>
                             <span className="text-[10px] font-mono-tabular text-[#38BDF8] shrink-0">Abrir →</span>
                           </div>
                           <div className="text-[#889DBB]">

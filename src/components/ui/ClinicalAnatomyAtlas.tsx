@@ -861,8 +861,8 @@ export const ClinicalAnatomyAtlas: React.FC<ClinicalAnatomyAtlasProps> = ({
               }`}
             >
               <Icon className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-              <span className="truncate md:hidden">{item.shortLabel}</span>
-              <span className="truncate hidden md:inline">{item.fullLabel}</span>
+              <span className="leading-tight md:hidden">{item.shortLabel}</span>
+              <span className="leading-tight hidden md:inline">{item.fullLabel}</span>
             </button>
           );
         })}
@@ -1067,7 +1067,7 @@ export const ClinicalAnatomyAtlas: React.FC<ClinicalAnatomyAtlasProps> = ({
                             : 'text-[#CBD9EC] hover:bg-[#131E33]'
                         }`}
                       >
-                        <span className="text-xs font-medium truncate">
+                        <span className="text-xs font-medium leading-snug">
                           <span className="font-mono-tabular mr-2 opacity-80">{node.index}.</span>
                           {node.shortName}
                         </span>
@@ -1099,7 +1099,7 @@ export const ClinicalAnatomyAtlas: React.FC<ClinicalAnatomyAtlasProps> = ({
             onClick={(e) => e.stopPropagation()}
           >
             <div className="px-3.5 py-2.5 border-b border-[#24344D] flex items-center justify-between gap-2">
-              <div className="text-xs sm:text-sm font-semibold text-[#EDF4FC] truncate">
+              <div className="text-xs sm:text-sm font-semibold text-[#EDF4FC] leading-snug">
                 {tab === 'electrodes'
                   ? `Colocación de Electrodos (12 Derivaciones · ${standard.toUpperCase()})`
                   : 'Sistema de Conducción Eléctrico Cardíaco'}

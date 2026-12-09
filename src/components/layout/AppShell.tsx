@@ -423,7 +423,7 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
               }`}
             >
               <Icon className="w-4 h-4 shrink-0" aria-hidden="true" />
-              {!sidebarCollapsed && <span className="truncate">{item.label}</span>}
+              {!sidebarCollapsed && <span className="leading-snug">{item.label}</span>}
             </button>
           );
         })}
@@ -540,7 +540,7 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
                 onClick={() => handleSelect('perfil')}
                 className="w-full text-left px-2 py-1.5 hover:bg-[#131E33] rounded-md transition-colors space-y-0.5"
               >
-                <div className="text-xs font-semibold text-[#EDF4FC] leading-snug truncate">
+                <div className="text-xs font-semibold text-[#EDF4FC] leading-snug break-words">
                   {profile.name}
                 </div>
                 <div className="text-[11px] font-mono-tabular text-[#889DBB] leading-snug">
@@ -582,7 +582,7 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
               <ArrowLeft className="w-4 h-4" aria-hidden="true" />
             </button>
           )}
-          <span className="text-xs font-bold tracking-tight text-[#EDF4FC] truncate">
+          <span className="text-xs font-bold tracking-tight text-[#EDF4FC] leading-tight">
             {activeModule === 'inicio' ? 'ECG PROFESSIONAL' : activeItem.shortLabel}
           </span>
         </div>
@@ -658,7 +658,7 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
       {/* Main Content Area */}
       <div className="flex-1 min-w-0 flex flex-col pb-18 lg:pb-0">
         {/* Desktop Top Ribbon */}
-        <div className="hidden lg:flex items-center justify-between gap-6 px-5 h-12 border-b border-[#24344D] bg-[#0F172A]">
+        <div className="hidden lg:flex items-center justify-between gap-6 px-5 min-h-[48px] py-1.5 border-b border-[#24344D] bg-[#0F172A]">
           <div className="flex items-center gap-3 min-w-0">
             {canGoBack && (
               <button
@@ -671,7 +671,7 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
                 <span>{backTargetLabel}</span>
               </button>
             )}
-            <h1 className="text-sm font-semibold text-[#EDF4FC] whitespace-nowrap">
+            <h1 className="text-sm font-semibold text-[#EDF4FC] leading-snug">
               {activeItem.label}
             </h1>
           </div>

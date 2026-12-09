@@ -318,11 +318,11 @@ export const SimulatorView: React.FC = () => {
                 </button>
               </div>
               {blindMode ? (
-                <span className="text-xs font-semibold text-[#E5B85C] min-w-0 flex-1 sm:flex-initial truncate sm:max-w-[280px]">
+                <span className="text-xs font-semibold text-[#E5B85C] min-w-0 flex-1 sm:flex-initial leading-snug break-words">
                   Diagnóstico oculto
                 </span>
               ) : (
-                <span className="text-xs font-semibold text-[#38BDF8] min-w-0 flex-1 sm:flex-initial truncate sm:max-w-[300px]">
+                <span className="text-xs font-semibold text-[#38BDF8] min-w-0 flex-1 sm:flex-initial leading-snug break-words">
                   {activeRhythm.name}
                 </span>
               )}
@@ -1236,7 +1236,7 @@ export const SimulatorView: React.FC = () => {
                           )?.shortLabel ?? 'Personalizado'}
                         </span>
                       </div>
-                      <div className="grid grid-cols-5 rounded-md border border-[#24344D] bg-[#0B1220] divide-x divide-[#24344D] overflow-hidden">
+                      <div className="grid grid-cols-3 sm:grid-cols-5 gap-1 p-1 rounded-md border border-[#24344D] bg-[#0B1220]">
                         {CLINICAL_CONSTITUTION_PROFILES.map((prof) => {
                           const selected = isConstitutionMatched(prof.id);
                           return (
@@ -1253,7 +1253,7 @@ export const SimulatorView: React.FC = () => {
                                   );
                                 }
                               }}
-                              className={`py-1.5 px-1 text-[10px] font-medium transition-colors truncate ${
+                              className={`py-1.5 px-1.5 rounded-sm text-[10px] font-medium leading-tight text-center transition-colors ${
                                 selected
                                   ? 'bg-[#38BDF8]/15 text-[#38BDF8] font-semibold'
                                   : 'text-[#889DBB] hover:text-[#EDF4FC]'
@@ -1658,9 +1658,9 @@ export const SliderControl: React.FC<SliderControlProps> = ({
 
   return (
     <div className="space-y-1.5 select-none" data-slider-control={label}>
-      <div className="flex items-center justify-between gap-2 h-6 overflow-hidden">
+      <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5 min-h-[24px]">
         <div className="flex items-center gap-1.5 min-w-0">
-          <span className="text-[#889DBB] truncate">{label}</span>
+          <span className="text-[#889DBB] leading-snug">{label}</span>
           {accent.badgeLabel && (
             <span
               className={`px-1 border text-[9px] font-semibold uppercase tracking-wide shrink-0 leading-4 rounded-sm ${accent.badge}`}

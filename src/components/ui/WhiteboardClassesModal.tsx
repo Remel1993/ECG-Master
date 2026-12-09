@@ -290,10 +290,10 @@ export const WhiteboardClassesModal: React.FC<WhiteboardClassesModalProps> = ({
               <GraduationCap className="w-4 h-4 text-[#38BDF8]" aria-hidden="true" />
             </div>
             <div className="min-w-0">
-              <h2 className="text-sm font-semibold text-[#EDF4FC] truncate">
+              <h2 className="text-sm font-semibold text-[#EDF4FC] leading-snug">
                 Clases preparadas para pizarra
               </h2>
-              <p className="text-[11px] text-[#889DBB] truncate">
+              <p className="text-[11px] text-[#889DBB] leading-snug">
                 {WHITEBOARD_CLASS_DECKS.length} clases interactivas · {totalSlidesCount} diapositivas listas con trazados, atlas y guía docente
               </p>
             </div>
@@ -454,7 +454,7 @@ export const WhiteboardClassesModal: React.FC<WhiteboardClassesModalProps> = ({
                       ) : (
                         <ChevronDown className="w-4 h-4 text-[#38BDF8] shrink-0" aria-hidden="true" />
                       )}
-                      <h3 className="text-xs font-semibold text-[#EDF4FC] uppercase tracking-wide truncate group-hover:text-[#38BDF8]">
+                      <h3 className="text-xs font-semibold text-[#EDF4FC] uppercase tracking-wide leading-snug group-hover:text-[#38BDF8]">
                         {groupName}
                       </h3>
                     </div>
@@ -486,7 +486,7 @@ export const WhiteboardClassesModal: React.FC<WhiteboardClassesModalProps> = ({
                             <div className="p-3 space-y-1.5">
                               {/* Quiet typographic metadata (no pill clutter) */}
                               <div className="flex items-center justify-between gap-2 text-[10px] font-mono-tabular text-[#889DBB]">
-                                <span className="truncate">
+                                <span className="leading-snug">
                                   {deck.level} · {deck.urgency} · {deck.pedagogy}
                                 </span>
                                 <span className="inline-flex items-center gap-1 shrink-0 text-[#BAE6FD]">
@@ -573,7 +573,7 @@ export const WhiteboardClassesModal: React.FC<WhiteboardClassesModalProps> = ({
                                         <span className="font-mono-tabular text-[10px] text-[#38BDF8] w-4 shrink-0">
                                           {sIdx + 1}.
                                         </span>
-                                        <span className="text-[#EDF4FC] font-medium truncate">
+                                        <span className="text-[#EDF4FC] font-medium leading-snug">
                                           {slide.title}
                                         </span>
                                         <span className="text-[10px] font-mono-tabular text-[#889DBB] shrink-0 hidden sm:inline">
@@ -662,8 +662,8 @@ export const WhiteboardClassesModal: React.FC<WhiteboardClassesModalProps> = ({
                         {idx + 1}.
                       </span>
                       <div className="min-w-0 flex-1">
-                        <div className="text-[#EDF4FC] font-medium truncate">{s.title}</div>
-                        <div className="text-[10px] text-[#889DBB] truncate">
+                        <div className="text-[#EDF4FC] font-medium leading-snug">{s.title}</div>
+                        <div className="text-[10px] text-[#889DBB] leading-snug">
                           {getSlideKindLabel(s)}
                         </div>
                       </div>

@@ -6245,7 +6245,7 @@ export const WhiteboardView: React.FC = () => {
                   </span>
                 )}
               </div>
-              <div className="text-[10.5px] font-mono-tabular text-[#889DBB] truncate">
+              <div className="text-[10.5px] font-mono-tabular text-[#889DBB] leading-snug">
                 Pizarra Clínica · Zoom{' '}
                 <span ref={zoomBadgeHeaderRef} className="text-[#BAE6FD] font-semibold">
                   {Math.round(zoom * 100)}%
@@ -6663,7 +6663,7 @@ export const WhiteboardView: React.FC = () => {
       {statusMsg && !isLiveFocus && (
         <div
           role="status"
-          className="fixed bottom-4 left-1/2 -translate-x-1/2 z-[60] pointer-events-none max-w-[92vw] rounded-xl border border-[#38BDF8]/60 bg-[#080E1A]/96 px-3.5 py-2 text-xs text-[#BAE6FD] shadow-xl truncate"
+          className="fixed bottom-4 left-1/2 -translate-x-1/2 z-[60] pointer-events-none max-w-[92vw] rounded-xl border border-[#38BDF8]/60 bg-[#080E1A]/96 px-3.5 py-2 text-xs text-[#BAE6FD] shadow-xl text-center leading-snug"
         >
           {statusMsg}
         </div>
@@ -7016,12 +7016,12 @@ export const WhiteboardView: React.FC = () => {
               <div className="flex items-center gap-2 min-w-0">
                 <GraduationCap className="w-4 h-4 text-[#38BDF8] shrink-0" aria-hidden="true" />
                 <div className="min-w-0">
-                  <div className="text-[11px] font-semibold text-[#EDF4FC] truncate">
+                  <div className="text-[11px] font-semibold text-[#EDF4FC] leading-snug">
                     {activeClassDeck.title}
                     {currentSlide ? ` · ${currentSlide.title}` : ''}
                   </div>
                   {currentSlide && (
-                    <div className="text-[10px] text-[#889DBB] truncate">
+                    <div className="text-[10px] text-[#889DBB] leading-snug">
                       Diapositiva {activeSlideIdx + 1} de {activeClassDeck.slides.length} ·{' '}
                       {currentSlide.subtitle}
                     </div>
@@ -8178,7 +8178,7 @@ export const WhiteboardView: React.FC = () => {
                             }`}
                             aria-hidden="true"
                           />
-                          <span className="text-xs font-semibold text-[#EDF4FC] truncate">
+                          <span className="text-xs font-semibold text-[#EDF4FC] leading-snug">
                             {w.title}
                           </span>
                         </div>
@@ -8427,7 +8427,7 @@ export const WhiteboardView: React.FC = () => {
                         }}
                         className="border-2 border-[#38BDF8]/85 bg-[#0F172A] overflow-hidden"
                       >
-                        <div className="px-2.5 py-1.5 bg-[#131E33] border-b border-[#24344D] text-xs font-semibold text-[#EDF4FC] truncate">
+                        <div className="px-2.5 py-1.5 bg-[#131E33] border-b border-[#24344D] text-xs font-semibold text-[#EDF4FC] leading-snug">
                           {w.title}
                         </div>
                         <div className="p-1.5 bg-[#0B1220]">
@@ -9184,7 +9184,7 @@ export const WhiteboardView: React.FC = () => {
             <div
               className={`${
                 fullscreen ? (isLiveFocus || isViewMoved ? 'hidden sm:block' : 'block') : 'hidden md:block'
-              } truncate px-2.5 py-1 rounded-lg bg-[#060B14]/82 border border-[#24344D] text-[10px] font-mono-tabular text-[#CBD9EC] pointer-events-none`}
+              } max-w-[calc(100%-16px)] leading-snug px-2.5 py-1 rounded-lg bg-[#060B14]/82 border border-[#24344D] text-[10px] font-mono-tabular text-[#CBD9EC] pointer-events-none`}
             >
               {tool === 'loupe'
                 ? 'Mantén y desliza para ampliar en alta definición · Usa Fijar para dejar el lente quieto'
@@ -9443,8 +9443,8 @@ export const WhiteboardView: React.FC = () => {
                       className="w-full px-4 py-2.5 text-left hover:bg-[#1B2942] flex items-center justify-between gap-3 transition-colors"
                     >
                       <div className="min-w-0">
-                        <div className="text-xs font-semibold text-[#EDF4FC] truncate">{r.name}</div>
-                        <div className="text-[11px] text-[#889DBB] truncate">
+                        <div className="text-xs font-semibold text-[#EDF4FC] leading-snug">{r.name}</div>
+                        <div className="text-[11px] text-[#889DBB] leading-snug">
                           {r.category} · {r.characteristics[0] ?? r.rateRange}
                         </div>
                       </div>
@@ -9480,11 +9480,11 @@ export const WhiteboardView: React.FC = () => {
                     className="w-full px-4 py-2.5 text-left hover:bg-[#1B2942] flex items-center justify-between gap-3 transition-colors"
                   >
                     <div className="min-w-0">
-                      <div className="text-xs font-semibold text-[#EDF4FC] truncate">
+                      <div className="text-xs font-semibold text-[#EDF4FC] leading-snug">
                         <span className="font-mono-tabular text-[#BAE6FD] mr-1.5">{rec.id}</span>
                         {rec.diagnosisName}
                       </div>
-                      <div className="text-[11px] text-[#889DBB] truncate">
+                      <div className="text-[11px] text-[#889DBB] leading-snug">
                         {rec.categoryLabel} · {rec.level}
                       </div>
                     </div>

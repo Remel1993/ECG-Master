@@ -844,10 +844,10 @@ export const WhiteboardReferencePanel: React.FC<WhiteboardReferencePanelProps> =
       {/* Header */}
       <div className="px-2.5 py-1.5 bg-[#131E33] border-b border-[#24344D] flex items-center justify-between gap-1.5 shrink-0">
         <div className="min-w-0">
-          <div className="text-xs font-semibold text-[#EDF4FC] truncate">
+          <div className="text-xs font-semibold text-[#EDF4FC] leading-snug">
             Panel interactivo
           </div>
-          <div className="text-[10px] text-[#889DBB] truncate hidden sm:block">
+          <div className="text-[10px] text-[#889DBB] leading-snug hidden sm:block">
             Arrastra el divisor para deslizar
           </div>
         </div>
@@ -917,7 +917,7 @@ export const WhiteboardReferencePanel: React.FC<WhiteboardReferencePanelProps> =
               }`}
             >
               <Icon className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-              <span className="truncate max-w-full leading-none">{t.label}</span>
+              <span className="max-w-full leading-tight text-center">{t.label}</span>
             </button>
           );
         })}
@@ -936,11 +936,11 @@ export const WhiteboardReferencePanel: React.FC<WhiteboardReferencePanelProps> =
                     title: 'Laminilla · Lectura del Ritmo',
                   })
                 }
-                className="w-full min-h-[34px] px-2.5 border border-[#38BDF8]/70 bg-[#38BDF8]/12 hover:bg-[#38BDF8]/22 text-[#38BDF8] text-[11px] font-semibold inline-flex items-center justify-between gap-2 transition-colors"
+                className="w-full min-h-[34px] px-2.5 py-1 border border-[#38BDF8]/70 bg-[#38BDF8]/12 hover:bg-[#38BDF8]/22 text-[#38BDF8] text-[11px] font-semibold inline-flex items-center justify-between gap-2 transition-colors text-left"
               >
-                <span className="inline-flex items-center gap-1.5 truncate">
+                <span className="inline-flex items-center gap-1.5 min-w-0">
                   <ListChecks className="w-3.5 h-3.5 text-[#38BDF8] shrink-0" aria-hidden="true" />
-                  <span className="truncate">Laminilla · Lectura del Ritmo (7 pasos)</span>
+                  <span className="leading-snug">Laminilla · Lectura del Ritmo (7 pasos)</span>
                 </span>
                 <span className="inline-flex items-center gap-1 text-[10px] text-[#38BDF8] shrink-0">
                   <Pin className="w-3 h-3" aria-hidden="true" />
@@ -1035,7 +1035,7 @@ export const WhiteboardReferencePanel: React.FC<WhiteboardReferencePanelProps> =
                       className="w-full px-3 py-2 text-left flex items-start justify-between gap-2 hover:bg-[#1B2942] transition-colors"
                     >
                       <div className="min-w-0">
-                        <div className="text-[10px] text-[#889DBB] font-mono-tabular truncate">
+                        <div className="text-[10px] text-[#889DBB] font-mono-tabular leading-snug">
                           {card.categoryLabel} · {card.leads}
                           {cardChecked > 0 ? ` · ${cardChecked}/${card.criteria.length}` : ''}
                         </div>
@@ -1147,7 +1147,7 @@ export const WhiteboardReferencePanel: React.FC<WhiteboardReferencePanelProps> =
                     className="flex-1 min-h-[34px] px-2.5 bg-[#38BDF8] hover:bg-[#0EA5E9] text-[#061221] text-xs font-semibold inline-flex items-center justify-center gap-1.5 shadow-sm transition-colors"
                   >
                     <Pin className="w-3.5 h-3.5" aria-hidden="true" />
-                    <span className="truncate">Sacar Hexaxial</span>
+                    <span className="leading-tight text-center">Sacar Hexaxial</span>
                   </button>
                 )}
                 {onSelectBoardBg && (
@@ -1177,10 +1177,10 @@ export const WhiteboardReferencePanel: React.FC<WhiteboardReferencePanelProps> =
                       title: 'Atlas · Electrodos 12D',
                     })
                   }
-                  className="min-h-[32px] px-2.5 bg-[#38BDF8] hover:bg-[#0EA5E9] text-[#061221] text-[11px] font-semibold inline-flex items-center justify-center gap-1 transition-colors"
+                  className="min-h-[32px] px-2.5 py-1 bg-[#38BDF8] hover:bg-[#0EA5E9] text-[#061221] text-[11px] font-semibold inline-flex items-center justify-center gap-1 transition-colors"
                 >
                   <Pin className="w-3 h-3 shrink-0" aria-hidden="true" />
-                  <span className="truncate">Sacar Electrodos</span>
+                  <span className="leading-tight text-center">Sacar Electrodos</span>
                 </button>
                 <button
                   type="button"
@@ -1190,10 +1190,10 @@ export const WhiteboardReferencePanel: React.FC<WhiteboardReferencePanelProps> =
                       title: 'Atlas · Conducción',
                     })
                   }
-                  className="min-h-[32px] px-2.5 border border-[#38BDF8] bg-[#38BDF8]/15 hover:bg-[#38BDF8]/25 text-[#38BDF8] text-[11px] font-semibold inline-flex items-center justify-center gap-1 transition-colors"
+                  className="min-h-[32px] px-2.5 py-1 border border-[#38BDF8] bg-[#38BDF8]/15 hover:bg-[#38BDF8]/25 text-[#38BDF8] text-[11px] font-semibold inline-flex items-center justify-center gap-1 transition-colors"
                 >
                   <Pin className="w-3 h-3 shrink-0" aria-hidden="true" />
-                  <span className="truncate">Sacar Conducción</span>
+                  <span className="leading-tight text-center">Sacar Conducción</span>
                 </button>
               </div>
             )}
@@ -1207,28 +1207,28 @@ export const WhiteboardReferencePanel: React.FC<WhiteboardReferencePanelProps> =
                   <button
                     type="button"
                     onClick={() => onSelectBoardBg('atlas_electrodes')}
-                    className="min-h-[28px] px-2 border border-[#24344D] bg-[#131E33] hover:border-[#38BDF8] text-[10px] font-medium text-[#CBD9EC] hover:text-[#38BDF8] truncate"
+                    className="min-h-[28px] px-2 py-1 border border-[#24344D] bg-[#131E33] hover:border-[#38BDF8] text-[10px] font-medium text-[#CBD9EC] hover:text-[#38BDF8] leading-tight text-center"
                   >
                     Electrodos
                   </button>
                   <button
                     type="button"
                     onClick={() => onSelectBoardBg('atlas_conduction')}
-                    className="min-h-[28px] px-2 border border-[#24344D] bg-[#131E33] hover:border-[#38BDF8] text-[10px] font-medium text-[#CBD9EC] hover:text-[#38BDF8] truncate"
+                    className="min-h-[28px] px-2 py-1 border border-[#24344D] bg-[#131E33] hover:border-[#38BDF8] text-[10px] font-medium text-[#CBD9EC] hover:text-[#38BDF8] leading-tight text-center"
                   >
                     Conducción
                   </button>
                   <button
                     type="button"
                     onClick={() => onSelectBoardBg('atlas_hexaxial')}
-                    className="min-h-[28px] px-2 border border-[#24344D] bg-[#131E33] hover:border-[#38BDF8] text-[10px] font-medium text-[#CBD9EC] hover:text-[#38BDF8] truncate"
+                    className="min-h-[28px] px-2 py-1 border border-[#24344D] bg-[#131E33] hover:border-[#38BDF8] text-[10px] font-medium text-[#CBD9EC] hover:text-[#38BDF8] leading-tight text-center"
                   >
                     Hexaxial 360°
                   </button>
                   <button
                     type="button"
                     onClick={() => onSelectBoardBg('upload')}
-                    className="min-h-[28px] px-2 border border-[#24344D] bg-[#131E33] hover:border-[#38BDF8] text-[10px] font-medium text-[#BAE6FD] inline-flex items-center justify-center gap-1 truncate"
+                    className="min-h-[28px] px-2 py-1 border border-[#24344D] bg-[#131E33] hover:border-[#38BDF8] text-[10px] font-medium text-[#BAE6FD] inline-flex items-center justify-center gap-1 leading-tight text-center"
                   >
                     <Upload className="w-3 h-3 shrink-0" aria-hidden="true" />
                     <span>Subir img</span>
@@ -1243,7 +1243,7 @@ export const WhiteboardReferencePanel: React.FC<WhiteboardReferencePanelProps> =
                 <div className="min-w-0">
                   <div className="text-[11px] font-semibold text-[#EDF4FC] inline-flex items-center gap-1.5">
                     <Images className="w-3.5 h-3.5 text-[#38BDF8] shrink-0" aria-hidden="true" />
-                    <span className="truncate">
+                    <span className="leading-snug">
                       {BIBLIOGRAPHY_ATLAS_PLATES.length} Láminas Médicas HD y Patologías
                     </span>
                   </div>
@@ -1318,9 +1318,9 @@ export const WhiteboardReferencePanel: React.FC<WhiteboardReferencePanelProps> =
                         className="w-full h-full object-cover"
                       />
                     </div>
-                    <div className="min-w-0 flex-1">
+                    <div className="min-w-0 flex-1 space-y-0.5">
                       <div className="flex items-center gap-1 flex-wrap">
-                        <span className="text-[9px] font-mono-tabular uppercase tracking-wide text-[#38BDF8] truncate">
+                        <span className="text-[9px] font-mono-tabular uppercase tracking-wide text-[#38BDF8] leading-snug">
                           {plate.category}
                         </span>
                         {plate.format === 'vector' && (
@@ -1329,10 +1329,10 @@ export const WhiteboardReferencePanel: React.FC<WhiteboardReferencePanelProps> =
                           </span>
                         )}
                       </div>
-                      <div className="text-[11px] font-semibold text-[#EDF4FC] leading-tight line-clamp-1">
+                      <div className="text-[11px] font-semibold text-[#EDF4FC] leading-snug">
                         {plate.title}
                       </div>
-                      <div className="text-[9px] text-[#889DBB] line-clamp-1">
+                      <div className="text-[9px] text-[#889DBB] leading-snug">
                         {plate.ecgHallmarks ?? plate.subtitle}
                       </div>
                     </div>
@@ -1459,14 +1459,14 @@ export const WhiteboardReferencePanel: React.FC<WhiteboardReferencePanelProps> =
                           {atlas.title}
                         </span>
                       </div>
-                      <p className="text-[10px] text-[#889DBB] mt-0.5 line-clamp-2">
+                      <p className="text-[10px] text-[#889DBB] mt-0.5 leading-snug">
                         {atlas.subtitle}
                       </p>
                       <div className="flex items-center gap-1.5 mt-1 flex-wrap">
                         <span className="px-1.5 py-0.5 border border-[#24344D] bg-[#0F172A] text-[9px] font-mono-tabular text-[#CBD9EC]">
                           {atlas.difficulty}
                         </span>
-                        <span className="text-[9px] font-mono-tabular text-[#E5B85C] truncate">
+                        <span className="text-[9px] font-mono-tabular text-[#E5B85C] leading-snug">
                           {atlas.hotspots.length} puntos · {atlas.ecgExamples.length} trazados
                         </span>
                       </div>

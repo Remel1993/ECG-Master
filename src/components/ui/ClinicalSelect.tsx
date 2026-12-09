@@ -76,7 +76,7 @@ export function ClinicalSelect<T extends string | number = string>({
             : 'w-full min-h-[38px] px-2.5 py-1.5 text-xs font-medium'
         } ${className}`}
       >
-        <span className="truncate">
+        <span className="text-left leading-tight">
           {prefixLabel ? (
             <>
               <span className="text-[#889DBB] font-normal mr-1">{prefixLabel}</span>
@@ -107,7 +107,7 @@ export function ClinicalSelect<T extends string | number = string>({
             onClick={(e) => e.stopPropagation()}
           >
             <div className="px-3.5 py-2.5 border-b border-[#24344D] bg-[#0F172A] flex items-center justify-between gap-2">
-              <span className="text-xs font-semibold text-[#EDF4FC] truncate">{title}</span>
+              <span className="text-xs font-semibold text-[#EDF4FC] leading-snug">{title}</span>
               <button
                 type="button"
                 onClick={() => setOpen(false)}
@@ -144,7 +144,7 @@ export function ClinicalSelect<T extends string | number = string>({
                     >
                       <span className="text-xs font-mono-tabular font-bold">{opt.label}</span>
                       {opt.hint && (
-                        <span className="text-[9.5px] text-[#889DBB] truncate max-w-full">
+                        <span className="text-[9.5px] text-[#889DBB] leading-tight text-center max-w-full">
                           {opt.hint}
                         </span>
                       )}
@@ -177,9 +177,9 @@ export function ClinicalSelect<T extends string | number = string>({
                       }`}
                     >
                       <div className="min-w-0">
-                        <div className="truncate">{opt.label}</div>
+                        <div className="leading-snug">{opt.label}</div>
                         {opt.hint && (
-                          <div className="text-[10px] text-[#889DBB] truncate">{opt.hint}</div>
+                          <div className="text-[10px] text-[#889DBB] leading-snug">{opt.hint}</div>
                         )}
                       </div>
                       {active && (
