@@ -14,6 +14,8 @@ const DB_VERSION = 1;
 const STORE_NAME = 'app_state';
 const STATE_KEY = 'user_data_v1';
 const LS_FALLBACK_KEY = 'ecg_master_fallback_v1';
+const UI_THEME_CACHE_KEY = 'ecg_master_ui_theme_v1';
+const LS_PENDING_SYNC_KEY = 'ecg_master_pending_sync_v1';
 
 export const DEFAULT_PROFILE: UserProfile = {
   name: 'Estudiante Clínico',
@@ -208,17 +210,98 @@ function openDatabase(): Promise<IDBDatabase> {
   });
 }
 
+function syncUiThemeCache(theme: 'dark' | 'light' | undefined): void {
+  try {
+    if (typeof window !== 'undefined' && window.localStorage) {
+      window.localStorage.setItem(UI_THEME_CACHE_KEY, theme === 'light' ? 'light' : 'dark');
+    }
+  } catch {
+    // ignore storage errors
+  }
+}
+
+export function loadInitialPersistedDataSync(): PersistedUserData {
+  if (typeof window === 'undefined' || !window.localStorage) {
+    return { ...INITIAL_PERSISTED_DATA };
+  }
+  let cachedTheme: 'dark' | 'light' | null = null;
+  try {
+    const rawTheme = window.localStorage.getItem(UI_THEME_CACHE_KEY);
+    if (rawTheme === 'light' || rawTheme === 'dark') {
+      cachedTheme = rawTheme;
+    }
+  } catch {
+    // ignore
+  }
+
+  try {
+    const raw = window.localStorage.getItem(LS_FALLBACK_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw) as Partial<PersistedUserData>;
+      const merged = mergeWithDefaults(parsed);
+      if (cachedTheme) {
+        merged.settings = { ...merged.settings, uiTheme: cachedTheme };
+      }
+      return merged;
+    }
+  } catch {
+    // ignore parse failure
+  }
+
+  if (cachedTheme) {
+    return {
+      ...INITIAL_PERSISTED_DATA,
+      settings: { ...DEFAULT_SETTINGS, uiTheme: cachedTheme },
+    };
+  }
+  return { ...INITIAL_PERSISTED_DATA };
+}
+
 export async function loadPersistedData(): Promise<{ data: PersistedUserData; storageMode: 'indexeddb' | 'localstorage' | 'memory' }> {
+  let pendingLsData: PersistedUserData | null = null;
+  try {
+    if (typeof window !== 'undefined' && window.localStorage) {
+      const isPending = window.localStorage.getItem(LS_PENDING_SYNC_KEY) === '1';
+      if (isPending) {
+        const raw = window.localStorage.getItem(LS_FALLBACK_KEY);
+        if (raw) {
+          pendingLsData = mergeWithDefaults(JSON.parse(raw) as Partial<PersistedUserData>);
+        }
+      }
+    }
+  } catch {
+    pendingLsData = null;
+  }
+
   try {
     const db = await openDatabase();
+    if (pendingLsData) {
+      try {
+        await new Promise<void>((resolve, reject) => {
+          const tx = db.transaction(STORE_NAME, 'readwrite');
+          const store = tx.objectStore(STORE_NAME);
+          const req = store.put(pendingLsData, STATE_KEY);
+          req.onsuccess = () => resolve();
+          req.onerror = () => reject(req.error);
+        });
+        window.localStorage.removeItem(LS_PENDING_SYNC_KEY);
+      } catch {
+        // ignore background sync failure
+      }
+      syncUiThemeCache(pendingLsData.settings.uiTheme);
+      return { data: pendingLsData, storageMode: 'indexeddb' };
+    }
+
     return await new Promise((resolve, reject) => {
       const tx = db.transaction(STORE_NAME, 'readonly');
       const store = tx.objectStore(STORE_NAME);
       const req = store.get(STATE_KEY);
       req.onsuccess = () => {
         if (req.result) {
+          const merged = mergeWithDefaults(req.result as Partial<PersistedUserData>);
+          syncUiThemeCache(merged.settings.uiTheme);
           resolve({
-            data: mergeWithDefaults(req.result as Partial<PersistedUserData>),
+            data: merged,
             storageMode: 'indexeddb',
           });
         } else {
@@ -226,13 +309,17 @@ export async function loadPersistedData(): Promise<{ data: PersistedUserData; st
             const raw = window.localStorage.getItem(LS_FALLBACK_KEY);
             if (raw) {
               const parsed = JSON.parse(raw) as Partial<PersistedUserData>;
-              resolve({ data: mergeWithDefaults(parsed), storageMode: 'indexeddb' });
+              const merged = mergeWithDefaults(parsed);
+              syncUiThemeCache(merged.settings.uiTheme);
+              resolve({ data: merged, storageMode: 'indexeddb' });
               return;
             }
           } catch {
             // ignore localStorage read failure
           }
-          resolve({ data: { ...INITIAL_PERSISTED_DATA }, storageMode: 'indexeddb' });
+          const initial = loadInitialPersistedDataSync();
+          syncUiThemeCache(initial.settings.uiTheme);
+          resolve({ data: initial, storageMode: 'indexeddb' });
         }
       };
       req.onerror = () => reject(req.error);
@@ -242,20 +329,25 @@ export async function loadPersistedData(): Promise<{ data: PersistedUserData; st
       const raw = window.localStorage.getItem(LS_FALLBACK_KEY);
       if (raw) {
         const parsed = JSON.parse(raw) as Partial<PersistedUserData>;
-        return { data: mergeWithDefaults(parsed), storageMode: 'localstorage' };
+        const merged = mergeWithDefaults(parsed);
+        syncUiThemeCache(merged.settings.uiTheme);
+        return { data: merged, storageMode: 'localstorage' };
       }
     } catch {
       // ignore localStorage failure
     }
-    return { data: { ...INITIAL_PERSISTED_DATA }, storageMode: 'memory' };
+    const fallback = loadInitialPersistedDataSync();
+    return { data: fallback, storageMode: 'memory' };
   }
 }
 
 export async function savePersistedData(data: PersistedUserData): Promise<void> {
-  // Always mirror synchronously to localStorage so scores survive abrupt tab/app exits
+  // Always mirror synchronously to localStorage so theme & scores survive abrupt tab/app exits
   try {
     if (typeof window !== 'undefined' && window.localStorage) {
+      syncUiThemeCache(data.settings?.uiTheme);
       window.localStorage.setItem(LS_FALLBACK_KEY, JSON.stringify(data));
+      window.localStorage.setItem(LS_PENDING_SYNC_KEY, '1');
     }
   } catch {
     // ignore quota / private mode failures
@@ -270,6 +362,13 @@ export async function savePersistedData(data: PersistedUserData): Promise<void> 
       req.onsuccess = () => resolve();
       req.onerror = () => reject(req.error);
     });
+    try {
+      if (typeof window !== 'undefined' && window.localStorage) {
+        window.localStorage.removeItem(LS_PENDING_SYNC_KEY);
+      }
+    } catch {
+      // ignore
+    }
   } catch {
     // localStorage mirror already written above
   }

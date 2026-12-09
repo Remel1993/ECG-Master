@@ -12,6 +12,31 @@
       content="Plataforma profesional de simulación, entrenamiento e interpretación electrocardiográfica de 12 derivaciones. Aprende. Interpreta. Responde."
     />
     <meta name="theme-color" content="#0B1220" />
+    <script>
+      (function () {
+        try {
+          var theme = window.localStorage.getItem('ecg_master_ui_theme_v1');
+          if (theme !== 'light' && theme !== 'dark') {
+            var raw = window.localStorage.getItem('ecg_master_fallback_v1');
+            if (raw) {
+              var parsed = JSON.parse(raw);
+              if (parsed && parsed.settings && parsed.settings.uiTheme) {
+                theme = parsed.settings.uiTheme;
+              }
+            }
+          }
+          var isLight = theme === 'light';
+          var root = document.documentElement;
+          root.classList.toggle('theme-light', isLight);
+          root.style.backgroundColor = isLight ? '#F3F7FC' : '#0B1220';
+          root.style.colorScheme = isLight ? 'light' : 'dark';
+          var meta = document.querySelector('meta[name="theme-color"]');
+          if (meta) {
+            meta.setAttribute('content', isLight ? '#E8F0FA' : '#0B1220');
+          }
+        } catch (e) {}
+      })();
+    </script>
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />

@@ -6,8 +6,8 @@ import {
 } from '../engine/ecgMath';
 import { getRhythmById } from '../data/rhythms';
 import {
-  INITIAL_PERSISTED_DATA,
   applyModeScoreAttempt,
+  loadInitialPersistedDataSync,
   loadPersistedData,
   mergeWithDefaults,
   resetPersistedData,
@@ -174,6 +174,17 @@ function pushNavHistory(
     : updated;
 }
 
+const initialPersistedSync = loadInitialPersistedDataSync();
+const initialSimNoise = applyNoisePreset(
+  getRhythmById(DEFAULT_ECG_PARAMS.rhythmId).defaultParams,
+  initialPersistedSync.settings.noisePreset
+);
+const initialEcgParams: EcgParameters = {
+  ...DEFAULT_ECG_PARAMS,
+  noiseLevel: initialSimNoise.noiseLevel,
+  baselineWander: initialSimNoise.baselineWander,
+};
+
 export const useAppStore = create<AppState>((set, get) => ({
   activeModule: 'inicio',
   navigationHistory: [],
@@ -181,25 +192,25 @@ export const useAppStore = create<AppState>((set, get) => ({
   navTransitionToken: 0,
   isHydrated: false,
   storageMode: 'indexeddb',
-  persisted: INITIAL_PERSISTED_DATA,
+  persisted: initialPersistedSync,
 
   simRunning: true,
   simResetToken: 0,
-  ecgParams: { ...DEFAULT_ECG_PARAMS },
-  simBaselineParams: { ...DEFAULT_ECG_PARAMS },
+  ecgParams: initialEcgParams,
+  simBaselineParams: { ...initialEcgParams },
   monitorSettings: {
-    speedMmPerSec: 25,
-    gainMmPerMv: 10,
-    samplingRateHz: 500,
+    speedMmPerSec: initialPersistedSync.settings.defaultSpeed,
+    gainMmPerMv: initialPersistedSync.settings.defaultGain,
+    samplingRateHz: initialPersistedSync.settings.defaultSamplingHz,
     activeLead: 'II',
     compareLead: null,
     viewMode: 'single',
     zoom: 1,
-    showGrid: true,
+    showGrid: initialPersistedSync.settings.showGridByDefault,
     showCalibration: true,
     caliperActive: false,
     heightRulerActive: false,
-    displayTheme: 'monitor',
+    displayTheme: initialPersistedSync.settings.displayTheme,
     blindMode: false,
   },
 

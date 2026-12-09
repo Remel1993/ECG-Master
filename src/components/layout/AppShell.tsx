@@ -87,10 +87,13 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
     void updateAppSettings({ uiTheme: next });
   };
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (typeof document === 'undefined') return;
     const isLight = uiTheme === 'light';
-    document.documentElement.classList.toggle('theme-light', isLight);
+    const root = document.documentElement;
+    root.classList.toggle('theme-light', isLight);
+    root.style.removeProperty('background-color');
+    root.style.removeProperty('color-scheme');
     const metaTheme = document.querySelector('meta[name="theme-color"]');
     if (metaTheme) {
       metaTheme.setAttribute('content', isLight ? '#E8F0FA' : '#0B1220');
