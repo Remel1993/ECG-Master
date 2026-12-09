@@ -1,4 +1,4 @@
-import React, { useEffect, useLayoutEffect, useMemo, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Activity, ArrowLeft, BookOpen, CheckCircle2, ChevronRight, HeartPulse, XCircle } from 'lucide-react';
 import { MiniEcgStrip } from '../components/canvas/MiniEcgStrip';
 import { ClinicalAnatomyAtlas } from '../components/ui/ClinicalAnatomyAtlas';
@@ -42,6 +42,11 @@ export const AcademyView: React.FC = () => {
   const openRhythmInLibrary = useAppStore((s) => s.openRhythmInLibrary);
   const updateMonitorSettings = useAppStore((s) => s.updateMonitorSettings);
 
+  const selectedLessonBtnRef = useRef<HTMLButtonElement | null>(null);
+  const savedListScrollYRef = useRef<number>(0);
+  const prevMobileShowLessonRef = useRef<boolean>(mobileShowLesson);
+  const prevAcademyViewRef = useRef<'lessons' | 'atlas'>(academyView);
+
   useEffect(() => {
     updateViewMemory({
       academyView,
@@ -67,7 +72,43 @@ export const AcademyView: React.FC = () => {
   });
 
   useLayoutEffect(() => {
-    resetScrollToTop();
+    const viewChanged = prevAcademyViewRef.current !== academyView;
+    const prevMobile = prevMobileShowLessonRef.current;
+    prevAcademyViewRef.current = academyView;
+    prevMobileShowLessonRef.current = mobileShowLesson;
+
+    if (viewChanged) {
+      resetScrollToTop();
+      return;
+    }
+
+    if (prevMobile && !mobileShowLesson) {
+      if (typeof window !== 'undefined') {
+        const targetY = savedListScrollYRef.current;
+        window.requestAnimationFrame(() => {
+          if (targetY > 0) {
+            try {
+              window.scrollTo({ top: targetY, left: 0, behavior: 'instant' as ScrollBehavior });
+            } catch {
+              window.scrollTo(0, targetY);
+            }
+          }
+          const btn = selectedLessonBtnRef.current;
+          if (btn) {
+            const rect = btn.getBoundingClientRect();
+            const outOfView = rect.top < 72 || rect.bottom > window.innerHeight - 76;
+            if (targetY === 0 || outOfView) {
+              btn.scrollIntoView({ block: 'center', behavior: 'instant' as ScrollBehavior });
+            }
+          }
+        });
+      }
+      return;
+    }
+
+    if (mobileShowLesson) {
+      resetScrollToTop();
+    }
   }, [academyView, activeLevel, selectedLessonId, mobileShowLesson, learningTrack]);
 
   const activeLesson: AcademyLesson = useMemo(() => {
@@ -246,8 +287,12 @@ export const AcademyView: React.FC = () => {
             return (
               <button
                 key={lesson.id}
+                ref={active ? selectedLessonBtnRef : undefined}
                 type="button"
                 onClick={() => {
+                  if (!mobileShowLesson && typeof window !== 'undefined') {
+                    savedListScrollYRef.current = window.scrollY;
+                  }
                   setSelectedLessonId(lesson.id);
                   setSelectedExampleIdx(0);
                   setSubmittedLesson(null);
@@ -256,7 +301,7 @@ export const AcademyView: React.FC = () => {
                 }}
                 className={`w-full text-left p-4 transition-colors flex items-center justify-between gap-3 ${
                   active
-                    ? 'bg-[#1B2942] lg:border-l-2 lg:border-l-[#38BDF8]'
+                    ? 'bg-[#1B2942] border-l-2 border-l-[#38BDF8]'
                     : 'hover:bg-[#131E33]'
                 }`}
               >
@@ -285,14 +330,14 @@ export const AcademyView: React.FC = () => {
 
         {/* Active Lesson Content */}
         <article className={`lg:col-span-8 divide-y divide-[#24344D] ${mobileShowLesson ? 'block' : 'hidden lg:block'}`}>
-          <div className="lg:hidden px-3 py-2.5 bg-[#0F172A] flex items-center justify-between gap-2">
+          <div className="lg:hidden sticky top-12 z-20 px-3 py-2 bg-[#0F172A]/95 backdrop-blur border-b border-[#24344D] flex items-center justify-between gap-2">
             <button
               type="button"
               onClick={() => setMobileShowLesson(false)}
-              className="min-h-[36px] px-2.5 py-1 bg-[#1B2942] border border-[#24344D] text-xs font-medium text-[#EDF4FC] inline-flex items-center gap-1.5 rounded-sm"
+              className="min-h-[36px] px-2.5 py-1 bg-[#1B2942] hover:bg-[#233452] border border-[#38BDF8]/45 text-xs font-semibold text-[#EDF4FC] inline-flex items-center gap-1.5 rounded-sm"
             >
-              <ArrowLeft className="w-3.5 h-3.5 text-[#BAE6FD]" />
-              <span>Lecciones</span>
+              <ArrowLeft className="w-3.5 h-3.5 text-[#38BDF8]" />
+              <span>Volver a lecciones</span>
             </button>
             <span className="text-[11px] font-mono-tabular text-[#BAE6FD]">
               {activeLesson.levelName}

@@ -1,4 +1,4 @@
-import React, { useEffect, useLayoutEffect, useMemo, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
   Activity,
   ArrowLeft,
@@ -60,6 +60,10 @@ export const VisualFundamentalsView: React.FC = () => {
   const [quizSubmitted, setQuizSubmitted] = useState<boolean>(false);
   const [completedAtlases, setCompletedAtlases] = useState<Record<string, boolean>>({});
 
+  const selectedAtlasBtnRef = useRef<HTMLButtonElement | null>(null);
+  const savedCatalogScrollYRef = useRef<number>(0);
+  const prevMobileDetailRef = useRef<boolean>(mobileShowDetail);
+
   useEffect(() => {
     updateViewMemory({
       fundamentalsSection: sectionFilter,
@@ -80,8 +84,39 @@ export const VisualFundamentalsView: React.FC = () => {
   });
 
   useLayoutEffect(() => {
-    resetScrollToTop();
-  }, [selectedAtlasId, mobileShowDetail]);
+    const prevDetail = prevMobileDetailRef.current;
+    prevMobileDetailRef.current = mobileShowDetail;
+
+    if (prevDetail && !mobileShowDetail) {
+      if (typeof window !== 'undefined') {
+        const targetY = savedCatalogScrollYRef.current;
+        window.requestAnimationFrame(() => {
+          if (targetY > 0) {
+            try {
+              window.scrollTo({ top: targetY, left: 0, behavior: 'instant' as ScrollBehavior });
+            } catch {
+              window.scrollTo(0, targetY);
+            }
+          }
+          const btn = selectedAtlasBtnRef.current;
+          if (btn) {
+            const rect = btn.getBoundingClientRect();
+            const outOfView = rect.top < 72 || rect.bottom > window.innerHeight - 76;
+            if (targetY === 0 || outOfView) {
+              btn.scrollIntoView({ block: 'center', behavior: 'instant' as ScrollBehavior });
+            }
+          }
+        });
+      }
+      return;
+    }
+
+    if (mobileShowDetail || !isMobile) {
+      if (mobileShowDetail) {
+        resetScrollToTop();
+      }
+    }
+  }, [selectedAtlasId, mobileShowDetail, isMobile]);
 
   const filteredAtlases = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -104,6 +139,9 @@ export const VisualFundamentalsView: React.FC = () => {
   );
 
   const handleSelectAtlas = (id: string) => {
+    if (isMobile && !mobileShowDetail && typeof window !== 'undefined') {
+      savedCatalogScrollYRef.current = window.scrollY;
+    }
     setSelectedAtlasId(id);
     setExerciseArmed(false);
     setExerciseHotspotPick(null);
@@ -269,6 +307,7 @@ export const VisualFundamentalsView: React.FC = () => {
                       return (
                         <button
                           key={item.id}
+                          ref={active ? selectedAtlasBtnRef : undefined}
                           type="button"
                           onClick={() => handleSelectAtlas(item.id)}
                           className={`w-full px-3.5 py-2.5 text-left flex items-start justify-between gap-2 transition-colors ${

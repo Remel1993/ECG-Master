@@ -145,7 +145,6 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
       return;
     }
     if (runBackInterceptors()) {
-      resetScrollToTop([mainRef.current]);
       return;
     }
     const navigatedBack = goBack();

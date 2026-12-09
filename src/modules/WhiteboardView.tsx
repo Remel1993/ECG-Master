@@ -3663,6 +3663,17 @@ export const WhiteboardView: React.FC = () => {
   const laserStrokeIdRef = useRef(0);
   const laserPointerIdRef = useRef<number | null>(null);
   const laserRafRef = useRef<number>(0);
+  const pendingLaserRef = useRef<{
+    pointerId: number;
+    strokeId: number;
+    wp: { x: number; y: number };
+    clientX: number;
+    clientY: number;
+    startedAt: number;
+  } | null>(null);
+  const pendingLaserTimerRef = useRef<number | null>(null);
+  const activeLaserStartedAtRef = useRef(0);
+  const suppressLaserUntilRef = useRef(0);
   const redrawRef = useRef(redrawDisplay);
   redrawRef.current = redrawDisplay;
   const renderBgOnlyRef = useRef(renderBgDisplayCanvas);
@@ -4037,6 +4048,11 @@ export const WhiteboardView: React.FC = () => {
       if (confirmClearTimerRef.current !== null) {
         window.clearTimeout(confirmClearTimerRef.current);
       }
+      if (pendingLaserTimerRef.current !== null) {
+        window.clearTimeout(pendingLaserTimerRef.current);
+        pendingLaserTimerRef.current = null;
+      }
+      pendingLaserRef.current = null;
     };
   }, []);
 
@@ -4122,6 +4138,12 @@ export const WhiteboardView: React.FC = () => {
       activePointersRef.current.clear();
       pinchStartRef.current = null;
       wasPinchGestureRef.current = false;
+      if (pendingLaserTimerRef.current !== null) {
+        window.clearTimeout(pendingLaserTimerRef.current);
+        pendingLaserTimerRef.current = null;
+      }
+      pendingLaserRef.current = null;
+      laserPointerIdRef.current = null;
       panDragStartRef.current = null;
       widgetPanDragRef.current = null;
       draggingWidgetRef.current = null;
@@ -4435,9 +4457,26 @@ export const WhiteboardView: React.FC = () => {
 
     // If 2 pointers down -> switch smoothly into focal pinch-to-zoom / two-finger pan
     if (activePointersRef.current.size === 2) {
+      const nowMs = performance.now();
       isDrawingRef.current = false;
       activeDrawPointerIdRef.current = null;
       laserPointerIdRef.current = null;
+      if (pendingLaserTimerRef.current !== null) {
+        window.clearTimeout(pendingLaserTimerRef.current);
+        pendingLaserTimerRef.current = null;
+      }
+      pendingLaserRef.current = null;
+      suppressLaserUntilRef.current = nowMs + 260;
+      if (nowMs - activeLaserStartedAtRef.current < 300) {
+        const dropStrokeId = laserStrokeIdRef.current;
+        const prevLen = laserTrailRef.current.length;
+        if (prevLen > 0) {
+          laserTrailRef.current = laserTrailRef.current.filter((pt) => pt.strokeId !== dropStrokeId);
+          if (laserTrailRef.current.length !== prevLen) {
+            scheduleOverlayRedraw();
+          }
+        }
+      }
       draftAnnRef.current = null;
       setDraftAnn(null);
       panDragStartRef.current = null;
@@ -4587,11 +4626,60 @@ export const WhiteboardView: React.FC = () => {
     }
 
     if (tool === 'laser') {
+      const nowMs = performance.now();
+      if (wasPinchGestureRef.current || nowMs < suppressLaserUntilRef.current) {
+        return;
+      }
       isDrawingRef.current = true;
       activeDrawPointerIdRef.current = e.pointerId;
       const strokeId = ++laserStrokeIdRef.current;
       laserPointerIdRef.current = e.pointerId;
-      laserTrailRef.current.push({ x: wp.x, y: wp.y, t: performance.now(), strokeId });
+      activeLaserStartedAtRef.current = nowMs;
+
+      if (e.pointerType === 'touch') {
+        if (pendingLaserTimerRef.current !== null) {
+          window.clearTimeout(pendingLaserTimerRef.current);
+          pendingLaserTimerRef.current = null;
+        }
+        const pointerId = e.pointerId;
+        pendingLaserRef.current = {
+          pointerId,
+          strokeId,
+          wp,
+          clientX: e.clientX,
+          clientY: e.clientY,
+          startedAt: nowMs,
+        };
+        pendingLaserTimerRef.current = window.setTimeout(() => {
+          pendingLaserTimerRef.current = null;
+          const pending = pendingLaserRef.current;
+          if (
+            !pending ||
+            pending.strokeId !== strokeId ||
+            pending.pointerId !== pointerId ||
+            wasPinchGestureRef.current ||
+            activePointersRef.current.size !== 1 ||
+            laserPointerIdRef.current !== pointerId ||
+            performance.now() < suppressLaserUntilRef.current
+          ) {
+            return;
+          }
+          pendingLaserRef.current = null;
+          laserTrailRef.current.push({
+            x: pending.wp.x,
+            y: pending.wp.y,
+            t: performance.now(),
+            strokeId: pending.strokeId,
+          });
+          if (laserTrailRef.current.length > 140) {
+            laserTrailRef.current.shift();
+          }
+          scheduleLaserFadeLoop();
+        }, 75);
+        return;
+      }
+
+      laserTrailRef.current.push({ x: wp.x, y: wp.y, t: nowMs, strokeId });
       if (laserTrailRef.current.length > 140) {
         laserTrailRef.current.shift();
       }
@@ -4791,6 +4879,7 @@ export const WhiteboardView: React.FC = () => {
 
     // 2-finger focal pinch zoom & pan
     if (activePointersRef.current.size === 2 && pinchStartRef.current) {
+      suppressLaserUntilRef.current = performance.now() + 240;
       updatePinchFromActivePointers();
       return;
     }
@@ -4896,13 +4985,38 @@ export const WhiteboardView: React.FC = () => {
       if (
         e.pointerId !== laserPointerIdRef.current ||
         activePointersRef.current.size !== 1 ||
+        wasPinchGestureRef.current ||
+        performance.now() < suppressLaserUntilRef.current ||
         (e.pointerType === 'mouse' && e.buttons === 0)
       ) {
+        if (pendingLaserTimerRef.current !== null) {
+          window.clearTimeout(pendingLaserTimerRef.current);
+          pendingLaserTimerRef.current = null;
+        }
+        pendingLaserRef.current = null;
         isDrawingRef.current = false;
         laserPointerIdRef.current = null;
         return;
       }
       const now = performance.now();
+      const pending = pendingLaserRef.current;
+      if (pending && pending.pointerId === e.pointerId) {
+        const movedPx = Math.hypot(e.clientX - pending.clientX, e.clientY - pending.clientY);
+        if (movedPx < 6 && now - pending.startedAt < 75) {
+          return;
+        }
+        if (pendingLaserTimerRef.current !== null) {
+          window.clearTimeout(pendingLaserTimerRef.current);
+          pendingLaserTimerRef.current = null;
+        }
+        pendingLaserRef.current = null;
+        laserTrailRef.current.push({
+          x: pending.wp.x,
+          y: pending.wp.y,
+          t: now,
+          strokeId: pending.strokeId,
+        });
+      }
       const strokeId = laserStrokeIdRef.current;
       const trail = laserTrailRef.current;
       const last = trail[trail.length - 1];
@@ -4974,6 +5088,14 @@ export const WhiteboardView: React.FC = () => {
     const wasPinchingNow = Boolean(pinchStartRef.current);
     const wasPinchGesture = wasPinchGestureRef.current;
     activePointersRef.current.delete(e.pointerId);
+    if (wasPinchingNow || wasPinchGesture) {
+      suppressLaserUntilRef.current = performance.now() + 240;
+      if (pendingLaserTimerRef.current !== null) {
+        window.clearTimeout(pendingLaserTimerRef.current);
+        pendingLaserTimerRef.current = null;
+      }
+      pendingLaserRef.current = null;
+    }
     if (activePointersRef.current.size < 2) {
       pinchStartRef.current = null;
     }
@@ -5132,6 +5254,33 @@ export const WhiteboardView: React.FC = () => {
       draftAnnRef.current = null;
       setDraftAnn((prev) => (prev === null ? prev : null));
       commitAnnotationsWithUndo([...annotationsRef.current, finished]);
+    }
+    if (pendingLaserRef.current?.pointerId === e.pointerId) {
+      const pending = pendingLaserRef.current;
+      pendingLaserRef.current = null;
+      if (pendingLaserTimerRef.current !== null) {
+        window.clearTimeout(pendingLaserTimerRef.current);
+        pendingLaserTimerRef.current = null;
+      }
+      if (
+        e.type === 'pointerup' &&
+        tool === 'laser' &&
+        !wasPinchingNow &&
+        !wasPinchGesture &&
+        activePointersRef.current.size === 0 &&
+        performance.now() >= suppressLaserUntilRef.current
+      ) {
+        laserTrailRef.current.push({
+          x: pending.wp.x,
+          y: pending.wp.y,
+          t: performance.now(),
+          strokeId: pending.strokeId,
+        });
+        if (laserTrailRef.current.length > 140) {
+          laserTrailRef.current.shift();
+        }
+        scheduleLaserFadeLoop();
+      }
     }
     if (e.pointerId === laserPointerIdRef.current || activePointersRef.current.size === 0) {
       laserPointerIdRef.current = null;

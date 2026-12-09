@@ -6,6 +6,7 @@ import {
   BookMarked,
   CheckCircle2,
   ChevronDown,
+  ChevronLeft,
   ChevronRight,
   ChevronUp,
   Search,
@@ -67,6 +68,10 @@ export const LibraryView: React.FC = () => {
   const [exerciseStartTime, setExerciseStartTime] = useState<number>(() => Date.now());
   const listContainerRef = useRef<HTMLDivElement>(null);
   const detailContainerRef = useRef<HTMLElement>(null);
+  const selectedItemBtnRef = useRef<HTMLButtonElement | null>(null);
+  const savedListScrollYRef = useRef<number>(0);
+  const prevMobileDetailRef = useRef<boolean>(mobileShowDetail);
+  const prevWorkspaceTabRef = useRef<LibraryWorkspaceTab>(workspaceTab);
   const prevTabRef = useRef<LibraryWorkspaceTab>(workspaceTab);
   const isPoppingTabRef = useRef(false);
 
@@ -133,7 +138,56 @@ export const LibraryView: React.FC = () => {
   }, [storeSelectedId, viewMemory.libraryTab]);
 
   useLayoutEffect(() => {
-    resetScrollToTop([detailContainerRef.current]);
+    const tabChanged = prevWorkspaceTabRef.current !== workspaceTab;
+    const prevDetail = prevMobileDetailRef.current;
+    prevWorkspaceTabRef.current = workspaceTab;
+    prevMobileDetailRef.current = mobileShowDetail;
+
+    if (tabChanged) {
+      resetScrollToTop([detailContainerRef.current]);
+      return;
+    }
+
+    if (workspaceTab !== 'base124') return;
+
+    if (!prevDetail && mobileShowDetail) {
+      // Entering a rhythm on mobile: start at top of its sheet
+      resetScrollToTop([detailContainerRef.current]);
+      return;
+    }
+
+    if (prevDetail && !mobileShowDetail) {
+      // Returning to the rhythm list on mobile: restore scroll spot & keep active rhythm visible
+      if (typeof window !== 'undefined') {
+        const targetY = savedListScrollYRef.current;
+        window.requestAnimationFrame(() => {
+          if (targetY > 0) {
+            try {
+              window.scrollTo({ top: targetY, left: 0, behavior: 'instant' as ScrollBehavior });
+            } catch {
+              window.scrollTo(0, targetY);
+            }
+          }
+          const btn = selectedItemBtnRef.current;
+          if (btn) {
+            const rect = btn.getBoundingClientRect();
+            const outOfView = rect.top < 72 || rect.bottom > window.innerHeight - 76;
+            if (targetY === 0 || outOfView) {
+              btn.scrollIntoView({ block: 'center', behavior: 'instant' as ScrollBehavior });
+            }
+          }
+        });
+      }
+      return;
+    }
+
+    if (mobileShowDetail) {
+      // Stepping between rhythms while already inside detail view
+      resetScrollToTop([detailContainerRef.current]);
+    } else if (detailContainerRef.current) {
+      // Desktop side-by-side: reset only detail panel scroll without jumping page
+      detailContainerRef.current.scrollTop = 0;
+    }
   }, [selectedRhythmId, mobileShowDetail, workspaceTab]);
 
   useLayoutEffect(() => {
@@ -150,14 +204,29 @@ export const LibraryView: React.FC = () => {
     return searchRhythmsSmart(searchQuery, base);
   }, [selectedMegaCategory, searchQuery]);
 
+  const activeHitIndex = useMemo(
+    () => searchHits.findIndex((h) => h.rhythm.id === selectedRhythm.id),
+    [searchHits, selectedRhythm.id]
+  );
+  const prevHitRhythm = activeHitIndex > 0 ? searchHits[activeHitIndex - 1]?.rhythm ?? null : null;
+  const nextHitRhythm =
+    activeHitIndex >= 0 && activeHitIndex < searchHits.length - 1
+      ? searchHits[activeHitIndex + 1]?.rhythm ?? null
+      : null;
+
   const handleSelectRhythm = (id: RhythmId) => {
+    if (!mobileShowDetail && typeof window !== 'undefined') {
+      savedListScrollYRef.current = window.scrollY;
+    }
     const target = getRhythmById(id);
     setSelectedRhythmId(target.id);
     setStripLead(target.clinicalSheet?.bestLeads[0] ?? 'II');
     setExerciseChoice(null);
     setExerciseStartTime(Date.now());
-    setMobileShowDetail(true);
-    notifySubViewPushed();
+    if (!mobileShowDetail) {
+      setMobileShowDetail(true);
+      notifySubViewPushed();
+    }
   };
 
   const handleAnswerExercise = async (idx: number) => {
@@ -345,7 +414,7 @@ export const LibraryView: React.FC = () => {
           </section>
 
           {/* Master-Detail Workstation */}
-          <div className="rounded-lg border border-[#24344D] bg-[#131E33] overflow-hidden grid grid-cols-1 lg:grid-cols-12 divide-y lg:divide-y-0 lg:divide-x divide-[#24344D] items-stretch">
+          <div className="rounded-lg border border-[#24344D] bg-[#131E33] overflow-x-clip grid grid-cols-1 lg:grid-cols-12 divide-y lg:divide-y-0 lg:divide-x divide-[#24344D] items-stretch">
             {/* Directory List */}
             <div
               ref={listContainerRef}
@@ -366,21 +435,29 @@ export const LibraryView: React.FC = () => {
                   return (
                     <button
                       key={r.id}
+                      ref={isSelected ? selectedItemBtnRef : undefined}
                       type="button"
                       onClick={() => handleSelectRhythm(r.id)}
                       className={`w-full min-h-[58px] text-left px-3.5 sm:px-4 py-3 transition-colors flex items-center justify-between gap-3 ${
                         isSelected
-                          ? 'bg-[#1B2942] lg:border-l-2 lg:border-l-[#38BDF8]'
+                          ? 'bg-[#1B2942] border-l-2 border-l-[#38BDF8]'
                           : 'hover:bg-[#131E33]'
                       }`}
                     >
                       <div className="min-w-0 space-y-1">
-                        <div
-                          className={`text-sm font-semibold leading-snug break-words ${
-                            isSelected ? 'text-[#38BDF8]' : 'text-[#EDF4FC]'
-                          }`}
-                        >
-                          {r.name}
+                        <div className="flex items-center gap-2 min-w-0">
+                          <span
+                            className={`text-sm font-semibold leading-snug break-words ${
+                              isSelected ? 'text-[#38BDF8]' : 'text-[#EDF4FC]'
+                            }`}
+                          >
+                            {r.name}
+                          </span>
+                          {isSelected && (
+                            <span className="lg:hidden px-1.5 py-0.5 text-[10px] font-mono-tabular border border-[#38BDF8]/45 bg-[#38BDF8]/12 text-[#38BDF8] rounded-sm shrink-0">
+                              Actual
+                            </span>
+                          )}
                         </div>
                         <div className="text-[11px] font-mono-tabular text-[#889DBB] leading-snug">
                           {r.subcategory ?? r.category} · {r.level} · {r.rateRange}
@@ -410,19 +487,45 @@ export const LibraryView: React.FC = () => {
                 mobileShowDetail ? 'block' : 'hidden lg:block'
               }`}
             >
-              {/* Mobile Back Header */}
-              <div className="lg:hidden px-3 py-2.5 bg-[#0F172A] flex items-center justify-between gap-2">
+              {/* Sticky Mobile Back & Stepper Bar */}
+              <div className="lg:hidden sticky top-12 z-20 px-3 py-2 bg-[#0F172A]/95 backdrop-blur border-b border-[#24344D] flex items-center justify-between gap-2">
                 <button
                   type="button"
                   onClick={() => setMobileShowDetail(false)}
-                  className="min-h-[36px] px-2.5 py-1 bg-[#1B2942] border border-[#24344D] text-xs font-medium text-[#EDF4FC] inline-flex items-center gap-1.5 rounded-md"
+                  className="min-h-[36px] px-2.5 py-1 bg-[#1B2942] hover:bg-[#233452] border border-[#38BDF8]/45 text-xs font-semibold text-[#EDF4FC] inline-flex items-center gap-1.5 rounded-md shrink-0"
                 >
-                  <ArrowLeft className="w-3.5 h-3.5 text-[#BAE6FD]" />
-                  <span>Catálogo ({searchHits.length})</span>
+                  <ArrowLeft className="w-3.5 h-3.5 text-[#38BDF8]" aria-hidden="true" />
+                  <span>Volver a la lista ({searchHits.length})</span>
                 </button>
-                <span className="text-[11px] font-mono-tabular text-[#889DBB]">
-                  {activeMegaMeta ? `${activeMegaMeta.code}. ${activeMegaMeta.shortLabel}` : selectedRhythm.category}
-                </span>
+                <div className="flex items-center gap-1.5 shrink-0">
+                  {activeHitIndex >= 0 && (
+                    <span className="text-[11px] font-mono-tabular text-[#889DBB]">
+                      {activeHitIndex + 1}/{searchHits.length}
+                    </span>
+                  )}
+                  <div className="flex items-center rounded-md border border-[#24344D] bg-[#0B1220] divide-x divide-[#24344D] overflow-hidden">
+                    <button
+                      type="button"
+                      disabled={!prevHitRhythm}
+                      onClick={() => prevHitRhythm && handleSelectRhythm(prevHitRhythm.id)}
+                      aria-label="Ritmo anterior en la lista"
+                      title="Ritmo anterior"
+                      className="w-8 h-8 inline-flex items-center justify-center text-[#EDF4FC] disabled:opacity-35 hover:bg-[#1B2942]"
+                    >
+                      <ChevronLeft className="w-4 h-4" aria-hidden="true" />
+                    </button>
+                    <button
+                      type="button"
+                      disabled={!nextHitRhythm}
+                      onClick={() => nextHitRhythm && handleSelectRhythm(nextHitRhythm.id)}
+                      aria-label="Siguiente ritmo en la lista"
+                      title="Siguiente ritmo"
+                      className="w-8 h-8 inline-flex items-center justify-center text-[#EDF4FC] disabled:opacity-35 hover:bg-[#1B2942]"
+                    >
+                      <ChevronRight className="w-4 h-4" aria-hidden="true" />
+                    </button>
+                  </div>
+                </div>
               </div>
 
               {/* Header */}
@@ -753,6 +856,38 @@ export const LibraryView: React.FC = () => {
                     {selectedRhythm.exercise.explanation}
                   </p>
                 )}
+              </div>
+
+              {/* Mobile Bottom Back-to-List Bar */}
+              <div className="lg:hidden p-3.5 bg-[#0F172A] flex flex-wrap items-center justify-between gap-2">
+                <button
+                  type="button"
+                  onClick={() => setMobileShowDetail(false)}
+                  className="min-h-[38px] px-3 py-1.5 bg-[#1B2942] hover:bg-[#233452] border border-[#38BDF8]/45 text-xs font-semibold text-[#EDF4FC] inline-flex items-center gap-1.5 rounded-md"
+                >
+                  <ArrowLeft className="w-3.5 h-3.5 text-[#38BDF8]" aria-hidden="true" />
+                  <span>Volver a la lista ({searchHits.length})</span>
+                </button>
+                <div className="flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    disabled={!prevHitRhythm}
+                    onClick={() => prevHitRhythm && handleSelectRhythm(prevHitRhythm.id)}
+                    className="min-h-[38px] px-2.5 py-1.5 border border-[#24344D] bg-[#0B1220] text-xs text-[#EDF4FC] disabled:opacity-35 inline-flex items-center gap-1 rounded-md"
+                  >
+                    <ChevronLeft className="w-3.5 h-3.5" aria-hidden="true" />
+                    <span>Anterior</span>
+                  </button>
+                  <button
+                    type="button"
+                    disabled={!nextHitRhythm}
+                    onClick={() => nextHitRhythm && handleSelectRhythm(nextHitRhythm.id)}
+                    className="min-h-[38px] px-2.5 py-1.5 border border-[#24344D] bg-[#0B1220] text-xs text-[#EDF4FC] disabled:opacity-35 inline-flex items-center gap-1 rounded-md"
+                  >
+                    <span>Siguiente</span>
+                    <ChevronRight className="w-3.5 h-3.5" aria-hidden="true" />
+                  </button>
+                </div>
               </div>
             </section>
           </div>

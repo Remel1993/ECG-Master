@@ -5,6 +5,7 @@ import {
   ArrowLeft,
   ArrowRight,
   BookMarked,
+  ChevronLeft,
   ChevronRight,
   GitCompare,
   Layers,
@@ -90,6 +91,10 @@ export const Ecg500ArchivePane: React.FC<Ecg500ArchivePaneProps> = ({ subMode })
 
   const listRef = useRef<HTMLDivElement>(null);
   const detailRef = useRef<HTMLElement>(null);
+  const selectedItemBtnRef = useRef<HTMLButtonElement | null>(null);
+  const savedListScrollYRef = useRef<number>(0);
+  const prevMobileDetailRef = useRef<boolean>(mobileShowDetail);
+  const prevSubModeRef = useRef<'archive' | 'evolutions'>(subMode);
 
   const filteredRecords = useMemo(
     () =>
@@ -106,8 +111,70 @@ export const Ecg500ArchivePane: React.FC<Ecg500ArchivePaneProps> = ({ subMode })
     [selectedId, filteredRecords]
   );
 
+  const activeFilteredIdx = useMemo(
+    () => filteredRecords.findIndex((r) => r.id === selectedRecord.id),
+    [filteredRecords, selectedRecord.id]
+  );
+  const prevFilteredRecord =
+    activeFilteredIdx > 0 ? filteredRecords[activeFilteredIdx - 1] ?? null : null;
+  const nextFilteredRecord =
+    activeFilteredIdx >= 0 && activeFilteredIdx < filteredRecords.length - 1
+      ? filteredRecords[activeFilteredIdx + 1] ?? null
+      : null;
+
+  useEffect(() => {
+    if (activeFilteredIdx >= visibleLimit) {
+      setVisibleLimit(activeFilteredIdx + 20);
+    }
+  }, [activeFilteredIdx, visibleLimit]);
+
   useLayoutEffect(() => {
-    resetScrollToTop([detailRef.current]);
+    const subModeChanged = prevSubModeRef.current !== subMode;
+    const prevDetail = prevMobileDetailRef.current;
+    prevSubModeRef.current = subMode;
+    prevMobileDetailRef.current = mobileShowDetail;
+
+    if (subModeChanged) {
+      resetScrollToTop([detailRef.current]);
+      return;
+    }
+
+    if (subMode !== 'archive') return;
+
+    if (!prevDetail && mobileShowDetail) {
+      resetScrollToTop([detailRef.current]);
+      return;
+    }
+
+    if (prevDetail && !mobileShowDetail) {
+      if (typeof window !== 'undefined') {
+        const targetY = savedListScrollYRef.current;
+        window.requestAnimationFrame(() => {
+          if (targetY > 0) {
+            try {
+              window.scrollTo({ top: targetY, left: 0, behavior: 'instant' as ScrollBehavior });
+            } catch {
+              window.scrollTo(0, targetY);
+            }
+          }
+          const btn = selectedItemBtnRef.current;
+          if (btn) {
+            const rect = btn.getBoundingClientRect();
+            const outOfView = rect.top < 72 || rect.bottom > window.innerHeight - 76;
+            if (targetY === 0 || outOfView) {
+              btn.scrollIntoView({ block: 'center', behavior: 'instant' as ScrollBehavior });
+            }
+          }
+        });
+      }
+      return;
+    }
+
+    if (mobileShowDetail) {
+      resetScrollToTop([detailRef.current]);
+    } else if (detailRef.current) {
+      detailRef.current.scrollTop = 0;
+    }
   }, [selectedId, mobileShowDetail, subMode]);
 
   useLayoutEffect(() => {
@@ -116,10 +183,15 @@ export const Ecg500ArchivePane: React.FC<Ecg500ArchivePaneProps> = ({ subMode })
   }, [categoryFilter, levelFilter]);
 
   const handleSelectRecord = (rec: Ecg500Record) => {
+    if (!mobileShowDetail && typeof window !== 'undefined') {
+      savedListScrollYRef.current = window.scrollY;
+    }
     setSelectedId(rec.id);
     setStripLead(rec.affectedLeads[0] ?? 'II');
-    setMobileShowDetail(true);
-    notifySubViewPushed();
+    if (!mobileShowDetail) {
+      setMobileShowDetail(true);
+      notifySubViewPushed();
+    }
   };
 
   const handlePickRandom = () => {
@@ -547,16 +619,17 @@ export const Ecg500ArchivePane: React.FC<Ecg500ArchivePaneProps> = ({ subMode })
                 return (
                   <button
                     key={rec.id}
+                    ref={isSelected ? selectedItemBtnRef : undefined}
                     type="button"
                     onClick={() => handleSelectRecord(rec)}
                     className={`w-full min-h-[60px] text-left px-3.5 sm:px-4 py-3 transition-colors flex items-center justify-between gap-3 ${
                       isSelected
-                        ? 'bg-[#1B2942] lg:border-l-2 lg:border-l-[#38BDF8]'
+                        ? 'bg-[#1B2942] border-l-2 border-l-[#38BDF8]'
                         : 'hover:bg-[#131E33]'
                     }`}
                   >
                     <div className="min-w-0 space-y-1">
-                      <div className="flex items-center gap-2">
+                      <div className="flex items-center gap-2 flex-wrap">
                         <span className="text-[11px] font-mono-tabular text-[#BAE6FD] shrink-0">
                           {rec.id}
                         </span>
@@ -567,6 +640,11 @@ export const Ecg500ArchivePane: React.FC<Ecg500ArchivePaneProps> = ({ subMode })
                         >
                           {rec.diagnosisName}
                         </span>
+                        {isSelected && (
+                          <span className="lg:hidden px-1.5 py-0.5 text-[10px] font-mono-tabular border border-[#38BDF8]/45 bg-[#38BDF8]/12 text-[#38BDF8] rounded-sm shrink-0">
+                            Actual
+                          </span>
+                        )}
                       </div>
                       <div className="text-[11px] font-mono-tabular text-[#889DBB] leading-snug">
                         {rec.subcategory} · {rec.level} · {rec.measurements.heartRateBpm} lpm · QRS{' '}
@@ -612,17 +690,43 @@ export const Ecg500ArchivePane: React.FC<Ecg500ArchivePaneProps> = ({ subMode })
             mobileShowDetail ? 'block' : 'hidden lg:block'
           }`}
         >
-          {/* Mobile Back Bar */}
-          <div className="lg:hidden px-3 py-2.5 bg-[#0F172A] flex items-center justify-between gap-2">
+          {/* Sticky Mobile Back & Stepper Bar */}
+          <div className="lg:hidden sticky top-12 z-20 px-3 py-2 bg-[#0F172A]/95 backdrop-blur border-b border-[#24344D] flex items-center justify-between gap-2">
             <button
               type="button"
               onClick={() => setMobileShowDetail(false)}
-              className="min-h-[36px] px-2.5 py-1 bg-[#1B2942] border border-[#24344D] text-xs font-medium text-[#EDF4FC] inline-flex items-center gap-1.5 rounded-sm"
+              className="min-h-[36px] px-2.5 py-1 bg-[#1B2942] hover:bg-[#233452] border border-[#38BDF8]/45 text-xs font-semibold text-[#EDF4FC] inline-flex items-center gap-1.5 rounded-sm shrink-0"
             >
-              <ArrowLeft className="w-3.5 h-3.5 text-[#BAE6FD]" />
-              <span>Listado ({filteredRecords.length})</span>
+              <ArrowLeft className="w-3.5 h-3.5 text-[#38BDF8]" aria-hidden="true" />
+              <span>Volver a la lista ({filteredRecords.length})</span>
             </button>
-            <span className="text-[11px] font-mono-tabular text-[#BAE6FD]">{selectedRecord.id}</span>
+            <div className="flex items-center gap-1.5 shrink-0">
+              <span className="text-[11px] font-mono-tabular text-[#BAE6FD]">
+                {selectedRecord.id}
+              </span>
+              <div className="flex items-center rounded-sm border border-[#24344D] bg-[#0B1220] divide-x divide-[#24344D] overflow-hidden">
+                <button
+                  type="button"
+                  disabled={!prevFilteredRecord}
+                  onClick={() => prevFilteredRecord && handleSelectRecord(prevFilteredRecord)}
+                  aria-label="ECG anterior en la lista"
+                  title="ECG anterior"
+                  className="w-8 h-8 inline-flex items-center justify-center text-[#EDF4FC] disabled:opacity-35 hover:bg-[#1B2942]"
+                >
+                  <ChevronLeft className="w-4 h-4" aria-hidden="true" />
+                </button>
+                <button
+                  type="button"
+                  disabled={!nextFilteredRecord}
+                  onClick={() => nextFilteredRecord && handleSelectRecord(nextFilteredRecord)}
+                  aria-label="Siguiente ECG en la lista"
+                  title="Siguiente ECG"
+                  className="w-8 h-8 inline-flex items-center justify-center text-[#EDF4FC] disabled:opacity-35 hover:bg-[#1B2942]"
+                >
+                  <ChevronRight className="w-4 h-4" aria-hidden="true" />
+                </button>
+              </div>
+            </div>
           </div>
 
           {/* Header & Actions */}
@@ -936,6 +1040,38 @@ export const Ecg500ArchivePane: React.FC<Ecg500ArchivePaneProps> = ({ subMode })
                   );
                 })}
               </div>
+            </div>
+          </div>
+
+          {/* Mobile Bottom Back-to-List Bar */}
+          <div className="lg:hidden p-3.5 bg-[#0F172A] flex flex-wrap items-center justify-between gap-2">
+            <button
+              type="button"
+              onClick={() => setMobileShowDetail(false)}
+              className="min-h-[38px] px-3 py-1.5 bg-[#1B2942] hover:bg-[#233452] border border-[#38BDF8]/45 text-xs font-semibold text-[#EDF4FC] inline-flex items-center gap-1.5 rounded-sm"
+            >
+              <ArrowLeft className="w-3.5 h-3.5 text-[#38BDF8]" aria-hidden="true" />
+              <span>Volver a la lista ({filteredRecords.length})</span>
+            </button>
+            <div className="flex items-center gap-1.5">
+              <button
+                type="button"
+                disabled={!prevFilteredRecord}
+                onClick={() => prevFilteredRecord && handleSelectRecord(prevFilteredRecord)}
+                className="min-h-[38px] px-2.5 py-1.5 border border-[#24344D] bg-[#0B1220] text-xs text-[#EDF4FC] disabled:opacity-35 inline-flex items-center gap-1 rounded-sm"
+              >
+                <ChevronLeft className="w-3.5 h-3.5" aria-hidden="true" />
+                <span>Anterior</span>
+              </button>
+              <button
+                type="button"
+                disabled={!nextFilteredRecord}
+                onClick={() => nextFilteredRecord && handleSelectRecord(nextFilteredRecord)}
+                className="min-h-[38px] px-2.5 py-1.5 border border-[#24344D] bg-[#0B1220] text-xs text-[#EDF4FC] disabled:opacity-35 inline-flex items-center gap-1 rounded-sm"
+              >
+                <span>Siguiente</span>
+                <ChevronRight className="w-3.5 h-3.5" aria-hidden="true" />
+              </button>
             </div>
           </div>
         </section>
