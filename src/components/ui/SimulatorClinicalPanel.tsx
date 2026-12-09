@@ -10,7 +10,8 @@ import {
   Stethoscope,
 } from 'lucide-react';
 import { getBibliographySourceById } from '../../data/bibliography';
-import { getRhythmById } from '../../data/rhythms';
+import { RHYTHM_CATALOG, getRhythmById } from '../../data/rhythms';
+import { useAppStore } from '../../store/useAppStore';
 import { LeadName, RhythmDefinition, RhythmId } from '../../types/ecg';
 
 type ClinicalPanelTab = 'all' | 'criteria' | 'commentary';
@@ -35,6 +36,7 @@ export const SimulatorClinicalPanel: React.FC<SimulatorClinicalPanelProps> = ({
   onOpenInLibrary,
 }) => {
   const [activeTab, setActiveTab] = useState<ClinicalPanelTab>('all');
+  const openBibliographySource = useAppStore((s) => s.openBibliographySource);
 
   const sheet = rhythm.clinicalSheet;
 
@@ -344,14 +346,37 @@ export const SimulatorClinicalPanel: React.FC<SimulatorClinicalPanelProps> = ({
               </div>
             </div>
             <div className="flex flex-wrap gap-1.5">
-              {rhythm.differentialDiagnosis.map((dx, idx) => (
-                <span
-                  key={idx}
-                  className="px-2 py-1 border border-[#263B35] bg-[#101A18] text-[11px] text-[#A2B9B0]"
-                >
-                  {dx}
-                </span>
-              ))}
+              {rhythm.differentialDiagnosis.map((dx, idx) => {
+                const dxNorm = dx.toLowerCase().trim();
+                const matched = RHYTHM_CATALOG.find(
+                  (cand) =>
+                    cand.id !== rhythm.id &&
+                    (cand.name.toLowerCase() === dxNorm ||
+                      cand.name.toLowerCase().includes(dxNorm) ||
+                      (dxNorm.length >= 6 && dxNorm.includes(cand.name.toLowerCase())))
+                );
+                if (matched) {
+                  return (
+                    <button
+                      key={idx}
+                      type="button"
+                      onClick={() => onSelectRhythm(matched.id)}
+                      title={`Simular diagnóstico diferencial: ${matched.name}`}
+                      className="px-2 py-1 border border-[#263B35] hover:border-[#20D69A] bg-[#101A18] hover:bg-[#192824] text-[11px] text-[#CFE0D9] hover:text-[#20D69A] transition-colors rounded-sm cursor-pointer"
+                    >
+                      {dx} ↗
+                    </button>
+                  );
+                }
+                return (
+                  <span
+                    key={idx}
+                    className="px-2 py-1 border border-[#263B35] bg-[#101A18] text-[11px] text-[#A2B9B0]"
+                  >
+                    {dx}
+                  </span>
+                );
+              })}
             </div>
 
             {relatedRhythms.length > 0 && (
@@ -364,7 +389,7 @@ export const SimulatorClinicalPanel: React.FC<SimulatorClinicalPanelProps> = ({
                     key={rel.id}
                     type="button"
                     onClick={() => onSelectRhythm(rel.id)}
-                    className="px-2.5 py-1 border border-[#263B35] bg-[#192824] hover:border-[#20D69A] hover:text-[#20D69A] text-[11px] font-medium text-[#EAF3EF] transition-colors rounded-sm"
+                    className="px-2.5 py-1 border border-[#263B35] bg-[#192824] hover:border-[#20D69A] hover:text-[#20D69A] text-[11px] font-medium text-[#EAF3EF] transition-colors rounded-sm cursor-pointer"
                   >
                     {rel.name}
                   </button>
@@ -373,15 +398,20 @@ export const SimulatorClinicalPanel: React.FC<SimulatorClinicalPanelProps> = ({
             )}
 
             {resolvedCitations.length > 0 && (
-              <div className="pt-2 border-t border-[#263B35] flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-[#8FA89F]">
-                <span className="font-mono-tabular uppercase text-[10px] text-[#6A827A]">
+              <div className="pt-2 border-t border-[#263B35] flex flex-wrap items-center gap-1.5 text-[11px] text-[#8FA89F]">
+                <span className="font-mono-tabular uppercase text-[10px] text-[#6A827A] mr-1">
                   Referencias:
                 </span>
                 {resolvedCitations.map((cite, idx) => (
-                  <span key={`${cite.sourceId}-${idx}`}>
+                  <button
+                    key={`${cite.sourceId}-${idx}`}
+                    type="button"
+                    onClick={() => openBibliographySource(cite.sourceId)}
+                    className="px-2 py-0.5 bg-[#101A18] border border-[#263B35] hover:border-[#20D69A] text-left text-[11px] text-[#B8F3D9] hover:text-[#20D69A] rounded-sm transition-colors cursor-pointer"
+                  >
                     {cite.source?.author ? `${cite.source.author} — ` : ''}
                     <span className="text-[#A2B9B0]">{cite.chapter}</span>
-                  </span>
+                  </button>
                 ))}
               </div>
             )}

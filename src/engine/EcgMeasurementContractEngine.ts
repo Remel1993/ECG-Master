@@ -129,6 +129,7 @@ const JUNCTIONAL_NO_PR_RHYTHMS = new Set<RhythmId>([
   'junctional_escape',
   'accelerated_junctional',
   'junctional_tachy',
+  'junctional_ectopic_tachy',
   'pjc',
 ]);
 
@@ -146,11 +147,15 @@ const AFIB_RHYTHMS = new Set<RhythmId>([
 
 const AV_DISSOC_OR_VENTRICULAR_RHYTHMS = new Set<RhythmId>([
   'avb_3',
+  'trifascicular_complete',
+  'frederick_syndrome',
   'av_dissociation_isorhythmic',
   'vt_mono',
   'vt_fascicular_verapamil',
+  'fascicular_vt_anterior',
   'vt_outflow_tract',
   'vt_poly',
+  'cpvt',
   'bidirectional_vt',
   'torsades',
   'wide_tachy',
@@ -169,7 +174,12 @@ export function doesRhythmReportAnterogradePr(params: Pick<EcgParameters, 'rhyth
   if (FLUTTER_RHYTHMS.has(rId)) return false;
   if (AFIB_RHYTHMS.has(rId)) return false;
   if (AV_DISSOC_OR_VENTRICULAR_RHYTHMS.has(rId)) return false;
-  if (rId === 'pacemaker' || rId === 'pacemaker_failure_capture' || rId === 'pacemaker_oversensing') {
+  if (
+    rId === 'pacemaker' ||
+    rId === 'pacemaker_failure_capture' ||
+    rId === 'pacemaker_oversensing' ||
+    rId === 'pacemaker_runaway'
+  ) {
     return false;
   }
   if (params.pWaveMv <= 0.015) return false;
@@ -199,6 +209,15 @@ export function getConductionSummaryBadge(
     const rpApprox = Math.max(160, params.prIntervalMs + 60);
     return { label: 'P\'R / RP\'', value: `PR ${params.prIntervalMs} · RP' ~${rpApprox} ms` };
   }
+  if (rId === 'dual_av_nodal_double_fire') {
+    return { label: 'P : QRS', value: `1 P : 2 QRS (PR ${params.prIntervalMs} ms)` };
+  }
+  if (rId === 'frederick_syndrome') {
+    return { label: 'PR / RP\'', value: 'No aplica (FA + BAV 3.º)' };
+  }
+  if (rId === 'pacemaker_pmt') {
+    return { label: 'Asa VA/AV', value: `PMT retrógrada (AV ${params.prIntervalMs} ms)` };
+  }
   if (!doesRhythmReportAnterogradePr(params)) {
     return { label: 'PR / RP\'', value: 'No aplica' };
   }
@@ -220,8 +239,24 @@ function getMechanismDescription(rId: RhythmId): string {
   if (rId === 'ectopic_atrial_rhythm') {
     return 'Foco auricular automático subsidiario o ectópico lento (no sinusal) que produce ondas P de eje distinto al sinusal con conducción AV 1:1.';
   }
-  if (rId === 'sinus_pause' || rId === 'sinoatrial_block' || rId === 'sick_sinus') {
-    return 'Fallo transitorio del automatismo o bloqueo de salida sinoauricular con pausas sinusales.';
+  if (
+    rId === 'sinus_pause' ||
+    rId === 'sinoatrial_block' ||
+    rId === 'sinoatrial_block_type2' ||
+    rId === 'sick_sinus' ||
+    rId === 'sick_sinus_tachy_brady'
+  ) {
+    return rId === 'sinoatrial_block_type2'
+      ? 'Bloqueo de salida sinoauricular 2.º grado tipo II con pausas exactamente múltiplos (2×) del intervalo P-P basal.'
+      : rId === 'sick_sinus_tachy_brady'
+      ? 'Disfunción del nodo sinusal con alternancia paroxística entre taquiarritmias auriculares rápidas, pausas prolongadas y bradicardia.'
+      : 'Fallo transitorio del automatismo o bloqueo de salida sinoauricular con pausas sinusales.';
+  }
+  if (rId === 'dual_av_nodal_double_fire') {
+    return 'Taquicardia nodal no reentrante por doble disparo ("double fire" / DAVNNT): una sola onda P sinusal conduce por la vía rápida y luego por la vía lenta generando dos complejos QRS estrechos (1 P : 2 QRS).';
+  }
+  if (rId === 'frederick_syndrome') {
+    return 'Síndrome de Frederick: fibrilación auricular crónica/aguda asociada a bloqueo AV completo (3.er grado) con ritmo de escape lento y estrictamente regular.';
   }
   if (rId === 'pac' || rId === 'blocked_pac') {
     return 'Despolarización auricular ectópica prematura (con conducción AV normal o bloqueada en período refractario).';
@@ -263,8 +298,10 @@ function getMechanismDescription(rId: RhythmId): string {
   if (JUNCTIONAL_NO_PR_RHYTHMS.has(rId)) {
     return 'Marcapasos subsidiario o foco automático en la unión AV con activación retrógrada auricular y anterógrada ventricular.';
   }
-  if (rId === 'wpw') {
-    return 'Preexcitación ventricular anterógrada por vía accesoria auriculoventricular que puentea el retardo nodal (PR corto + onda delta).';
+  if (rId === 'wpw' || rId === 'wpw_intermittent') {
+    return rId === 'wpw_intermittent'
+      ? 'Preexcitación ventricular intermitente por vía accesoria de período refractario largo: alternan latidos con PR corto + onda delta y latidos estrechos normales.'
+      : 'Preexcitación ventricular anterógrada por vía accesoria auriculoventricular que puentea el retardo nodal (PR corto + onda delta).';
   }
   if (rId === 'mahaim_preexcitation') {
     return 'Preexcitación por fibras atriofasciculares (Mahaim) con conducción decremental nodal-símil: PR normal/límite y QRS preexcitado con morfología de BRIHH.';
@@ -272,14 +309,19 @@ function getMechanismDescription(rId: RhythmId): string {
   if (rId === 'lgl_syndrome') {
     return 'Conducción AV acelerada por fibras paranodales/intranodales rápidas con PR < 120 ms sin onda delta.';
   }
-  if (rId === 'vt_fascicular_verapamil') {
-    return 'Macrorreentrada intrafascicular en la red de Purkinje posteroinferior izquierda (TV de Belhassen sensible a verapamilo: morfología BRDHH + HBAI).';
+  if (rId === 'vt_fascicular_verapamil' || rId === 'fascicular_vt_anterior') {
+    return rId === 'fascicular_vt_anterior'
+      ? 'Macrorreentrada intrafascicular en el fascículo anterosuperior izquierdo (TV fascicular anterior sensible a verapamilo: morfología BRDHH + eje derecho tipo HBPI).'
+      : 'Macrorreentrada intrafascicular en la red de Purkinje posteroinferior izquierda (TV de Belhassen sensible a verapamilo: morfología BRDHH + HBAI).';
   }
   if (rId === 'vt_outflow_tract') {
     return 'Actividad desencadenada mediada por AMPc en el tracto de salida del ventrículo derecho (TSVD): QRS ancho tipo BRIHH con eje inferior (+90° a +100°).';
   }
   if (rId === 'vt_mono' || rId === 'nsvt') {
     return 'Circuito de reentrada o foco ventricular monomórfico originado por debajo de la bifurcación del His con despolarización miocárdica célula a célula.';
+  }
+  if (rId === 'cpvt') {
+    return 'Canalopatía cálcica adrenérgica (RYR2 / CASQ2): posdespolarizaciones tardías inducidas por ejercicio/catecolaminas con TV bidireccional o polimórfica sobre QT basal normal.';
   }
   if (rId === 'vt_poly' || rId === 'torsades') {
     return rId === 'torsades'
@@ -307,40 +349,93 @@ function getMechanismDescription(rId: RhythmId): string {
   if (rId === 'avb_2_2to1') {
     return 'Bloqueo AV de 2.º grado fijo 2:1 (nivel nodal vs infranodal indeterminado solo con tira básica 2:1).';
   }
-  if (rId === 'avb_3' || rId === 'av_dissociation_isorhythmic') {
-    return 'Interrupción completa de conducción AV anterógrada (o competencia isorrítmica) con aurículas y ventrículos latiendo de forma independiente.';
+  if (rId === 'avb_3' || rId === 'trifascicular_complete' || rId === 'av_dissociation_isorhythmic') {
+    return rId === 'trifascicular_complete'
+      ? 'Bloqueo trifascicular completo (BRDHH + hemibloqueo fascicular + fallo del tercer fascículo) que evoluciona a bloqueo AV completo con disociación AV y escape lento.'
+      : 'Interrupción completa de conducción AV anterógrada (o competencia isorrítmica) con aurículas y ventrículos latiendo de forma independiente.';
   }
   if (rId === 'interatrial_block_partial') {
     return 'Retraso de conducción en el haz de Bachmann sin bloqueo completo (BIA de 1.er grado: onda P ≥ 120 ms positiva y mellada).';
   }
-  if (rId === 'rbbb' || rId === 'incomplete_rbbb' || rId === 'lbbb' || rId === 'lafb' || rId === 'lpfb' || rId === 'bifascicular_block' || rId === 'trifascicular_block' || rId === 'ivcd') {
-    return 'Retraso o interrupción de la conducción intraventricular en ramas o fascículos del haz de His con secuencia de despolarización alterada.';
+  if (
+    rId === 'rbbb' ||
+    rId === 'incomplete_rbbb' ||
+    rId === 'lbbb' ||
+    rId === 'lbbb_incomplete' ||
+    rId === 'cabrera_chapman_lbbb' ||
+    rId === 'phase3_aberrancy' ||
+    rId === 'phase4_aberrancy' ||
+    rId === 'lafb' ||
+    rId === 'lpfb' ||
+    rId === 'bifascicular_block' ||
+    rId === 'trifascicular_block' ||
+    rId === 'ivcd'
+  ) {
+    return rId === 'phase3_aberrancy'
+      ? 'Aberrancia de conducción taquicardia-dependiente (fase 3): el impulso precoz alcanza una rama aún en período refractario relativo.'
+      : rId === 'phase4_aberrancy'
+      ? 'Aberrancia de conducción bradicardia-dependiente (fase 4): despolarización diastólica espontánea tras una pausa prolongada inactiva canales de Na+.'
+      : rId === 'cabrera_chapman_lbbb'
+      ? 'BRIHH completo con signos de necrosis crónica (muesca de Cabrera en rama ascendente de S en V3–V4 y/o muesca de Chapman en rama ascendente de R en I/aVL/V6).'
+      : 'Retraso o interrupción de la conducción intraventricular en ramas o fascículos del haz de His con secuencia de despolarización alterada.';
   }
   if (rId.startsWith('pacemaker')) {
-    return 'Estimulación eléctrica artificial mediante marcapasos (detección/captura auricular, ventricular o biventricular).';
+    return rId === 'pacemaker_pmt'
+      ? 'Taquicardia mediada por marcapasos (PMT / asa sin fin): circuito reentrante con rama retrógrada por conducción VA nativa y rama anterógrada por estimulación ventricular DDD.'
+      : rId === 'pacemaker_runaway'
+      ? 'Marcapasos desbocado ("runaway pacemaker"): fallo crítico de hardware/batería que dispara espículas ventriculares rápidas descontroladas.'
+      : 'Estimulación eléctrica artificial mediante marcapasos (detección/captura auricular, ventricular o biventricular).';
+  }
+  if (rId === 'lead_reversal_la_ll' || rId === 'lead_reversal_rl_flatline') {
+    return rId === 'lead_reversal_la_ll'
+      ? 'Intercambio técnico de electrodos brazo izquierdo ↔ pierna izquierda (LA ↔ LL): intercambia I ↔ II e invierte III preservando aVR y derivaciones precordiales.'
+      : 'Intercambio técnico de electrodo neutro pierna derecha ↔ brazo derecho (RA ↔ RL): genera derivación II casi isoeléctrica (pseudo-asistolia) con V1–V6 y III activas.';
+  }
+  if (rId === 'cardiac_memory') {
+    return 'Memoria cardíaca (fenómeno de Chatterjee): remodelado eléctrico transitorio de repolarización tras ritmo de QRS ancho previo; ondas T negativas profundas en V2–V4/II con T positiva en aVL/I.';
+  }
+  if (rId === 'ebstein_anomaly') {
+    return 'Anomalía congénita de Ebstein con auriculización del VD: ondas "P del Himalaya" gigantes (≥ 0.30–0.50 mV) y BRDHH atípico/polifásico.';
+  }
+  if (rId === 'katz_wachtel') {
+    return 'Hipertrofia biventricular (fenómeno de Katz-Wachtel): complejos RS bifásicos gigantes en precordiales medias (V2–V4).';
+  }
+  if (rId === 'hcm_septal') {
+    return 'Miocardiopatía hipertrófica septal asimétrica (o variante apical Yamaguchi): voltajes altos con ondas Q estrechas y profundas "en daga" en derivaciones laterales.';
+  }
+  if (rId === 'chagas_cardiomyopathy') {
+    return 'Miocardiopatía chagásica crónica con fibrosis del sistema de conducción (BRDHH + HBAI) y ectopia ventricular frecuente.';
+  }
+  if (rId === 'sodium_channel_blocker_toxicity') {
+    return 'Bloqueo tóxico de canales rápidos de Na+ (antidepresivos tricíclicos, flecainida, cocaína): ensanchamiento marcado del QRS y onda R terminal prominente en aVR.';
   }
   if (rId === 'long_qt' || rId === 'andersen_tawil' || rId === 'hypocalcemia_severe') {
     return 'Prolongación de la repolarización ventricular (fases 2–3 del potencial de acción) con riesgo de posdespolarizaciones precoces.';
   }
-  if (rId === 'short_qt' || rId === 'hypercalcemia') {
-    return 'Aceleración de la repolarización ventricular (acortamiento del potencial de acción y período refractario).';
+  if (rId === 'short_qt' || rId === 'hypercalcemia' || rId === 'hypercalcemia_severe') {
+    return 'Aceleración de la repolarización ventricular (acortamiento del segmento ST/QT; en hipercalcemia severa puede aparecer onda J de Osborn).';
   }
-  if (rId === 'brugada_type1' || rId === 'brugada_type2') {
-    return 'Gradiente transmural epicárdico-endocárdico en el tracto de salida del VD por disfunción de canales de Na+ (INa/Ito).';
+  if (rId === 'brugada_type1' || rId === 'brugada_type2' || rId === 'brugada_phenocopy') {
+    return rId === 'brugada_phenocopy'
+      ? 'Fenocopia de Brugada reversible desencadenada por alteración metabólica, isquemia, fiebre o compresión mecánica (sin canalopatía congénita).'
+      : 'Gradiente transmural epicárdico-endocárdico en el tracto de salida del VD por disfunción de canales de Na+ (INa/Ito).';
   }
   if (
     rId === 'pericarditis' ||
     rId === 'pericarditis_stage2' ||
     rId === 'pericarditis_stage3' ||
     rId === 'pericarditis_stage4' ||
-    rId === 'myopericarditis'
+    rId === 'myopericarditis' ||
+    rId === 'dressler_syndrome'
   ) {
-    return 'Inflamación pericárdica aguda/subaguda con lesión subepicárdica difusa auricular y ventricular (estadios I a IV o afectación miocárdica en miopericarditis).';
+    return rId === 'dressler_syndrome'
+      ? 'Pericarditis autoinmune post-infarto tardía (síndrome de Dressler): elevación cóncava difusa del ST y descenso del PR superpuestos a cicatriz Q previa.'
+      : 'Inflamación pericárdica aguda/subaguda con lesión subepicárdica difusa auricular y ventricular (estadios I a IV o afectación miocárdica en miopericarditis).';
   }
   if (rId === 'spiked_helmet_sign') {
     return 'Artefacto mecánico-eléctrico no isquémico (pulsación diafragmática o abdominal sincrónica / sobrecarga simpática extrema) que eleva la línea basal antes del QRS formando un "casco prusiano".';
   }
-  if (rId === 'atrial_infarction') {
+  if (rId === 'atrial_infarction' || rId === 'atrial_infarction_isolated') {
     return 'Isquemia/necrosis de la pared auricular con corriente de lesión en el segmento PTa (desplazamiento del PR respecto a la línea T-P, criterios de Liu).';
   }
   if (
@@ -356,11 +451,28 @@ function getMechanismDescription(rId: RhythmId): string {
   if (rId === 'ccb_bb_toxicity') {
     return 'Depresión tóxica combinada del nodo sinoauricular y del nodo auriculoventricular por bloqueo beta-adrenérgico o canales de calcio tipo L.';
   }
-  if (rId === 'hypokalemia' || rId === 'hypomagnesemia') {
-    return 'Retraso de la repolarización terminal por disminución de corriente IKr con depresión ST, T aplanada y onda U prominente.';
+  if (rId === 'hypokalemia' || rId === 'hypokalemia_severe' || rId === 'hypomagnesemia') {
+    return rId === 'hypokalemia_severe'
+      ? 'Hipopotasemia severa: retraso marcado de la repolarización terminal con infradesnivel ST y onda U gigante (pseudo-QT largo / QU prolongado).'
+      : 'Retraso de la repolarización terminal por disminución de corriente IKr con depresión ST, T aplanada y onda U prominente.';
   }
-  if (rId.includes('stemi') || rId === 'de_winter' || rId === 'wellens_type_a' || rId === 'wellens_type_b' || rId === 'prinzmetal_vasospasm' || rId === 'kounis_syndrome' || rId === 'rv_infarction' || rId === 'aslanger_pattern') {
-    return 'Isquemia / lesión miocárdica aguda regional con corriente de lesión subepicárdica o transmural.';
+  if (rId === 'ischemia_circumferential_nstemi') {
+    return 'Isquemia subendocárdica circunferencial difusa (SCASEST de alto riesgo / tronco común o enfermedad multivaso): descenso ST difuso en ≥ 6 derivaciones con elevación recíproca en aVR.';
+  }
+  if (
+    rId.includes('stemi') ||
+    rId === 'de_winter' ||
+    rId === 'wellens_type_a' ||
+    rId === 'wellens_type_b' ||
+    rId === 'prinzmetal_vasospasm' ||
+    rId === 'kounis_syndrome' ||
+    rId === 'rv_infarction' ||
+    rId === 'aslanger_pattern' ||
+    rId === 'ventricular_aneurysm_inferior'
+  ) {
+    return rId === 'ventricular_aneurysm_inferior'
+      ? 'Aneurisma ventricular inferior post-infarto: elevación persistente del segmento ST asociada a ondas Q patológicas en derivaciones inferiores.'
+      : 'Isquemia / lesión miocárdica aguda regional con corriente de lesión subepicárdica o transmural.';
   }
   return 'Conducción supraventricular basal asociada a alteración estructural, metabólica, isquémica o de artefacto.';
 }
@@ -675,17 +787,28 @@ export function measureGeneratedEcg(
   } else if (AV_DISSOC_OR_VENTRICULAR_RHYTHMS.has(rId)) {
     pWavePresent =
       rId === 'avb_3' ||
+      rId === 'trifascicular_complete' ||
       rId === 'av_dissociation_isorhythmic' ||
       rId === 'vt_mono' ||
       rId === 'vt_fascicular_verapamil' ||
+      rId === 'fascicular_vt_anterior' ||
       rId === 'vt_outflow_tract' ||
       (rId === 'ventricular_escape' && params.pWaveMv > 0.02);
-    pWavePolaritySummary = pWavePresent
-      ? 'Ondas P sinusales independientes disociadas del QRS (marcha P-P propia)'
-      : 'Ondas P ausentes o indiscernibles';
-    pToQrsRelation = 'Disociación AV completa (sin relación P→QRS conducida)';
+    pWavePolaritySummary =
+      rId === 'frederick_syndrome'
+        ? 'Ausencia de ondas P organizadas; línea basal con ondas f fibrilatorias sobre escape ventricular regular'
+        : pWavePresent
+        ? 'Ondas P sinusales independientes disociadas del QRS (marcha P-P propia)'
+        : 'Ondas P ausentes o indiscernibles';
+    pToQrsRelation =
+      rId === 'frederick_syndrome'
+        ? 'Fibrilación auricular + bloqueo AV completo (escape ventricular lento y regular)'
+        : 'Disociación AV completa (sin relación P→QRS conducida)';
     conductionMetricKind = 'NONE';
-    conductionLabel = 'No aplica (disociación AV / origen ventricular)';
+    conductionLabel =
+      rId === 'frederick_syndrome'
+        ? 'No aplica (FA + BAV completo · Síndrome de Frederick)'
+        : 'No aplica (disociación AV / origen ventricular)';
   } else if (!noSinusP && params.pWaveMv > 0.015) {
     // Measure actual pre-QRS P deflection across I, II, aVF, aVR
     const pStart = Math.round((repBeat.startTimeSec + 0.03) * fs);
@@ -707,12 +830,18 @@ export function measureGeneratedEcg(
       pWavePolaritySummary = 'Onda P ancha (≥ 120 ms) positiva en I y bifásica (+/−) en II, III y aVF';
     } else if (rId === 'interatrial_block_partial') {
       pWavePolaritySummary = 'Onda P ancha (≥ 120 ms) mellada positiva en I, II y aVF (BIA 1.er grado)';
-    } else if (rId === 'atrial_infarction') {
+    } else if (rId === 'atrial_infarction' || rId === 'atrial_infarction_isolated') {
       pWavePolaritySummary = 'Onda P sinusal con desplazamiento isquémico del segmento PR/PTa (criterios de Liu)';
+    } else if (rId === 'ebstein_anomaly') {
+      pWavePolaritySummary = 'Onda P gigante acuminada ("P del Himalaya" ≥ 0.30–0.50 mV en II/V1)';
     } else if (rId === 'lae') {
       pWavePolaritySummary = 'Onda P mellada ancha en II (P mitral) con componente negativo terminal profundo en V1';
     } else if (rId === 'rae' || rId === 'copd_emphysema') {
       pWavePolaritySummary = 'Onda P acuminada ≥ 0.25 mV en II/aVF (P pulmonar)';
+    } else if (rId === 'lead_reversal_la_ll') {
+      pWavePolaritySummary = 'Onda P más alta en I que en II (intercambio técnico LA ↔ LL; aVR normal)';
+    } else if (rId === 'lead_reversal_rl_flatline') {
+      pWavePolaritySummary = 'Derivación II casi isoeléctrica por cruce técnico RA ↔ RL (ondas visibles en I/III/precordiales)';
     } else if (isSinusPolarity) {
       pWavePolaritySummary = 'Sinusal (+ en I, II, aVF y − en aVR)';
     } else if (rId === 'lead_reversal_la_ra' || rId === 'dextrocardia') {
@@ -759,6 +888,11 @@ export function measureGeneratedEcg(
       prMeasuredMs = repBeat.prMs;
       conductionLabel = `PR ${repBeat.prMs} ms en latidos conducidos (≥ 2 P bloqueadas seguidas)`;
       pToQrsRelation = 'Conducción AV 3:1 o superior (bloqueo de alto grado)';
+    } else if (rId === 'dual_av_nodal_double_fire') {
+      conductionMetricKind = 'PR';
+      prMeasuredMs = repBeat.prMs;
+      conductionLabel = `PR ${repBeat.prMs} ms (doble disparo 1 P : 2 QRS)`;
+      pToQrsRelation = '1 onda P sinusal seguida de 2 complejos QRS estrechos (vía rápida + vía lenta)';
     } else {
       conductionMetricKind = 'PR';
       prMeasuredMs = repBeat.prMs;
@@ -782,34 +916,65 @@ export function measureGeneratedEcg(
   const v6Qrs = windowMinMax(buffers.V6, qrsWinStart, qrsWinEnd, baseV6);
 
   let qrsMorphologySummary = '';
-  if (rId === 'rbbb' || rId === 'bifascicular_block' || rId === 'trifascicular_block') {
+  if (
+    rId === 'rbbb' ||
+    rId === 'bifascicular_block' ||
+    rId === 'trifascicular_block' ||
+    rId === 'trifascicular_complete' ||
+    rId === 'ebstein_anomaly' ||
+    rId === 'chagas_cardiomyopathy'
+  ) {
     qrsMorphologySummary = `Patrón rSR' positivo en V1 (+${v1Qrs.max.toFixed(2)} mV) con S terminal empastada en I/V6`;
   } else if (rId === 'incomplete_rbbb') {
     qrsMorphologySummary = `Patrón rSr' en V1 (+${v1Qrs.max.toFixed(2)} mV) con duración < 120 ms (${qrsMeasuredMs} ms)`;
-  } else if (rId === 'lbbb' || rId === 'sgarbossa_lbbb') {
-    qrsMorphologySummary = `QS/rS profundo en V1–V3 (${v1Qrs.min.toFixed(2)} mV) y R ancha mellada monofásica en I/V6 (+${v6Qrs.max.toFixed(2)} mV)`;
-  } else if (rId === 'vt_fascicular_verapamil') {
-    qrsMorphologySummary = `QRS ancho (${qrsMeasuredMs} ms) con patrón BRDHH en V1 (+${v1Qrs.max.toFixed(2)} mV) + eje izquierdo tipo HBAI (TV fascicular de Belhassen)`;
+  } else if (rId === 'lbbb_incomplete') {
+    qrsMorphologySummary = `Retraso incompleto de rama izquierda (QRS ${qrsMeasuredMs} ms, empastamiento inicial en I/V6 sin onda q septal)`;
+  } else if (rId === 'lbbb' || rId === 'sgarbossa_lbbb' || rId === 'cabrera_chapman_lbbb') {
+    qrsMorphologySummary =
+      rId === 'cabrera_chapman_lbbb'
+        ? `BRIHH con muescas de Cabrera/Chapman (V1: ${v1Qrs.min.toFixed(2)} mV, V6: +${v6Qrs.max.toFixed(2)} mV)`
+        : `QS/rS profundo en V1–V3 (${v1Qrs.min.toFixed(2)} mV) y R ancha mellada monofásica en I/V6 (+${v6Qrs.max.toFixed(2)} mV)`;
+  } else if (rId === 'vt_fascicular_verapamil' || rId === 'fascicular_vt_anterior') {
+    qrsMorphologySummary =
+      rId === 'fascicular_vt_anterior'
+        ? `QRS ancho (${qrsMeasuredMs} ms) con patrón BRDHH en V1 (+${v1Qrs.max.toFixed(2)} mV) + eje derecho tipo HBPI (TV fascicular anterior)`
+        : `QRS ancho (${qrsMeasuredMs} ms) con patrón BRDHH en V1 (+${v1Qrs.max.toFixed(2)} mV) + eje izquierdo tipo HBAI (TV fascicular de Belhassen)`;
   } else if (rId === 'vt_outflow_tract') {
     qrsMorphologySummary = `QRS ancho (${qrsMeasuredMs} ms) con patrón BRIHH en V1 (${v1Qrs.min.toFixed(2)} mV) + eje inferior vertical (TSVD)`;
   } else if (rId === 'avrt_antidromic') {
     qrsMorphologySummary = `QRS ancho máximamente preexcitado (${qrsMeasuredMs} ms) con conducción anterógrada por vía accesoria`;
   } else if (rId === 'mahaim_preexcitation') {
     qrsMorphologySummary = `QRS ancho (${qrsMeasuredMs} ms) tipo BRIHH por preexcitación atriofascicular (fibras de Mahaim)`;
-  } else if (rId === 'wpw') {
-    qrsMorphologySummary = `Empastamiento inicial (onda delta) que ensancha el QRS (${qrsMeasuredMs} ms)`;
+  } else if (rId === 'wpw' || rId === 'wpw_intermittent') {
+    qrsMorphologySummary =
+      rId === 'wpw_intermittent'
+        ? `Alternancia entre complejos preexcitados (onda delta) y complejos estrechos normales`
+        : `Empastamiento inicial (onda delta) que ensancha el QRS (${qrsMeasuredMs} ms)`;
   } else if (rId === 'wpw_afib') {
     qrsMorphologySummary = 'QRS ancho preexcitado de morfología y anchura variables latido a latido';
-  } else if (rId === 'vt_mono' || rId === 'nsvt' || rId === 'wide_tachy' || rId === 'riva' || rId === 'idioventricular' || rId === 'ventricular_escape') {
+  } else if (rId === 'sodium_channel_blocker_toxicity') {
+    qrsMorphologySummary = `QRS muy ancho (${qrsMeasuredMs} ms) con onda S terminal en I/aVL y onda R terminal prominente en aVR`;
+  } else if (rId === 'katz_wachtel') {
+    qrsMorphologySummary = `Complejos RS bifásicos gigantes en precordiales medias (signo de Katz-Wachtel · hipertrofia biventricular)`;
+  } else if (rId === 'hcm_septal') {
+    qrsMorphologySummary = `Ondas R altas con ondas Q estrechas y profundas "en daga" en derivaciones laterales`;
+  } else if (rId === 'vt_mono' || rId === 'nsvt' || rId === 'wide_tachy' || rId === 'riva' || rId === 'idioventricular' || rId === 'ventricular_escape' || rId === 'frederick_syndrome') {
     qrsMorphologySummary = `QRS ancho (${qrsMeasuredMs} ms) de origen ventricular con concordancia precordial`;
-  } else if (rId === 'torsades' || rId === 'vt_poly') {
-    qrsMorphologySummary = 'QRS anchos de eje y amplitud cambiantes en husos polimórficos';
+  } else if (rId === 'torsades' || rId === 'vt_poly' || rId === 'cpvt') {
+    qrsMorphologySummary =
+      rId === 'cpvt'
+        ? 'QRS anchos polimórficos/bidireccionales con alternancia de eje inducida por catecolaminas'
+        : 'QRS anchos de eje y amplitud cambiantes en husos polimórficos';
   } else if (rId.startsWith('pacemaker')) {
     qrsMorphologySummary =
       rId === 'pacemaker_aai'
         ? 'Espiga auricular previa a P con QRS estrecho conducido'
         : rId === 'pacemaker_crt'
         ? 'Espiga de estimulación con R dominante en V1 (resincronización biventricular)'
+        : rId === 'pacemaker_pmt'
+        ? 'Espigas ventriculares rápidas en asa sin fin (PMT) con captura tipo BRIHH'
+        : rId === 'pacemaker_runaway'
+        ? 'Descarga rápida descontrolada de espículas ventriculares (emergencia runaway)'
         : 'Espiga de estimulación seguida de QRS ancho capturado (imagen tipo BRI)';
   } else if (qrsMeasuredMs >= 120) {
     qrsMorphologySummary = `QRS ancho (${qrsMeasuredMs} ms) con alteración de conducción intraventricular`;
@@ -887,11 +1052,19 @@ export function measureGeneratedEcg(
   }
 
   let stTSummary = '';
-  if (rId === 'pericarditis' || rId === 'myopericarditis') {
+  if (rId === 'pericarditis' || rId === 'myopericarditis' || rId === 'dressler_syndrome') {
     stTSummary =
-      rId === 'myopericarditis'
+      rId === 'dressler_syndrome'
+        ? `Elevación cóncava difusa del ST (II: +${stLeadII.toFixed(2)} mV) con descenso PR sobre cicatriz Q post-infarto (Dressler)`
+        : rId === 'myopericarditis'
         ? `Elevación difusa del ST (II: +${stLeadII.toFixed(2)} mV, V5: +${stLeadV5.toFixed(2)} mV) con descenso PR y afectación miocárdica`
         : `Elevación cóncava difusa del ST (II: +${stLeadII.toFixed(2)} mV, V5: +${stLeadV5.toFixed(2)} mV) con descenso PR y T concordante`;
+  } else if (rId === 'cardiac_memory') {
+    stTSummary = `Memoria cardíaca (Chatterjee): inversión profunda de onda T en V2–V4 y II (${tII.min.toFixed(2)} mV) con onda T positiva en aVL/I`;
+  } else if (rId === 'ischemia_circumferential_nstemi') {
+    stTSummary = `Descenso ST subendocárdico difuso (V5: ${stLeadV5.toFixed(2)} mV) con elevación recíproca en aVR (patrón multivaso/tronco común)`;
+  } else if (rId === 'hypokalemia_severe') {
+    stTSummary = `Descenso marcado del ST (V2: ${stLeadV2.toFixed(2)} mV) con onda T aplanada y onda U gigante (pseudo-QT largo)`;
   } else if (rId === 'pericarditis_stage2' || rId === 'pericarditis_stage3' || rId === 'pericarditis_stage4') {
     stTSummary =
       rId === 'pericarditis_stage3'
@@ -901,9 +1074,9 @@ export function measureGeneratedEcg(
         : `Resolución de alteraciones de repolarización (Estadio IV)`;
   } else if (rId === 'spiked_helmet_sign') {
     stTSummary = `Elevación aparente de línea basal previa al QRS en domo ("Spiked Helmet" en inferiores/apicales)`;
-  } else if (rId === 'brugada_type1') {
-    stTSummary = `Elevación convexa coved en V1–V2 (${stLeadV2 >= 0 ? '+' : ''}${stLeadV2.toFixed(2)} mV) con T negativa simétrica`;
-  } else if (rId.includes('stemi') || rId === 'prinzmetal_vasospasm' || rId === 'kounis_syndrome') {
+  } else if (rId === 'brugada_type1' || rId === 'brugada_phenocopy') {
+    stTSummary = `Elevación convexa coved en V1–V2 (${stLeadV2 >= 0 ? '+' : ''}${stLeadV2.toFixed(2)} mV) con T negativa simétrica${rId === 'brugada_phenocopy' ? ' (fenocopia reversible)' : ''}`;
+  } else if (rId.includes('stemi') || rId === 'prinzmetal_vasospasm' || rId === 'kounis_syndrome' || rId === 'ventricular_aneurysm_inferior') {
     stTSummary = `Corriente de lesión regional (ST II: ${stLeadII >= 0 ? '+' : ''}${stLeadII.toFixed(2)} mV, V2: ${stLeadV2 >= 0 ? '+' : ''}${stLeadV2.toFixed(2)} mV, V5: ${stLeadV5 >= 0 ? '+' : ''}${stLeadV5.toFixed(2)} mV)`;
   } else if (qrsMeasuredMs >= 120) {
     stTSummary =

@@ -118,7 +118,11 @@ export const ProfileView: React.FC = () => {
 
       {/* 4-Column Clinical Metrics Strip */}
       <section className="border border-[#263B35] bg-[#192824] grid grid-cols-2 lg:grid-cols-4 divide-y lg:divide-y-0 divide-x divide-[#263B35]">
-        <div className="p-4 space-y-1">
+        <button
+          type="button"
+          onClick={() => setActiveModule('progreso')}
+          className="p-4 space-y-1 text-left hover:bg-[#1F322D] transition-colors cursor-pointer"
+        >
           <div className="flex items-center gap-1.5 text-xs text-[#8FA89F]">
             <Award className="w-3.5 h-3.5 text-[#20D69A] shrink-0" aria-hidden="true" />
             <span>Nivel real</span>
@@ -129,9 +133,13 @@ export const ProfileView: React.FC = () => {
           <div className="text-[11px] font-mono-tabular text-[#20D69A]">
             {analytics.overallProgressPercent}% progreso global
           </div>
-        </div>
+        </button>
 
-        <div className="p-4 space-y-1">
+        <button
+          type="button"
+          onClick={() => setActiveModule('biblioteca')}
+          className="p-4 space-y-1 text-left hover:bg-[#1F322D] transition-colors cursor-pointer"
+        >
           <div className="flex items-center gap-1.5 text-xs text-[#8FA89F]">
             <Target className="w-3.5 h-3.5 text-[#B8F3D9] shrink-0" aria-hidden="true" />
             <span>Precisión media</span>
@@ -142,9 +150,13 @@ export const ProfileView: React.FC = () => {
           <div className="text-[11px] text-[#8FA89F]">
             {analytics.rhythmsPracticedCount} ritmos practicados
           </div>
-        </div>
+        </button>
 
-        <div className="p-4 space-y-1">
+        <button
+          type="button"
+          onClick={() => setActiveModule('inicio')}
+          className="p-4 space-y-1 text-left hover:bg-[#1F322D] transition-colors cursor-pointer"
+        >
           <div className="flex items-center gap-1.5 text-xs text-[#8FA89F]">
             <Flame className="w-3.5 h-3.5 text-[#E5B85C] shrink-0" aria-hidden="true" />
             <span>Racha diaria</span>
@@ -158,9 +170,13 @@ export const ProfileView: React.FC = () => {
           <div className="text-[11px] text-[#8FA89F]">
             {persisted.profile.dailyChallengeCompleted ? 'Reto diario completado' : 'Reto diario disponible'}
           </div>
-        </div>
+        </button>
 
-        <div className="p-4 space-y-1">
+        <button
+          type="button"
+          onClick={() => setActiveModule('evaluaciones')}
+          className="p-4 space-y-1 text-left hover:bg-[#1F322D] transition-colors cursor-pointer"
+        >
           <div className="flex items-center gap-1.5 text-xs text-[#8FA89F]">
             <ClipboardCheck className="w-3.5 h-3.5 text-[#20D69A] shrink-0" aria-hidden="true" />
             <span>Sesiones guardadas</span>
@@ -171,7 +187,7 @@ export const ProfileView: React.FC = () => {
           <div className="text-[11px] font-mono-tabular text-[#8FA89F]">
             {analytics.lessonsCompletedCount}/{analytics.totalLessonsCount} lecciones
           </div>
-        </div>
+        </button>
       </section>
 
       {/* Split Editable Profile + Saved Top Scores */}
@@ -315,12 +331,16 @@ export const ProfileView: React.FC = () => {
                       ? 'Emergencia'
                       : 'Clásico';
                   return (
-                    <div
+                    <button
                       key={ms.modeKey}
-                      className="px-3.5 py-2.5 flex items-center justify-between gap-3 text-xs"
+                      type="button"
+                      onClick={() =>
+                        setActiveModule(ms.group === 'emergency' ? 'emergencias' : 'evaluaciones')
+                      }
+                      className="w-full px-3.5 py-2.5 flex items-center justify-between gap-3 text-xs text-left hover:bg-[#1F322D] transition-colors group cursor-pointer"
                     >
                       <div className="min-w-0 space-y-0.5">
-                        <div className="text-[#EAF3EF] font-medium leading-snug break-words">
+                        <div className="text-[#EAF3EF] group-hover:text-[#20D69A] font-medium leading-snug break-words transition-colors">
                           {ms.modeLabel}
                         </div>
                         <div className="text-[11px] font-mono-tabular text-[#8FA89F]">
@@ -334,7 +354,7 @@ export const ProfileView: React.FC = () => {
                           {ms.bestCorrect}/{ms.bestTotal}
                         </div>
                       </div>
-                    </div>
+                    </button>
                   );
                 })}
               </div>
@@ -344,7 +364,13 @@ export const ProfileView: React.FC = () => {
           <div className="pt-3 border-t border-[#263B35] text-xs text-[#8FA89F] flex flex-wrap items-center justify-between gap-2">
             <span>
               Última actividad:{' '}
-              <span className="text-[#EAF3EF] font-medium">{persisted.lastActivityLabel}</span>
+              <button
+                type="button"
+                onClick={() => setActiveModule('progreso')}
+                className="text-[#EAF3EF] hover:text-[#20D69A] font-medium hover:underline transition-colors cursor-pointer"
+              >
+                {persisted.lastActivityLabel}
+              </button>
             </span>
           </div>
         </section>

@@ -69,6 +69,6 @@ test('6-mode 1000-ECG training quiz builder produces valid randomized questions 
   assert.equal(
     ECG_500_CATALOG.filter((r) => r.categoryId === 'emergencias' && typeof r.shockable === 'boolean')
       .length,
-    93
+    100
   );
 });

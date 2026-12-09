@@ -18,7 +18,7 @@ import {
 } from 'lucide-react';
 import { MiniEcgStrip } from '../components/canvas/MiniEcgStrip';
 import { ACADEMY_LESSONS } from '../data/academy';
-import { BIBLIOGRAPHY_SOURCES, MEGA_CATEGORY_META } from '../data/bibliography';
+import { BIBLIOGRAPHY_ATLAS_PLATES, BIBLIOGRAPHY_SOURCES, MEGA_CATEGORY_META } from '../data/bibliography';
 import { EMERGENCY_SCENARIOS } from '../data/emergencies';
 import { ECG_500_CATEGORIES } from '../data/ecg500/categories';
 import { EXAM_MODE_INFO } from '../data/evaluations';
@@ -48,6 +48,8 @@ export const DashboardView: React.FC = () => {
   const openTwelveLeadViewer = useAppStore((s) => s.openTwelveLeadViewer);
   const openClinicalCases = useAppStore((s) => s.openClinicalCases);
   const openMegaCategoryInLibrary = useAppStore((s) => s.openMegaCategoryInLibrary);
+  const openRhythmInLibrary = useAppStore((s) => s.openRhythmInLibrary);
+  const openAcademyLesson = useAppStore((s) => s.openAcademyLesson);
   const loadRhythmInSimulator = useAppStore((s) => s.loadRhythmInSimulator);
   const completeDailyChallenge = useAppStore((s) => s.completeDailyChallenge);
   const recordRhythmPractice = useAppStore((s) => s.recordRhythmPractice);
@@ -192,8 +194,8 @@ export const DashboardView: React.FC = () => {
         id: 'bibliografia',
         code: '10',
         title: 'Bibliografía Clínica',
-        metric: `${BIBLIOGRAPHY_SOURCES.length} fuentes`,
-        description: 'Guías clínicas, reglas de medición y carga de documentos PDF.',
+        metric: `${BIBLIOGRAPHY_SOURCES.length} fuentes · ${BIBLIOGRAPHY_ATLAS_PLATES.length} láminas`,
+        description: 'Tratados, guías clínicas, atlas visual HD, reglas y carga de PDF.',
         icon: BookMarked,
         accentClass: 'text-[#B8F3D9]',
       },
@@ -249,9 +251,13 @@ export const DashboardView: React.FC = () => {
       {/* Clinical Workstation Hero Console */}
       <section className="border border-[#263B35] bg-[#192824] grid grid-cols-1 xl:grid-cols-12">
         <div className="xl:col-span-7 p-4 sm:p-5 space-y-3">
-          <div className="text-xs font-mono-tabular text-[#B8F3D9]">
+          <button
+            type="button"
+            onClick={() => setActiveModule('perfil')}
+            className="text-xs font-mono-tabular text-[#B8F3D9] hover:text-[#20D69A] hover:underline transition-colors cursor-pointer"
+          >
             {persisted.profile.role} · Nivel {analytics.computedLevel}
-          </div>
+          </button>
           <h2 className="text-xl sm:text-2xl font-bold tracking-tight text-[#EAF3EF] text-balance">
             {persisted.profile.name}
           </h2>
@@ -260,7 +266,13 @@ export const DashboardView: React.FC = () => {
           </p>
           <div className="text-xs text-[#8FA89F]">
             Última actividad:{' '}
-            <span className="text-[#EAF3EF] font-medium">{persisted.lastActivityLabel}</span>
+            <button
+              type="button"
+              onClick={() => setActiveModule('progreso')}
+              className="text-[#EAF3EF] hover:text-[#20D69A] font-medium hover:underline transition-colors cursor-pointer"
+            >
+              {persisted.lastActivityLabel}
+            </button>
           </div>
           <div className="grid grid-cols-1 sm:flex sm:flex-wrap items-center gap-2 pt-1">
             <button
@@ -290,19 +302,36 @@ export const DashboardView: React.FC = () => {
           </div>
         </div>
 
-        <div className="xl:col-span-5 border-t xl:border-t-0 xl:border-l border-[#263B35] bg-[#101A18] p-3 sm:p-4 flex flex-col justify-between gap-2">
-          <div className="flex items-center justify-between text-[11px] font-mono-tabular text-[#8FA89F]">
-            <span>DERIVACIÓN II · BASAL</span>
-            <span className="text-[#20D69A]">25 mm/s · 10 mm/mV</span>
+        <button
+          type="button"
+          onClick={() => handleOpenModuleCard({ id: 'simulador' })}
+          aria-label="Abrir monitor ECG en tiempo real"
+          className="xl:col-span-5 border-t xl:border-t-0 xl:border-l border-[#263B35] bg-[#101A18] hover:bg-[#13201D] p-3 sm:p-4 flex flex-col justify-between gap-2 text-left group transition-colors cursor-pointer"
+        >
+          <div className="w-full flex items-center justify-between text-[11px] font-mono-tabular text-[#8FA89F]">
+            <span className="group-hover:text-[#EAF3EF] transition-colors">DERIVACIÓN II · BASAL</span>
+            <span className="text-[#20D69A] inline-flex items-center gap-1">
+              <span>25 mm/s · 10 mm/mV</span>
+              <ArrowRight className="w-3 h-3 opacity-70 group-hover:translate-x-0.5 transition-transform" aria-hidden="true" />
+            </span>
           </div>
-          <MiniEcgStrip animate height={isMobile ? 110 : 148} lead="II" durationSec={4.0} />
-        </div>
+          <div className="w-full pointer-events-none">
+            <MiniEcgStrip animate height={isMobile ? 110 : 148} lead="II" durationSec={4.0} />
+          </div>
+        </button>
       </section>
 
       {/* Hairline-Divided Telemetry KPI Strip */}
       <section className="border border-[#263B35] bg-[#192824] grid grid-cols-2 lg:grid-cols-4 divide-y lg:divide-y-0 divide-x divide-[#263B35]">
-        <div className="p-3.5 sm:p-4">
-          <div className="text-xs text-[#8FA89F]">Progreso general</div>
+        <button
+          type="button"
+          onClick={() => setActiveModule('progreso')}
+          className="p-3.5 sm:p-4 text-left hover:bg-[#1F322D] transition-colors group cursor-pointer"
+        >
+          <div className="flex items-center justify-between gap-1 text-xs text-[#8FA89F] group-hover:text-[#EAF3EF]">
+            <span>Progreso general</span>
+            <ArrowRight className="w-3 h-3 opacity-0 group-hover:opacity-100 text-[#20D69A] transition-opacity" aria-hidden="true" />
+          </div>
           <div className="mt-1 text-xl sm:text-2xl font-bold font-mono-tabular text-[#20D69A]">
             {analytics.overallProgressPercent}%
           </div>
@@ -312,35 +341,56 @@ export const DashboardView: React.FC = () => {
               style={{ width: `${analytics.overallProgressPercent}%` }}
             />
           </div>
-        </div>
+        </button>
 
-        <div className="p-3.5 sm:p-4">
-          <div className="text-xs text-[#8FA89F]">Lecciones completadas</div>
+        <button
+          type="button"
+          onClick={() => setActiveModule('academia')}
+          className="p-3.5 sm:p-4 text-left hover:bg-[#1F322D] transition-colors group cursor-pointer"
+        >
+          <div className="flex items-center justify-between gap-1 text-xs text-[#8FA89F] group-hover:text-[#EAF3EF]">
+            <span>Lecciones completadas</span>
+            <ArrowRight className="w-3 h-3 opacity-0 group-hover:opacity-100 text-[#20D69A] transition-opacity" aria-hidden="true" />
+          </div>
           <div className="mt-1 text-xl sm:text-2xl font-bold font-mono-tabular text-[#EAF3EF]">
             {analytics.lessonsCompletedCount} / {analytics.totalLessonsCount}
           </div>
           <div className="mt-1 text-[11px] sm:text-xs text-[#8FA89F]">5 niveles estructurados</div>
-        </div>
+        </button>
 
-        <div className="p-3.5 sm:p-4">
-          <div className="text-xs text-[#8FA89F]">Precisión global</div>
+        <button
+          type="button"
+          onClick={() => setActiveModule('evaluaciones')}
+          className="p-3.5 sm:p-4 text-left hover:bg-[#1F322D] transition-colors group cursor-pointer"
+        >
+          <div className="flex items-center justify-between gap-1 text-xs text-[#8FA89F] group-hover:text-[#EAF3EF]">
+            <span>Precisión global</span>
+            <ArrowRight className="w-3 h-3 opacity-0 group-hover:opacity-100 text-[#B8F3D9] transition-opacity" aria-hidden="true" />
+          </div>
           <div className="mt-1 text-xl sm:text-2xl font-bold font-mono-tabular text-[#B8F3D9]">
             {analytics.averageAccuracyPercent !== null ? `${analytics.averageAccuracyPercent}%` : 'Sin datos'}
           </div>
           <div className="mt-1 text-[11px] sm:text-xs text-[#8FA89F]">
             {analytics.examCount} evaluaciones
           </div>
-        </div>
+        </button>
 
-        <div className="p-3.5 sm:p-4">
-          <div className="text-xs text-[#8FA89F]">Ritmos dominados</div>
+        <button
+          type="button"
+          onClick={() => openMegaCategoryInLibrary('all')}
+          className="p-3.5 sm:p-4 text-left hover:bg-[#1F322D] transition-colors group cursor-pointer"
+        >
+          <div className="flex items-center justify-between gap-1 text-xs text-[#8FA89F] group-hover:text-[#EAF3EF]">
+            <span>Ritmos dominados</span>
+            <ArrowRight className="w-3 h-3 opacity-0 group-hover:opacity-100 text-[#20D69A] transition-opacity" aria-hidden="true" />
+          </div>
           <div className="mt-1 text-xl sm:text-2xl font-bold font-mono-tabular text-[#EAF3EF]">
             {analytics.rhythmsMasteredCount} / {analytics.totalRhythmsCount}
           </div>
           <div className="mt-1 text-[11px] sm:text-xs font-mono-tabular text-[#8FA89F]">
             Racha diaria: {persisted.profile.dailyStreak} d
           </div>
-        </div>
+        </button>
       </section>
 
       {/* Workstation Module Index */}
@@ -535,17 +585,31 @@ export const DashboardView: React.FC = () => {
               <h3 className="text-xs font-semibold uppercase tracking-wider text-[#8FA89F]">
                 Siguiente lección sugerida
               </h3>
-              <span className="text-xs text-[#B8F3D9]">{nextLesson.levelName}</span>
+              <button
+                type="button"
+                onClick={() => openAcademyLesson(nextLesson.id, nextLesson.level)}
+                className="text-xs text-[#B8F3D9] hover:text-[#20D69A] hover:underline cursor-pointer"
+              >
+                {nextLesson.levelName}
+              </button>
             </div>
-            <div className="text-sm font-semibold text-[#EAF3EF]">{nextLesson.title}</div>
-            <p className="text-xs text-[#8FA89F] leading-relaxed">{nextLesson.summary}</p>
             <button
               type="button"
-              onClick={() => setActiveModule('academia')}
-              className="min-h-[40px] px-3.5 py-2 bg-[#1F322D] hover:bg-[#253B35] border border-[#263B35] text-xs font-semibold text-[#EAF3EF] transition-colors inline-flex items-center gap-2 rounded-sm"
+              onClick={() => openAcademyLesson(nextLesson.id, nextLesson.level)}
+              className="block text-left group cursor-pointer space-y-1"
+            >
+              <div className="text-sm font-semibold text-[#EAF3EF] group-hover:text-[#20D69A] transition-colors">
+                {nextLesson.title}
+              </div>
+              <p className="text-xs text-[#8FA89F] leading-relaxed">{nextLesson.summary}</p>
+            </button>
+            <button
+              type="button"
+              onClick={() => openAcademyLesson(nextLesson.id, nextLesson.level)}
+              className="min-h-[40px] px-3.5 py-2 bg-[#1F322D] hover:bg-[#253B35] border border-[#263B35] hover:border-[#20D69A] text-xs font-semibold text-[#EAF3EF] transition-colors inline-flex items-center gap-2 rounded-sm cursor-pointer"
             >
               <BookOpen className="w-3.5 h-3.5 text-[#20D69A]" aria-hidden="true" />
-              <span>Abrir Academia ECG</span>
+              <span>Abrir lección en Academia</span>
             </button>
           </section>
 
@@ -557,7 +621,7 @@ export const DashboardView: React.FC = () => {
               <button
                 type="button"
                 onClick={() => openMegaCategoryInLibrary('all')}
-                className="text-xs text-[#B8F3D9] hover:underline"
+                className="text-xs text-[#B8F3D9] hover:underline cursor-pointer"
               >
                 Ver todos
               </button>
@@ -565,14 +629,20 @@ export const DashboardView: React.FC = () => {
             <div className="divide-y divide-[#263B35]">
               {analytics.pendingRhythms.slice(0, 4).map((r) => (
                 <div key={r.id} className="py-2.5 flex items-center justify-between gap-2">
-                  <div className="min-w-0">
-                    <div className="text-xs font-medium text-[#EAF3EF] leading-snug">{r.name}</div>
-                    <div className="text-[11px] text-[#8FA89F]">{r.category}</div>
-                  </div>
+                  <button
+                    type="button"
+                    onClick={() => openRhythmInLibrary(r.id)}
+                    className="min-w-0 flex-1 text-left group cursor-pointer"
+                  >
+                    <div className="text-xs font-medium text-[#EAF3EF] group-hover:text-[#20D69A] transition-colors leading-snug">
+                      {r.name}
+                    </div>
+                    <div className="text-[11px] text-[#8FA89F]">{r.category} · Ver ficha</div>
+                  </button>
                   <button
                     type="button"
                     onClick={() => loadRhythmInSimulator(r.id, true)}
-                    className="min-h-[36px] px-3 py-1 bg-[#101A18] hover:bg-[#1F322D] border border-[#263B35] text-[11px] font-medium text-[#20D69A] shrink-0 rounded-sm"
+                    className="min-h-[36px] px-3 py-1 bg-[#101A18] hover:bg-[#1F322D] border border-[#263B35] hover:border-[#20D69A] text-[11px] font-medium text-[#20D69A] shrink-0 rounded-sm cursor-pointer"
                   >
                     Simular
                   </button>
@@ -609,9 +679,16 @@ export const DashboardView: React.FC = () => {
             ) : (
               <div className="divide-y divide-[#263B35]">
                 {persisted.examHistory.slice(0, 3).map((ex) => (
-                  <div key={ex.id} className="py-2 flex items-center justify-between text-xs">
+                  <button
+                    key={ex.id}
+                    type="button"
+                    onClick={() => setActiveModule('progreso')}
+                    className="w-full py-2 flex items-center justify-between text-xs text-left hover:bg-[#1F322D] px-1.5 -mx-1.5 rounded-sm transition-colors group cursor-pointer"
+                  >
                     <div className="min-w-0 pr-2">
-                      <div className="font-medium text-[#EAF3EF] leading-snug">{ex.modeLabel}</div>
+                      <div className="font-medium text-[#EAF3EF] group-hover:text-[#20D69A] transition-colors leading-snug">
+                        {ex.modeLabel}
+                      </div>
                       <div className="text-[11px] font-mono-tabular text-[#8FA89F]">
                         {ex.correctCount}/{ex.totalQuestions} · {ex.elapsedSec} s
                       </div>
@@ -623,7 +700,7 @@ export const DashboardView: React.FC = () => {
                     >
                       {ex.percentage}%
                     </span>
-                  </div>
+                  </button>
                 ))}
               </div>
             )}

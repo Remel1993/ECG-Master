@@ -2269,6 +2269,7 @@ const EXPANSION_ITEMS: ExpansionEntry[] = [
       vignette: 'Paciente crítico ventilado con lactacidemia progresiva y signo del Casco Prusiano en II/III/aVF: marcador de mortalidad extrema.',
       affectedLeads: ['II', 'III', 'aVF', 'V3', 'V4'],
       urgency: 'Crítica / Emergencia Vital',
+      shockable: false,
     },
   },
   {
@@ -2282,6 +2283,7 @@ const EXPANSION_ITEMS: ExpansionEntry[] = [
       vignette: 'Oclusión ostial de DA con supradesnivel V1–V6/I/aVL, hipotensión refractaria y taquicardia compensadora.',
       affectedLeads: ['V1', 'V2', 'V3', 'V4', 'V5', 'I', 'aVL'],
       urgency: 'Crítica / Emergencia Vital',
+      shockable: false,
     },
   },
   {
@@ -2365,6 +2367,7 @@ const EXPANSION_ITEMS: ExpansionEntry[] = [
       vignette: 'Onda bifásica continua sinusoidal sin P discernibles: gluconato cálcico IV en bolo inmediato para evitar asistolia/FV.',
       affectedLeads: ['II', 'V2', 'V3', 'V4'],
       urgency: 'Crítica / Emergencia Vital',
+      shockable: false,
     },
   },
   {
@@ -2392,6 +2395,7 @@ const EXPANSION_ITEMS: ExpansionEntry[] = [
       vignette: 'Sobredosis aguda de glucósidos cardíacos con hiperpotasemia asociada (> 5.5 mEq/L); indicación urgente de Fab antidigoxina.',
       affectedLeads: ['V5', 'V6', 'II', 'V1'],
       urgency: 'Crítica / Emergencia Vital',
+      shockable: false,
     },
   },
   {

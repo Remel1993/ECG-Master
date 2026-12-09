@@ -42,7 +42,7 @@ export interface ModuleViewMemory {
   academyLessonId?: string;
   academyMobileShowLesson?: boolean;
   evalTab?: 'training500' | 'classic';
-  bibTab?: 'fuentes' | 'documentos' | 'reglas';
+  bibTab?: 'fuentes' | 'atlas' | 'documentos' | 'reglas';
   bibSourceId?: string;
   bibMobileShowSource?: boolean;
 }
@@ -90,6 +90,7 @@ interface AppState {
   // Deep-link to a specific 500 ECG training mode (e.g. Casos Clínicos)
   pendingTraining500Mode: 'examen' | 'aleatorio' | 'casos' | 'emergencias' | 'experto' | 'rapido' | null;
   pendingWhiteboardAtlasId: string | null;
+  pendingWhiteboardPlate: { plateKey: string; mode: 'widget' | 'background' } | null;
 
   // Navigation & actions
   initPersistence: () => Promise<void>;
@@ -102,8 +103,15 @@ interface AppState {
   clearPendingTraining500Mode: () => void;
   openAtlasInWhiteboard: (atlasId: string) => void;
   clearPendingWhiteboardAtlasId: () => void;
+  openPlateInWhiteboard: (plateKey: string, mode?: 'widget' | 'background') => void;
+  clearPendingWhiteboardPlate: () => void;
   openRhythmInLibrary: (rhythmId: RhythmId) => void;
   openMegaCategoryInLibrary: (megaCategory: 'all' | MegaCategoryId) => void;
+  openBibliographySource: (
+    sourceId: string,
+    tab?: 'fuentes' | 'atlas' | 'documentos' | 'reglas'
+  ) => void;
+  openAcademyLesson: (lessonId: string, level?: 1 | 2 | 3 | 4 | 5) => void;
   setSimRunning: (running: boolean) => void;
   triggerSimReset: () => void;
   updateEcgParams: (partial: Partial<EcgParameters>) => void;
@@ -227,6 +235,7 @@ export const useAppStore = create<AppState>((set, get) => ({
   labLead: 'II',
   pendingTraining500Mode: null,
   pendingWhiteboardAtlasId: null,
+  pendingWhiteboardPlate: null,
 
   initPersistence: async () => {
     const { data, storageMode } = await loadPersistedData();
@@ -435,6 +444,30 @@ export const useAppStore = create<AppState>((set, get) => ({
 
   clearPendingWhiteboardAtlasId: () => set({ pendingWhiteboardAtlasId: null }),
 
+  openPlateInWhiteboard: (plateKey, mode = 'widget') => {
+    set((state) => {
+      const nextHistory = pushNavHistory(state, { module: 'pizarra' });
+      const nextPersisted: PersistedUserData = {
+        ...state.persisted,
+        lastModule: 'pizarra',
+        lastActivityLabel:
+          mode === 'background'
+            ? 'Lámina HD como fondo en Pizarra / Live'
+            : 'Lámina HD enviada a Pizarra / Live',
+      };
+      persistHelper(nextPersisted);
+      return {
+        activeModule: 'pizarra',
+        navigationHistory: nextHistory,
+        navTransitionToken: state.navTransitionToken + 1,
+        pendingWhiteboardPlate: { plateKey, mode },
+        persisted: nextPersisted,
+      };
+    });
+  },
+
+  clearPendingWhiteboardPlate: () => set({ pendingWhiteboardPlate: null }),
+
   openRhythmInLibrary: (rhythmId) => {
     const def = getRhythmById(rhythmId);
     set((state) => {
@@ -496,6 +529,55 @@ export const useAppStore = create<AppState>((set, get) => ({
           ...(megaCategory !== 'all'
             ? { libraryTab: 'base124' as const, libraryBase124Detail: false }
             : {}),
+        },
+        persisted: nextPersisted,
+      };
+    });
+  },
+
+  openBibliographySource: (sourceId, tab = 'fuentes') => {
+    set((state) => {
+      const nextHistory = pushNavHistory(state, { module: 'bibliografia' });
+      const nextPersisted: PersistedUserData = {
+        ...state.persisted,
+        lastModule: 'bibliografia',
+        lastActivityLabel: 'Consulta de referencia bibliográfica',
+      };
+      persistHelper(nextPersisted);
+      return {
+        activeModule: 'bibliografia',
+        navigationHistory: nextHistory,
+        navTransitionToken: state.navTransitionToken + 1,
+        viewMemory: {
+          ...state.viewMemory,
+          bibTab: tab,
+          bibSourceId: sourceId,
+          bibMobileShowSource: tab === 'fuentes',
+        },
+        persisted: nextPersisted,
+      };
+    });
+  },
+
+  openAcademyLesson: (lessonId, level) => {
+    set((state) => {
+      const nextHistory = pushNavHistory(state, { module: 'academia' });
+      const nextPersisted: PersistedUserData = {
+        ...state.persisted,
+        lastModule: 'academia',
+        lastActivityLabel: 'Estudio en Academia ECG',
+      };
+      persistHelper(nextPersisted);
+      return {
+        activeModule: 'academia',
+        navigationHistory: nextHistory,
+        navTransitionToken: state.navTransitionToken + 1,
+        viewMemory: {
+          ...state.viewMemory,
+          academyView: 'lessons',
+          academyLessonId: lessonId,
+          ...(level ? { academyLevel: level } : {}),
+          academyMobileShowLesson: true,
         },
         persisted: nextPersisted,
       };

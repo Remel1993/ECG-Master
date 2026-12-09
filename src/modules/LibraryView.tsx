@@ -40,6 +40,7 @@ export const LibraryView: React.FC = () => {
   const storeSelectedId = useAppStore((s) => s.librarySelectedRhythmId);
   const storeMegaCategory = useAppStore((s) => s.librarySelectedMegaCategory);
   const setActiveModule = useAppStore((s) => s.setActiveModule);
+  const openBibliographySource = useAppStore((s) => s.openBibliographySource);
   const loadRhythmInSimulator = useAppStore((s) => s.loadRhythmInSimulator);
   const recordRhythmPractice = useAppStore((s) => s.recordRhythmPractice);
   const rhythmPractice = useAppStore((s) => s.persisted.rhythmPractice);
@@ -685,16 +686,21 @@ export const LibraryView: React.FC = () => {
                   const src = getBibliographySourceById(cite.sourceId);
                   if (!src) return null;
                   return (
-                    <div
+                    <button
                       key={`${cite.sourceId}_${idx}`}
-                      className="border border-[#263B35] bg-[#101A18] p-2.5 space-y-0.5 text-[11px]"
+                      type="button"
+                      onClick={() => openBibliographySource(cite.sourceId)}
+                      className="text-left border border-[#263B35] hover:border-[#20D69A] bg-[#101A18] hover:bg-[#192824] p-2.5 space-y-0.5 text-[11px] transition-colors group cursor-pointer rounded-sm"
                     >
-                      <div className="font-semibold text-[#EAF3EF]">{src.title}</div>
+                      <div className="font-semibold text-[#EAF3EF] group-hover:text-[#20D69A] transition-colors flex items-center justify-between gap-2">
+                        <span className="truncate">{src.title}</span>
+                        <span className="text-[10px] font-mono-tabular text-[#20D69A] shrink-0">Abrir →</span>
+                      </div>
                       <div className="text-[#8FA89F]">
                         {src.author} · {src.edition}
                       </div>
                       <div className="text-[#B8F3D9]">Sección: {cite.chapter}</div>
-                    </div>
+                    </button>
                   );
                 })}
               </div>

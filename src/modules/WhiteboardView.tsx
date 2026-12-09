@@ -65,6 +65,10 @@ import { ClinicalAnatomyAtlas } from '../components/ui/ClinicalAnatomyAtlas';
 import { ClinicalSelect } from '../components/ui/ClinicalSelect';
 import { EcgWaveMeasurementsCard } from '../components/ui/EcgWaveMeasurementsCard';
 import { HexaxialAxisCard } from '../components/ui/HexaxialAxisCard';
+import {
+  PinnedMedicalPlateWidget,
+  getPlateImageSrc,
+} from '../components/ui/MedicalPlateVisual';
 import { RhythmReadingCard } from '../components/ui/RhythmReadingCard';
 import { VisualAtlasStage } from '../components/ui/VisualAtlasStage';
 import { WhiteboardClassesModal } from '../components/ui/WhiteboardClassesModal';
@@ -76,6 +80,7 @@ import {
   ReferencePanelTab,
   WhiteboardReferencePanel,
 } from '../components/ui/WhiteboardReferencePanel';
+import { getBibliographyPlateByKey } from '../data/bibliography';
 import { getVisualAtlasById } from '../data/visualAtlases';
 import {
   WhiteboardClassDeck,
@@ -848,6 +853,7 @@ interface WhiteboardSessionSnapshot {
     title: string;
     criteriaId?: string;
     atlasId?: string;
+    plateKey?: string;
     x: number;
     y: number;
     w: number;
@@ -2012,6 +2018,8 @@ export const WhiteboardView: React.FC = () => {
   const uiSoundEnabled = useAppStore((s) => s.persisted.settings.uiSoundEnabled ?? true);
   const pendingWhiteboardAtlasId = useAppStore((s) => s.pendingWhiteboardAtlasId);
   const clearPendingWhiteboardAtlasId = useAppStore((s) => s.clearPendingWhiteboardAtlasId);
+  const pendingWhiteboardPlate = useAppStore((s) => s.pendingWhiteboardPlate);
+  const clearPendingWhiteboardPlate = useAppStore((s) => s.clearPendingWhiteboardPlate);
 
   const storeParamsKey = useMemo(() => JSON.stringify(storeParams), [storeParams]);
   const initialSessionRef = useRef<WhiteboardSessionSnapshot | null | undefined>(undefined);
@@ -2347,6 +2355,7 @@ export const WhiteboardView: React.FC = () => {
     title: string;
     criteriaId?: string;
     atlasId?: string;
+    plateKey?: string;
     x: number; // world X
     y: number; // world Y
     w: number; // world width
@@ -2398,21 +2407,25 @@ export const WhiteboardView: React.FC = () => {
     const isPortrait = ch > cw * 1.05;
 
     const innerW =
-      req.kind === 'fundamental_atlas'
-        ? 460
-        : req.kind === 'rhythm_guide'
-          ? 410
-          : req.kind === 'criteria_card'
-            ? 360
-            : 440;
+      req.kind === 'hd_plate'
+        ? 480
+        : req.kind === 'fundamental_atlas'
+          ? 460
+          : req.kind === 'rhythm_guide'
+            ? 410
+            : req.kind === 'criteria_card'
+              ? 360
+              : 440;
     const maxInnerH =
-      req.kind === 'fundamental_atlas'
-        ? 420
-        : req.kind === 'rhythm_guide'
-          ? 430
-          : req.kind === 'criteria_card'
-            ? 320
-            : 360;
+      req.kind === 'hd_plate'
+        ? 460
+        : req.kind === 'fundamental_atlas'
+          ? 420
+          : req.kind === 'rhythm_guide'
+            ? 430
+            : req.kind === 'criteria_card'
+              ? 320
+              : 360;
 
     setPinnedWidgets((prev) => {
       const idx = prev.length;
@@ -2445,9 +2458,11 @@ export const WhiteboardView: React.FC = () => {
             ? 680
             : req.kind === 'rhythm_guide'
               ? 760
-              : req.kind === 'fundamental_atlas'
-                ? 880
-                : 820;
+              : req.kind === 'hd_plate'
+                ? 900
+                : req.kind === 'fundamental_atlas'
+                  ? 880
+                  : 820;
         if (idx % 3 === 0) {
           x = WORLD_W + 45;
           y = 30;
@@ -2466,6 +2481,7 @@ export const WhiteboardView: React.FC = () => {
         title: req.title,
         criteriaId: req.criteriaId,
         atlasId: req.atlasId,
+        plateKey: req.plateKey,
         x,
         y,
         w: worldW,
@@ -5872,6 +5888,47 @@ export const WhiteboardView: React.FC = () => {
     [resetView]
   );
 
+  const handleSelectPlateBg = useCallback(
+    (plateKey: string) => {
+      const src = getPlateImageSrc(plateKey);
+      if (!src) return;
+      const plate = getBibliographyPlateByKey(plateKey);
+      const label = plate?.title ?? 'Lámina médica HD';
+      setCustomImageUrl(src);
+      setCustomImageName(label);
+      setBgKind('custom_image');
+      setLiveSimActive(false);
+      setLiveSimRunning(false);
+      setRefPanelOpen(false);
+      slideAutoOpenedRefPanelRef.current = false;
+      resetView();
+      showStatus(`Fondo activo: "${label}". Ya puedes dibujar y anotar encima.`, 3200);
+    },
+    [resetView, showStatus]
+  );
+
+  // Automatically open any HD plate sent directly from Bibliografía / Atlas Visual
+  useEffect(() => {
+    if (!pendingWhiteboardPlate) return;
+    const { plateKey, mode } = pendingWhiteboardPlate;
+    const plate = getBibliographyPlateByKey(plateKey);
+    if (mode === 'background') {
+      handleSelectPlateBg(plateKey);
+    } else {
+      handlePinWidgetToBoard({
+        kind: 'hd_plate',
+        title: plate?.title ?? 'Lámina médica HD',
+        plateKey,
+      });
+    }
+    clearPendingWhiteboardPlate();
+  }, [
+    pendingWhiteboardPlate,
+    handleSelectPlateBg,
+    handlePinWidgetToBoard,
+    clearPendingWhiteboardPlate,
+  ]);
+
   const stepMarching = (direction: -1 | 1) => {
     setMarching((prev) => {
       const span = Math.abs(prev.x2 - prev.x1);
@@ -7968,6 +8025,12 @@ export const WhiteboardView: React.FC = () => {
                           {w.kind === 'fundamental_atlas' && w.atlasId && (
                             <VisualAtlasStage atlas={getVisualAtlasById(w.atlasId)} compact />
                           )}
+                          {w.kind === 'hd_plate' && w.plateKey && (
+                            <PinnedMedicalPlateWidget
+                              plateKey={w.plateKey}
+                              onSetAsBackground={handleSelectPlateBg}
+                            />
+                          )}
                         </div>
                       </div>
 
@@ -8110,6 +8173,9 @@ export const WhiteboardView: React.FC = () => {
                           )}
                           {w.kind === 'fundamental_atlas' && w.atlasId && (
                             <VisualAtlasStage atlas={getVisualAtlasById(w.atlasId)} compact />
+                          )}
+                          {w.kind === 'hd_plate' && w.plateKey && (
+                            <PinnedMedicalPlateWidget plateKey={w.plateKey} />
                           )}
                         </div>
                       </div>
@@ -8983,6 +9049,7 @@ export const WhiteboardView: React.FC = () => {
               onSetSplitPercent={setRefPanelPercent}
               onPinToBoard={handlePinWidgetToBoard}
               onSelectBoardBg={handleSelectBoardBgFromPanel}
+              onSelectPlateBg={handleSelectPlateBg}
               onClose={() => {
                 slideAutoOpenedRefPanelRef.current = false;
                 setRefPanelOpen(false);

@@ -80,7 +80,7 @@ export default defineConfig(() => {
               options: {
                 cacheName: 'atlas-images-cache',
                 expiration: {
-                  maxEntries: 24,
+                  maxEntries: 48,
                   maxAgeSeconds: 60 * 60 * 24 * 180,
                 },
                 cacheableResponse: {
@@ -119,8 +119,7 @@ export default defineConfig(() => {
           ],
         },
         devOptions: {
-          enabled: true,
-          type: 'module',
+          enabled: false,
         },
       }),
       // Copies src/assets into dist/ so root-relative URLs like

@@ -6,6 +6,8 @@ import {
   ChevronRight,
   Compass,
   HeartPulse,
+  Images,
+  Layers,
   ListChecks,
   Maximize2,
   Minimize2,
@@ -20,6 +22,8 @@ import {
 import { ClinicalAnatomyAtlas } from './ClinicalAnatomyAtlas';
 import { EcgWaveMeasurementsCard } from './EcgWaveMeasurementsCard';
 import { HexaxialAxisCard } from './HexaxialAxisCard';
+import { MedicalPlateVisual } from './MedicalPlateVisual';
+import { BIBLIOGRAPHY_ATLAS_PLATES } from '../../data/bibliography';
 import {
   ATLAS_SECTIONS,
   AtlasSectionId,
@@ -35,13 +39,15 @@ export type BoardWidgetKind =
   | 'measures'
   | 'criteria_card'
   | 'fundamental_atlas'
-  | 'rhythm_guide';
+  | 'rhythm_guide'
+  | 'hd_plate';
 
 export interface BoardWidgetRequest {
   kind: BoardWidgetKind;
   title: string;
   criteriaId?: string;
   atlasId?: string;
+  plateKey?: string;
 }
 
 export type CriteriaCategory =
@@ -720,6 +726,7 @@ interface WhiteboardReferencePanelProps {
   onSetSplitPercent: (pct: number) => void;
   onPinToBoard?: (req: BoardWidgetRequest) => void;
   onSelectBoardBg?: (kind: 'atlas_electrodes' | 'atlas_conduction' | 'atlas_hexaxial' | 'upload') => void;
+  onSelectPlateBg?: (plateKey: string) => void;
   onClose: () => void;
   fullscreen?: boolean;
 }
@@ -732,6 +739,7 @@ export const WhiteboardReferencePanel: React.FC<WhiteboardReferencePanelProps> =
   onSetSplitPercent,
   onPinToBoard,
   onSelectBoardBg,
+  onSelectPlateBg,
   onClose,
 }) => {
   const [category, setCategory] = useState<CriteriaCategory>(initialCategory ?? 'all');
@@ -744,12 +752,29 @@ export const WhiteboardReferencePanel: React.FC<WhiteboardReferencePanelProps> =
   const [checkedItems, setCheckedItems] = useState<Record<string, boolean>>({});
   const [atlasQuery, setAtlasQuery] = useState('');
   const [atlasSection, setAtlasSection] = useState<'all' | AtlasSectionId>('all');
+  const [plateQuery, setPlateQuery] = useState('');
+  const [plateFilter, setPlateFilter] = useState<'all' | 'pathology'>('all');
 
   React.useEffect(() => {
     if (initialCategory) {
       setCategory(initialCategory);
     }
   }, [initialCategory]);
+
+  const filteredPlates = useMemo(() => {
+    const q = plateQuery.trim().toLowerCase();
+    return BIBLIOGRAPHY_ATLAS_PLATES.filter((plate) => {
+      if (plateFilter === 'pathology' && !plate.isPathology) return false;
+      if (!q) return true;
+      return (
+        plate.title.toLowerCase().includes(q) ||
+        plate.subtitle.toLowerCase().includes(q) ||
+        plate.category.toLowerCase().includes(q) ||
+        plate.caption.toLowerCase().includes(q) ||
+        (plate.ecgHallmarks?.toLowerCase().includes(q) ?? false)
+      );
+    });
+  }, [plateFilter, plateQuery]);
 
   const filteredAtlases = useMemo(() => {
     const q = atlasQuery.trim().toLowerCase();
@@ -1198,6 +1223,145 @@ export const WhiteboardReferencePanel: React.FC<WhiteboardReferencePanelProps> =
                 </div>
               </div>
             )}
+
+            {/* Catalog of all 24 High-Resolution Medical & Pathology Plates */}
+            <div className="border border-[#20D69A]/40 bg-[#192824] p-2.5 space-y-2">
+              <div className="flex items-center justify-between gap-2">
+                <div className="min-w-0">
+                  <div className="text-[11px] font-semibold text-[#EAF3EF] inline-flex items-center gap-1.5">
+                    <Images className="w-3.5 h-3.5 text-[#20D69A] shrink-0" aria-hidden="true" />
+                    <span className="truncate">
+                      {BIBLIOGRAPHY_ATLAS_PLATES.length} Láminas Médicas HD y Patologías
+                    </span>
+                  </div>
+                  <div className="text-[10px] text-[#8FA89F]">
+                    Úsalas como tarjeta flotante o fondo completo para dibujar en vivo
+                  </div>
+                </div>
+                <span className="px-1.5 py-0.5 bg-[#101A18] border border-[#263B35] text-[10px] font-mono-tabular text-[#20D69A] shrink-0">
+                  {filteredPlates.length}/{BIBLIOGRAPHY_ATLAS_PLATES.length}
+                </span>
+              </div>
+
+              <div className="relative">
+                <Search
+                  className="w-3.5 h-3.5 text-[#8FA89F] absolute left-2 top-1/2 -translate-y-1/2 pointer-events-none"
+                  aria-hidden="true"
+                />
+                <input
+                  type="text"
+                  value={plateQuery}
+                  onChange={(e) => setPlateQuery(e.target.value)}
+                  placeholder="Buscar lámina: pericarditis, TEP, WPW, Brugada, hiperK..."
+                  className="w-full min-h-[30px] pl-7 pr-7 bg-[#101A18] border border-[#263B35] text-[11px] text-[#EAF3EF] placeholder:text-[#6D857C] focus:outline-none focus:border-[#20D69A]"
+                />
+                {plateQuery && (
+                  <button
+                    type="button"
+                    onClick={() => setPlateQuery('')}
+                    aria-label="Limpiar búsqueda de láminas"
+                    className="absolute right-2 top-1/2 -translate-y-1/2 text-[#8FA89F] hover:text-[#EAF3EF]"
+                  >
+                    <X className="w-3 h-3" aria-hidden="true" />
+                  </button>
+                )}
+              </div>
+
+              <div className="flex flex-wrap gap-1">
+                <button
+                  type="button"
+                  onClick={() => setPlateFilter('all')}
+                  className={`min-h-[24px] px-2 border text-[10px] font-medium transition-colors ${
+                    plateFilter === 'all'
+                      ? 'bg-[#20D69A]/15 border-[#20D69A] text-[#20D69A]'
+                      : 'bg-[#101A18] border-[#263B35] text-[#8FA89F] hover:text-[#EAF3EF]'
+                  }`}
+                >
+                  Todas ({BIBLIOGRAPHY_ATLAS_PLATES.length})
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setPlateFilter('pathology')}
+                  className={`min-h-[24px] px-2 border text-[10px] font-medium transition-colors ${
+                    plateFilter === 'pathology'
+                      ? 'bg-[#20D69A]/15 border-[#20D69A] text-[#20D69A]'
+                      : 'bg-[#101A18] border-[#263B35] text-[#8FA89F] hover:text-[#EAF3EF]'
+                  }`}
+                >
+                  Patologías ({BIBLIOGRAPHY_ATLAS_PLATES.filter((p) => p.isPathology).length})
+                </button>
+              </div>
+
+              <div className="max-h-[300px] overflow-y-auto space-y-1.5 pr-0.5">
+                {filteredPlates.map((plate) => (
+                  <div
+                    key={plate.key}
+                    className="border border-[#263B35] bg-[#101A18] p-1.5 flex items-center gap-2 hover:border-[#20D69A]/60 transition-colors"
+                  >
+                    <div className="w-20 aspect-video shrink-0 border border-[#263B35] bg-[#08100E] overflow-hidden">
+                      <MedicalPlateVisual
+                        plateKey={plate.key}
+                        alt={plate.title}
+                        className="w-full h-full object-cover"
+                      />
+                    </div>
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-center gap-1 flex-wrap">
+                        <span className="text-[9px] font-mono-tabular uppercase tracking-wide text-[#20D69A] truncate">
+                          {plate.category}
+                        </span>
+                        {plate.format === 'vector' && (
+                          <span className="px-1 bg-[#192824] border border-[#263B35] text-[8px] font-mono-tabular text-[#B8F3D9]">
+                            SVG HD
+                          </span>
+                        )}
+                      </div>
+                      <div className="text-[11px] font-semibold text-[#EAF3EF] leading-tight line-clamp-1">
+                        {plate.title}
+                      </div>
+                      <div className="text-[9px] text-[#8FA89F] line-clamp-1">
+                        {plate.ecgHallmarks ?? plate.subtitle}
+                      </div>
+                    </div>
+                    <div className="flex flex-col gap-1 shrink-0">
+                      {onPinToBoard && (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            onPinToBoard({
+                              kind: 'hd_plate',
+                              title: plate.title,
+                              plateKey: plate.key,
+                            })
+                          }
+                          title={`Sacar "${plate.title}" como tarjeta flotante`}
+                          className="min-h-[24px] px-2 bg-[#20D69A] hover:bg-[#19BD87] text-[#08110F] text-[10px] font-semibold inline-flex items-center justify-center gap-1 transition-colors"
+                        >
+                          <Pin className="w-2.5 h-2.5" aria-hidden="true" />
+                          <span>Sacar</span>
+                        </button>
+                      )}
+                      {onSelectPlateBg && (
+                        <button
+                          type="button"
+                          onClick={() => onSelectPlateBg(plate.key)}
+                          title={`Usar "${plate.title}" como fondo completo de la pizarra`}
+                          className="min-h-[24px] px-2 border border-[#263B35] bg-[#192824] hover:border-[#20D69A] text-[#B8F3D9] hover:text-[#20D69A] text-[10px] font-medium inline-flex items-center justify-center gap-1 transition-colors"
+                        >
+                          <Layers className="w-2.5 h-2.5" aria-hidden="true" />
+                          <span>Fondo</span>
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                ))}
+                {filteredPlates.length === 0 && (
+                  <div className="py-4 text-center text-[11px] text-[#8FA89F]">
+                    No se encontraron láminas con &ldquo;{plateQuery}&rdquo;.
+                  </div>
+                )}
+              </div>
+            </div>
 
             {/* Catalog of all 20 Fundamentos Visuales Atlases */}
             <div className="border border-[#263B35] bg-[#192824] p-2.5 space-y-2">

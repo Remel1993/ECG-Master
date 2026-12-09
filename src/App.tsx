@@ -1,41 +1,140 @@
-import { lazy, Suspense, useEffect } from 'react';
+import { Component, type ComponentType, type ErrorInfo, type ReactNode, lazy, Suspense, useEffect, useState } from 'react';
 import { AppShell } from './components/layout/AppShell';
 import { DashboardView } from './modules/DashboardView';
 import { useAppStore } from './store/useAppStore';
 
-const VisualFundamentalsView = lazy(() =>
+function isChunkLoadError(error: unknown): boolean {
+  const message = error instanceof Error ? error.message : String(error ?? '');
+  return (
+    message.includes('Failed to fetch dynamically imported module') ||
+    message.includes('Importing a module script failed') ||
+    message.includes('Loading chunk') ||
+    message.includes('ChunkLoadError')
+  );
+}
+
+function lazyWithRetry<T extends ComponentType<Record<string, never>>>(
+  importer: () => Promise<{ default: T }>,
+  retries = 2
+) {
+  return lazy(async () => {
+    let lastError: unknown;
+    for (let attempt = 0; attempt <= retries; attempt++) {
+      try {
+        return await importer();
+      } catch (err) {
+        lastError = err;
+        if (!isChunkLoadError(err) || attempt === retries) {
+          throw err;
+        }
+        await new Promise((resolve) => setTimeout(resolve, 350 * (attempt + 1)));
+      }
+    }
+    throw lastError;
+  });
+}
+
+const VisualFundamentalsView = lazyWithRetry(() =>
   import('./modules/VisualFundamentalsView').then((m) => ({ default: m.VisualFundamentalsView }))
 );
-const AcademyView = lazy(() =>
+const AcademyView = lazyWithRetry(() =>
   import('./modules/AcademyView').then((m) => ({ default: m.AcademyView }))
 );
-const SimulatorView = lazy(() =>
+const SimulatorView = lazyWithRetry(() =>
   import('./modules/SimulatorView').then((m) => ({ default: m.SimulatorView }))
 );
-const LibraryView = lazy(() =>
+const LibraryView = lazyWithRetry(() =>
   import('./modules/LibraryView').then((m) => ({ default: m.LibraryView }))
 );
-const WhiteboardView = lazy(() =>
+const WhiteboardView = lazyWithRetry(() =>
   import('./modules/WhiteboardView').then((m) => ({ default: m.WhiteboardView }))
 );
-const BibliographyView = lazy(() =>
+const BibliographyView = lazyWithRetry(() =>
   import('./modules/BibliographyView').then((m) => ({ default: m.BibliographyView }))
 );
-const EmergenciesView = lazy(() =>
+const EmergenciesView = lazyWithRetry(() =>
   import('./modules/EmergenciesView').then((m) => ({ default: m.EmergenciesView }))
 );
-const EvaluationsView = lazy(() =>
+const EvaluationsView = lazyWithRetry(() =>
   import('./modules/EvaluationsView').then((m) => ({ default: m.EvaluationsView }))
 );
-const ProgressView = lazy(() =>
+const ProgressView = lazyWithRetry(() =>
   import('./modules/ProgressView').then((m) => ({ default: m.ProgressView }))
 );
-const ProfileView = lazy(() =>
+const ProfileView = lazyWithRetry(() =>
   import('./modules/ProfileView').then((m) => ({ default: m.ProfileView }))
 );
-const SettingsView = lazy(() =>
+const SettingsView = lazyWithRetry(() =>
   import('./modules/SettingsView').then((m) => ({ default: m.SettingsView }))
 );
+
+interface ModuleErrorBoundaryProps {
+  resetKey: string;
+  onRetry: () => void;
+  children: ReactNode;
+}
+
+interface ModuleErrorBoundaryState {
+  error: Error | null;
+}
+
+class ModuleErrorBoundary extends Component<ModuleErrorBoundaryProps, ModuleErrorBoundaryState> {
+  state: ModuleErrorBoundaryState = { error: null };
+
+  static getDerivedStateFromError(error: Error): ModuleErrorBoundaryState {
+    return { error };
+  }
+
+  componentDidUpdate(prevProps: ModuleErrorBoundaryProps) {
+    if (prevProps.resetKey !== this.props.resetKey && this.state.error) {
+      this.setState({ error: null });
+    }
+  }
+
+  componentDidCatch(_error: Error, _info: ErrorInfo) {
+    // Handled via inline recovery UI
+  }
+
+  render() {
+    if (!this.state.error) {
+      return this.props.children;
+    }
+    const isNetwork = isChunkLoadError(this.state.error);
+    return (
+      <div className="min-h-[260px] border border-[#263B35] bg-[#192824] p-6 flex flex-col items-center justify-center text-center gap-3">
+        <div className="text-sm font-semibold text-[#EAF3EF]">
+          {isNetwork
+            ? 'No se pudo cargar este módulo por una interrupción temporal.'
+            : 'Ocurrió un problema inesperado al abrir este módulo.'}
+        </div>
+        <p className="text-xs text-[#8FA89F] max-w-md leading-relaxed">
+          {isNetwork
+            ? 'La aplicación puede haberse actualizado o perdido conexión brevemente. Reintenta o recarga la página.'
+            : this.state.error.message}
+        </p>
+        <div className="flex flex-wrap items-center justify-center gap-2 pt-1">
+          <button
+            type="button"
+            onClick={() => {
+              this.setState({ error: null });
+              this.props.onRetry();
+            }}
+            className="px-3.5 py-2 bg-[#20D69A] hover:bg-[#19BD87] text-[#08110F] text-xs font-semibold rounded-sm cursor-pointer"
+          >
+            Reintentar
+          </button>
+          <button
+            type="button"
+            onClick={() => window.location.reload()}
+            className="px-3.5 py-2 bg-[#13201D] border border-[#263B35] hover:border-[#20D69A] text-[#B8F3D9] text-xs font-medium rounded-sm cursor-pointer"
+          >
+            Recargar aplicación
+          </button>
+        </div>
+      </div>
+    );
+  }
+}
 
 function ModuleLoadingFallback() {
   return (
@@ -51,6 +150,7 @@ function ModuleLoadingFallback() {
 export default function App() {
   const activeModule = useAppStore((s) => s.activeModule);
   const initPersistence = useAppStore((s) => s.initPersistence);
+  const [retryNonce, setRetryNonce] = useState(0);
 
   useEffect(() => {
     void initPersistence();
@@ -88,7 +188,12 @@ export default function App() {
 
   return (
     <AppShell>
-      <Suspense fallback={<ModuleLoadingFallback />}>{renderModule()}</Suspense>
+      <ModuleErrorBoundary
+        resetKey={`${activeModule}:${retryNonce}`}
+        onRetry={() => setRetryNonce((n) => n + 1)}
+      >
+        <Suspense fallback={<ModuleLoadingFallback />}>{renderModule()}</Suspense>
+      </ModuleErrorBoundary>
     </AppShell>
   );
 }

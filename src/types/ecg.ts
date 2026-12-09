@@ -352,6 +352,27 @@ export interface BibliographySource {
   chapters: string[];
   topics: string[];
   notes: string;
+  plateKey?: string;
+  plateTitle?: string;
+  plateCaption?: string;
+  keyTakeaways?: string[];
+  featuredRhythmIds?: RhythmId[];
+  isbnOrRef?: string;
+}
+
+export interface BibliographyAtlasPlate {
+  key: string;
+  title: string;
+  category: string;
+  subtitle: string;
+  caption: string;
+  sourceId: string;
+  rhythmIds: RhythmId[];
+  isNewEdition?: boolean;
+  isPathology?: boolean;
+  ecgHallmarks?: string;
+  teachingPoints?: string[];
+  format?: 'raster' | 'vector';
 }
 
 export interface BibliographyRuleStep {
@@ -370,6 +391,7 @@ export interface BibliographyRule {
   steps: string[];
   table: BibliographyRuleStep[];
   clinicalCaveat: string;
+  practiceRhythmId?: RhythmId;
 }
 
 export interface RhythmCitation {

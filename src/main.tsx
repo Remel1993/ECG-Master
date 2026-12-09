@@ -6,8 +6,14 @@ import './index.css';
 const isCapacitorNative = Boolean(
   (window as unknown as { Capacitor?: { isNativePlatform?: () => boolean } }).Capacitor?.isNativePlatform?.()
 );
-if (!isCapacitorNative) {
+if (!isCapacitorNative && import.meta.env.PROD) {
   registerSW({immediate: true});
+} else if (import.meta.env.DEV && typeof navigator !== 'undefined' && 'serviceWorker' in navigator) {
+  void navigator.serviceWorker.getRegistrations().then((registrations) => {
+    for (const registration of registrations) {
+      void registration.unregister();
+    }
+  });
 }
 
 if (typeof document !== 'undefined') {

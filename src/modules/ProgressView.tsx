@@ -1,12 +1,23 @@
 import React, { useMemo } from 'react';
-import { Award, BarChart3, BookOpen, Clock, Play, Target, Trophy } from 'lucide-react';
+import { Award, BarChart3, BookOpen, ChevronRight, Clock, Play, Target, Trophy } from 'lucide-react';
 import { useAppStore } from '../store/useAppStore';
+import { MegaCategoryId } from '../types/ecg';
 import { computeUserAnalytics } from '../utils/analytics';
 import { resolveTopicSimulation } from '../utils/topicSimulator';
+
+function mapCategoryToMega(label: string): 'all' | MegaCategoryId {
+  const lower = label.toLowerCase();
+  if (lower.includes('sinusal')) return 'sinusales';
+  if (lower.includes('auricular') || lower.includes('supraventricular')) return 'supraventriculares';
+  if (lower.includes('ventricular')) return 'ventriculares';
+  if (lower.includes('bloqueo')) return 'bloqueos_av';
+  return 'all';
+}
 
 export const ProgressView: React.FC = () => {
   const persisted = useAppStore((s) => s.persisted);
   const setActiveModule = useAppStore((s) => s.setActiveModule);
+  const openMegaCategoryInLibrary = useAppStore((s) => s.openMegaCategoryInLibrary);
   const loadEcgParamsInSimulator = useAppStore((s) => s.loadEcgParamsInSimulator);
   const analytics = useMemo(() => computeUserAnalytics(persisted), [persisted]);
   const savedModeScores = useMemo(
@@ -21,21 +32,35 @@ export const ProgressView: React.FC = () => {
     <div className="space-y-4">
       {/* Hairline-Divided Telemetry KPI Strip */}
       <section className="border border-[#263B35] bg-[#192824] grid grid-cols-2 lg:grid-cols-4 divide-y lg:divide-y-0 lg:divide-x divide-[#263B35]">
-        <div className="p-4">
-          <div className="flex items-center gap-2 text-xs text-[#8FA89F]">
-            <Award className="w-4 h-4 text-[#20D69A]" aria-hidden="true" />
-            <span>Nivel de dominio</span>
+        <button
+          type="button"
+          onClick={() => setActiveModule('perfil')}
+          className="p-4 text-left hover:bg-[#1F322D] transition-colors group cursor-pointer"
+        >
+          <div className="flex items-center justify-between gap-2 text-xs text-[#8FA89F] group-hover:text-[#EAF3EF]">
+            <span className="inline-flex items-center gap-2">
+              <Award className="w-4 h-4 text-[#20D69A]" aria-hidden="true" />
+              <span>Nivel de dominio</span>
+            </span>
+            <ChevronRight className="w-3.5 h-3.5 opacity-0 group-hover:opacity-100 text-[#20D69A] transition-opacity" aria-hidden="true" />
           </div>
           <div className="mt-1.5 text-2xl font-bold text-[#EAF3EF]">{analytics.computedLevel}</div>
           <div className="mt-1 text-xs font-mono-tabular text-[#20D69A]">
             {analytics.overallProgressPercent}% progreso global
           </div>
-        </div>
+        </button>
 
-        <div className="p-4">
-          <div className="flex items-center gap-2 text-xs text-[#8FA89F]">
-            <Target className="w-4 h-4 text-[#B8F3D9]" aria-hidden="true" />
-            <span>Precisión real</span>
+        <button
+          type="button"
+          onClick={() => setActiveModule('evaluaciones')}
+          className="p-4 text-left hover:bg-[#1F322D] transition-colors group cursor-pointer"
+        >
+          <div className="flex items-center justify-between gap-2 text-xs text-[#8FA89F] group-hover:text-[#EAF3EF]">
+            <span className="inline-flex items-center gap-2">
+              <Target className="w-4 h-4 text-[#B8F3D9]" aria-hidden="true" />
+              <span>Precisión real</span>
+            </span>
+            <ChevronRight className="w-3.5 h-3.5 opacity-0 group-hover:opacity-100 text-[#B8F3D9] transition-opacity" aria-hidden="true" />
           </div>
           <div className="mt-1.5 text-2xl font-bold font-mono-tabular text-[#B8F3D9]">
             {analytics.averageAccuracyPercent !== null ? `${analytics.averageAccuracyPercent}%` : 'Sin datos'}
@@ -43,23 +68,37 @@ export const ProgressView: React.FC = () => {
           <div className="mt-1 text-xs text-[#8FA89F]">
             Basado en tus respuestas reales
           </div>
-        </div>
+        </button>
 
-        <div className="p-4">
-          <div className="flex items-center gap-2 text-xs text-[#8FA89F]">
-            <Clock className="w-4 h-4 text-[#E5B85C]" aria-hidden="true" />
-            <span>Tiempo promedio / ítem</span>
+        <button
+          type="button"
+          onClick={() => setActiveModule('evaluaciones')}
+          className="p-4 text-left hover:bg-[#1F322D] transition-colors group cursor-pointer"
+        >
+          <div className="flex items-center justify-between gap-2 text-xs text-[#8FA89F] group-hover:text-[#EAF3EF]">
+            <span className="inline-flex items-center gap-2">
+              <Clock className="w-4 h-4 text-[#E5B85C]" aria-hidden="true" />
+              <span>Tiempo promedio / ítem</span>
+            </span>
+            <ChevronRight className="w-3.5 h-3.5 opacity-0 group-hover:opacity-100 text-[#E5B85C] transition-opacity" aria-hidden="true" />
           </div>
           <div className="mt-1.5 text-2xl font-bold font-mono-tabular text-[#EAF3EF]">
             {analytics.averageResponseTimeSec !== null ? `${analytics.averageResponseTimeSec} s` : '—'}
           </div>
           <div className="mt-1 text-xs text-[#8FA89F]">En exámenes y biblioteca</div>
-        </div>
+        </button>
 
-        <div className="p-4">
-          <div className="flex items-center gap-2 text-xs text-[#8FA89F]">
-            <BookOpen className="w-4 h-4 text-[#20D69A]" aria-hidden="true" />
-            <span>Actividad completada</span>
+        <button
+          type="button"
+          onClick={() => setActiveModule('academia')}
+          className="p-4 text-left hover:bg-[#1F322D] transition-colors group cursor-pointer"
+        >
+          <div className="flex items-center justify-between gap-2 text-xs text-[#8FA89F] group-hover:text-[#EAF3EF]">
+            <span className="inline-flex items-center gap-2">
+              <BookOpen className="w-4 h-4 text-[#20D69A]" aria-hidden="true" />
+              <span>Actividad completada</span>
+            </span>
+            <ChevronRight className="w-3.5 h-3.5 opacity-0 group-hover:opacity-100 text-[#20D69A] transition-opacity" aria-hidden="true" />
           </div>
           <div className="mt-1.5 text-2xl font-bold font-mono-tabular text-[#EAF3EF]">
             {analytics.lessonsCompletedCount}/{analytics.totalLessonsCount}
@@ -67,7 +106,7 @@ export const ProgressView: React.FC = () => {
           <div className="mt-1 text-xs font-mono-tabular text-[#8FA89F]">
             {analytics.scenariosCompletedCount} emergencias · {analytics.examCount} exámenes
           </div>
-        </div>
+        </button>
       </section>
 
       {/* Category Mastery Chart + Recurring Errors */}
@@ -83,13 +122,21 @@ export const ProgressView: React.FC = () => {
             </span>
           </div>
 
-          <div className="space-y-3">
+          <div className="space-y-1.5">
             {analytics.categoryMastery.map((cat) => {
               const pct = cat.total > 0 ? Math.round((cat.practiced / cat.total) * 100) : 0;
               return (
-                <div key={cat.category} className="space-y-1.5">
-                  <div className="flex items-center justify-between text-xs">
-                    <span className="text-[#EAF3EF] font-medium">{cat.category}</span>
+                <button
+                  key={cat.category}
+                  type="button"
+                  onClick={() => openMegaCategoryInLibrary(mapCategoryToMega(cat.category))}
+                  className="w-full text-left space-y-1.5 p-2 -mx-2 rounded-sm hover:bg-[#1F322D] transition-colors group cursor-pointer"
+                >
+                  <div className="flex items-center justify-between text-xs gap-2">
+                    <span className="text-[#EAF3EF] group-hover:text-[#20D69A] font-medium transition-colors inline-flex items-center gap-1">
+                      <span>{cat.category}</span>
+                      <ChevronRight className="w-3 h-3 opacity-0 group-hover:opacity-100 text-[#20D69A] transition-opacity" aria-hidden="true" />
+                    </span>
                     <span className="font-mono-tabular text-[#8FA89F]">
                       {cat.practiced}/{cat.total} practicados · Precisión:{' '}
                       <span className="text-[#20D69A]">
@@ -97,13 +144,13 @@ export const ProgressView: React.FC = () => {
                       </span>
                     </span>
                   </div>
-                  <div className="h-2 bg-[#101A18] border border-[#263B35] overflow-hidden">
+                  <div className="h-2 bg-[#101A18] border border-[#263B35] group-hover:border-[#20D69A]/50 overflow-hidden transition-colors">
                     <div
-                      className="h-full bg-[#B8F3D9] transition-all"
+                      className="h-full bg-[#B8F3D9] group-hover:bg-[#20D69A] transition-all"
                       style={{ width: `${pct}%` }}
                     />
                   </div>
-                </div>
+                </button>
               );
             })}
           </div>
@@ -195,12 +242,18 @@ export const ProgressView: React.FC = () => {
                   ? 'Emergencia'
                   : 'Clásico';
               return (
-                <div
+                <button
                   key={ms.modeKey}
-                  className="bg-[#101A18] border border-[#263B35] px-3 py-2.5 flex items-center justify-between gap-3 text-xs"
+                  type="button"
+                  onClick={() =>
+                    setActiveModule(ms.group === 'emergency' ? 'emergencias' : 'evaluaciones')
+                  }
+                  className="bg-[#101A18] hover:bg-[#1F322D] border border-[#263B35] hover:border-[#20D69A]/60 px-3 py-2.5 flex items-center justify-between gap-3 text-xs text-left transition-colors group cursor-pointer"
                 >
                   <div className="min-w-0 space-y-0.5">
-                    <div className="text-[#EAF3EF] font-medium leading-snug break-words">{ms.modeLabel}</div>
+                    <div className="text-[#EAF3EF] group-hover:text-[#20D69A] font-medium leading-snug break-words transition-colors">
+                      {ms.modeLabel}
+                    </div>
                     <div className="text-[11px] font-mono-tabular text-[#8FA89F]">
                       {groupLabel} · Últ. {ms.lastPercent}% · {ms.attempts}{' '}
                       {ms.attempts === 1 ? 'intento' : 'intentos'}
@@ -212,7 +265,7 @@ export const ProgressView: React.FC = () => {
                       {ms.bestCorrect}/{ms.bestTotal}
                     </div>
                   </div>
-                </div>
+                </button>
               );
             })}
           </div>
@@ -230,18 +283,22 @@ export const ProgressView: React.FC = () => {
           ) : (
             <div className="border border-[#263B35] divide-y divide-[#263B35] max-h-64 overflow-y-auto overscroll-contain">
               {persisted.examHistory.map((ex) => (
-                <div
+                <button
                   key={ex.id}
-                  className="bg-[#101A18] px-3 py-2 flex items-center justify-between text-xs"
+                  type="button"
+                  onClick={() => setActiveModule('evaluaciones')}
+                  className="w-full bg-[#101A18] hover:bg-[#1F322D] px-3 py-2 flex items-center justify-between text-xs text-left transition-colors group cursor-pointer"
                 >
                   <div>
-                    <div className="text-[#EAF3EF] font-medium">{ex.modeLabel}</div>
+                    <div className="text-[#EAF3EF] group-hover:text-[#20D69A] font-medium transition-colors">
+                      {ex.modeLabel}
+                    </div>
                     <div className="text-[11px] font-mono-tabular text-[#8FA89F]">
                       {new Date(ex.timestamp).toLocaleDateString('es-ES')} · {ex.correctCount}/{ex.totalQuestions} · {ex.elapsedSec} s
                     </div>
                   </div>
                   <span className="font-mono-tabular font-bold text-[#20D69A]">{ex.percentage}%</span>
-                </div>
+                </button>
               ))}
             </div>
           )}
@@ -256,18 +313,22 @@ export const ProgressView: React.FC = () => {
           ) : (
             <div className="border border-[#263B35] divide-y divide-[#263B35] max-h-64 overflow-y-auto overscroll-contain">
               {persisted.scenarioHistory.map((sc) => (
-                <div
+                <button
                   key={sc.id}
-                  className="bg-[#101A18] px-3 py-2 flex items-center justify-between text-xs"
+                  type="button"
+                  onClick={() => setActiveModule('emergencias')}
+                  className="w-full bg-[#101A18] hover:bg-[#1F322D] px-3 py-2 flex items-center justify-between text-xs text-left transition-colors group cursor-pointer"
                 >
                   <div>
-                    <div className="text-[#EAF3EF] font-medium">{sc.scenarioTitle}</div>
+                    <div className="text-[#EAF3EF] group-hover:text-[#20D69A] font-medium transition-colors">
+                      {sc.scenarioTitle}
+                    </div>
                     <div className="text-[11px] font-mono-tabular text-[#8FA89F]">
                       {sc.optimalDecisions}/{sc.totalDecisions} decisiones óptimas
                     </div>
                   </div>
                   <span className="font-mono-tabular font-bold text-[#B8F3D9]">{sc.scorePercent}%</span>
-                </div>
+                </button>
               ))}
             </div>
           )}
