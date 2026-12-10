@@ -231,6 +231,7 @@ export const SimulatorView: React.FC = () => {
           ...monitorSettings,
           displayTheme: 'paper',
         },
+        patientSex,
         blindMode,
         filename,
       });
@@ -287,13 +288,13 @@ export const SimulatorView: React.FC = () => {
               </button>
             </div>
             {blindMode ? (
-              <span className="text-xs font-semibold text-[#E5B85C] min-w-0 flex-1 leading-snug truncate">
+              <span className="text-xs font-semibold text-[#E5B85C] min-w-0 flex-1 leading-snug whitespace-normal break-words">
                 Diagnóstico oculto
               </span>
             ) : (
               <span
                 title={activeRhythm.name}
-                className="text-xs font-semibold text-[#38BDF8] min-w-0 flex-1 leading-snug truncate"
+                className="text-xs font-semibold text-[#38BDF8] min-w-0 flex-1 leading-snug whitespace-normal break-words"
               >
                 {activeRhythm.name}
               </span>
@@ -1355,7 +1356,7 @@ export const SimulatorView: React.FC = () => {
                     status={equalizerReport.parameterStatus.amplitudeMv}
                     onReset={() => resetSimulatorParam('amplitudeMv')}
                     min={0.2}
-                    max={2.2}
+                    max={3.0}
                     step={0.05}
                     unit="mV"
                     onChange={(v) => updateEcgParams({ amplitudeMv: v })}

@@ -280,7 +280,13 @@ export type RhythmId =
   | 'stemi_circumflex_lateral'
   | 'trifascicular_complete'
   | 'ventricular_aneurysm_inferior'
-  | 'wpw_intermittent';
+  | 'wpw_intermittent'
+  // L. Ritmos y Patrones de Alto Voltaje Extremo
+  | 'hcm_apical'
+  | 'lvh_extreme_voltage'
+  | 'pompe_disease'
+  | 'athlete_high_voltage'
+  | 'rvh_extreme';
 
 export type EcgVariantMod =
   | 'atrial_bigeminy'
@@ -309,7 +315,7 @@ export interface EcgParameters {
   rhythmId: RhythmId;
   heartRate: number; // bpm (0 - 300)
   rrRegularity: number; // 0 = perfectly regular, 1 = marked irregularity
-  amplitudeMv: number; // global QRS gain scale (0.2 - 2.5 mV)
+  amplitudeMv: number; // global QRS gain scale (0.2 - 3.0 mV)
   pWaveMv: number; // P wave amplitude (-0.3 to +0.4 mV)
   prIntervalMs: number; // 80 - 400 ms
   qrsDurationMs: number; // 60 - 240 ms

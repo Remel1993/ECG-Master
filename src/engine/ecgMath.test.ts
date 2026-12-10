@@ -211,7 +211,7 @@ test('Pacemaker rhythms (AAI, DDD, failure to capture, undersensing) synthesize 
 });
 
 test('Expanded A-J patterns exhibit distinct textbook electrophysiological signatures', () => {
-  assert.equal(RHYTHM_CATALOG.length, 212, 'Catalog must contain all 212 rhythms across sections A-K');
+  assert.equal(RHYTHM_CATALOG.length, 217, 'Catalog must contain all 217 rhythms across sections A-K');
 
   // LA/RA lead reversal flips Lead I negative while keeping V5 upright
   const reversal = RHYTHM_CATALOG.find((r) => r.id === 'lead_reversal_la_ra')!.defaultParams;
@@ -1152,10 +1152,10 @@ test('32 new 1,000-ECG expansion rhythms (double fire, lead reversals, cardiac m
   assert.equal(cmAvl.tWave.polarity, 'positive', 'Expected positive T wave in aVL for cardiac memory');
   assert.equal(cmV3.tWave.polarity, 'negative', 'Expected deep negative T wave in V3 for cardiac memory');
 
-  // 5. Katz-Wachtel phenomenon: giant biphasic RS excursion (>= 2.5 mV p2p) in V3
+  // 5. Katz-Wachtel phenomenon: giant biphasic RS excursion (>= 4.8 mV p2p) in V3
   const kw = clean('katz_wachtel');
   const kwV3 = Array.from(generateLeadSeries('V3', kw, 1.0, 500, 0));
-  assert.ok(Math.max(...kwV3) - Math.min(...kwV3) >= 2.4, 'Expected giant biphasic RS complex in V3 for Katz-Wachtel');
+  assert.ok(Math.max(...kwV3) - Math.min(...kwV3) >= 4.8, `Expected giant biphasic RS complex (>= 4.8 mV) in V3 for Katz-Wachtel, got ${(Math.max(...kwV3) - Math.min(...kwV3)).toFixed(2)}`);
 
   // 6. Sodium channel blocker toxicity: wide QRS + prominent terminal R wave in aVR
   const nacb = clean('sodium_channel_blocker_toxicity');
@@ -1336,6 +1336,54 @@ test('STEMI / SCACEST concave, straight, high-J-point, and minimal-elevation ST 
     (antMinCat.stDeviation.meanMv ?? 0) >= 0.06 && (antMinCat.stDeviation.meanMv ?? 0) <= 0.16,
     `Expected subtle ~1 mm ST elevation in stemi_anterior_minimal V2, got ${antMinCat.stDeviation.meanMv}`
   );
+});
+
+test('Extreme high-voltage clinical rhythms produce authentic high-amplitude QRS complexes and associated hallmarks', () => {
+  const clean = (id: Parameters<typeof generateTwelveLeadChunk>[0]['rhythmId']) => {
+    const p = RHYTHM_CATALOG.find((r) => r.id === id)!.defaultParams;
+    return { ...p, noiseLevel: 0, baselineWander: 0 };
+  };
+
+  // 1. Apical HCM (Yamaguchi): giant R >= 3.2 mV in V4 + giant symmetrical negative T <= -0.8 mV in V4
+  const hcm = clean('hcm_apical');
+  const hcmV4 = Array.from(generateLeadSeries('V4', hcm, 1.2, 500, 0));
+  assert.ok(Math.max(...hcmV4) >= 3.2, `Expected giant R wave (>= 3.2 mV) in V4 for Yamaguchi HCM, got ${Math.max(...hcmV4).toFixed(2)}`);
+  assert.ok(Math.min(...hcmV4) <= -0.8, `Expected giant negative T wave (<= -0.8 mV) in V4 for Yamaguchi HCM, got ${Math.min(...hcmV4).toFixed(2)}`);
+  assert.equal(validateClinicalEcg(hcm).valid, true, 'hcm_apical must pass clinical validation');
+
+  // 2. Extreme LVH (Sokolow-Lyon >= 70 mm): massive R in V4/V5 >= 3.5 mV & deep S in V2 <= -2.5 mV
+  const lvhExt = clean('lvh_extreme_voltage');
+  const lvhV5 = Array.from(generateLeadSeries('V5', lvhExt, 1.2, 500, 0));
+  const lvhV2 = Array.from(generateLeadSeries('V2', lvhExt, 1.2, 500, 0));
+  assert.ok(Math.max(...lvhV5) >= 3.5, `Expected extreme R wave (>= 3.5 mV) in V5 for extreme LVH, got ${Math.max(...lvhV5).toFixed(2)}`);
+  assert.ok(Math.min(...lvhV2) <= -2.5, `Expected extreme S wave (<= -2.5 mV) in V2 for extreme LVH, got ${Math.min(...lvhV2).toFixed(2)}`);
+  assert.equal(validateClinicalEcg(lvhExt).valid, true, 'lvh_extreme_voltage must pass clinical validation');
+
+  // 3. Pompe disease: extreme precordial voltages (>= 4.0 mV R in V4/V5) + short PR (< 120 ms)
+  const pompe = clean('pompe_disease');
+  const pompeV4 = Array.from(generateLeadSeries('V4', pompe, 1.2, 500, 0));
+  assert.ok(pompe.prIntervalMs < 120, `Expected short PR (< 120 ms) in Pompe disease, got ${pompe.prIntervalMs}`);
+  assert.ok(Math.max(...pompeV4) >= 4.0, `Expected massive R wave (>= 4.0 mV) in V4 for Pompe disease, got ${Math.max(...pompeV4).toFixed(2)}`);
+  assert.equal(validateClinicalEcg(pompe).valid, true, 'pompe_disease must pass clinical validation');
+
+  // 4. Athlete's heart high voltage: sinus bradycardia (< 60 bpm), tall R in V4 >= 3.0 mV, concordant positive T
+  const ath = clean('athlete_high_voltage');
+  const athV4Arr = Array.from(generateLeadSeries('V4', ath, 1.4, 500, 0));
+  const athV4An = analyzeSignal(generateSignal(ath, 'V4', 10, 500), 500, 'V4');
+  assert.ok(ath.heartRate < 60, `Expected sinus bradycardia in athlete high voltage, got ${ath.heartRate}`);
+  assert.ok(Math.max(...athV4Arr) >= 3.0, `Expected high precordial R (>= 3.0 mV) in athlete high voltage V4, got ${Math.max(...athV4Arr).toFixed(2)}`);
+  assert.equal(athV4An.tWave.polarity, 'positive', 'Expected upright concordant T wave in athlete high voltage V4');
+  assert.equal(validateClinicalEcg(ath).valid, true, 'athlete_high_voltage must pass clinical validation');
+
+  // 5. Extreme RVH: dominant R in V1 >= 2.0 mV, deep S in V5 <= -1.5 mV, P pulmonale >= 0.25 mV in II
+  const rvhExt = clean('rvh_extreme');
+  const rvhV1 = Array.from(generateLeadSeries('V1', rvhExt, 1.2, 500, 0));
+  const rvhV5 = Array.from(generateLeadSeries('V5', rvhExt, 1.2, 500, 0));
+  const rvhIIAn = analyzeSignal(generateSignal(rvhExt, 'II', 10, 500), 500, 'II');
+  assert.ok(Math.max(...rvhV1) >= 2.0, `Expected giant R wave (>= 2.0 mV) in V1 for extreme RVH, got ${Math.max(...rvhV1).toFixed(2)}`);
+  assert.ok(Math.min(...rvhV5) <= -1.5, `Expected deep S wave (<= -1.5 mV) in V5 for extreme RVH, got ${Math.min(...rvhV5).toFixed(2)}`);
+  assert.ok((rvhIIAn.anterogradeP.meanAmplitudeMv ?? 0) >= 0.25, `Expected P pulmonale (>= 0.25 mV) in Lead II, got ${rvhIIAn.anterogradeP.meanAmplitudeMv}`);
+  assert.equal(validateClinicalEcg(rvhExt).valid, true, 'rvh_extreme must pass clinical validation');
 });
 
 

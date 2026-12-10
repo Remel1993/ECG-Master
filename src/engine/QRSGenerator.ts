@@ -442,14 +442,20 @@ export function synthesizeBeatQrs(
     rId === 'stemi_posterior' ||
     rId === 'stemi_inferoposterior' ||
     rId === 'stemi_posterolateral';
-  const isEarlyRepol = rId === 'early_repolarization';
+  const isEarlyRepol = rId === 'early_repolarization' || rId === 'athlete_high_voltage';
   const isHaissaguerre = rId === 'haissaguerre_syndrome';
   const isS1Q3T3 = rId === 's1q3t3';
   const isEpsilon = rId === 'epsilon_waves';
-  const isLvh = rId === 'lvh_strain' || rId === 'hcm_septal';
+  const isLvh =
+    rId === 'lvh_strain' ||
+    rId === 'hcm_septal' ||
+    rId === 'hcm_apical' ||
+    rId === 'lvh_extreme_voltage' ||
+    rId === 'pompe_disease' ||
+    rId === 'athlete_high_voltage';
   const isKatzWachtel = rId === 'katz_wachtel';
   const isHcmSeptal = rId === 'hcm_septal' && params.variantMod !== 'hcm_apical';
-  const isRvh = rId === 'rvh';
+  const isRvh = rId === 'rvh' || rId === 'rvh_extreme';
   const isLafB = rId === 'lafb';
   const isBrugada = rId === 'brugada_type1' || rId === 'brugada_type2' || rId === 'brugada_phenocopy';
 
@@ -541,12 +547,21 @@ export function synthesizeBeatQrs(
       : isOldQLat
       ? -0.28
       : -0.10;
-    const isHcmApical = params.variantMod === 'hcm_apical';
+    const isHcmApical = rId === 'hcm_apical' || params.variantMod === 'hcm_apical';
+    const isLvhExtreme = rId === 'lvh_extreme_voltage';
+    const isPompe = rId === 'pompe_disease';
+    const isAthleteHighV = rId === 'athlete_high_voltage';
     const isDcm = params.variantMod === 'dcm';
     const lvhBoost = isKatzWachtel
-      ? 0.84
+      ? 1.04
+      : isPompe
+      ? 1.62
+      : isLvhExtreme
+      ? 1.52
       : isHcmApical
-      ? 1.48
+      ? 1.46
+      : isAthleteHighV
+      ? 1.34
       : isLvh
       ? 1.28
       : isDcm
@@ -566,7 +581,7 @@ export function synthesizeBeatQrs(
       crispQrsDeflection(localT, qrsCenter, rRise, rFall) *
       ampScale;
     const sScale = isKatzWachtel
-      ? -0.58
+      ? -0.26
       : isTombstone
       ? -0.10
       : isStemiAnt
@@ -581,9 +596,17 @@ export function synthesizeBeatQrs(
       acc.antR += antRMult * skewWave(localT, qrsCenter - halfQrs * 0.12, 0.016, 0.018) * ampScale;
       acc.postS += -0.18 * crispQrsDeflection(localT, qrsCenter + halfQrs * 0.16, sRise, sFall) * ampScale;
     } else if (isRvh) {
-      acc.antR += 3.60 * crispQrsDeflection(localT, qrsCenter - halfQrs * 0.16, rRise, rFall) * ampScale;
-      acc.postS += -0.16 * crispQrsDeflection(localT, qrsCenter + halfQrs * 0.18, sRise, sFall) * ampScale;
-      acc.rvhLatSMv += -0.78 * crispQrsDeflection(localT, sCenter, sRise, sFall) * ampScale;
+      const isRvhExtreme = rId === 'rvh_extreme';
+      acc.antR +=
+        (isRvhExtreme ? 5.20 : 3.60) *
+        crispQrsDeflection(localT, qrsCenter - halfQrs * 0.16, rRise, rFall) *
+        ampScale;
+      acc.postS +=
+        (isRvhExtreme ? -0.12 : -0.16) *
+        crispQrsDeflection(localT, qrsCenter + halfQrs * 0.18, sRise, sFall) *
+        ampScale;
+      acc.rvhLatSMv +=
+        (isRvhExtreme ? -1.12 : -0.78) * crispQrsDeflection(localT, sCenter, sRise, sFall) * ampScale;
     } else if (isBrugada) {
       acc.antR += 0.65 * crispQrsDeflection(localT, qrsCenter - halfQrs * 0.34, rRise, rFall) * ampScale;
       acc.postS += -0.34 * crispQrsDeflection(localT, qrsCenter + halfQrs * 0.02, sRise, sFall) * ampScale;
@@ -599,6 +622,10 @@ export function synthesizeBeatQrs(
         ? 0.20
         : isDcm
         ? 0.36
+        : isKatzWachtel
+        ? 4.90
+        : isPompe || isLvhExtreme
+        ? 0.68
         : 0.88;
       acc.antR +=
         antScale *
@@ -618,8 +645,16 @@ export function synthesizeBeatQrs(
           ? 0.46
           : isEpsilon
           ? 0.82
+          : isKatzWachtel
+          ? 3.25
+          : isPompe
+          ? 1.56
+          : isLvhExtreme
+          ? 1.48
           : isHcmApical
           ? 1.42
+          : isAthleteHighV
+          ? 1.25
           : isLvh
           ? 1.28
           : isPoorRProg || isCopd

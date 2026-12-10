@@ -253,6 +253,7 @@ function emptyDipoleSample(precordialNoise: [number, number, number, number, num
     isPoorRProg: false,
     isCopd: false,
     isDextrocardia: false,
+    isKatzWachtel: false,
   };
 }
 
@@ -550,6 +551,10 @@ export function sampleDipoleAtTime(
       ? 0.68
       : rId === 'amyloidosis_low_voltage'
       ? 0.78
+      : rId === 'pompe_disease'
+      ? 0.39
+      : rId === 'athlete_high_voltage'
+      ? 0.46
       : 1.0;
 
   let rawLeadI = (pWaveLeadI + qrsI + stTI) * limbScale + noise.wanderI + noise.emgI;
@@ -645,7 +650,7 @@ export function sampleDipoleAtTime(
       rId === 'stemi_posterior' ||
       rId === 'stemi_inferoposterior' ||
       rId === 'stemi_posterolateral',
-    isRvh: rId === 'rvh',
+    isRvh: rId === 'rvh' || rId === 'rvh_extreme',
     isOldQ:
       rId === 'old_q_infarct' ||
       rId === 'subacute_stemi_qs' ||
@@ -656,6 +661,7 @@ export function sampleDipoleAtTime(
     isPoorRProg: rId === 'poor_r_progression',
     isCopd: rId === 'copd_emphysema',
     isDextrocardia: rId === 'dextrocardia',
+    isKatzWachtel: rId === 'katz_wachtel',
   };
 
   if (rId === 'hyperkalemia' && params.qrsDurationMs >= 175) {

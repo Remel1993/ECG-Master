@@ -320,6 +320,32 @@ const CLINICAL_CRITERIA: ClinicalCriterionMatcher[] = [
     boost: 16,
   },
   {
+    label: 'Ritmos de Alto Voltaje Extremo (Yamaguchi, Pompe, Estenosis Aórtica, Atleta, HVD Extrema, Katz-Wachtel)',
+    patterns: [
+      /alto\s*voltaje/,
+      /voltajes?\s*(alt|extremo|gigant)/,
+      /yamaguchi/,
+      /pompe/,
+      /glucogenosis/,
+      /atleta/,
+      /deportista/,
+      /sokolow/,
+      /estenosis\s*aortic/,
+      /hipertension\s*pulmonar/,
+      /mch\s*apical/,
+    ],
+    test: (r) =>
+      r.id === 'hcm_apical' ||
+      r.id === 'lvh_extreme_voltage' ||
+      r.id === 'pompe_disease' ||
+      r.id === 'athlete_high_voltage' ||
+      r.id === 'rvh_extreme' ||
+      r.id === 'katz_wachtel' ||
+      r.id === 'lvh_strain' ||
+      r.id === 'hcm_septal',
+    boost: 18,
+  },
+  {
     label: 'Artefacto, dextrocardia o error técnico',
     patterns: [/artefacto/, /electrodo/, /inversion/, /60\s*hz/, /temblor/, /suelto/, /dextrocardia/, /situs\s*inversus/, /plana\s*en\s*ii/, /la[\s-]*ll/, /ra[\s-]*rl/],
     test: (r) => r.megaCategory === 'artefactos_simulaciones' || r.id === 'dextrocardia',

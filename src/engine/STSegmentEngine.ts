@@ -183,13 +183,18 @@ export function synthesizeBeatStSegment(
   const isPericarditis =
     rId === 'pericarditis' || rId === 'myopericarditis' || rId === 'dressler_syndrome';
   const isHelmet = rId === 'spiked_helmet_sign';
-  const isEarlyRepol = rId === 'early_repolarization';
+  const isEarlyRepol = rId === 'early_repolarization' || rId === 'athlete_high_voltage';
   const isHaissaguerre = rId === 'haissaguerre_syndrome';
   const isTakotsubo = rId === 'takotsubo';
   const isS1Q3T3 = rId === 's1q3t3';
   const isEpsilon = rId === 'epsilon_waves';
-  const isLvh = rId === 'lvh_strain' || rId === 'hcm_septal';
-  const isRvh = rId === 'rvh';
+  const isLvh =
+    rId === 'lvh_strain' ||
+    rId === 'hcm_septal' ||
+    rId === 'hcm_apical' ||
+    rId === 'lvh_extreme_voltage' ||
+    rId === 'pompe_disease';
+  const isRvh = rId === 'rvh' || rId === 'rvh_extreme';
   const isBrugada = rId === 'brugada_type1' || rId === 'brugada_phenocopy';
   const isBrugada2 = rId === 'brugada_type2';
   const isHypothermia = rId === 'hypothermia' || rId === 'hypercalcemia_severe';
@@ -541,6 +546,8 @@ export function synthesizeBeatStSegment(
         ? 0.14
         : params.variantMod === 'myocarditis'
         ? 0.105
+        : rId === 'athlete_high_voltage'
+        ? 0.115
         : isEarlyRepol
         ? 0.085
         : 0.16;

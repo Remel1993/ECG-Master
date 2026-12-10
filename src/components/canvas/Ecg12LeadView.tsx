@@ -617,7 +617,7 @@ export const Ecg12LeadView: React.FC<Ecg12LeadViewProps> = ({
 
         ctx.save();
         ctx.beginPath();
-        ctx.rect(x0 + 1, y0 + 1, colW - 2, rowH - 2);
+        ctx.rect(x0 + 1, 0, colW - 2, cssHeight);
         ctx.clip();
 
         const currSamples = colCurrCh.buffers[lead];
@@ -681,16 +681,6 @@ export const Ecg12LeadView: React.FC<Ecg12LeadViewProps> = ({
         }
 
         ctx.restore();
-
-        // Compact zoom-adaptive crisp lead stamp
-        ctx.font = `600 ${leadFontPx}px "IBM Plex Mono", monospace`;
-        const lw = ctx.measureText(lead).width + 6;
-        const lh = Math.ceil(leadFontPx + 3);
-        ctx.fillStyle = palette.stampBg;
-        ctx.fillRect(x0 + 3, y0 + 3, lw, lh);
-        ctx.fillStyle =
-          !isPaper && curSettings.activeLead === lead ? palette.hrColor : palette.textPrimary;
-        ctx.fillText(lead, x0 + 6, y0 + 3 + leadFontPx * 0.95);
       });
 
       cellHitboxesRef.current = hitboxes;
@@ -715,7 +705,7 @@ export const Ecg12LeadView: React.FC<Ecg12LeadViewProps> = ({
 
       ctx.save();
       ctx.beginPath();
-      ctx.rect(calMargin, ry0 + 1, stripSpanW, rhythmStripHeight - 2);
+      ctx.rect(calMargin, 0, stripSpanW, cssHeight);
       ctx.clip();
 
       if (useSweep) {
@@ -770,6 +760,22 @@ export const Ecg12LeadView: React.FC<Ecg12LeadViewProps> = ({
         );
       }
       ctx.restore();
+
+      // Render lead stamps after all traces so vertically overlapping waves remain underneath readable labels
+      orderedGrid.forEach((lead, idx) => {
+        const r = Math.floor(idx / cols);
+        const c = idx % cols;
+        const x0 = calMargin + c * colW;
+        const y0 = r * rowH;
+        ctx.font = `600 ${leadFontPx}px "IBM Plex Mono", monospace`;
+        const lw = ctx.measureText(lead).width + 6;
+        const lh = Math.ceil(leadFontPx + 3);
+        ctx.fillStyle = palette.stampBg;
+        ctx.fillRect(x0 + 3, y0 + 3, lw, lh);
+        ctx.fillStyle =
+          !isPaper && curSettings.activeLead === lead ? palette.hrColor : palette.textPrimary;
+        ctx.fillText(lead, x0 + 6, y0 + 3 + leadFontPx * 0.95);
+      });
 
       // Dynamic calibrated time ticks along the bottom of the rhythm strip
       if (curSettings.showGrid) {

@@ -100,7 +100,32 @@ import { useAppStore } from '../store/useAppStore';
 import { ALL_LEADS, DisplayTheme, EcgParameters, LeadName, NoisePreset } from '../types/ecg';
 import { notifySubViewPushed, useBackInterceptor } from '../utils/backNavigation';
 import { getEcgPalette, savePngDataUrl } from '../utils/ecgCanvasTheme';
+import { MachineEcgReport, buildMachineEcgReport } from '../utils/ecgMachineReport';
 import { playCaptureShutterSound } from '../utils/monitorAudio';
+
+const cachedMachineReportMap = new Map<string, MachineEcgReport>();
+function getCachedMachineReport(
+  params: EcgParameters,
+  key: string,
+  viewMode: 'single' | 'twelve',
+  activeLead: LeadName
+): MachineEcgReport {
+  const fullKey = `${key}|${viewMode}|${activeLead}`;
+  const existing = cachedMachineReportMap.get(fullKey);
+  if (existing) return existing;
+  const computed = buildMachineEcgReport(params, {
+    sex: 'male',
+    speedMmPerSec: 25,
+    gainMmPerMv: 10,
+    viewMode,
+    activeLead,
+  });
+  if (cachedMachineReportMap.size > 24) {
+    cachedMachineReportMap.clear();
+  }
+  cachedMachineReportMap.set(fullKey, computed);
+  return computed;
+}
 
 const WORLD_W = 1600;
 const WORLD_H = 960;
@@ -1850,7 +1875,7 @@ function drawBackgroundSpecToCanvas(
 
       ctx.save();
       ctx.beginPath();
-      ctx.rect(startX + 1, by - 102, colW - 2, 200);
+      ctx.rect(startX + 1, 0, colW - 2, WORLD_H);
       ctx.clip();
       ctx.beginPath();
       ctx.lineJoin = 'round';
@@ -2141,7 +2166,7 @@ function drawLiveEcgTracesToCtx(
 
       ctx.save();
       ctx.beginPath();
-      ctx.rect(startX + 1, by - 102, colW - 2, 200);
+      ctx.rect(startX + 1, 0, colW - 2, WORLD_H);
       ctx.clip();
 
       const freshEnd = Math.min(colEndSec, sweepPosSec);
@@ -2296,7 +2321,7 @@ function renderBoardTracingOverlay(
     return;
   }
 
-  const { merged: mergedParams } = getMergedEcgParamsWithKey(ecgSource.params, noisePreset);
+  const { merged: mergedParams, key: mergedParamsKey } = getMergedEcgParamsWithKey(ecgSource.params, noisePreset);
 
   if (bgKind === 'ecg_strip') {
     const pxPerMm = 9.4;
@@ -2322,10 +2347,14 @@ function renderBoardTracingOverlay(
     ctx.fillStyle = palette.textPrimary;
     ctx.fillText(leadText, 34, headerTopY + leadFont * 0.1);
 
+    const stripReport = hideDiagnosis
+      ? null
+      : getCachedMachineReport(mergedParams, mergedParamsKey, 'single', selectedLead);
+
     let hrTextW = 0;
-    if (!hideDiagnosis) {
+    if (!hideDiagnosis && stripReport) {
       const hr = getDisplayedHeartRate(mergedParams);
-      const hrText = hr !== null ? `FC ${hr} lpm` : 'FC —';
+      const hrText = `FC ${stripReport.measurements.ventricularHrText}`;
       const hrFontCss = `700 ${hrFont.toFixed(2)}px "IBM Plex Mono", monospace`;
       hrTextW = measureTextWidthCached(ctx, hrFontCss, hrText);
       ctx.fillStyle = palette.stampBg;
@@ -2346,9 +2375,9 @@ function renderBoardTracingOverlay(
     ctx.font = `600 ${metaFont.toFixed(2)}px "IBM Plex Mono", monospace`;
     ctx.fillStyle = palette.textMuted;
     ctx.fillText(
-      hideDiagnosis
-        ? 'CASO CLÍNICO OCULTO · 25 mm/s · 10 mm/mV'
-        : `${ecgSource.title} · 25 mm/s · 10 mm/mV`,
+      hideDiagnosis || !stripReport
+        ? 'CASO CLÍNICO OCULTO · 25 mm/s · 10 mm/mV · 0.05–150 Hz'
+        : `DIAGNÓSTICO ECG: ${stripReport.primaryDiagnosis} · 25 mm/s · 10 mm/mV · 0.05–150 Hz`,
       metaX,
       headerTopY + metaFont * 0.1,
       maxMetaW
@@ -2467,24 +2496,30 @@ function renderBoardTracingOverlay(
   const leadFont = adaptiveFont(18, 10.2, 23);
   const hrFont = adaptiveFont(21, 11.5, 26);
 
+  const report12 = hideDiagnosis
+    ? null
+    : getCachedMachineReport(mergedParams, mergedParamsKey, 'twelve', selectedLead);
+
   ctx.font = `700 ${titleFont.toFixed(2)}px "IBM Plex Mono", monospace`;
   ctx.fillStyle = palette.textPrimary;
-  const titleStr = hideDiagnosis
-    ? 'ECG 12 DERIVACIONES · CASO INCÓGNITO'
-    : `ECG 12 DERIVACIONES · ${ecgSource.title}`;
+  const titleStr =
+    hideDiagnosis || !report12
+      ? 'REPORTE ECG 12 DERIVACIONES · CASO INCÓGNITO'
+      : `DIAGNÓSTICO ECG: ${report12.primaryDiagnosis}`;
 
   let rightTextW = 0;
-  if (!hideDiagnosis) {
+  if (!hideDiagnosis && report12) {
     const hr = getDisplayedHeartRate(mergedParams);
+    const m12 = report12.measurements;
     const hrLine =
       hr !== null
-        ? `FC ${hr} lpm · PR ${ecgSource.prLabel} · QRS ${ecgSource.qrsLabel} · QTc ${ecgSource.qtcLabel}`
-        : 'FC —';
+        ? `[${report12.statusBadge}] FC ${m12.ventricularHrText} · PR ${m12.prText} · QRS ${m12.qrsText} · QTcF ${m12.qtQtcfText.split('/')[1]?.trim() ?? '—'}`
+        : `[${report12.statusBadge}] FC ${m12.ventricularHrText}`;
     const hrFontCss = `700 ${hrFont.toFixed(2)}px "IBM Plex Mono", monospace`;
     rightTextW = measureTextWidthCached(ctx, hrFontCss, hrLine);
     ctx.fillStyle = hr !== null ? palette.hrColor : palette.alertColor;
     ctx.textAlign = 'right';
-    ctx.fillText(hrLine, WORLD_W - 36, 48, Math.min(WORLD_W * 0.52, rightTextW + 8));
+    ctx.fillText(hrLine, WORLD_W - 36, 48, Math.min(WORLD_W * 0.54, rightTextW + 8));
     ctx.textAlign = 'left';
   }
 
@@ -2495,7 +2530,9 @@ function renderBoardTracingOverlay(
   ctx.font = `600 ${subFont.toFixed(2)}px "IBM Plex Mono", monospace`;
   ctx.fillStyle = palette.textMuted;
   ctx.fillText(
-    '25 mm/s · 10 mm/mV · 12 deriv. mismo compás (2,5 s) · Tira II general (10 s)',
+    hideDiagnosis || !report12
+      ? '25 mm/s · 10 mm/mV · Filtro 0.05–150 Hz · 12 deriv. simultáneas (2,5 s) + Tira II (10 s)'
+      : `REPORTE ECG · ${report12.dateText} ${report12.timeText} · 25 mm/s · 10 mm/mV · 0.05–150 Hz · Ejes P/QRS/T: ${report12.measurements.axesText}`,
     36,
     46 + subFont * 1.45,
     WORLD_W - 72

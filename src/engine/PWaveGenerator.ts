@@ -73,7 +73,7 @@ export function synthesizeBeatAtrialActivity(
         ? Math.min(params.pWaveMv, 0.052)
         : params.pWaveMv) * beatPJitter;
 
-    if (rId === 'lae' || rId === 'interatrial_block_partial') {
+    if (rId === 'lae' || rId === 'interatrial_block_partial' || rId === 'lvh_extreme_voltage') {
       const pFirst = 0.86 * pAmp * gaussian(localT, pCenter - 0.025, 0.013);
       const pSecond = 0.94 * pAmp * gaussian(localT, pCenter + 0.025, 0.014);
       acc.pWaveVal += pFirst + pSecond;
@@ -98,10 +98,10 @@ export function synthesizeBeatAtrialActivity(
       const pPeak = Math.max(0.38, Math.min(0.55, pAmp * 1.16));
       acc.pWaveVal += pPeak * peakedTWave(localT, pCenter, 0.020);
       acc.pWaveV1Val += pPeak * 0.72 * peakedTWave(localT, pCenter - 0.004, 0.016);
-    } else if (rId === 'rae' || rId === 'copd_emphysema') {
-      const mult = rId === 'copd_emphysema' ? 1.05 : 1.15;
-      const minPeak = rId === 'copd_emphysema' ? 0.22 : 0.26;
-      const pPeak = Math.max(minPeak, Math.min(0.34, pAmp * mult));
+    } else if (rId === 'rae' || rId === 'copd_emphysema' || rId === 'rvh_extreme') {
+      const mult = rId === 'copd_emphysema' ? 1.05 : rId === 'rvh_extreme' ? 1.15 : 1.15;
+      const minPeak = rId === 'copd_emphysema' ? 0.22 : rId === 'rvh_extreme' ? 0.32 : 0.26;
+      const pPeak = Math.max(minPeak, Math.min(0.42, pAmp * mult));
       acc.pWaveVal += pPeak * peakedTWave(localT, pCenter, 0.017);
       acc.pWaveV1Val += pPeak * 0.64 * peakedTWave(localT, pCenter - 0.005, 0.014);
     } else if (rId === 'atrial_infarction' || rId === 'atrial_infarction_isolated') {

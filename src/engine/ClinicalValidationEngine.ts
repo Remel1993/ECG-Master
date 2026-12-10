@@ -259,6 +259,11 @@ const NARROW_QRS_RHYTHMS = new Set([
   'hypocalcemia_severe',
   'digitalis_toxicity',
   'metabolic_acidosis',
+  'hcm_apical',
+  'lvh_extreme_voltage',
+  'pompe_disease',
+  'athlete_high_voltage',
+  'rvh_extreme',
 ]);
 
 const NO_ORGANIZED_SINUS_P_RHYTHMS = new Set([
@@ -314,6 +319,11 @@ const SINUS_P_REQUIRED_RHYTHMS = new Set([
   'kounis_syndrome',
   'cerebral_t_waves',
   'metabolic_acidosis',
+  'hcm_apical',
+  'lvh_extreme_voltage',
+  'pompe_disease',
+  'athlete_high_voltage',
+  'rvh_extreme',
 ]);
 
 const SEVERITY_RANK: Record<EqualizerSeverity, number> = {
@@ -737,7 +747,7 @@ export function analyzeEqualizerParameters(
         'Intervalo PR',
         'pathological',
         `PR corto (${params.prIntervalMs} ms · < 120 ms)`,
-        'Conducción AV acelerada: descartar síndrome de preexcitación (WPW / LGL) o foco auricular bajo.'
+        'Conducción AV acelerada: descartar síndrome de preexcitación (WPW / LGL), glucogenosis de Pompe o foco auricular bajo.'
       );
     }
 
@@ -1343,6 +1353,7 @@ const FIXED_AXIS_RHYTHMS = new Set([
   'lead_reversal_la_ll',
   'lead_reversal_rl_flatline',
   'rvh',
+  'rvh_extreme',
   's1q3t3',
   'copd_emphysema',
   'vt_fascicular_verapamil',
@@ -1425,7 +1436,7 @@ export function applyClinicalConstitutionProfile(
   if (baseline.amplitudeMv >= 0.5 && baseline.amplitudeMv <= 1.55) {
     next.amplitudeMv = Math.max(0.55, Math.min(1.60, roundStep(baseline.amplitudeMv * ampFactor, 0.05)));
   } else {
-    next.amplitudeMv = Math.max(0.25, Math.min(2.15, roundStep(baseline.amplitudeMv * (1 + (ampFactor - 1) * 0.4), 0.05)));
+    next.amplitudeMv = Math.max(0.25, Math.min(2.85, roundStep(baseline.amplitudeMv * (1 + (ampFactor - 1) * 0.4), 0.05)));
   }
 
   if (baseline.pWaveMv > 0.03 && baseline.pWaveMv < 0.25) {
@@ -1443,7 +1454,7 @@ export function applyClinicalConstitutionProfile(
   }
 
   if (baseline.pWaveMv > 0.02) {
-    if (rId === 'wpw' || rId === 'lgl_syndrome') {
+    if (rId === 'wpw' || rId === 'lgl_syndrome' || rId === 'pompe_disease') {
       next.prIntervalMs = Math.max(85, Math.min(115, roundStep(baseline.prIntervalMs + Math.round(prDelta * 0.3), 5)));
     } else if (rId === 'avb_1' || rId === 'trifascicular_block') {
       next.prIntervalMs = Math.max(205, Math.min(340, roundStep(baseline.prIntervalMs + prDelta, 5)));

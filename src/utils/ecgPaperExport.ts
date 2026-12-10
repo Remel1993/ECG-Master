@@ -1,21 +1,57 @@
-import { getRhythmById } from '../data/rhythms';
 import {
   generateLeadSeries,
   generateTwelveLeadChunk,
-  getConductionSummaryBadge,
-  getDisplayedHeartRate,
-  validateEcgCoherence,
 } from '../engine/ecgMath';
 import { EcgParameters, LeadName, MonitorSettings } from '../types/ecg';
 import { ExportFileResult, PAPER_PALETTE, saveCanvasAsPng } from './ecgCanvasTheme';
+import { buildMachineEcgReport } from './ecgMachineReport';
 
 export interface EcgPaperExportOptions {
   params: EcgParameters;
   settings: MonitorSettings;
+  patientSex?: 'male' | 'female';
   secondaryParams?: EcgParameters | null;
   secondaryLabel?: string;
   blindMode?: boolean;
   filename: string;
+}
+
+function wrapTextLines(
+  ctx: CanvasRenderingContext2D,
+  text: string,
+  maxWidth: number,
+  maxLines: number
+): string[] {
+  const words = text.trim().split(/\s+/).filter(Boolean);
+  if (words.length === 0) return [];
+  const lines: string[] = [];
+  let current = words[0];
+
+  for (let i = 1; i < words.length; i++) {
+    const candidate = `${current} ${words[i]}`;
+    if (ctx.measureText(candidate).width <= maxWidth) {
+      current = candidate;
+    } else {
+      lines.push(current);
+      current = words[i];
+      if (lines.length === maxLines - 1) {
+        // Fit remaining words into final line with ellipsis if needed
+        const rest = [current, ...words.slice(i + 1)].join(' ');
+        if (ctx.measureText(rest).width <= maxWidth) {
+          lines.push(rest);
+        } else {
+          let trimmed = rest;
+          while (trimmed.length > 4 && ctx.measureText(`${trimmed}…`).width > maxWidth) {
+            trimmed = trimmed.slice(0, -1).trimEnd();
+          }
+          lines.push(`${trimmed}…`);
+        }
+        return lines;
+      }
+    }
+  }
+  lines.push(current);
+  return lines.slice(0, maxLines);
 }
 
 function drawCalibrationPulse(
@@ -82,7 +118,14 @@ function strokeContinuousTrace(
 export function renderEcgPaperCanvas(options: Omit<EcgPaperExportOptions, 'filename'>): HTMLCanvasElement | null {
   if (typeof document === 'undefined') return null;
 
-  const { params, settings, secondaryParams = null, secondaryLabel, blindMode = false } = options;
+  const {
+    params,
+    settings,
+    patientSex = 'male',
+    secondaryParams = null,
+    secondaryLabel,
+    blindMode = false,
+  } = options;
 
   // High-DPI crisp thermal paper calibration: 8 px/mm -> 5 mm big square = 40 px
   const pxPerMm = 8;
@@ -101,12 +144,113 @@ export function renderEcgPaperCanvas(options: Omit<EcgPaperExportOptions, 'filen
   const exportScale = 2; // 2x HD supersampling (~4256px wide, hospital print sharpness)
 
   const viewMode = secondaryParams ? 'single' : settings.viewMode;
-  const headerH = 88;
-  const footerH = 44;
+  const headerH = 196;
+  const footerH = 58;
 
-  const rowH = viewMode === 'twelve' ? 200 : viewMode === 'six' ? 240 : 320;
+  // Pre-synthesize waveforms to determine exact 5mm-aligned headroom without ever clipping tall R/S voltages
+  const sampleCount = Math.max(2, Math.round(totalDurationSec * hz) + 1);
+  let twelveChunk: Record<LeadName, Float32Array> | null = null;
+  let mainSeries: Float32Array | null = null;
+  let secondarySeries: Float32Array | null = null;
+  let compareSeries: Float32Array | null = null;
+
+  const snap40 = (px: number) => Math.ceil(px / 40) * 40;
+  const getMinMax = (arr: Float32Array, endIdx = arr.length - 1) => {
+    let minV = 0;
+    let maxV = 0;
+    const lim = Math.min(arr.length - 1, endIdx);
+    for (let i = 0; i <= lim; i++) {
+      const v = arr[i];
+      if (v < minV) minV = v;
+      if (v > maxV) maxV = v;
+    }
+    return { minV, maxV };
+  };
+
+  let rowH = viewMode === 'twelve' ? 200 : viewMode === 'six' ? 240 : 400;
+  let topGridPad = 0;
+  let bottomGridPad = 0;
+  let singleUpPx = 240;
+
+  if (viewMode === 'twelve' || viewMode === 'six') {
+    twelveChunk = generateTwelveLeadChunk(params, 0, sampleCount, hz);
+    const cols = viewMode === 'twelve' ? 4 : 3;
+    const colDurationSec = totalDurationSec / cols;
+    const colEndIdx = Math.min(twelveChunk.II.length - 1, Math.max(1, Math.round(colDurationSec * hz)));
+    const baselineOffsetInRow = 120; // exact multiple of 40 px (5 mm)
+    const rowCountGrid = viewMode === 'twelve' ? 3 : 2;
+    const colLeads: LeadName[][] =
+      viewMode === 'twelve'
+        ? [
+            ['I', 'II', 'III'],
+            ['aVR', 'aVL', 'aVF'],
+            ['V1', 'V2', 'V3'],
+            ['V4', 'V5', 'V6'],
+          ]
+        : [
+            ['I', 'aVR'],
+            ['II', 'aVL'],
+            ['III', 'aVF'],
+          ];
+
+    // Check upward excursion across all rows relative to headerH, and downward relative to gridBottomY
+    let neededAboveRow0 = 160;
+    let neededBelowLastRow = rowH - baselineOffsetInRow;
+    const rhythmRowIndex = rowCountGrid;
+
+    for (let r = 0; r < rowCountGrid; r++) {
+      for (let c = 0; c < cols; c++) {
+        const lead = colLeads[c][r];
+        const { minV, maxV } = getMinMax(twelveChunk[lead], colEndIdx);
+        const upFromHeaderNeeded = maxV * pxPerMv + 18 - r * rowH;
+        if (upFromHeaderNeeded > neededAboveRow0) {
+          neededAboveRow0 = upFromHeaderNeeded;
+        }
+        const downFromRhythmNeeded = -minV * pxPerMv + 18 - (rhythmRowIndex - r) * rowH;
+        if (downFromRhythmNeeded > neededBelowLastRow) {
+          neededBelowLastRow = downFromRhythmNeeded;
+        }
+      }
+    }
+
+    const { minV: rMinV, maxV: rMaxV } = getMinMax(twelveChunk.II);
+    const upFromRhythmNeeded = rMaxV * pxPerMv + 18 - rhythmRowIndex * rowH;
+    if (upFromRhythmNeeded > neededAboveRow0) {
+      neededAboveRow0 = upFromRhythmNeeded;
+    }
+    const downFromRhythm = -rMinV * pxPerMv + 18;
+    if (downFromRhythm > neededBelowLastRow) {
+      neededBelowLastRow = downFromRhythm;
+    }
+
+    topGridPad = Math.max(40, snap40(neededAboveRow0) - baselineOffsetInRow);
+    bottomGridPad = Math.max(40, snap40(neededBelowLastRow) - (rowH - baselineOffsetInRow));
+  } else {
+    mainSeries = generateLeadSeries(settings.activeLead, params, totalDurationSec, hz, 0);
+    const mainExt = getMinMax(mainSeries);
+    let maxUpMv = mainExt.maxV;
+    let maxDownMv = -mainExt.minV;
+
+    if (secondaryParams) {
+      secondarySeries = generateLeadSeries(settings.activeLead, secondaryParams, totalDurationSec, hz, 0);
+      const secExt = getMinMax(secondarySeries);
+      maxUpMv = Math.max(maxUpMv, secExt.maxV);
+      maxDownMv = Math.max(maxDownMv, -secExt.minV);
+    } else if (settings.compareLead && settings.compareLead !== settings.activeLead) {
+      compareSeries = generateLeadSeries(settings.compareLead, params, totalDurationSec, hz, 0);
+      const cmpExt = getMinMax(compareSeries);
+      maxUpMv = Math.max(maxUpMv, cmpExt.maxV);
+      maxDownMv = Math.max(maxDownMv, -cmpExt.minV);
+    }
+
+    singleUpPx = Math.max(200, snap40(maxUpMv * pxPerMv + 28));
+    const singleDownPx = Math.max(160, snap40(maxDownMv * pxPerMv + 28));
+    rowH = singleUpPx + singleDownPx;
+  }
+
   const numRows = viewMode === 'twelve' ? 4 : viewMode === 'six' ? 3 : 1;
-  const gridHeight = numRows * rowH;
+  const gridHeight = topGridPad + numRows * rowH + bottomGridPad;
+  const gridStartY = headerH + topGridPad;
   const height = headerH + gridHeight + footerH;
 
   const canvas = document.createElement('canvas');
@@ -122,78 +266,240 @@ export function renderEcgPaperCanvas(options: Omit<EcgPaperExportOptions, 'filen
   ctx.fillStyle = PAPER_PALETTE.bg;
   ctx.fillRect(0, 0, width, height);
 
-  // 2. Header band (crisp clinical telemetry & calibration stamp)
-  ctx.fillStyle = '#FFFBFB';
+  // 2. Real-world ECG reading header (top telemetry bar + 2-column measurements & DIAGNÓSTICO ECG)
+  const report = buildMachineEcgReport(params, {
+    sex: patientSex,
+    speedMmPerSec: speedMmPerSec === 50 ? 50 : 25,
+    gainMmPerMv: gainMmPerMv === 5 || gainMmPerMv === 20 ? gainMmPerMv : 10,
+    viewMode,
+    activeLead: settings.activeLead,
+  });
+
+  const topBarH = 38;
+  ctx.fillStyle = '#FFFDFD';
   ctx.fillRect(0, 0, width, headerH);
-  ctx.strokeStyle = 'rgba(185, 28, 28, 0.36)';
+  ctx.fillStyle = '#F9F3F3';
+  ctx.fillRect(0, 0, width, topBarH);
+
+  ctx.strokeStyle = 'rgba(185, 28, 28, 0.28)';
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.moveTo(0, topBarH);
+  ctx.lineTo(width, topBarH);
+  ctx.stroke();
+
+  ctx.strokeStyle = 'rgba(185, 28, 28, 0.42)';
   ctx.lineWidth = 1.5;
   ctx.beginPath();
   ctx.moveTo(0, headerH);
   ctx.lineTo(width, headerH);
   ctx.stroke();
 
-  const coherence = validateEcgCoherence(params);
-  const displayedHr = getDisplayedHeartRate(params);
-  const rhythmTitle = blindMode
-    ? 'MODO CIEGO · TRAZADO DE PRÁCTICA'
-    : getRhythmById(params.rhythmId).name.toUpperCase();
+  // Top bar acquisition & calibration telemetry (no patient/sex/study filler)
+  const modeHeaderTitle =
+    viewMode === 'twelve'
+      ? 'REPORTE ELECTROCARDIOGRÁFICO  ·  ECG DE 12 DERIVACIONES (3×4 + TIRA II)'
+      : viewMode === 'six'
+      ? 'REPORTE ELECTROCARDIOGRÁFICO  ·  6 DERIVACIONES FRONTALES + TIRA II'
+      : `REPORTE ELECTROCARDIOGRÁFICO  ·  TIRA DE RITMO (DERIVACIÓN ${settings.activeLead})`;
 
   ctx.fillStyle = PAPER_PALETTE.textAccent;
-  ctx.font = '700 18px "IBM Plex Mono", monospace';
-  ctx.fillText('ECG PROFESSIONAL · REGISTRO ELECTROCARDIOGRÁFICO', 24, 30);
+  ctx.font = '700 14.5px "IBM Plex Mono", monospace';
+  ctx.fillText(modeHeaderTitle, 24, 24);
 
-  ctx.fillStyle = PAPER_PALETTE.textPrimary;
-  ctx.font = '600 16px "IBM Plex Sans", system-ui, sans-serif';
-  ctx.fillText(rhythmTitle, 24, 55);
+  ctx.textAlign = 'right';
+  ctx.fillStyle = '#374151';
+  ctx.font = '600 13px "IBM Plex Mono", monospace';
+  ctx.fillText(
+    `${report.dateText}  ${report.timeText}   |   ${speedMmPerSec} mm/s · ${gainMmPerMv} mm/mV · 0.05–150 Hz`,
+    width - 24,
+    24
+  );
+  ctx.textAlign = 'left';
+
+  // Two-column header body: Left = Automated Measurements, Right = DIAGNÓSTICO ECG
+  const leftColX = 24;
+  const divX = 940;
+  const diagBoxX = 958;
+  const diagBoxY = 48;
+  const diagBoxW = width - 24 - diagBoxX; // 1146 px
+  const diagBoxH = headerH - 58; // 138 px
+
+  ctx.strokeStyle = 'rgba(17, 24, 39, 0.14)';
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.moveTo(divX, topBarH + 8);
+  ctx.lineTo(divX, headerH - 8);
+  ctx.stroke();
+
+  // Left Column: Automated Measurements & Tracing Specs
+  ctx.fillStyle = PAPER_PALETTE.textAccent;
+  ctx.font = '700 12.5px "IBM Plex Mono", monospace';
+  ctx.fillText('MEDICIONES AUTOMÁTICAS DEL TRAZADO', leftColX, 58);
+
+  const subColA = leftColX;
+  const subColB = leftColX + 436;
+  const drawMeasurePair = (
+    x: number,
+    y: number,
+    label: string,
+    value: string,
+    valueColor = '#111827',
+    maxValW = 300
+  ) => {
+    ctx.font = '600 13px "IBM Plex Mono", monospace';
+    ctx.fillStyle = '#6B7280';
+    ctx.fillText(label, x, y);
+    ctx.font = '700 14px "IBM Plex Mono", monospace';
+    ctx.fillStyle = valueColor;
+    ctx.fillText(value, x + 122, y, maxValW);
+  };
 
   const viewLabel =
     viewMode === 'twelve'
-      ? '12 Derivaciones simultáneas (3×4) + Tira II general'
+      ? '12 Derivaciones simultáneas (3×4) + Tira II'
       : viewMode === 'six'
-      ? '6 Derivaciones Frontales simultáneas + Tira II general'
+      ? '6 Derivaciones Frontales + Tira II'
       : `Derivación ${settings.activeLead}`;
   const compareInfo =
     secondaryParams && secondaryLabel
-      ? `  ·  Comparativa: ${secondaryLabel}`
+      ? ` · Comparativa: ${secondaryLabel}`
       : viewMode === 'single' && settings.compareLead && settings.compareLead !== settings.activeLead
-      ? `  ·  Superpuesta: ${settings.compareLead}`
+      ? ` · Superpuesta: ${settings.compareLead}`
       : '';
 
-  ctx.fillStyle = PAPER_PALETTE.textMuted;
-  ctx.font = '500 13px "IBM Plex Mono", monospace';
-  ctx.fillText(
-    `${viewLabel}${compareInfo}  ·  ${speedMmPerSec} mm/s  ·  ${gainMmPerMv} mm/mV  ·  Duración íntegra: ${totalDurationSec.toFixed(1)} s  ·  1000 Hz HD`,
-    24,
-    76
-  );
-
-  // Right-aligned interval metrics (masked in blind mode)
-  ctx.textAlign = 'right';
   if (blindMode) {
+    drawMeasurePair(subColA, 84, 'FC Vent.:', '--- lpm', PAPER_PALETTE.alertColor);
+    drawMeasurePair(subColA, 108, 'Interv. RR:', '--- ms', '#6B7280');
+    drawMeasurePair(subColA, 132, 'Interv. PR:', '--- ms', '#6B7280');
+    drawMeasurePair(subColA, 156, 'Dur. QRS:', '--- ms', '#6B7280');
+
+    drawMeasurePair(subColB, 84, 'QT / QTcF:', '--- / --- ms', '#6B7280');
+    drawMeasurePair(subColB, 108, 'QTc Bazett:', '--- ms', '#6B7280');
+    drawMeasurePair(subColB, 132, 'Ejes P/QRS/T:', '--- / --- / ---', '#6B7280');
+    drawMeasurePair(subColB, 156, 'Desv. ST:', '--- mV', '#6B7280');
+
+    ctx.font = '600 12.5px "IBM Plex Mono", monospace';
     ctx.fillStyle = PAPER_PALETTE.alertColor;
-    ctx.font = '700 16px "IBM Plex Mono", monospace';
-    ctx.fillText('FC — lpm  |  PR —  |  QRS —  |  QTc —', width - 24, 36);
+    ctx.fillText(
+      `MODO CIEGO · Mediciones ocultas   |   ${viewLabel}${compareInfo} · ${totalDurationSec.toFixed(1)} s`,
+      leftColX,
+      182,
+      divX - leftColX - 16
+    );
   } else {
-    const hrLabel = displayedHr !== null ? `${displayedHr} lpm` : '—';
-    const conduction = getConductionSummaryBadge(params);
-    ctx.fillStyle = PAPER_PALETTE.textPrimary;
-    ctx.font = '700 17px "IBM Plex Mono", monospace';
-    ctx.fillText(
-      `FC ${hrLabel}   |   ${conduction.label} ${conduction.value}   |   QRS ${params.qrsDurationMs} ms   |   QT/QTcF ${params.qtIntervalMs}/${coherence.qtcFridericiaMs || '—'} ms`,
-      width - 24,
-      36
-    );
-    ctx.fillStyle = PAPER_PALETTE.textMuted;
-    ctx.font = '500 13px "IBM Plex Mono", monospace';
-    ctx.fillText(
-      `Eje frontal: ${params.axisDegrees}°   ·   ST: ${
-        params.stDeviationMv >= 0 ? `+${params.stDeviationMv.toFixed(2)}` : params.stDeviationMv.toFixed(2)
-      } mV`,
-      width - 24,
-      62
-    );
+    const m = report.measurements;
+    const ab = m.abnormal;
+    const valColor = (isAbnormal: boolean) => (isAbnormal ? '#B91C1C' : '#111827');
+
+    drawMeasurePair(subColA, 84, 'FC Vent.:', m.ventricularHrText, valColor(ab.ventricularHr));
+    drawMeasurePair(subColA, 108, 'Interv. RR:', m.rrText, valColor(ab.rr));
+    drawMeasurePair(subColA, 132, 'Interv. PR:', m.prText, valColor(ab.pr));
+    drawMeasurePair(subColA, 156, 'Dur. QRS:', m.qrsText, valColor(ab.qrs));
+
+    drawMeasurePair(subColB, 84, 'QT / QTcF:', m.qtQtcfText, valColor(ab.qtQtcf), 330);
+    drawMeasurePair(subColB, 108, 'QTc Bazett:', m.qtcbText, valColor(ab.qtcb), 330);
+    drawMeasurePair(subColB, 132, 'Ejes P/QRS/T:', m.axesText, valColor(ab.axes), 330);
+    drawMeasurePair(subColB, 156, 'Desv. ST:', m.stSummaryText, valColor(ab.stSummary), 330);
+
+    if (m.atrialHrText) {
+      drawMeasurePair(subColA, 182, 'F. Auric.:', m.atrialHrText, valColor(ab.atrialHr), 290);
+      ctx.font = '500 12.5px "IBM Plex Mono", monospace';
+      ctx.fillStyle = '#6B7280';
+      ctx.fillText(`${viewLabel}${compareInfo} · ${totalDurationSec.toFixed(1)} s`, subColB, 182, 440);
+    } else {
+      ctx.font = '500 12.5px "IBM Plex Mono", monospace';
+      ctx.fillStyle = '#6B7280';
+      ctx.fillText(
+        `${viewLabel}${compareInfo} · Duración: ${totalDurationSec.toFixed(1)} s · Filtro CA 60 Hz`,
+        leftColX,
+        182,
+        divX - leftColX - 16
+      );
+    }
   }
-  ctx.textAlign = 'left';
+
+  // Right Column: Prominent real-world DIAGNÓSTICO ECG box
+  ctx.fillStyle = '#FFFFFF';
+  ctx.fillRect(diagBoxX, diagBoxY, diagBoxW, diagBoxH);
+  ctx.strokeStyle =
+    !blindMode && report.status === 'CRÍTICO'
+      ? 'rgba(185, 28, 28, 0.55)'
+      : 'rgba(17, 24, 39, 0.24)';
+  ctx.lineWidth = !blindMode && report.status === 'CRÍTICO' ? 1.5 : 1;
+  ctx.strokeRect(diagBoxX, diagBoxY, diagBoxW, diagBoxH);
+
+  const diagInnerX = diagBoxX + 16;
+  const diagInnerW = diagBoxW - 32;
+
+  ctx.fillStyle = PAPER_PALETTE.textAccent;
+  ctx.font = '700 12.5px "IBM Plex Mono", monospace';
+  ctx.fillText('DIAGNÓSTICO ECG', diagInnerX, diagBoxY + 20);
+
+  if (blindMode) {
+    ctx.textAlign = 'right';
+    ctx.fillStyle = PAPER_PALETTE.alertColor;
+    ctx.font = '700 12.5px "IBM Plex Mono", monospace';
+    ctx.fillText('[ MODO CIEGO · SIN INTERPRETACIÓN ]', diagBoxX + diagBoxW - 16, diagBoxY + 20);
+    ctx.textAlign = 'left';
+
+    ctx.fillStyle = '#111827';
+    ctx.font = '700 17px "IBM Plex Sans", system-ui, sans-serif';
+    ctx.fillText('TRAZADO PARA LECTURA Y PRÁCTICA (DIAGNÓSTICO OCULTO)', diagInnerX, diagBoxY + 50, diagInnerW);
+
+    ctx.fillStyle = '#4B5563';
+    ctx.font = '500 13px "IBM Plex Sans", system-ui, sans-serif';
+    ctx.fillText(
+      '• Interpretación automática y medidas ocultas para lectura directa sobre el papel milimetrado.',
+      diagInnerX,
+      diagBoxY + 80,
+      diagInnerW
+    );
+
+    ctx.fillStyle = '#6B7280';
+    ctx.font = '600 11.5px "IBM Plex Mono", monospace';
+    ctx.fillText('Desactive el Modo Ciego para incluir el diagnóstico ECG en el reporte', diagInnerX, diagBoxY + 124, diagInnerW);
+  } else {
+    const statusColor =
+      report.status === 'NORMAL'
+        ? '#166534'
+        : report.status === 'LIMÍTROFE'
+        ? '#B45309'
+        : '#B91C1C';
+
+    ctx.textAlign = 'right';
+    ctx.fillStyle = statusColor;
+    ctx.font = '700 12.5px "IBM Plex Mono", monospace';
+    ctx.fillText(`[ ${report.statusBadge} ]`, diagBoxX + diagBoxW - 16, diagBoxY + 20);
+    ctx.textAlign = 'left';
+
+    ctx.fillStyle = '#111827';
+    ctx.font = '700 17px "IBM Plex Sans", system-ui, sans-serif';
+    const diagLines = wrapTextLines(ctx, report.primaryDiagnosis, diagInnerW, 2);
+    let cursorY = diagBoxY + 46;
+    for (const dLine of diagLines) {
+      ctx.fillText(dLine, diagInnerX, cursorY);
+      cursorY += 21;
+    }
+
+    cursorY += 2;
+    ctx.fillStyle = '#374151';
+    ctx.font = '500 13px "IBM Plex Sans", system-ui, sans-serif';
+    const maxStatementBottom = diagBoxY + diagBoxH - 24;
+    for (const stmt of report.statements) {
+      if (cursorY > maxStatementBottom) break;
+      const wrappedStmt = wrapTextLines(ctx, `• ${stmt}`, diagInnerW, 2);
+      for (const sLine of wrappedStmt) {
+        if (cursorY > maxStatementBottom) break;
+        ctx.fillText(sLine, diagInnerX, cursorY);
+        cursorY += 17;
+      }
+    }
+
+    ctx.fillStyle = report.validationNotice.startsWith('***') ? '#B91C1C' : '#6B7280';
+    ctx.font = `${report.validationNotice.startsWith('***') ? '700' : '600'} 11.5px "IBM Plex Mono", monospace`;
+    ctx.fillText(report.validationNotice, diagInnerX, diagBoxY + diagBoxH - 9, diagInnerW);
+  }
 
   // 3. Full calibrated 1 mm / 5 mm ECG paper grid anchored at (calMargin, headerH)
   const gridBottomY = headerH + gridHeight;
@@ -221,11 +527,9 @@ export function renderEcgPaperCanvas(options: Omit<EcgPaperExportOptions, 'filen
 
   const pulseStartX = 24;
 
-  // 4. Synthesize and draw complete unbroken ECG traces (alpha = 1.0 everywhere)
-  if (viewMode === 'twelve') {
-    const sampleCount = Math.max(2, Math.round(totalDurationSec * hz) + 1);
-    const chunk = generateTwelveLeadChunk(params, 0, sampleCount, hz);
-    const totalSamples = chunk.II.length;
+  // 4. Draw complete unbroken ECG traces (alpha = 1.0 everywhere) with vertical overlap across rows
+  if (viewMode === 'twelve' && twelveChunk) {
+    const totalSamples = twelveChunk.II.length;
     const cols = 4;
     const colW = traceWidthPx / cols;
     const colDurationSec = totalDurationSec / cols;
@@ -237,8 +541,10 @@ export function renderEcgPaperCanvas(options: Omit<EcgPaperExportOptions, 'filen
       ['V4', 'V5', 'V6'],
     ];
 
+    const labelStamps: Array<{ lead: LeadName; x: number; y: number }> = [];
+
     for (let r = 0; r < 3; r++) {
-      const y0 = headerH + r * rowH;
+      const y0 = gridStartY + r * rowH;
       const baselineY = y0 + 120; // exact multiple of 40 px (5 mm)
       drawCalibrationPulse(
         ctx,
@@ -253,11 +559,12 @@ export function renderEcgPaperCanvas(options: Omit<EcgPaperExportOptions, 'filen
       for (let c = 0; c < cols; c++) {
         const lead = colLeads[c][r];
         const colX = calMargin + c * colW;
-        const colSamples = chunk[lead].subarray(0, colEndIdx + 1);
+        const colSamples = twelveChunk[lead].subarray(0, colEndIdx + 1);
 
+        // Clip horizontally only so tall R/S waves overlap cleanly between adjacent vertical rows
         ctx.save();
         ctx.beginPath();
-        ctx.rect(colX + 0.5, y0, colW - 1, rowH);
+        ctx.rect(colX + 0.5, headerH, colW - 1, gridHeight);
         ctx.clip();
         strokeContinuousTrace(
           ctx,
@@ -273,7 +580,6 @@ export function renderEcgPaperCanvas(options: Omit<EcgPaperExportOptions, 'filen
         );
         ctx.restore();
 
-        // Column boundary divider + marker ticks at c = 1, 2, 3
         if (c > 0) {
           ctx.strokeStyle = 'rgba(17, 24, 39, 0.22)';
           ctx.lineWidth = 1.0;
@@ -292,17 +598,12 @@ export function renderEcgPaperCanvas(options: Omit<EcgPaperExportOptions, 'filen
           ctx.stroke();
         }
 
-        // Lead label stamp
-        ctx.fillStyle = PAPER_PALETTE.stampBg;
-        ctx.fillRect(colX + 8, y0 + 8, lead.length > 2 ? 42 : 30, 22);
-        ctx.fillStyle = PAPER_PALETTE.textPrimary;
-        ctx.font = '700 15px "IBM Plex Mono", monospace';
-        ctx.fillText(lead, colX + 12, y0 + 24);
+        labelStamps.push({ lead, x: colX + 8, y: y0 + 8 });
       }
     }
 
     // Continuous Lead II rhythm strip across bottom row (general continuous time compás)
-    const ry0 = headerH + 3 * rowH;
+    const ry0 = gridStartY + 3 * rowH;
     const rBaselineY = ry0 + 120;
     ctx.strokeStyle = PAPER_PALETTE.divider;
     ctx.lineWidth = 1.5;
@@ -320,9 +621,13 @@ export function renderEcgPaperCanvas(options: Omit<EcgPaperExportOptions, 'filen
       pxPerMv,
       PAPER_PALETTE.tracePrimary
     );
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(calMargin, headerH, traceWidthPx, gridHeight);
+    ctx.clip();
     strokeContinuousTrace(
       ctx,
-      chunk.II,
+      twelveChunk.II,
       0,
       totalSamples - 1,
       calMargin,
@@ -332,16 +637,24 @@ export function renderEcgPaperCanvas(options: Omit<EcgPaperExportOptions, 'filen
       PAPER_PALETTE.tracePrimary,
       2.1
     );
+    ctx.restore();
+
+    // Render lead label stamps above overlapping waveforms so labels always stay crisp
+    for (const stamp of labelStamps) {
+      ctx.fillStyle = PAPER_PALETTE.stampBg;
+      ctx.fillRect(stamp.x, stamp.y, stamp.lead.length > 2 ? 42 : 30, 22);
+      ctx.fillStyle = PAPER_PALETTE.textPrimary;
+      ctx.font = '700 15px "IBM Plex Mono", monospace';
+      ctx.fillText(stamp.lead, stamp.x + 4, stamp.y + 16);
+    }
 
     ctx.fillStyle = PAPER_PALETTE.stampBg;
     ctx.fillRect(calMargin + 8, ry0 + 8, 290, 22);
     ctx.fillStyle = PAPER_PALETTE.textAccent;
     ctx.font = '700 15px "IBM Plex Mono", monospace';
     ctx.fillText(`II · TIRA CONTINUA GENERAL (${totalDurationSec.toFixed(1)} s)`, calMargin + 12, ry0 + 24);
-  } else if (viewMode === 'six') {
-    const sampleCount = Math.max(2, Math.round(totalDurationSec * hz) + 1);
-    const chunk = generateTwelveLeadChunk(params, 0, sampleCount, hz);
-    const totalSamples = chunk.II.length;
+  } else if (viewMode === 'six' && twelveChunk) {
+    const totalSamples = twelveChunk.II.length;
     const cols = 3;
     const colW = traceWidthPx / cols;
     const colDurationSec = totalDurationSec / cols;
@@ -352,8 +665,10 @@ export function renderEcgPaperCanvas(options: Omit<EcgPaperExportOptions, 'filen
       ['III', 'aVF'],
     ];
 
+    const labelStamps: Array<{ lead: LeadName; x: number; y: number }> = [];
+
     for (let r = 0; r < 2; r++) {
-      const y0 = headerH + r * rowH;
+      const y0 = gridStartY + r * rowH;
       const baselineY = y0 + 120;
       drawCalibrationPulse(
         ctx,
@@ -368,11 +683,11 @@ export function renderEcgPaperCanvas(options: Omit<EcgPaperExportOptions, 'filen
       for (let c = 0; c < cols; c++) {
         const lead = colLeads[c][r];
         const colX = calMargin + c * colW;
-        const colSamples = chunk[lead].subarray(0, colEndIdx + 1);
+        const colSamples = twelveChunk[lead].subarray(0, colEndIdx + 1);
 
         ctx.save();
         ctx.beginPath();
-        ctx.rect(colX + 0.5, y0, colW - 1, rowH);
+        ctx.rect(colX + 0.5, headerH, colW - 1, gridHeight);
         ctx.clip();
         strokeContinuousTrace(
           ctx,
@@ -406,15 +721,11 @@ export function renderEcgPaperCanvas(options: Omit<EcgPaperExportOptions, 'filen
           ctx.stroke();
         }
 
-        ctx.fillStyle = PAPER_PALETTE.stampBg;
-        ctx.fillRect(colX + 8, y0 + 8, lead.length > 2 ? 42 : 30, 22);
-        ctx.fillStyle = PAPER_PALETTE.textPrimary;
-        ctx.font = '700 15px "IBM Plex Mono", monospace';
-        ctx.fillText(lead, colX + 12, y0 + 24);
+        labelStamps.push({ lead, x: colX + 8, y: y0 + 8 });
       }
     }
 
-    const ry0 = headerH + 2 * rowH;
+    const ry0 = gridStartY + 2 * rowH;
     const rBaselineY = ry0 + 120;
     ctx.strokeStyle = PAPER_PALETTE.divider;
     ctx.lineWidth = 1.5;
@@ -432,9 +743,13 @@ export function renderEcgPaperCanvas(options: Omit<EcgPaperExportOptions, 'filen
       pxPerMv,
       PAPER_PALETTE.tracePrimary
     );
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(calMargin, headerH, traceWidthPx, gridHeight);
+    ctx.clip();
     strokeContinuousTrace(
       ctx,
-      chunk.II,
+      twelveChunk.II,
       0,
       totalSamples - 1,
       calMargin,
@@ -444,6 +759,15 @@ export function renderEcgPaperCanvas(options: Omit<EcgPaperExportOptions, 'filen
       PAPER_PALETTE.tracePrimary,
       2.15
     );
+    ctx.restore();
+
+    for (const stamp of labelStamps) {
+      ctx.fillStyle = PAPER_PALETTE.stampBg;
+      ctx.fillRect(stamp.x, stamp.y, stamp.lead.length > 2 ? 42 : 30, 22);
+      ctx.fillStyle = PAPER_PALETTE.textPrimary;
+      ctx.font = '700 15px "IBM Plex Mono", monospace';
+      ctx.fillText(stamp.lead, stamp.x + 4, stamp.y + 16);
+    }
 
     ctx.fillStyle = PAPER_PALETTE.stampBg;
     ctx.fillRect(calMargin + 8, ry0 + 8, 290, 22);
@@ -451,7 +775,7 @@ export function renderEcgPaperCanvas(options: Omit<EcgPaperExportOptions, 'filen
     ctx.font = '700 15px "IBM Plex Mono", monospace';
     ctx.fillText(`II · TIRA CONTINUA GENERAL (${totalDurationSec.toFixed(1)} s)`, calMargin + 12, ry0 + 24);
   } else {
-    const baselineY = headerH + 160; // exact multiple of 40 px
+    const baselineY = headerH + singleUpPx; // exact multiple of 40 px
     drawCalibrationPulse(
       ctx,
       pulseStartX,
@@ -462,13 +786,17 @@ export function renderEcgPaperCanvas(options: Omit<EcgPaperExportOptions, 'filen
       PAPER_PALETTE.tracePrimary
     );
 
-    if (secondaryParams) {
-      const secSeries = generateLeadSeries(settings.activeLead, secondaryParams, totalDurationSec, hz, 0);
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(calMargin, headerH, traceWidthPx, gridHeight);
+    ctx.clip();
+
+    if (secondarySeries) {
       strokeContinuousTrace(
         ctx,
-        secSeries,
+        secondarySeries,
         0,
-        secSeries.length - 1,
+        secondarySeries.length - 1,
         calMargin,
         traceWidthPx,
         baselineY,
@@ -476,13 +804,12 @@ export function renderEcgPaperCanvas(options: Omit<EcgPaperExportOptions, 'filen
         PAPER_PALETTE.traceSecondary,
         1.9
       );
-    } else if (settings.compareLead && settings.compareLead !== settings.activeLead) {
-      const cmpSeries = generateLeadSeries(settings.compareLead, params, totalDurationSec, hz, 0);
+    } else if (compareSeries) {
       strokeContinuousTrace(
         ctx,
-        cmpSeries,
+        compareSeries,
         0,
-        cmpSeries.length - 1,
+        compareSeries.length - 1,
         calMargin,
         traceWidthPx,
         baselineY,
@@ -492,12 +819,12 @@ export function renderEcgPaperCanvas(options: Omit<EcgPaperExportOptions, 'filen
       );
     }
 
-    const mainSeries = generateLeadSeries(settings.activeLead, params, totalDurationSec, hz, 0);
+    const activeSeries = mainSeries ?? generateLeadSeries(settings.activeLead, params, totalDurationSec, hz, 0);
     strokeContinuousTrace(
       ctx,
-      mainSeries,
+      activeSeries,
       0,
-      mainSeries.length - 1,
+      activeSeries.length - 1,
       calMargin,
       traceWidthPx,
       baselineY,
@@ -505,6 +832,7 @@ export function renderEcgPaperCanvas(options: Omit<EcgPaperExportOptions, 'filen
       PAPER_PALETTE.tracePrimary,
       2.15
     );
+    ctx.restore();
 
     ctx.fillStyle = PAPER_PALETTE.stampBg;
     ctx.fillRect(calMargin + 10, headerH + 10, 180, 24);
@@ -526,7 +854,8 @@ export function renderEcgPaperCanvas(options: Omit<EcgPaperExportOptions, 'filen
   ctx.font = '600 12px "IBM Plex Mono", monospace';
   ctx.fillStyle = PAPER_PALETTE.textAccent;
   const tickStepSec = totalDurationSec >= 15 ? 2 : 1;
-  for (let s = 0; s <= Math.floor(totalDurationSec + 0.001); s += tickStepSec) {
+  const totalFullSec = Math.floor(totalDurationSec + 0.001);
+  for (let s = 0; s <= totalFullSec; s += tickStepSec) {
     const tx = calMargin + s * pxPerSec;
     if (tx > width - 16) break;
     ctx.beginPath();
@@ -535,12 +864,12 @@ export function renderEcgPaperCanvas(options: Omit<EcgPaperExportOptions, 'filen
     ctx.moveTo(tx, gridBottomY);
     ctx.lineTo(tx, gridBottomY + 8);
     ctx.stroke();
-    ctx.textAlign = s === 0 ? 'left' : 'center';
-    ctx.fillText(`${s}s`, tx, gridBottomY + 24);
+    ctx.textAlign = s === 0 ? 'left' : s === totalFullSec ? 'right' : 'center';
+    ctx.fillText(`${s}s`, s === totalFullSec ? tx - 2 : tx, gridBottomY + 23);
   }
   ctx.textAlign = 'right';
   ctx.fillStyle = PAPER_PALETTE.textMuted;
-  ctx.fillText('1 cuadro pequeño = 40 ms / 0.1 mV  ·  1 cuadro grande = 200 ms / 0.5 mV', width - 24, gridBottomY + 28);
+  ctx.fillText('1 cuadro pequeño = 40 ms / 0.1 mV  ·  1 cuadro grande = 200 ms / 0.5 mV', width - 24, gridBottomY + 46);
   ctx.textAlign = 'left';
 
   return canvas;

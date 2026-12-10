@@ -398,10 +398,24 @@ function getMechanismDescription(rId: RhythmId): string {
     return 'Anomalía congénita de Ebstein con auriculización del VD: ondas "P del Himalaya" gigantes (≥ 0.30–0.50 mV) y BRDHH atípico/polifásico.';
   }
   if (rId === 'katz_wachtel') {
-    return 'Hipertrofia biventricular (fenómeno de Katz-Wachtel): complejos RS bifásicos gigantes en precordiales medias (V2–V4).';
+    return 'Hipertrofia biventricular (fenómeno de Katz-Wachtel): complejos RS bifásicos gigantes (≥ 50–60 mm) en precordiales medias (V2–V4).';
   }
-  if (rId === 'hcm_septal') {
-    return 'Miocardiopatía hipertrófica septal asimétrica (o variante apical Yamaguchi): voltajes altos con ondas Q estrechas y profundas "en daga" en derivaciones laterales.';
+  if (rId === 'hcm_septal' || rId === 'hcm_apical') {
+    return rId === 'hcm_apical'
+      ? 'Miocardiopatía hipertrófica apical (síndrome de Yamaguchi): ondas R altísimas en V3–V5 con ondas T negativas gigantes simétricas.'
+      : 'Miocardiopatía hipertrófica septal asimétrica: voltajes altos con ondas Q estrechas y profundas "en daga" en derivaciones laterales.';
+  }
+  if (rId === 'lvh_extreme_voltage') {
+    return 'Hipertrofia ventricular izquierda concéntrica extrema por sobrecarga crítica de presión (estenosis aórtica severa / HTA): voltajes Sokolow ≥ 65 mm con sobrecarga sistólica lateral marcada.';
+  }
+  if (rId === 'pompe_disease') {
+    return 'Glucogenosis cardíaca (enfermedad de Pompe): depósito lisosomal masivo de glucógeno que genera voltajes QRS gigantes extremos con aceleración nodal AV (PR corto sin onda delta).';
+  }
+  if (rId === 'athlete_high_voltage') {
+    return 'Adaptación cardiovascular fisiológica del deportista de élite: hipertrofia excéntrica armónica de alto voltaje aislada, bradicardia vagotónica y repolarización precoz benigna.';
+  }
+  if (rId === 'rvh_extreme') {
+    return 'Sobrecarga crónica extrema de presión ventricular derecha (hipertensión pulmonar severa): ondas R gigantes en V1–V2, P pulmonale, eje derecho extremo y sobrecarga derecha.';
   }
   if (rId === 'chagas_cardiomyopathy') {
     return 'Miocardiopatía chagásica crónica con fibrosis del sistema de conducción (BRDHH + HBAI) y ectopia ventricular frecuente.';
@@ -958,6 +972,16 @@ export function measureGeneratedEcg(
     qrsMorphologySummary = `Complejos RS bifásicos gigantes en precordiales medias (signo de Katz-Wachtel · hipertrofia biventricular)`;
   } else if (rId === 'hcm_septal') {
     qrsMorphologySummary = `Ondas R altas con ondas Q estrechas y profundas "en daga" en derivaciones laterales`;
+  } else if (rId === 'hcm_apical') {
+    qrsMorphologySummary = `Ondas R gigantes en V3–V5 con ondas T negativas gigantes simétricas (MCH apical de Yamaguchi)`;
+  } else if (rId === 'lvh_extreme_voltage') {
+    qrsMorphologySummary = `Voltajes QRS extremos (Sokolow-Lyon ≥ 65 mm) con R alta en V4–V6/aVL y S profunda en V1–V2`;
+  } else if (rId === 'pompe_disease') {
+    qrsMorphologySummary = `Complejos QRS gigantes extremos en precordiales y miembros con PR corto (${params.prIntervalMs} ms) sin onda delta`;
+  } else if (rId === 'athlete_high_voltage') {
+    qrsMorphologySummary = `Alto voltaje QRS fisiológico aislado con despegue cóncavo del punto J y ondas T altas concordantes`;
+  } else if (rId === 'rvh_extreme') {
+    qrsMorphologySummary = `Onda R gigante dominante en V1–V2 (+${v1Qrs.max.toFixed(2)} mV), S profunda en V5–V6 y eje derecho extremo`;
   } else if (rId === 'vt_mono' || rId === 'nsvt' || rId === 'wide_tachy' || rId === 'riva' || rId === 'idioventricular' || rId === 'ventricular_escape' || rId === 'frederick_syndrome') {
     qrsMorphologySummary = `QRS ancho (${qrsMeasuredMs} ms) de origen ventricular con concordancia precordial`;
   } else if (rId === 'torsades' || rId === 'vt_poly' || rId === 'cpvt') {

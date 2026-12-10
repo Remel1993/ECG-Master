@@ -75,6 +75,7 @@ export function projectToLead(lead: LeadName, d: DipoleSample): number {
     isPoorRProg,
     isCopd,
     isDextrocardia,
+    isKatzWachtel,
   } = d;
 
   // Frontal limb leads (exact Einthoven & Goldberger laws)
@@ -188,6 +189,8 @@ export function projectToLead(lead: LeadName, d: DipoleSample): number {
         0.35 * prAtrialInfMv +
         (rbbbV1ExtraMv !== 0
           ? rbbbV1ExtraMv * 0.68 + 0.22 * rVal
+          : isKatzWachtel
+          ? 0.46 * antR + 0.92 * postS
           : isRvh
           ? 0.24 * antR + 2.2 * postS
           : 0.42 * antR + 0.98 * postS) +
@@ -228,6 +231,8 @@ export function projectToLead(lead: LeadName, d: DipoleSample): number {
         0.75 * prSegShiftMv +
         (isLbbbPrecordial
           ? 0.20 * antR + 0.82 * postS
+          : isKatzWachtel
+          ? 0.58 * antR + 0.80 * postS
           : isPosteriorMirror
           ? 0.36 * antR + 0.70 * postS
           : isOldQ
@@ -268,6 +273,8 @@ export function projectToLead(lead: LeadName, d: DipoleSample): number {
         0.90 * prSegShiftMv +
         (isLbbbPrecordial
           ? 0.48 * rVal + 0.62 * postS
+          : isKatzWachtel
+          ? 0.62 * antR + 0.62 * postS
           : isPoorRProg || isCopd
           ? 0.24 * qVal + 0.36 * rVal + 1.72 * sVal
           : (isOldQ ? 0.95 : isOldQLateral ? 0.25 : 0.48) * qVal +

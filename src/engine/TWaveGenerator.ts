@@ -48,15 +48,22 @@ export function synthesizeBeatTWaveAndU(
     rId === 'nonspecific_st_t' || rId === 'hypothyroidism' || rId === 'pericarditis_stage2';
   const isPericarditisStage3 = rId === 'pericarditis_stage3';
   const isMyopericarditis = rId === 'myopericarditis';
-  const isLvh = rId === 'lvh_strain' || rId === 'hcm_septal';
+  const isLvh =
+    rId === 'lvh_strain' ||
+    rId === 'hcm_septal' ||
+    rId === 'lvh_extreme_voltage' ||
+    rId === 'pompe_disease';
   const isWellens = rId === 'wellens_type_a';
   const isWellensB = rId === 'wellens_type_b';
   const isTakotsubo = rId === 'takotsubo';
   const isCerebralT = rId === 'cerebral_t_waves';
   const isAndersenTawil = rId === 'andersen_tawil';
   const isHypocalcemia = rId === 'hypocalcemia' || rId === 'hypocalcemia_severe';
-  const isEarlyRepol = rId === 'early_repolarization' || rId === 'haissaguerre_syndrome';
-  const isRvh = rId === 'rvh';
+  const isEarlyRepol =
+    rId === 'early_repolarization' ||
+    rId === 'haissaguerre_syndrome' ||
+    rId === 'athlete_high_voltage';
+  const isRvh = rId === 'rvh' || rId === 'rvh_extreme';
   const isEpsilon = rId === 'epsilon_waves';
   const isS1Q3T3 = rId === 's1q3t3';
   const isJuvenileT = rId === 'juvenile_t_wave';
@@ -79,7 +86,7 @@ export function synthesizeBeatTWaveAndU(
 
   let tWave = 0;
 
-  const isHcmApical = params.variantMod === 'hcm_apical';
+  const isHcmApical = rId === 'hcm_apical' || params.variantMod === 'hcm_apical';
   const isMyocarditis = params.variantMod === 'myocarditis';
   const isStemiResolving = params.variantMod === 'stemi_resolving';
   const isPseudonormT = params.variantMod === 'pseudonorm_t';
@@ -91,9 +98,10 @@ export function synthesizeBeatTWaveAndU(
       respAmp *
       skewWave(localT, tPeakCenter, Math.max(0.040, qtSec * 0.21), Math.max(0.024, qtSec * 0.11));
   } else if (isHcmApical) {
-    tWave = -0.26 * beatTJitter * respAmp * skewWave(localT, tPeakCenter, 0.044, 0.040);
-    acc.tAnteriorInvMv += -0.78 * beatTJitter * respAmp * skewWave(localT, tPeakCenter, 0.046, 0.044);
-    acc.tWellensV23Mv += -0.88 * beatTJitter * respAmp * skewWave(localT, tPeakCenter, 0.046, 0.044);
+    const yamScale = rId === 'hcm_apical' ? 1.24 : 1.0;
+    tWave = -0.30 * yamScale * beatTJitter * respAmp * skewWave(localT, tPeakCenter, 0.044, 0.040);
+    acc.tAnteriorInvMv += -0.82 * yamScale * beatTJitter * respAmp * skewWave(localT, tPeakCenter, 0.046, 0.044);
+    acc.tWellensV23Mv += -0.92 * yamScale * beatTJitter * respAmp * skewWave(localT, tPeakCenter, 0.046, 0.044);
   } else if (isMyopericarditis) {
     tWave =
       beatTJitter *
@@ -186,14 +194,17 @@ export function synthesizeBeatTWaveAndU(
     tWave = 0.08 * beatTJitter * respAmp * skewWave(localT, tPeakCenter + 0.016, 0.044, 0.034);
     acc.tAnteriorInvMv += -0.22 * beatTJitter * respAmp * skewWave(localT, tPeakCenter + 0.014, 0.040, 0.036);
   } else if (isLvh) {
+    const strainMult =
+      rId === 'lvh_extreme_voltage' || rId === 'pompe_disease' ? 1.38 : 1.0;
     const tLeft = Math.max(0.038, qtSec * 0.17);
     const tRight = Math.max(0.026, qtSec * 0.11);
-    tWave = -0.18 * beatTJitter * respAmp * skewWave(localT, tPeakCenter, tLeft, tRight);
+    tWave = -0.18 * strainMult * beatTJitter * respAmp * skewWave(localT, tPeakCenter, tLeft, tRight);
     acc.stStrainLatMv +=
       -0.17 *
+        strainMult *
         smoothstep(jPoint - 0.015, jPoint + 0.02, localT) *
         (1 - smoothstep(tPeakCenter, tPeakCenter + 0.06, localT)) -
-      0.36 * beatTJitter * respAmp * skewWave(localT, tPeakCenter, 0.058, 0.032);
+      0.36 * strainMult * beatTJitter * respAmp * skewWave(localT, tPeakCenter, 0.058, 0.032);
   } else if (isWellens) {
     const tLeft = Math.max(0.036, qtSec * 0.18);
     const tRight = Math.max(0.025, qtSec * 0.115);
@@ -257,8 +268,9 @@ export function synthesizeBeatTWaveAndU(
   } else if (isRvh || isEpsilon || isS1Q3T3) {
     const tInvLeft = Math.max(0.040, qtSec * 0.20);
     const tInvRight = Math.max(0.024, qtSec * 0.12);
+    const rvhStrainMult = rId === 'rvh_extreme' ? -0.52 : -0.34;
     acc.tAnteriorInvMv +=
-      -0.34 *
+      rvhStrainMult *
       beatTJitter *
       respAmp *
       skewWave(localT, tPeakCenter, tInvLeft, tInvRight);

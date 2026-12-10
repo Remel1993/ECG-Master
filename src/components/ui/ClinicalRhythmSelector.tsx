@@ -106,7 +106,7 @@ export const ClinicalRhythmSelector: React.FC<ClinicalRhythmSelectorProps> = ({
           }`}
         >
           <div className="min-w-0 flex-1 space-y-0.5">
-            <div className="text-xs font-semibold text-[#38BDF8] leading-snug truncate">
+            <div className="text-xs font-semibold text-[#38BDF8] leading-snug whitespace-normal break-words">
               {activeRhythm.name}
             </div>
             <div className="text-[11px] font-mono-tabular text-[#889DBB] leading-snug truncate">

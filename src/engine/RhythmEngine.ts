@@ -829,6 +829,12 @@ export function getRhythmDisplayLabel(id: RhythmId): string {
     trifascicular_complete: 'Bloqueo Trifascicular Completo',
     ventricular_aneurysm_inferior: 'Aneurisma Ventricular Inferior Post-Infarto',
     wpw_intermittent: 'Preexcitación de Wolff-Parkinson-White Intermitente',
+    // L. Ritmos y Patrones de Alto Voltaje Extremo
+    hcm_apical: 'Miocardiopatía Hipertrófica Apical (Síndrome de Yamaguchi)',
+    lvh_extreme_voltage: 'Estenosis Aórtica Severa / HVI de Voltaje Extremo (Sokolow ≥ 65 mm)',
+    pompe_disease: 'Enfermedad de Pompe / Glucogenosis Cardíaca (QRS Gigantes + PR Corto)',
+    athlete_high_voltage: 'Corazón de Atleta de Élite (Alto Voltaje Fisiológico + Repolarización Precoz)',
+    rvh_extreme: 'Hipertensión Pulmonar Severa / HVD Extrema (R Gigante V1 + P Pulmonale)',
   };
   return labels[id] ?? id;
 }

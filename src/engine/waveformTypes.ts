@@ -128,4 +128,5 @@ export interface DipoleSample {
   isPoorRProg: boolean;
   isCopd: boolean;
   isDextrocardia: boolean;
+  isKatzWachtel: boolean;
 }
