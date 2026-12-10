@@ -422,7 +422,7 @@ export const DashboardView: React.FC = () => {
               defaultOpen={false}
               maxHeightClass="max-h-72"
               headerRightExtra={
-                <div className="flex items-center gap-2.5">
+                <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
                   {analytics.allPendingRhythmIds.length > 0 && (
                     <button
                       type="button"
@@ -439,7 +439,7 @@ export const DashboardView: React.FC = () => {
                               : 'Refuerzo de ritmos pendientes',
                         })
                       }
-                      className="text-xs font-semibold text-[#20D69A] hover:underline cursor-pointer"
+                      className="text-xs font-semibold text-[#20D69A] hover:underline cursor-pointer whitespace-nowrap"
                     >
                       Practicar pendientes
                     </button>
@@ -447,7 +447,7 @@ export const DashboardView: React.FC = () => {
                   <button
                     type="button"
                     onClick={() => openMegaCategoryInLibrary('all')}
-                    className="text-xs text-[#BAE6FD] hover:underline cursor-pointer"
+                    className="text-xs text-[#BAE6FD] hover:underline cursor-pointer whitespace-nowrap"
                   >
                     Ver todos
                   </button>
@@ -534,7 +534,7 @@ export const DashboardView: React.FC = () => {
                 <button
                   type="button"
                   onClick={openLevelAssessment}
-                  className="text-xs text-[#20D69A] hover:underline font-medium"
+                  className="text-xs text-[#20D69A] hover:underline font-medium whitespace-nowrap"
                 >
                   Examen (30)
                 </button>

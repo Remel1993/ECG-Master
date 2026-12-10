@@ -24,28 +24,28 @@ export const SlidingDrawerBox: React.FC<SlidingDrawerBoxProps> = ({
 
   return (
     <section className="border border-[#24344D] bg-[#131E33] rounded-sm overflow-hidden">
-      <div className="flex flex-wrap items-center justify-between gap-2 px-3.5 sm:px-4 py-3 bg-[#131E33]">
+      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 px-3.5 sm:px-4 py-3 bg-[#131E33]">
         <button
           type="button"
           onClick={() => setIsOpen((v) => !v)}
           aria-expanded={isOpen}
-          className="flex-1 min-w-0 flex items-center justify-between gap-2 text-left cursor-pointer group"
+          className="flex-1 min-w-[min(100%,250px)] flex items-center justify-between gap-2.5 text-left cursor-pointer group"
         >
-          <div className="flex items-center gap-2 min-w-0">
-            {icon && <span className="shrink-0">{icon}</span>}
-            <div className="min-w-0">
-              <div className="text-xs sm:text-sm font-semibold text-[#EDF4FC] group-hover:text-[#38BDF8] transition-colors leading-snug break-words">
+          <div className="flex items-start gap-2.5 min-w-0 flex-1">
+            {icon && <span className="shrink-0 mt-0.5">{icon}</span>}
+            <div className="min-w-0 flex-1">
+              <div className="text-xs sm:text-sm font-semibold text-[#EDF4FC] group-hover:text-[#38BDF8] transition-colors leading-snug">
                 {title}
               </div>
               {badge && (
-                <div className="text-[11px] font-mono-tabular text-[#889DBB] leading-snug break-words">
+                <div className="text-[11px] font-mono-tabular text-[#889DBB] leading-snug mt-0.5">
                   {badge}
                 </div>
               )}
             </div>
           </div>
 
-          <span className="inline-flex items-center gap-1 text-[11px] font-medium text-[#38BDF8] shrink-0">
+          <span className="inline-flex items-center gap-1 text-[11px] font-medium text-[#38BDF8] shrink-0 whitespace-nowrap">
             <span>{isOpen ? 'Ocultar' : 'Abrir'}</span>
             <ChevronDown
               className={`w-4 h-4 transition-transform duration-200 ${
@@ -56,7 +56,15 @@ export const SlidingDrawerBox: React.FC<SlidingDrawerBoxProps> = ({
           </span>
         </button>
 
-        {headerRightExtra && <div className="shrink-0">{headerRightExtra}</div>}
+        {headerRightExtra && (
+          <div
+            className={`shrink-0 max-w-full flex flex-wrap items-center gap-x-3 gap-y-1.5 ${
+              icon ? 'pl-[26px] sm:pl-0' : ''
+            }`}
+          >
+            {headerRightExtra}
+          </div>
+        )}
       </div>
 
       {isOpen && (
