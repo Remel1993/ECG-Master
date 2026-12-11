@@ -88,12 +88,49 @@ const MACHINE_RHYTHM_TEMPLATES: Record<RhythmId, MachineRhythmTemplate> = {
     diagnosis: 'RITMO AURICULAR ECTÓPICO',
     status: 'LIMÍTROFE',
   },
+  normal_male_pattern: {
+    diagnosis: 'RITMO SINUSAL · ELEVACIÓN FISIOLÓGICA DEL PUNTO J EN V2–V3 (PATRÓN MASCULINO)',
+    status: 'NORMAL',
+    repolarizationNote: 'Elevación cóncava benigna del punto J en V2–V3 sin cambios recíprocos',
+  },
+  sinus_tachy_p_on_t: {
+    diagnosis: 'TAQUICARDIA SINUSAL CON FUSIÓN P-SOBRE-T',
+    status: 'LIMÍTROFE',
+    repolarizationNote: 'Ondas P sinusales superpuestas en el descenso de la onda T precedente por frecuencia rápida',
+  },
+  physiological_short_pr: {
+    diagnosis: 'RITMO SINUSAL CON INTERVALO PR CORTO AISLADO (SIN ONDA DELTA)',
+    status: 'NORMAL',
+  },
+  tachycardia_upsloping_st: {
+    diagnosis: 'TAQUICARDIA SINUSAL · DEPRESIÓN ASCENDENTE RÁPIDA DEL PUNTO J (FISIOLÓGICA)',
+    status: 'LIMÍTROFE',
+    repolarizationNote: 'Descenso del punto J con segmento ST rápidamente ascendente (no isquémico) secundario a taquicardia',
+  },
 
   // B. Auriculares y Supraventriculares
   pac: { diagnosis: 'RITMO SINUSAL CON EXTRASÍSTOLES AURICULARES', status: 'LIMÍTROFE' },
   blocked_pac: {
     diagnosis: 'RITMO SINUSAL CON EXTRASÍSTOLES AURICULARES BLOQUEADAS',
     status: 'ANORMAL',
+  },
+  pac_aberrant_rbbb: {
+    diagnosis: 'RITMO SINUSAL CON EXTRASÍSTOLE AURICULAR CONDUCCIÓN ABERRANTE (TIPO BRDHH)',
+    status: 'LIMÍTROFE',
+    repolarizationNote: 'Latido prematuro precedido de P\' ectópica con bloqueo transitorio de rama derecha (Ashman / aberrancia)',
+  },
+  atrial_bigeminy: {
+    diagnosis: 'BIGEMINISMO AURICULAR (RITMO SINUSAL Y EXTRASÍSTOLE AURICULAR 1:1)',
+    status: 'LIMÍTROFE',
+  },
+  atrial_trigeminy: {
+    diagnosis: 'TRIGEMINISMO AURICULAR (EXTRASÍSTOLE AURICULAR CADA 3.ER LATIDO)',
+    status: 'LIMÍTROFE',
+  },
+  blocked_atrial_bigeminy: {
+    diagnosis: 'BIGEMINISMO AURICULAR BLOQUEADO (PSEUDO-BRADICARDIA VENTRICULAR)',
+    status: 'ANORMAL',
+    repolarizationNote: 'Ondas P\' prematuras acopladas sobre la onda T previa sin respuesta ventricular (conducción 2:1)',
   },
   atach: { diagnosis: 'TAQUICARDIA AURICULAR FOCAL', status: 'ANORMAL' },
   atach_variable: {
@@ -277,6 +314,11 @@ const MACHINE_RHYTHM_TEMPLATES: Record<RhythmId, MachineRhythmTemplate> = {
   avb_1: {
     diagnosis: 'RITMO SINUSAL CON BLOQUEO AV DE 1.ER GRADO',
     status: 'LIMÍTROFE',
+  },
+  avb1_extreme_p_on_t: {
+    diagnosis: 'BLOQUEO AV DE 1.ER GRADO EXTREMO (PR > 300 ms · ONDA P SOBRE T)',
+    status: 'ANORMAL',
+    repolarizationNote: 'Intervalo PR muy prolongado que superpone la onda P sinusal sobre la onda T precedente',
   },
   avb_2_mobitz1: {
     diagnosis: 'BLOQUEO AV DE 2.º GRADO MOBITZ I (WENCKEBACH)',
@@ -586,6 +628,18 @@ const MACHINE_RHYTHM_TEMPLATES: Record<RhythmId, MachineRhythmTemplate> = {
     diagnosis: 'ISQUEMIA / LESIÓN SUBENDOCÁRDICA (SCASEST)',
     status: 'CRÍTICO',
   },
+  nstemi_flat_t: {
+    diagnosis: 'SCASEST SUTIL · RECTIFICACIÓN PLANA DEL ST Y ONDA T APLANADA LATERAL',
+    status: 'CRÍTICO',
+    repolarizationNote: 'Segmento ST recto con leve infradesnivel y onda T aplanada en derivaciones laterales (V4–V6, I, aVL)',
+    alertFooter: '*** SOSPECHA DE SCASEST SUTIL — CORRELACIONAR CON CLÍNICA Y TROPONINA SERIADA ***',
+  },
+  nstemi_t_pseudonormalization: {
+    diagnosis: 'SCASEST DINÁMICO · PSEUDONORMALIZACIÓN AGUDA DE ONDA T ANTERIOR',
+    status: 'CRÍTICO',
+    repolarizationNote: 'Ondas T derechas simétricas en V2–V4 por pseudonormalización aguda en paciente con isquemia dinámica',
+    alertFooter: '*** PSEUDONORMALIZACIÓN DE ONDA T — COMPARAR CON ECG BASAL Y TROPONINA URGENTE ***',
+  },
   nonspecific_st_t: {
     diagnosis: 'ALTERACIONES INESPECÍFICAS DEL SEGMENTO ST Y ONDA T',
     status: 'LIMÍTROFE',
@@ -719,6 +773,18 @@ const MACHINE_RHYTHM_TEMPLATES: Record<RhythmId, MachineRhythmTemplate> = {
     diagnosis: 'POBRE PROGRESIÓN DE ONDA R EN PRECORDIALES (V1–V4)',
     status: 'LIMÍTROFE',
   },
+  isolated_t_inversion_diii_avl: {
+    diagnosis: 'INVERSIÓN AISLADA DE ONDA T EN DERIVACIÓN ÚNICA (III / aVL)',
+    status: 'NORMAL',
+  },
+  bifid_notched_t_wave: {
+    diagnosis: 'ONDA T BÍFIDA / MELLADA EN PRECORDIALES (FUSIÓN PARCIAL T–U)',
+    status: 'LIMÍTROFE',
+  },
+  early_precordial_transition: {
+    diagnosis: 'TRANSICIÓN PRECORDIAL PRECOZ (ROTACIÓN ANTIHORARIA FISIOLÓGICA)',
+    status: 'NORMAL',
+  },
   electrical_alternans: {
     diagnosis: 'ALTERNANCIA ELÉCTRICA DEL QRS (SOSPECHA DE DERRAME PERICÁRDICO)',
     status: 'CRÍTICO',
@@ -850,6 +916,21 @@ const MACHINE_RHYTHM_TEMPLATES: Record<RhythmId, MachineRhythmTemplate> = {
   hypokalemia: {
     diagnosis: 'DESCENSO DEL ST, T APLANADA Y ONDA U PROMINENTE (HIPOPOTASEMIA)',
     status: 'ANORMAL',
+  },
+  hypokalemia_flat_stt: {
+    diagnosis: 'LÍNEA PLANA ST-T / APLANAMIENTO DIFUSO DE ONDA T (HIPOPOTASEMIA)',
+    status: 'ANORMAL',
+    repolarizationNote: 'Segmento ST rectificado y onda T prácticamente plana/borrada con onda U incipiente',
+  },
+  hypokalemia_flat_st_no_u: {
+    diagnosis: 'SEGMENTO ST PLANO HORIZONTAL Y T ATENUADA SIN ONDA U (HIPOPOTASEMIA)',
+    status: 'ANORMAL',
+    repolarizationNote: 'Rectificación horizontal / leve depresión plana del segmento ST con T atenuada y sin onda U visible',
+  },
+  hypokalemia_inverted_t: {
+    diagnosis: 'INVERSIÓN DE ONDA T + ONDA U PROMINENTE (HIPOPOTASEMIA)',
+    status: 'ANORMAL',
+    repolarizationNote: 'Depresión del ST, onda T negativa y onda U positiva prominente en precordiales',
   },
   hypokalemia_severe: {
     diagnosis: 'HIPOPOTASEMIA SEVERA (INFRADESNIVEL ST + ONDA U GIGANTE)',
@@ -997,6 +1078,17 @@ const MACHINE_RHYTHM_TEMPLATES: Record<RhythmId, MachineRhythmTemplate> = {
   artifact_loose_lead: {
     diagnosis: 'ARTEFACTO POR MAL CONTACTO DE ELECTRODO',
     status: 'LIMÍTROFE',
+  },
+  high_v1_v2_misplacement: {
+    diagnosis: 'SOSPECHA DE COLOCACIÓN ALTA DE V1–V2 (P NEGATIVA EN V1 · rSr\' · T INVERTIDA V1–V2)',
+    status: 'LIMÍTROFE',
+    alertFooter: '*** VERIFICAR COLOCACIÓN DE V1–V2 EN 4.º ESPACIO INTERCOSTAL ***',
+  },
+  precordial_v2_v4_swap: {
+    diagnosis: 'POSIBLE INTERCAMBIO DE ELECTRODOS PRECORDIALES (V2 ↔ V4)',
+    status: 'LIMÍTROFE',
+    repolarizationNote: 'Progresión anómala R(V2) > R(V4) por intercambio técnico de cables precordiales sin alteración frontal',
+    alertFooter: '*** VERIFICAR COLOCACIÓN DE ELECTRODOS PRECORDIALES V2 Y V4 ***',
   },
 };
 
@@ -1379,7 +1471,7 @@ export function buildMachineEcgReport(
     rId === 'asystole' ? '0 lpm' : hr !== null ? `${hr} lpm` : '--- lpm';
 
   const atrialHrText =
-    rId === 'avb_2_2to1' || rId === 'pat_with_block' || rId === 'digitalis_toxicity'
+    rId === 'avb_2_2to1' || rId === 'pat_with_block' || rId === 'digitalis_toxicity' || rId === 'blocked_atrial_bigeminy'
       ? `${Math.round(params.heartRate)} lpm`
       : rId === 'avb_3' || rId === 'trifascicular_complete'
       ? '75 lpm (disoc.)'
@@ -1514,6 +1606,7 @@ export function buildMachineEcgReport(
       rId === 'avb_2_mobitz2' ||
       rId === 'avb_2_2to1' ||
       rId === 'avb_2_advanced' ||
+      rId === 'blocked_atrial_bigeminy' ||
       rId === 'atach_variable' ||
       rId === 'pat_with_block' ||
       rId === 'digitalis_toxicity',

@@ -465,10 +465,70 @@ function getMechanismDescription(rId: RhythmId): string {
   if (rId === 'ccb_bb_toxicity') {
     return 'Depresión tóxica combinada del nodo sinoauricular y del nodo auriculoventricular por bloqueo beta-adrenérgico o canales de calcio tipo L.';
   }
-  if (rId === 'hypokalemia' || rId === 'hypokalemia_severe' || rId === 'hypomagnesemia') {
+  if (
+    rId === 'hypokalemia' ||
+    rId === 'hypokalemia_flat_stt' ||
+    rId === 'hypokalemia_flat_st_no_u' ||
+    rId === 'hypokalemia_inverted_t' ||
+    rId === 'hypokalemia_severe' ||
+    rId === 'hypomagnesemia'
+  ) {
     return rId === 'hypokalemia_severe'
       ? 'Hipopotasemia severa: retraso marcado de la repolarización terminal con infradesnivel ST y onda U gigante (pseudo-QT largo / QU prolongado).'
+      : rId === 'hypokalemia_flat_stt'
+      ? 'Hipopotasemia leve-moderada con rectificación isoeléctrica: aplanamiento/borramiento marcado del segmento ST-T ("línea plana ST-T") y onda U incipiente.'
+      : rId === 'hypokalemia_flat_st_no_u'
+      ? 'Hipopotasemia leve-moderada con infradesnivel/rectificación horizontal plana del segmento ST y onda T atenuada sin onda U visible.'
+      : rId === 'hypokalemia_inverted_t'
+      ? 'Hipopotasemia moderada-severa con inversión de la onda T seguida de onda U positiva prominente (complejo T-U bifásico −/+).'
       : 'Retraso de la repolarización terminal por disminución de corriente IKr con depresión ST, T aplanada y onda U prominente.';
+  }
+  if (rId === 'normal_male_pattern') {
+    return 'Variante fisiológica benigna en varones jóvenes: elevación cóncava del punto J y segmento ST en V2–V3 (1–3 mm) secundaria a repolarización ventricular precoz.';
+  }
+  if (rId === 'high_v1_v2_misplacement') {
+    return 'Error técnico por colocación alta de electrodos V1–V2 (2.º espacio intercostal): onda P negativa en V1, rSr\' estrecho e inversión T en V1–V2 que simulan BRDHH o patrón Brugada.';
+  }
+  if (rId === 'pac_aberrant_rbbb') {
+    return 'Extrasístole auricular muy precoz (onda P\' adelantada sobre la T previa) que alcanza la rama derecha en período refractario relativo conduciendo con aberrancia transitoria tipo BRDHH.';
+  }
+  if (rId === 'sinus_tachy_p_on_t') {
+    return 'Taquicardia sinusal rápida (> 130 lpm) con acortamiento diastólico TP que superpone cada onda P sinusal sobre el descenso de la onda T precedente (fusión P-sobre-T).';
+  }
+  if (rId === 'atrial_bigeminy' || rId === 'atrial_trigeminy') {
+    return rId === 'atrial_bigeminy'
+      ? 'Bigeminismo auricular: alternancia regular 1:1 de latido sinusal y extrasístole auricular prematura con onda P\' ectópica y pausa no compensatoria.'
+      : 'Trigeminismo auricular: secuencia repetitiva 2:1 de dos latidos sinusales seguidos de una extrasístole auricular prematura de QRS estrecho.';
+  }
+  if (rId === 'isolated_t_inversion_diii_avl') {
+    return 'Variante posicional benigna de la repolarización frontal: onda T negativa aislada en una sola derivación (DIII en corazón horizontal o aVL en corazón vertical) sin cambios recíprocos ni lesión del ST.';
+  }
+  if (rId === 'bifid_notched_t_wave') {
+    return 'Melladura fisiológica o fusión parcial T–U sin prolongación severa del QTc: onda T bífida positiva de doble vértice frecuente en precordiales medias (V2–V4).';
+  }
+  if (rId === 'early_precordial_transition') {
+    return 'Rotación antihoraria fisiológica en el plano horizontal: transición precoz con R ≥ S desde V2–V3, segmento ST isoeléctrico y onda T positiva (sin criterios de IAM posterior ni HVD).';
+  }
+  if (rId === 'physiological_short_pr') {
+    return 'Variante fisiológica benigna con conducción nodal AV acelerada (PR < 120 ms) con onda P sinusal normal, QRS estrecho sin onda delta y ausencia de taquiarritmias.';
+  }
+  if (rId === 'nstemi_flat_t') {
+    return 'Isquemia subendocárdica lateral sutil (SCASEST): rectificación plana del segmento ST con leve infradesnivel y onda T aplanada en derivaciones laterales (V4–V6, I, aVL).';
+  }
+  if (rId === 'nstemi_t_pseudonormalization') {
+    return 'Pseudonormalización aguda de onda T en fase isquémica hiperaguda/dinámica de SCASEST: onda T previamente invertida que se vuelve positiva y simétrica durante episodio anginoso.';
+  }
+  if (rId === 'tachycardia_upsloping_st') {
+    return 'Depresión fisiológica del punto J durante taquicardia sinusal rápida: descenso del punto J con pendiente ST ascendente rápida que alcanza la línea isoeléctrica antes de J+60–80 ms.';
+  }
+  if (rId === 'blocked_atrial_bigeminy') {
+    return 'Bigeminismo auricular bloqueado: tras cada latido sinusal conducido aparece una extrasístole auricular muy precoz (onda P\' sobre la onda T previa) que encuentra el nodo AV en período refractario y no genera QRS (pseudo-bradicardia).';
+  }
+  if (rId === 'avb1_extreme_p_on_t') {
+    return 'Bloqueo AV de 1.er grado extremo (PR > 300 ms): retraso marcado de la conducción nodal AV que proyecta cada onda P sinusal sobre la rama descendente de la onda T precedente (fenómeno P-sobre-T).';
+  }
+  if (rId === 'precordial_v2_v4_swap') {
+    return 'Error técnico por intercambio de electrodos precordiales V2 ↔ V4: alteración artificial de la progresión de la onda R en precordiales (R alta precoz en V2 con V4 de menor R) sin cambios en derivaciones de miembros.';
   }
   if (rId === 'ischemia_circumferential_nstemi') {
     return 'Isquemia subendocárdica circunferencial difusa (SCASEST de alto riesgo / tronco común o enfermedad multivaso): descenso ST difuso en ≥ 6 derivaciones con elevación recíproca en aVR.';
@@ -543,7 +603,7 @@ export function measureGeneratedEcg(
     baselineWander: 0,
   };
 
-  const windowSec = params.heartRate > 0 && params.heartRate < 48 ? 9.0 : 6.0;
+  const windowSec = rId === 'blocked_atrial_bigeminy' || (params.heartRate > 0 && params.heartRate < 48) ? 9.0 : 6.0;
   const sampleCount = Math.round(windowSec * fs);
   const dt = 1 / fs;
   const buffers = generateTwelveLeadChunk(cleanParams, 0, sampleCount, fs);
@@ -674,9 +734,11 @@ export function measureGeneratedEcg(
     regularityLabel = `Agrupamiento de latidos (Wenckebach; R-R ${Math.round(rrMinMs)}–${Math.round(rrMaxMs)} ms)`;
   } else if (rId === 'avb_2_mobitz2' || rId === 'blocked_pac' || rId === 'sinus_pause' || rId === 'sinoatrial_block' || rId === 'pacemaker_oversensing') {
     regularityLabel = `Regular de base con pausas intermitentes (R-R ${Math.round(rrMinMs)}–${Math.round(rrMaxMs)} ms)`;
-  } else if (rId === 'ventricular_bigeminy' || params.variantMod === 'atrial_bigeminy') {
+  } else if (rId === 'blocked_atrial_bigeminy') {
+    regularityLabel = `R-R regular lento por bigeminismo auricular bloqueado 2:1 (pseudo-bradicardia; R-R medio ${Math.round(rrMeanMs)} ms)`;
+  } else if (rId === 'ventricular_bigeminy' || rId === 'atrial_bigeminy' || params.variantMod === 'atrial_bigeminy') {
     regularityLabel = `Bigeminismo (alternancia R-R corto ${Math.round(rrMinMs)} ms / largo ${Math.round(rrMaxMs)} ms)`;
-  } else if (rId === 'ventricular_trigeminy' || params.variantMod === 'atrial_trigeminy') {
+  } else if (rId === 'ventricular_trigeminy' || rId === 'atrial_trigeminy' || params.variantMod === 'atrial_trigeminy') {
     regularityLabel = `Trigeminismo (latidos agrupados; R-R ${Math.round(rrMinMs)}–${Math.round(rrMaxMs)} ms)`;
   } else if (rId === 'sinus_arrhythmia' || (rrCv >= 0.045 && rrCv < 0.16 && params.variability > 0.04)) {
     regularityLabel = `Variación fásica respiratoria (R-R ${Math.round(rrMinMs)}–${Math.round(rrMaxMs)} ms)`;
@@ -902,6 +964,16 @@ export function measureGeneratedEcg(
       prMeasuredMs = repBeat.prMs;
       conductionLabel = `PR ${repBeat.prMs} ms en latidos conducidos (≥ 2 P bloqueadas seguidas)`;
       pToQrsRelation = 'Conducción AV 3:1 o superior (bloqueo de alto grado)';
+    } else if (rId === 'blocked_atrial_bigeminy') {
+      conductionMetricKind = 'PR';
+      prMeasuredMs = repBeat.prMs;
+      conductionLabel = `PR ${repBeat.prMs} ms en latido conducido · P' ectópica prematura bloqueada 2:1`;
+      pToQrsRelation = 'Cada latido sinusal conducido es seguido de una P\' precoz sobre la T previa sin respuesta ventricular';
+    } else if (rId === 'avb1_extreme_p_on_t') {
+      conductionMetricKind = 'PR';
+      prMeasuredMs = repBeat.prMs;
+      conductionLabel = `PR extremo ${repBeat.prMs} ms (> 300 ms · P-sobre-T)`;
+      pToQrsRelation = 'Conducción AV 1:1 muy prolongada con onda P sinusal superpuesta sobre el descenso de la onda T previa';
     } else if (rId === 'dual_av_nodal_double_fire') {
       conductionMetricKind = 'PR';
       prMeasuredMs = repBeat.prMs;
@@ -1089,6 +1161,32 @@ export function measureGeneratedEcg(
     stTSummary = `Descenso ST subendocárdico difuso (V5: ${stLeadV5.toFixed(2)} mV) con elevación recíproca en aVR (patrón multivaso/tronco común)`;
   } else if (rId === 'hypokalemia_severe') {
     stTSummary = `Descenso marcado del ST (V2: ${stLeadV2.toFixed(2)} mV) con onda T aplanada y onda U gigante (pseudo-QT largo)`;
+  } else if (rId === 'hypokalemia_flat_stt') {
+    stTSummary = `Línea ST-T rectificada plana (ST V2: ${stLeadV2.toFixed(2)} mV) con onda T prácticamente borrada y onda U incipiente`;
+  } else if (rId === 'hypokalemia_flat_st_no_u') {
+    stTSummary = `Segmento ST plano horizontal levemente descendido (V2: ${stLeadV2.toFixed(2)} mV) con T atenuada y sin onda U visible`;
+  } else if (rId === 'hypokalemia_inverted_t') {
+    stTSummary = `Descenso del ST (V2: ${stLeadV2.toFixed(2)} mV) con onda T invertida (V2: ${tV2.min.toFixed(2)} mV) seguida de onda U positiva prominente (T-U bifásica)`;
+  } else if (rId === 'normal_male_pattern') {
+    stTSummary = `Elevación cóncava fisiológica del punto J en V2–V3 (${stLeadV2 >= 0 ? '+' : ''}${stLeadV2.toFixed(2)} mV) con derivaciones periféricas isoeléctricas (Patrón Masculino Benigno)`;
+  } else if (rId === 'high_v1_v2_misplacement') {
+    stTSummary = `Onda P negativa en V1, complejo rSr' estrecho e inversión T limitada a V1–V2 (Mala colocación alta V1–V2)`;
+  } else if (rId === 'precordial_v2_v4_swap') {
+    stTSummary = `Inversión aparente de la progresión R entre V2 y V4 por intercambio técnico de electrodos (V2 ↔ V4) sin lesión miocárdica primaria`;
+  } else if (rId === 'nstemi_flat_t') {
+    stTSummary = `Segmento ST recto/levemente descendido en cara lateral (V5: ${stLeadV5.toFixed(2)} mV) con ondas T aplanadas (SCASEST sutil)`;
+  } else if (rId === 'nstemi_t_pseudonormalization') {
+    stTSummary = `Ondas T derechas simétricas en V2–V4 por pseudonormalización aguda dinámica (V2: +${tV2.max.toFixed(2)} mV) con ST discreto`;
+  } else if (rId === 'tachycardia_upsloping_st') {
+    stTSummary = `Depresión del punto J con pendiente ST rápidamente ascendente secundaria a taquicardia sinusal (sin isquemia horizontal)`;
+  } else if (rId === 'blocked_atrial_bigeminy') {
+    stTSummary = `Onda P' ectópica prematura oculta/superpuesta en la rama descendente de la onda T previa (sin QRS conducido)`;
+  } else if (rId === 'avb1_extreme_p_on_t') {
+    stTSummary = `Onda P sinusal superpuesta en el descenso de la onda T precedente por PR extremo (${prMeasuredMs ?? params.prIntervalMs} ms)`;
+  } else if (rId === 'isolated_t_inversion_diii_avl') {
+    stTSummary = `ST isoeléctrico con inversión aislada de onda T en derivación posicional única (${params.axisDegrees > 15 ? 'DIII' : 'aVL'}) y resto de derivaciones normales`;
+  } else if (rId === 'bifid_notched_t_wave') {
+    stTSummary = `ST isoeléctrico con onda T positiva bífida/mellada en V2–V4 (doble pico fisiológico sin QTc crítico)`;
   } else if (rId === 'pericarditis_stage2' || rId === 'pericarditis_stage3' || rId === 'pericarditis_stage4') {
     stTSummary =
       rId === 'pericarditis_stage3'
@@ -1349,6 +1447,8 @@ export function analyzeAndLabelGeneratedEcg(
   }
   if (
     (rId === 'sinus_tachy' ||
+      rId === 'sinus_tachy_p_on_t' ||
+      rId === 'tachycardia_upsloping_st' ||
       rId === 'inappropriate_sinus_tachy' ||
       rId === 'avnrt' ||
       rId === 'avrt' ||
@@ -1373,7 +1473,7 @@ export function analyzeAndLabelGeneratedEcg(
   if (m.qrsMeasuredMs >= 120 && (rId === 'svt' || rId === 'avnrt' || rId === 'pjrt_coumel' || rId === 'narrow_regular_tachy')) {
     criteriosNoCumplidos.push(`QRS ancho (${m.qrsMeasuredMs} ms) contradice taquicardia supraventricular de QRS estrecho sin aberrancia`);
   }
-  if (rId === 'avb_1' && m.prMeasuredMs !== null && m.prMeasuredMs <= 200) {
+  if ((rId === 'avb_1' || rId === 'avb1_extreme_p_on_t') && m.prMeasuredMs !== null && m.prMeasuredMs <= 200) {
     criteriosNoCumplidos.push(`PR ${m.prMeasuredMs} ms ≤ 200 ms (no cumple criterio de BAV 1.º grado)`);
   }
   if ((rId === 'wpw' || rId === 'lgl_syndrome') && m.prMeasuredMs !== null && m.prMeasuredMs >= 120) {

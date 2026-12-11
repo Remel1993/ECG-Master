@@ -6,7 +6,7 @@ export const ECG_500_CATEGORIES: Ecg500CategoryMeta[] = [
     code: 1,
     title: 'Categoría 1 · Ritmos Sinusales y Variantes',
     shortTitle: 'Ritmos Sinusales',
-    targetCount: 85,
+    targetCount: 93,
     description:
       'Ritmo sinusal normal, bradicardia y taquicardia sinusal en distintos rangos, taquicardia sinusal inapropiada, arritmia sinusal respiratoria y no respiratoria, pausas, paro, bloqueos sinoauriculares tipo I y II, síndrome taquicardia-bradicardia, marcapasos migratorio, ritmo auricular ectópico, unión y escape.',
     accentColor: '#38BDF8',
@@ -16,7 +16,7 @@ export const ECG_500_CATEGORIES: Ecg500CategoryMeta[] = [
     code: 2,
     title: 'Categoría 2 · Arritmias Supraventriculares',
     shortTitle: 'Supraventriculares',
-    targetCount: 150,
+    targetCount: 158,
     description:
       'Fibrilación auricular con respuesta controlada, rápida, lenta, preexcitada y síndrome de Frederick; flutter típico, variable y atípico; TRNAV, TRAV ortodrómica y antidrómica, taquicardia reciprocante de Coumel (PJRT), doble disparo nodal (DAVNNT), taquicardia ectópica de la unión (JET), TSV paroxística, taquicardia auricular focal/multifocal/con bloqueo y extrasistolia supraventricular.',
     accentColor: '#BAE6FD',
@@ -36,7 +36,7 @@ export const ECG_500_CATEGORIES: Ecg500CategoryMeta[] = [
     code: 4,
     title: 'Categoría 4 · Bloqueos y Trastornos de Conducción',
     shortTitle: 'Bloqueos y Conducción',
-    targetCount: 110,
+    targetCount: 112,
     description:
       'Bloqueos AV de 1.º, 2.º grado (Mobitz I, Mobitz II, 2:1, alto grado) y 3.º grado; disociación AV isorrítmica; bloqueos interauriculares parcial y avanzado (Bayés); BRD y BRI completos e incompletos, hemibloqueos, bloqueos bifasciculares y trifasciculares avanzados, WPW constante e intermitente, LGL y preexcitación de Mahaim.',
     accentColor: '#E5B85C',
@@ -46,7 +46,7 @@ export const ECG_500_CATEGORIES: Ecg500CategoryMeta[] = [
     code: 5,
     title: 'Categoría 5 · Isquemia e Infarto',
     shortTitle: 'Isquemia e Infarto',
-    targetCount: 206,
+    targetCount: 210,
     description:
       'Isquemia subendocárdica focal y circunferencial difusa (↑ST aVR), IAMCEST en todos los territorios con variantes convexas, cóncavas, rectas, de punto J muy ascendido (recto, en meseta, cóncavo y convexo) y elevación mínima sutil, evolución temporal, aneurismas, Dressler, Wellens, De Winter, Aslanger y Sgarbossa.',
     accentColor: '#E87176',
@@ -56,9 +56,9 @@ export const ECG_500_CATEGORIES: Ecg500CategoryMeta[] = [
     code: 6,
     title: 'Categoría 6 · Alteraciones Electrolíticas y Metabólicas',
     shortTitle: 'Electrolitos / Fármacos',
-    targetCount: 100,
+    targetCount: 108,
     description:
-      'Progresión completa de hiperpotasemia (leve, moderada, grave y sinusoidal), hipopotasemia moderada y severa (onda U gigante), hipocalcemia e hipercalcemia severas (onda J), hipo/hipermagnesemia, hipotermia, hipotiroidismo, acidosis metabólica y toxicidad por digoxina, BB/CA, tricíclicos y bloqueadores de Na+.',
+      'Progresión completa de hiperpotasemia (leve, moderada, grave y sinusoidal), hipopotasemia en todo su espectro (línea plana ST-T, onda T invertida con onda U prominente, moderada y onda U gigante), hipocalcemia e hipercalcemia severas (onda J), hipo/hipermagnesemia, hipotermia, hipotiroidismo, acidosis metabólica y toxicidad por digoxina, BB/CA, tricíclicos y bloqueadores de Na+.',
     accentColor: '#ECC778',
   },
   {
@@ -66,7 +66,7 @@ export const ECG_500_CATEGORIES: Ecg500CategoryMeta[] = [
     code: 7,
     title: 'Categoría 7 · Síndromes y Patrones Especiales',
     shortTitle: 'Síndromes Especiales',
-    targetCount: 125,
+    targetCount: 135,
     description:
       'Síndrome y fenocopia de Brugada, memoria cardíaca de Chatterjee, QT largo/corto, repolarización precoz, miocardiopatía hipertrófica septal y apical, Chagas, anomalía de Ebstein, signo de Katz-Wachtel, S1Q3T3, pericarditis I–IV, miopericarditis, casco prusiano (Spiked Helmet), Takotsubo, Kounis, ondas T cerebrales y Andersen-Tawil.',
     accentColor: '#2DD4BF',

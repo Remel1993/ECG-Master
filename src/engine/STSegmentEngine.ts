@@ -122,7 +122,12 @@ export function synthesizeBeatStSegment(
 ): number {
   const rId = params.rhythmId;
 
-  const isHypokalemia = rId === 'hypokalemia' || rId === 'hypokalemia_severe';
+  const isHypokalemia =
+    rId === 'hypokalemia' ||
+    rId === 'hypokalemia_flat_stt' ||
+    rId === 'hypokalemia_flat_st_no_u' ||
+    rId === 'hypokalemia_inverted_t' ||
+    rId === 'hypokalemia_severe';
   const isHypoK = isHypokalemia || rId === 'hypomagnesemia';
   const isTombstone = rId === 'stemi_tombstone';
   const isStemiAntSeptal =
@@ -179,7 +184,12 @@ export function synthesizeBeatStSegment(
     rId === 'nstemi' ||
     rId === 'lmca_avr_pattern';
   const isNonspecificStT =
-    rId === 'nonspecific_st_t' || rId === 'pericarditis_stage2' || rId === 'pericarditis_stage3';
+    rId === 'nonspecific_st_t' ||
+    rId === 'pericarditis_stage2' ||
+    rId === 'pericarditis_stage3' ||
+    rId === 'nstemi_flat_t' ||
+    rId === 'nstemi_t_pseudonormalization' ||
+    rId === 'tachycardia_upsloping_st';
   const isPericarditis =
     rId === 'pericarditis' || rId === 'myopericarditis' || rId === 'dressler_syndrome';
   const isHelmet = rId === 'spiked_helmet_sign';
@@ -252,12 +262,23 @@ export function synthesizeBeatStSegment(
     !isJuvenileT &&
     !isLowVoltage &&
     !isOldQuiet &&
+    rId !== 'high_v1_v2_misplacement' &&
+    rId !== 'bifid_notched_t_wave' &&
     params.stDeviationMv >= -0.02 &&
     params.tWaveMv > 0.08
   ) {
     const jIn = smoothstep(jPoint - 0.012, jPoint + 0.022, localT);
     const jOut = 1 - smoothstep(tPeakCenter - 0.025, tPeakCenter + 0.02, localT);
-    acc.normalJTakeoffMv += 0.065 * respAmp * jIn * jOut;
+    const takeoffMv = rId === 'normal_male_pattern' ? 0.195 : 0.065;
+    acc.normalJTakeoffMv += takeoffMv * respAmp * jIn * jOut;
+  }
+
+  if (rId === 'high_v1_v2_misplacement') {
+    const jIn = smoothstep(qrsCenter + halfQrs * 0.12, jPoint + 0.005, localT);
+    const jOut = 1 - smoothstep(jPoint + 0.014, tPeakCenter - 0.015, localT);
+    acc.stDiscordantV1Mv +=
+      0.065 * respAmp * jIn * jOut -
+      0.22 * beatTJitter * respAmp * skewWave(localT, tPeakCenter - 0.006, 0.042, 0.028);
   }
 
   let stSeg = 0;
@@ -531,6 +552,18 @@ export function synthesizeBeatStSegment(
     if (rId === 'lmca_avr_pattern' || rId === 'ischemia_circumferential_nstemi') {
       acc.stReciprocalMv += -0.16 * respAmp * inBlend * outBlend;
     }
+  } else if (rId === 'nstemi_flat_t') {
+    const inBlend = smoothstep(jPoint - 0.010, jPoint + 0.012, localT);
+    const outBlend = 1 - smoothstep(tPeakCenter - 0.024, tPeakCenter + 0.036, localT);
+    acc.stStrainLatMv += -0.025 * respAmp * inBlend * outBlend;
+  } else if (rId === 'nstemi_t_pseudonormalization') {
+    const inBlend = smoothstep(jPoint - 0.010, jPoint + 0.014, localT);
+    const outBlend = 1 - smoothstep(tPeakCenter - 0.020, tPeakCenter + 0.040, localT);
+    acc.stAnteriorMv += 0.025 * respAmp * inBlend * outBlend;
+  } else if (rId === 'tachycardia_upsloping_st') {
+    // Fast upsloping J-junction depression recovering rapidly before J+60 ms into upright T wave
+    const fastUpJ = -0.135 * respAmp * skewWave(localT, jPoint + 0.011, 0.012, 0.024);
+    stSeg += fastUpJ;
   } else if (isHaissaguerre) {
     const inBlend = smoothstep(jPoint - 0.008, jPoint + 0.010, localT);
     const outBlend = 1 - smoothstep(tPeakCenter - 0.030, tPeakCenter + 0.015, localT);

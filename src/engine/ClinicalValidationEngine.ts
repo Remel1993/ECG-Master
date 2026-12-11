@@ -264,6 +264,25 @@ const NARROW_QRS_RHYTHMS = new Set([
   'pompe_disease',
   'athlete_high_voltage',
   'rvh_extreme',
+  'hypokalemia_flat_stt',
+  'hypokalemia_flat_st_no_u',
+  'hypokalemia_inverted_t',
+  'normal_male_pattern',
+  'high_v1_v2_misplacement',
+  'pac_aberrant_rbbb',
+  'sinus_tachy_p_on_t',
+  'atrial_bigeminy',
+  'atrial_trigeminy',
+  'isolated_t_inversion_diii_avl',
+  'bifid_notched_t_wave',
+  'early_precordial_transition',
+  'physiological_short_pr',
+  'nstemi_flat_t',
+  'nstemi_t_pseudonormalization',
+  'tachycardia_upsloping_st',
+  'blocked_atrial_bigeminy',
+  'avb1_extreme_p_on_t',
+  'precordial_v2_v4_swap',
 ]);
 
 const NO_ORGANIZED_SINUS_P_RHYTHMS = new Set([
@@ -324,6 +343,21 @@ const SINUS_P_REQUIRED_RHYTHMS = new Set([
   'pompe_disease',
   'athlete_high_voltage',
   'rvh_extreme',
+  'hypokalemia_flat_stt',
+  'hypokalemia_flat_st_no_u',
+  'hypokalemia_inverted_t',
+  'normal_male_pattern',
+  'high_v1_v2_misplacement',
+  'sinus_tachy_p_on_t',
+  'isolated_t_inversion_diii_avl',
+  'bifid_notched_t_wave',
+  'early_precordial_transition',
+  'physiological_short_pr',
+  'nstemi_flat_t',
+  'nstemi_t_pseudonormalization',
+  'tachycardia_upsloping_st',
+  'avb1_extreme_p_on_t',
+  'precordial_v2_v4_swap',
 ]);
 
 const SEVERITY_RANK: Record<EqualizerSeverity, number> = {
@@ -479,6 +513,8 @@ export function analyzeEqualizerParameters(
       );
     } else if (
       (rId === 'sinus_tachy' ||
+        rId === 'sinus_tachy_p_on_t' ||
+        rId === 'tachycardia_upsloping_st' ||
         rId === 'inappropriate_sinus_tachy' ||
         rId === 'svt' ||
         rId === 'avnrt' ||
@@ -702,7 +738,7 @@ export function analyzeEqualizerParameters(
         'Incompatible · PR + QRS > 85% del ciclo R-R',
         'La conducción auriculoventricular se solapa físicamente con el ciclo siguiente a esta frecuencia.'
       );
-    } else if (rId === 'avb_1' && params.prIntervalMs <= 200) {
+    } else if ((rId === 'avb_1' || rId === 'avb1_extreme_p_on_t') && params.prIntervalMs <= 200) {
       pushAlert(
         'pr-incompatible-avb1',
         'prIntervalMs',
@@ -728,6 +764,15 @@ export function analyzeEqualizerParameters(
         'incompatible',
         `Incompatible con síndrome de Lown-Ganong-Levine (PR ${params.prIntervalMs} ms)`,
         'El LGL exige PR corto (< 120 ms) con QRS estrecho y ausencia de onda delta.'
+      );
+    } else if (rId === 'physiological_short_pr' && params.prIntervalMs < 120 && params.pWaveMv > 0.02) {
+      pushAlert(
+        'pr-phys-short',
+        'prIntervalMs',
+        'Intervalo PR',
+        'altered',
+        `PR corto fisiológico aislado (${params.prIntervalMs} ms)`,
+        'Variante benigna por conducción nodal AV rápida (hipertono simpático o nodo AV pequeño) sin onda delta ni taquicardias.'
       );
     } else if (params.prIntervalMs > 200 && params.pWaveMv > 0.02) {
       pushAlert(
@@ -1258,11 +1303,11 @@ export function suggestCoherentAlternative(
     conflictSummary = 'Fibrilación auricular con intervalos R-R regulares';
     explanation = 'La FA es irregularmente irregular; un R-R regular orienta a flutter o disociación AV.';
     alternativeLabel = 'Restaurar irregularidad R-R (0.42)';
-  } else if (rId === 'avb_1' && params.prIntervalMs <= 200) {
-    candidate.prIntervalMs = 240;
+  } else if ((rId === 'avb_1' || rId === 'avb1_extreme_p_on_t') && params.prIntervalMs <= 200) {
+    candidate.prIntervalMs = rId === 'avb1_extreme_p_on_t' ? 336 : 240;
     conflictSummary = `BAV 1.º grado con PR ${params.prIntervalMs} ms`;
     explanation = 'El bloqueo AV de 1.º grado exige PR > 200 ms constante.';
-    alternativeLabel = 'Ajustar PR a 240 ms';
+    alternativeLabel = `Ajustar PR a ${candidate.prIntervalMs} ms`;
   } else if ((rId === 'wpw' || rId === 'lgl_syndrome') && params.prIntervalMs >= 120) {
     candidate.prIntervalMs = rId === 'wpw' ? 100 : 96;
     conflictSummary = `Preexcitación / LGL con PR ${params.prIntervalMs} ms`;
@@ -1454,9 +1499,9 @@ export function applyClinicalConstitutionProfile(
   }
 
   if (baseline.pWaveMv > 0.02) {
-    if (rId === 'wpw' || rId === 'lgl_syndrome' || rId === 'pompe_disease') {
+    if (rId === 'wpw' || rId === 'lgl_syndrome' || rId === 'pompe_disease' || rId === 'physiological_short_pr') {
       next.prIntervalMs = Math.max(85, Math.min(115, roundStep(baseline.prIntervalMs + Math.round(prDelta * 0.3), 5)));
-    } else if (rId === 'avb_1' || rId === 'trifascicular_block') {
+    } else if (rId === 'avb_1' || rId === 'avb1_extreme_p_on_t' || rId === 'trifascicular_block') {
       next.prIntervalMs = Math.max(205, Math.min(340, roundStep(baseline.prIntervalMs + prDelta, 5)));
     } else if (baseline.prIntervalMs >= 120 && baseline.prIntervalMs <= 200) {
       next.prIntervalMs = Math.max(120, Math.min(200, roundStep(baseline.prIntervalMs + prDelta, 5)));
@@ -1480,6 +1525,8 @@ export function applyClinicalConstitutionProfile(
       maxHr = 58;
     } else if (
       rId === 'sinus_tachy' ||
+      rId === 'sinus_tachy_p_on_t' ||
+      rId === 'tachycardia_upsloping_st' ||
       rId === 'inappropriate_sinus_tachy' ||
       rId === 'svt' ||
       rId === 'avnrt' ||
@@ -1542,6 +1589,8 @@ export function sanitizeClinicalEcgParams(params: EcgParameters): {
       correctionsApplied.push('Frecuencia ajustada a < 60 lpm para bradicardia sinusal.');
     } else if (
       (rId === 'sinus_tachy' ||
+        rId === 'sinus_tachy_p_on_t' ||
+        rId === 'tachycardia_upsloping_st' ||
         rId === 'inappropriate_sinus_tachy' ||
         rId === 'svt' ||
         rId === 'avnrt' ||
@@ -1570,8 +1619,8 @@ export function sanitizeClinicalEcgParams(params: EcgParameters): {
       correctionsApplied.push('Duración QRS corregida a < 120 ms para ritmo supraventricular estrecho.');
     }
 
-    if (rId === 'avb_1' && next.prIntervalMs <= 200) {
-      next.prIntervalMs = 240;
+    if ((rId === 'avb_1' || rId === 'avb1_extreme_p_on_t') && next.prIntervalMs <= 200) {
+      next.prIntervalMs = rId === 'avb1_extreme_p_on_t' ? 336 : 240;
       correctionsApplied.push('Intervalo PR ajustado a > 200 ms para bloqueo AV de 1.er grado.');
     } else if (rId === 'wpw' && next.prIntervalMs >= 120) {
       next.prIntervalMs = 100;
@@ -1579,6 +1628,9 @@ export function sanitizeClinicalEcgParams(params: EcgParameters): {
     } else if (rId === 'lgl_syndrome' && next.prIntervalMs >= 120) {
       next.prIntervalMs = 96;
       correctionsApplied.push('Intervalo PR ajustado a < 120 ms para síndrome de Lown-Ganong-Levine.');
+    } else if (rId === 'physiological_short_pr' && next.prIntervalMs >= 120) {
+      next.prIntervalMs = 106;
+      correctionsApplied.push('Intervalo PR ajustado a < 120 ms para PR corto fisiológico.');
     }
 
     if ((rId === 'afib' || rId === 'wpw_afib' || rId === 'ashman_phenomenon') && next.rrRegularity < 0.20) {
@@ -1614,6 +1666,8 @@ export function validateClinicalEcg(params: EcgParameters): ClinicalValidationRe
   else if (rId === 'sinus_brady') freqOk = effectiveHr > 0 && effectiveHr < 60;
   else if (
     rId === 'sinus_tachy' ||
+    rId === 'sinus_tachy_p_on_t' ||
+    rId === 'tachycardia_upsloping_st' ||
     rId === 'inappropriate_sinus_tachy' ||
     rId === 'vt_mono' ||
     rId === 'vt_fascicular_verapamil' ||
@@ -1685,9 +1739,9 @@ export function validateClinicalEcg(params: EcgParameters): ClinicalValidationRe
   const prOk =
     rId === 'asystole' ||
     rId === 'vfib' ||
-    (rId === 'avb_1'
+    (rId === 'avb_1' || rId === 'avb1_extreme_p_on_t'
       ? p.prIntervalMs > 200
-      : rId === 'wpw' || rId === 'lgl_syndrome'
+      : rId === 'wpw' || rId === 'lgl_syndrome' || rId === 'physiological_short_pr'
       ? p.prIntervalMs < 120
       : p.prIntervalMs >= 80);
   checks.push({

@@ -101,7 +101,7 @@ function accumulateBeatContribution(
   const qrsWidthSec =
     ((beat.isPvc
       ? Math.max(150, params.qrsDurationMs)
-      : beat.isAshmanAberrant || beat.isPhase3Aberrant
+      : beat.isAshmanAberrant || beat.isPhase3Aberrant || beat.isPacAberrantRbbb
       ? Math.max(134, params.qrsDurationMs)
       : rId === 'phase3_aberrancy' && !beat.isPhase3Aberrant
       ? 86
@@ -150,9 +150,9 @@ function accumulateBeatContribution(
     rId === 'hyperkalemia_moderate' ||
     rId === 'metabolic_acidosis'
       ? 0.56
-      : rId === 'hypokalemia'
+      : rId === 'hypokalemia' || rId === 'hypokalemia_flat_stt' || rId === 'hypokalemia_flat_st_no_u'
       ? 0.56
-      : rId === 'hypokalemia_severe'
+      : rId === 'hypokalemia_severe' || rId === 'hypokalemia_inverted_t'
       ? 0.52
       : rId === 'avrt' || rId === 'avrt_antidromic'
       ? 0.72
@@ -254,6 +254,8 @@ function emptyDipoleSample(precordialNoise: [number, number, number, number, num
     isCopd: false,
     isDextrocardia: false,
     isKatzWachtel: false,
+    isEarlyPrecTrans: false,
+    isPrecordialV2V4Swap: false,
   };
 }
 
@@ -406,6 +408,8 @@ export function sampleDipoleAtTime(
     pBayesIExtraMv: 0,
     prAtrialInfMv: 0,
     cardiacMemoryTLeadIMv: 0,
+    tIsoLeadIMv: 0,
+    tIsoLeadIIMv: 0,
     limbScale: 1,
     axisBeatShiftDeg: 0,
     isVentricularBeat: false,
@@ -530,7 +534,8 @@ export function sampleDipoleAtTime(
         latStI -
         0.95 * acc.stAslangerInfMv +
         acc.stPericarditisMv * 0.85 +
-        acc.stStrainLatMv * 0.75;
+        acc.stStrainLatMv * 0.75 +
+        acc.tIsoLeadIMv;
   const stTII =
     rId === 'wpw_afib'
       ? acc.stTVal * projII
@@ -542,7 +547,8 @@ export function sampleDipoleAtTime(
         latStII -
         0.50 * acc.stAslangerInfMv +
         acc.t3InvExtraMv +
-        acc.stPericarditisMv;
+        acc.stPericarditisMv +
+        acc.tIsoLeadIIMv;
 
   const limbScale =
     rId === 'low_voltage_limb'
@@ -662,6 +668,8 @@ export function sampleDipoleAtTime(
     isCopd: rId === 'copd_emphysema',
     isDextrocardia: rId === 'dextrocardia',
     isKatzWachtel: rId === 'katz_wachtel',
+    isEarlyPrecTrans: rId === 'early_precordial_transition',
+    isPrecordialV2V4Swap: rId === 'precordial_v2_v4_swap',
   };
 
   if (rId === 'hyperkalemia' && params.qrsDurationMs >= 175) {

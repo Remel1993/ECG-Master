@@ -220,10 +220,11 @@ export function synthesizeBeatQrs(
     return { handledFullBeat: true };
   }
 
-  // Right Bundle Branch Block, Incomplete RBBB (<120ms), Bifascicular, Trifascicular, Ebstein, Chagas, Ashman & Phase 3 Aberrancy
+  // Right Bundle Branch Block, Incomplete RBBB (<120ms), Bifascicular, Trifascicular, Ebstein, Chagas, Ashman, Phase 3 & Aberrant PAC RBBB
   if (
     beat.isAshmanAberrant ||
     beat.isPhase3Aberrant ||
+    beat.isPacAberrantRbbb ||
     rId === 'rbbb' ||
     rId === 'incomplete_rbbb' ||
     rId === 'bifascicular_block' ||
@@ -697,6 +698,13 @@ export function synthesizeBeatQrs(
       // Deep narrow septal "dagger" Q waves in I, aVL, V5-V6 and inferior leads
       acc.qLateralMv += -0.38 * crispQrsDeflection(localT, qCenter - 0.002, 0.007, 0.007) * ampScale;
       acc.qInferiorMv += -0.24 * crispQrsDeflection(localT, qCenter - 0.002, 0.007, 0.007) * ampScale;
+    }
+    if (rId === 'high_v1_v2_misplacement') {
+      // High 2nd-ICS placement produces narrow triphasic rSr' in V1-V2 without lateral terminal S slur
+      const initR = 0.24 * crispQrsDeflection(localT, qrsCenter - halfQrs * 0.44, 0.0085, 0.0095) * ampScale;
+      const midS = -0.34 * crispQrsDeflection(localT, qrsCenter - halfQrs * 0.04, 0.0095, 0.0105) * ampScale;
+      const termRPrime = 0.44 * skewWave(localT, qrsCenter + halfQrs * 0.44, 0.010, 0.014) * ampScale;
+      acc.rbbbV1ExtraMv += initR + midS + termRPrime;
     }
   }
 

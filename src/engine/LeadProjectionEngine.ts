@@ -76,6 +76,8 @@ export function projectToLead(lead: LeadName, d: DipoleSample): number {
     isCopd,
     isDextrocardia,
     isKatzWachtel,
+    isEarlyPrecTrans,
+    isPrecordialV2V4Swap,
   } = d;
 
   // Frontal limb leads (exact Einthoven & Goldberger laws)
@@ -108,6 +110,9 @@ export function projectToLead(lead: LeadName, d: DipoleSample): number {
       V6: 'V1',
     };
     targetLead = mirrorMap[lead];
+  } else if (isPrecordialV2V4Swap) {
+    if (lead === 'V2') targetLead = 'V4';
+    else if (lead === 'V4') targetLead = 'V2';
   }
 
   const pNoise = precordialNoise[PRECORDIAL_INDEX[lead] ?? 0];
@@ -156,6 +161,8 @@ export function projectToLead(lead: LeadName, d: DipoleSample): number {
           ? rbbbV1ExtraMv
           : isRvh
           ? 0.28 * antR + 0.86 * postS
+          : isEarlyPrecTrans
+          ? 0.42 * antR + 0.58 * postS
           : 0.20 * antR + 0.86 * postS) +
         (stDiscordantV1Mv !== 0
           ? stDiscordantV1Mv
@@ -193,6 +200,8 @@ export function projectToLead(lead: LeadName, d: DipoleSample): number {
           ? 0.46 * antR + 0.92 * postS
           : isRvh
           ? 0.24 * antR + 2.2 * postS
+          : isEarlyPrecTrans
+          ? 1.15 * antR + 0.34 * postS
           : 0.42 * antR + 0.98 * postS) +
         normalJTakeoffMv * 1.15 +
         (stDiscordantV1Mv !== 0
@@ -239,6 +248,8 @@ export function projectToLead(lead: LeadName, d: DipoleSample): number {
           ? 0.20 * antR + 1.55 * qVal + 0.65 * rVal + 1.15 * sVal
           : isPoorRProg || isCopd
           ? 0.16 * rVal + 2.55 * sVal
+          : isEarlyPrecTrans
+          ? 1.24 * rVal + 0.28 * sVal
           : (0.72 + precordialRotationBias * 0.9) * rVal +
             (2.55 - precordialRotationBias * 1.4) * sVal) +
         normalJTakeoffMv * 1.0 +

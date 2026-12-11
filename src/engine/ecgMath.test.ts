@@ -211,7 +211,7 @@ test('Pacemaker rhythms (AAI, DDD, failure to capture, undersensing) synthesize 
 });
 
 test('Expanded A-J patterns exhibit distinct textbook electrophysiological signatures', () => {
-  assert.equal(RHYTHM_CATALOG.length, 217, 'Catalog must contain all 217 rhythms across sections A-K');
+  assert.equal(RHYTHM_CATALOG.length, 236, 'Catalog must contain all 236 rhythms across sections A-K');
 
   // LA/RA lead reversal flips Lead I negative while keeping V5 upright
   const reversal = RHYTHM_CATALOG.find((r) => r.id === 'lead_reversal_la_ra')!.defaultParams;
@@ -1094,9 +1094,9 @@ test('Expanded electrophysiology rhythms (Coumel PJRT, antidromic AVRT, Spiked H
   assert.ok(digSeries.every((v) => Number.isFinite(v)) && Math.min(...digSeries) < -0.10, 'Expected scooped ST/negative excursion in digitalis_toxicity');
 });
 
-test('1,016-ECG expanded catalog passes full structural, bibliography, unique signature, and clinical validation audits', () => {
+test('1,056-ECG expanded catalog passes full structural, bibliography, unique signature, and clinical validation audits', () => {
   assert.equal(CAT_EXPANSION_200_RECORDS.length, 200, 'Expansion module 200 must contain 200 records (ECG-501..ECG-700)');
-  assert.equal(CAT_EXPANSION_300_RECORDS.length, 316, 'Expansion module 300 must contain 316 records (ECG-701..ECG-1016)');
+  assert.equal(CAT_EXPANSION_300_RECORDS.length, 356, 'Expansion module 300 must contain 356 records (ECG-701..ECG-1056)');
   for (const rec of [...CAT_EXPANSION_200_RECORDS, ...CAT_EXPANSION_300_RECORDS]) {
     const val = validateClinicalEcg(rec.params);
     assert.equal(
@@ -1107,8 +1107,8 @@ test('1,016-ECG expanded catalog passes full structural, bibliography, unique si
   }
 
   const report = auditEcg500Catalog();
-  assert.equal(report.totalCount, 1016);
-  assert.equal(report.uniqueParamSignatures, 1016, `Expected 1016 unique parameter signatures, errors: ${report.errors.join(' | ')}`);
+  assert.equal(report.totalCount, 1056);
+  assert.equal(report.uniqueParamSignatures, 1056, `Expected 1056 unique parameter signatures, errors: ${report.errors.join(' | ')}`);
   assert.equal(report.valid, true, `Catalog audit errors: ${report.errors.join(' | ')}`);
 });
 
@@ -1386,8 +1386,212 @@ test('Extreme high-voltage clinical rhythms produce authentic high-amplitude QRS
   assert.equal(validateClinicalEcg(rvhExt).valid, true, 'rvh_extreme must pass clinical validation');
 });
 
+test('Hypokalemia ST-T flatline and inverted-T + prominent-U variants render distinct authentic morphologies', () => {
+  const clean = (id: Parameters<typeof generateTwelveLeadChunk>[0]['rhythmId']) => {
+    const p = RHYTHM_CATALOG.find((r) => r.id === id)!.defaultParams;
+    return { ...p, noiseLevel: 0, baselineWander: 0 };
+  };
 
+  // 1. Hypokalemia flat ST-T: near-isoelectric flat ST-T window in V3 (< 0.12 mV excursion)
+  const hkFlat = clean('hypokalemia_flat_stt');
+  const hkFlatV3 = Array.from(generateLeadSeries('V3', hkFlat, 0.8, 500, 0));
+  const hkFlatStT = hkFlatV3.slice(155, 310);
+  assert.ok(
+    Math.max(...hkFlatStT.map(Math.abs)) < 0.12,
+    `Expected near-flat isoelectric ST-T in hypokalemia_flat_stt V3, got max |mV| = ${Math.max(...hkFlatStT.map(Math.abs)).toFixed(3)}`
+  );
+  assert.equal(validateClinicalEcg(hkFlat).valid, true, 'hypokalemia_flat_stt must pass clinical validation');
 
+  // 2. Hypokalemia inverted T + prominent U: clear negative T trough (< -0.15 mV) followed by positive U wave (> +0.18 mV) in V3
+  const hkInv = clean('hypokalemia_inverted_t');
+  const hkInvV3 = Array.from(generateLeadSeries('V3', hkInv, 0.9, 500, 0));
+  const tMin = Math.min(...hkInvV3.slice(200, 290));
+  const uMax = Math.max(...hkInvV3.slice(280, 380));
+  assert.ok(tMin < -0.15, `Expected clear inverted T wave (< -0.15 mV) in hypokalemia_inverted_t V3, got ${tMin.toFixed(3)}`);
+  assert.ok(uMax > 0.18, `Expected prominent positive U wave (> 0.18 mV) after inverted T in hypokalemia_inverted_t V3, got ${uMax.toFixed(3)}`);
+  assert.equal(validateClinicalEcg(hkInv).valid, true, 'hypokalemia_inverted_t must pass clinical validation');
 
+  // 3. Hypokalemia flat ST without U wave: horizontal depressed ST (-0.055 mV), blunted low T, clean flat diastole without U wave
+  const hkNoU = clean('hypokalemia_flat_st_no_u');
+  const hkNoUV3 = Array.from(generateLeadSeries('V3', hkNoU, 0.9, 500, 0));
+  const hkNoUAn = analyzeSignal(generateSignal(hkNoU, 'V3', 10, 500), 500, 'V3');
+  const tailNoU = hkNoUV3.slice(295, 385);
+  assert.ok(
+    (hkNoUAn.stDeviation.meanMv ?? 0) <= -0.035 && (hkNoUAn.stDeviation.meanMv ?? 0) >= -0.09,
+    `Expected discrete flat ST depression (-0.035..-0.09 mV) in hypokalemia_flat_st_no_u V3, got ${hkNoUAn.stDeviation.meanMv}`
+  );
+  assert.ok(
+    Math.max(...tailNoU.map(Math.abs)) < 0.04,
+    `Expected absent U wave (< 0.04 mV) in hypokalemia_flat_st_no_u V3, got ${Math.max(...tailNoU.map(Math.abs)).toFixed(3)}`
+  );
+  assert.equal(validateClinicalEcg(hkNoU).valid, true, 'hypokalemia_flat_st_no_u must pass clinical validation');
+});
 
+test('10 daily nuanced ECG patterns render authentic morphology, Einthoven/Goldberger coherence, and pass clinical validation', () => {
+  const clean = (id: Parameters<typeof generateTwelveLeadChunk>[0]['rhythmId']) => {
+    const p = RHYTHM_CATALOG.find((r) => r.id === id)!.defaultParams;
+    return { ...p, noiseLevel: 0, baselineWander: 0 };
+  };
+
+  // 1. Normal male pattern: concave J-point elevation > +0.12 mV in V2/V3 while V5/II stay near isoelectric
+  const nmp = clean('normal_male_pattern');
+  const nmpV2An = analyzeSignal(generateSignal(nmp, 'V2', 10, 500), 500, 'V2');
+  const nmpV5An = analyzeSignal(generateSignal(nmp, 'V5', 10, 500), 500, 'V5');
+  assert.ok((nmpV2An.stDeviation.meanMv ?? 0) >= 0.10, `Expected physiological J/ST elevation (>= 0.10 mV) in V2 for normal_male_pattern, got ${nmpV2An.stDeviation.meanMv}`);
+  assert.ok(Math.abs(nmpV5An.stDeviation.meanMv ?? 0) < 0.06, `Expected near-isoelectric ST in V5 for normal_male_pattern, got ${nmpV5An.stDeviation.meanMv}`);
+  assert.equal(validateClinicalEcg(nmp).valid, true);
+
+  // 2. High V1-V2 misplacement (2nd ICS): negative P wave in V1, inverted T in V1-V2, narrow QRS (< 100 ms), normal upright P & T in II
+  const highV = clean('high_v1_v2_misplacement');
+  const highV1An = analyzeSignal(generateSignal(highV, 'V1', 10, 500), 500, 'V1');
+  const highV2An = analyzeSignal(generateSignal(highV, 'V2', 10, 500), 500, 'V2');
+  const highIIAn = analyzeSignal(generateSignal(highV, 'II', 10, 500), 500, 'II');
+  assert.equal(highV1An.anterogradeP.polarity, 'negative', 'Expected negative P wave in V1 for high V1-V2 misplacement');
+  assert.equal(highV2An.tWave.polarity, 'negative', 'Expected inverted T wave in V2 for high V1-V2 misplacement');
+  assert.equal(highIIAn.anterogradeP.polarity, 'positive', 'Expected normal positive sinus P wave in Lead II');
+  assert.ok((highIIAn.meanQrsDurationMs ?? 999) < 100, `Expected narrow QRS (< 100 ms) in high_v1_v2_misplacement, got ${highIIAn.meanQrsDurationMs}`);
+  assert.equal(validateClinicalEcg(highV).valid, true);
+
+  // 3. PAC with RBBB aberrancy: beat-level rhythm mixes narrow sinus QRS with wider premature beat showing RBBB R' in V1
+  const pacAber = clean('pac_aberrant_rbbb');
+  const pacIIAn = analyzeSignal(generateSignal(pacAber, 'II', 10, 500), 500, 'II');
+  const pacV1 = Array.from(generateLeadSeries('V1', pacAber, 4.0, 500, 0));
+  assert.ok(Math.max(...pacV1) > 0.35, `Expected prominent RBBB R' deflection in V1 for pac_aberrant_rbbb, got ${Math.max(...pacV1).toFixed(3)}`);
+  assert.ok((pacIIAn.rrCv ?? 0) >= 0.04, `Expected premature beat RR irregularity in pac_aberrant_rbbb, got CV=${pacIIAn.rrCv}`);
+  assert.equal(validateClinicalEcg(pacAber).valid, true);
+
+  // 4. Sinus tachycardia with P-on-T fusion: HR > 125 bpm, P-on-T overlap
+  const stPonT = clean('sinus_tachy_p_on_t');
+  const stPonTAn = analyzeSignal(generateSignal(stPonT, 'II', 10, 500), 500, 'II');
+  assert.ok((stPonTAn.heartRateBpm ?? 0) >= 130, `Expected HR >= 130 bpm in sinus_tachy_p_on_t, got ${stPonTAn.heartRateBpm}`);
+  assert.equal(validateClinicalEcg(stPonT).valid, true);
+
+  // 5. Atrial bigeminy & atrial trigeminy: grouped narrow premature beats
+  for (const id of ['atrial_bigeminy', 'atrial_trigeminy'] as const) {
+    const p = clean(id);
+    const an = analyzeSignal(generateSignal(p, 'II', 10, 500), 500, 'II');
+    assert.ok((an.meanQrsDurationMs ?? 999) < 115, `Expected narrow QRS in ${id}, got ${an.meanQrsDurationMs}`);
+    assert.ok((an.rrCv ?? 0) >= 0.05, `Expected periodic RR grouping CV >= 0.05 in ${id}, got ${an.rrCv}`);
+    assert.equal(validateClinicalEcg(p).valid, true, `${id} must pass clinical validation`);
+  }
+
+  // 6. Isolated T inversion in III / aVL: default vertical (+68 deg) inverts III while keeping I/II positive; horizontal (-12 deg) inverts aVL while keeping II/III/V5 positive
+  const isoTVert = clean('isolated_t_inversion_diii_avl');
+  const isoTIIIAn = analyzeSignal(generateSignal(isoTVert, 'III', 10, 500), 500, 'III');
+  const isoTIIAn = analyzeSignal(generateSignal(isoTVert, 'II', 10, 500), 500, 'II');
+  const isoTIAn = analyzeSignal(generateSignal(isoTVert, 'I', 10, 500), 500, 'I');
+  assert.equal(isoTIIIAn.tWave.polarity, 'negative', 'Expected negative T in III when axis > +15°');
+  assert.equal(isoTIIAn.tWave.polarity, 'positive', 'Expected positive T in II when III is isolated negative');
+  assert.equal(isoTIAn.tWave.polarity, 'positive', 'Expected positive T in I when III is isolated negative');
+  const isoTHoriz = { ...isoTVert, axisDegrees: -12 };
+  const isoTAvlAn = analyzeSignal(generateSignal(isoTHoriz, 'aVL', 10, 500), 500, 'aVL');
+  const isoTHorizIIAn = analyzeSignal(generateSignal(isoTHoriz, 'II', 10, 500), 500, 'II');
+  assert.equal(isoTAvlAn.tWave.polarity, 'negative', 'Expected negative T in aVL when axis <= +15°');
+  assert.equal(isoTHorizIIAn.tWave.polarity, 'positive', 'Expected positive T in II when aVL is isolated negative');
+  for (const p of [isoTVert, isoTHoriz]) {
+    const s = sampleAllLeadsAtTime(0.32, p);
+    assert.ok(Math.abs(s.II - (s.I + s.III)) < 1e-4, 'Einthoven identity must hold for isolated_t_inversion_diii_avl');
+    assert.ok(Math.abs(s.aVR + s.aVL + s.aVF) < 1e-4, 'Goldberger identity must hold for isolated_t_inversion_diii_avl');
+  }
+  assert.equal(validateClinicalEcg(isoTVert).valid, true);
+
+  // 7. Bifid / notched T wave: two positive local peaks inside the T wave window in V3
+  const bifid = clean('bifid_notched_t_wave');
+  const bifidV3 = Array.from(generateLeadSeries('V3', bifid, 0.9, 500, 0));
+  let posTPeaks = 0;
+  for (let i = 185; i < 310; i++) {
+    if (bifidV3[i] > 0.08 && bifidV3[i] > bifidV3[i - 1] && bifidV3[i] >= bifidV3[i + 1]) {
+      posTPeaks++;
+    }
+  }
+  assert.ok(posTPeaks >= 2, `Expected >= 2 positive peaks (bifid M-shaped T wave) in V3, got ${posTPeaks}`);
+  assert.equal(validateClinicalEcg(bifid).valid, true);
+
+  // 8. Early precordial transition: R >= |S| already in V2 with isoelectric ST
+  const earlyTr = clean('early_precordial_transition');
+  const earlyV2 = Array.from(generateLeadSeries('V2', earlyTr, 0.8, 500, 0));
+  const v2Max = Math.max(...earlyV2);
+  const v2Min = Math.min(...earlyV2);
+  assert.ok(v2Max >= Math.abs(v2Min), `Expected R >= |S| already in V2 for early_precordial_transition (R=${v2Max.toFixed(2)}, S=${v2Min.toFixed(2)})`);
+  assert.equal(validateClinicalEcg(earlyTr).valid, true);
+
+  // 9. Physiological short PR: PR < 120 ms, narrow QRS without delta, upright P, valid
+  const physPr = clean('physiological_short_pr');
+  const physIIAn = analyzeSignal(generateSignal(physPr, 'II', 10, 500), 500, 'II');
+  assert.ok(physPr.prIntervalMs < 120, `Expected PR < 120 ms in physiological_short_pr, got ${physPr.prIntervalMs}`);
+  assert.equal(physIIAn.anterogradeP.polarity, 'positive', 'Expected positive sinus P wave in physiological_short_pr');
+  assert.ok((physIIAn.meanQrsDurationMs ?? 999) < 105, `Expected narrow QRS without delta in physiological_short_pr, got ${physIIAn.meanQrsDurationMs}`);
+  assert.equal(validateClinicalEcg(physPr).valid, true);
+});
+
+test('6 new subtle clinical rhythms (NSTEMI flat T, pseudonormalization, upsloping J depression, blocked atrial bigeminy, extreme AVB1 P-on-T, V2-V4 swap) synthesize accurate electrophysiology', () => {
+  const clean = (id: Parameters<typeof generateTwelveLeadChunk>[0]['rhythmId']) => {
+    const p = RHYTHM_CATALOG.find((r) => r.id === id)!.defaultParams;
+    return { ...p, noiseLevel: 0, baselineWander: 0 };
+  };
+
+  // 1. NSTEMI flat T / straight ST: lateral ST depression ~-0.04..-0.08 mV & flattened T (< 0.08 mV) in V5
+  const nstFlat = clean('nstemi_flat_t');
+  const nstFlatV5 = Array.from(generateLeadSeries('V5', nstFlat, 0.85, 500, 0));
+  const nstFlatAn = analyzeSignal(generateSignal(nstFlat, 'V5', 10, 500), 500, 'V5');
+  const flatStSeg = nstFlatV5.slice(145, 195);
+  assert.ok(Math.min(...flatStSeg) <= -0.035 && Math.min(...flatStSeg) >= -0.10, `Expected subtle lateral ST depression in V5 for nstemi_flat_t, got ${Math.min(...flatStSeg).toFixed(3)}`);
+  assert.ok((nstFlatAn.tWave.meanAmplitudeMv ?? 999) < 0.09, `Expected flattened T wave (< 0.09 mV) in V5 for nstemi_flat_t, got ${nstFlatAn.tWave.meanAmplitudeMv}`);
+  assert.equal(validateClinicalEcg(nstFlat).valid, true);
+
+  // 2. NSTEMI acute T-wave pseudonormalization: upright symmetrical positive T wave in V3
+  const pseudo = clean('nstemi_t_pseudonormalization');
+  const pseudoV3An = analyzeSignal(generateSignal(pseudo, 'V3', 10, 500), 500, 'V3');
+  assert.equal(pseudoV3An.tWave.polarity, 'positive', 'Expected upright pseudonormalized T wave in V3');
+  assert.ok((pseudoV3An.tWave.meanAmplitudeMv ?? 0) >= 0.28, `Expected prominent upright T in V3, got ${pseudoV3An.tWave.meanAmplitudeMv}`);
+  assert.equal(validateClinicalEcg(pseudo).valid, true);
+
+  // 3. Tachycardia rapid upsloping ST (J-depression): HR > 120 bpm, depressed J-point (~J+12 ms) recovering cleanly before J+65 ms
+  const upslope = clean('tachycardia_upsloping_st');
+  const upslopePeaks = getQrsPeakTimesInRange(0, 6, upslope);
+  assert.ok(upslopePeaks.length >= 12, `Expected >= 12 beats in 6s at 132 bpm, got ${upslopePeaks.length}`);
+  const upII = generateLeadSeries('II', upslope, 0.8, 500, 0);
+  // Beat 0: start=0, pr=0.136, qrs=0.084 -> qrsCenter=0.045+0.136+0.024=0.205, jPoint=0.2386
+  const jPlus12Val = upII[Math.round(0.251 * 500)];
+  const jPlus65Val = upII[Math.round(0.304 * 500)];
+  assert.ok(jPlus12Val <= -0.07, `Expected sharp J-junction depression at J+12ms (<= -0.07 mV), got ${jPlus12Val.toFixed(3)}`);
+  assert.ok(jPlus65Val > jPlus12Val + 0.06, `Expected rapid upsloping recovery by J+65ms (${jPlus65Val.toFixed(3)} vs ${jPlus12Val.toFixed(3)})`);
+  assert.equal(validateClinicalEcg(upslope).valid, true);
+
+  // 4. Blocked atrial bigeminy (pseudo-bradycardia): effective ventricular rate ~39 bpm, premature blocked P' on T downslope
+  const blkBigem = clean('blocked_atrial_bigeminy');
+  assert.equal(getDisplayedHeartRate(blkBigem), 39);
+  const blkPeaks = getQrsPeakTimesInRange(0, 8, blkBigem);
+  assert.ok(blkPeaks.length >= 5 && blkPeaks.length <= 6, `Expected 5-6 conducted beats in 8s (~39 bpm), got ${blkPeaks.length}`);
+  const blkII = generateLeadSeries('II', blkBigem, 1.0, 500, 0);
+  const nsrRef = generateLeadSeries('II', { ...DEFAULT_ECG_PARAMS, heartRate: 78, noiseLevel: 0, baselineWander: 0 }, 1.0, 500, 0);
+  // Around ~0.51-0.55s, blocked PAC writes ectopic P' deflection absent in clean baseline diastole
+  const pacWindowDiff = Math.max(...Array.from(blkII.slice(245, 290)).map((v, idx) => Math.abs(v - nsrRef[245 + idx])));
+  assert.ok(pacWindowDiff > 0.04, `Expected visible blocked premature P' deflection on T downslope, diff=${pacWindowDiff.toFixed(3)}`);
+  assert.equal(validateClinicalEcg(blkBigem).valid, true);
+
+  // 5. Extreme 1st-degree AVB with P-on-T: PR > 320 ms preserved without clamping and valid
+  const extAvb1 = clean('avb1_extreme_p_on_t');
+  const extContract = analyzeAndLabelGeneratedEcg(extAvb1);
+  assert.ok((extContract.measurements.prMeasuredMs ?? 0) >= 320, `Expected PR >= 320 ms without clamping, got ${extContract.measurements.prMeasuredMs}`);
+  assert.equal(validateClinicalEcg(extAvb1).valid, true);
+
+  // 6. Precordial V2 <-> V4 swap: V2 equals normal-V4, V4 equals normal-V2, while limb leads remain identical
+  const swap = clean('precordial_v2_v4_swap');
+  const nsrMatched = { ...swap, rhythmId: 'nsr' as const };
+  const swapChunk = generateTwelveLeadChunk(swap, 0, 400, 500);
+  const nsrChunk = generateTwelveLeadChunk(nsrMatched, 0, 400, 500);
+  let v2VsNsrV4 = 0;
+  let v4VsNsrV2 = 0;
+  let limbDiff = 0;
+  for (let i = 0; i < 400; i++) {
+    v2VsNsrV4 = Math.max(v2VsNsrV4, Math.abs(swapChunk.V2[i] - nsrChunk.V4[i]));
+    v4VsNsrV2 = Math.max(v4VsNsrV2, Math.abs(swapChunk.V4[i] - nsrChunk.V2[i]));
+    limbDiff = Math.max(limbDiff, Math.abs(swapChunk.II[i] - nsrChunk.II[i]));
+  }
+  assert.ok(v2VsNsrV4 < 1e-6, `Expected swapped V2 to equal normal V4, maxDiff=${v2VsNsrV4}`);
+  assert.ok(v4VsNsrV2 < 1e-6, `Expected swapped V4 to equal normal V2, maxDiff=${v4VsNsrV2}`);
+  assert.ok(limbDiff < 1e-6, `Expected limb lead II unchanged during V2-V4 swap, maxDiff=${limbDiff}`);
+  assert.equal(validateClinicalEcg(swap).valid, true);
+});
 

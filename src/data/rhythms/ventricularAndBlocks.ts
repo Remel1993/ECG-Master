@@ -3004,4 +3004,83 @@ export const VENTRICULAR_AND_BLOCK_RHYTHMS: RhythmDefinition[] = [
       relatedRhythmIds: ['wpw', 'wpw_afib', 'lgl_syndrome', 'ventricular_bigeminy'],
     }
   ),
+
+  buildRhythmWithSheet(
+    {
+      id: 'avb1_extreme_p_on_t',
+      name: 'Bloqueo AV de 1.º Grado Extremo con Onda P Sobre T (PR > 320 ms)',
+      category: 'Bloqueos',
+      level: 'Intermedio',
+      rateRange: '65 – 100 lpm',
+      regularity: 'Regular',
+      pWaves: 'Sinusales normales superpuestas en la rama descendente de la onda T precedente',
+      prInterval: 'Muy prolongado constante (> 300–360 ms)',
+      qrsComplex: 'Estrecho (< 100 ms)',
+      characteristics: [
+        'Intervalo PR sumamente prolongado (≥ 320 ms) que mantiene conducción auriculoventricular 1:1 constante.',
+        'Por su duración extrema, cada onda P sinusal cae directamente sobre la porción terminal/descendente de la onda T del latido previo ("P-sobre-T"), haciendo que parezca ausente a simple vista.',
+        'Puede provocar disincronía auriculoventricular (contracción auricular con válvulas AV aún cerradas: "síndrome del pseudomarcapasos").',
+      ],
+      differentialDiagnosis: [
+        'Ritmo de la unión AV acelerado (carece de onda P sinusal previa; si hay P\', es retrógrada negativa en II/aVF)',
+        'Taquicardia sinusal con P-sobre-T (frecuencia > 125 lpm con PR normal, debida a acortamiento de la diástole)',
+        'Bigeminismo auricular bloqueado (la onda sobre la T es ectópica y no conduce, por lo que hay bradicardia ventricular)',
+      ],
+      physiologicalExplanation:
+        'El enlentecimiento severo de la conducción a través del nodo AV (vía nodal lenta o hipertonía vagal/farmacológica intensa) retrasa el QRS más de 300 ms respecto a su onda P sinusal, acercando la siguiente onda P sinusal hasta cabalgar sobre la onda T previa.',
+      clinicalRelevance:
+        'Frecuente en ancianos, miocardiopatía o uso de betabloqueantes, diltiazem/verapamilo y digoxina. Aunque el BAV de 1.º grado leve es benigno, con PR > 300 ms puede causar disnea de esfuerzo por pérdida del llenado auricular óptimo.',
+      guidelineReference: 'ACC/AHA/HRS Bradycardia Guidelines · Marriott · Castellano · Vélez',
+      defaultParams: makeParams({
+        rhythmId: 'avb1_extreme_p_on_t',
+        heartRate: 84,
+        pWaveMv: 0.14,
+        prIntervalMs: 336,
+        qrsDurationMs: 88,
+        stDeviationMv: 0.0,
+        tWaveMv: 0.28,
+        qtIntervalMs: 410,
+        axisDegrees: 50,
+      }),
+      exercise: {
+        question: 'Paciente tratado con diltiazem a 84 lpm en cuyo ECG no se ve onda P delante del QRS a simple vista, pero todas las ondas T tienen una deflexión positiva añadida en su descenso con PR de 336 ms. ¿Cuál es el diagnóstico?',
+        options: [
+          'Bloqueo AV de 1.º grado extremo con fenómeno P-sobre-T (PR > 320 ms)',
+          'Ritmo acelerado de la unión AV sin ondas P sinusales',
+          'Fibrilación auricular regularizada',
+          'Bloqueo AV de 3.º grado completo',
+        ],
+        correctIndex: 0,
+        explanation: 'Cuando el intervalo PR supera los 300–320 ms a frecuencias de 75–95 lpm, la onda P sinusal queda oculta o cabalgando sobre la onda T del ciclo anterior y simula un ritmo nodal si no se inspecciona la morfología de la T en V1 y II.',
+      },
+    },
+    {
+      megaCategory: 'bloqueos_av',
+      subcategory: 'Bloqueos AV de Primer Grado',
+      citations: [
+        { sourceId: 'marriott', chapter: 'Marked First-Degree AV Block and P-on-T Phenomenon' },
+        { sourceId: 'castellano', chapter: 'Bloqueos auriculoventriculares de primer grado marcados' },
+        { sourceId: 'velez', chapter: 'Bloqueos AV: evaluación sistemática del intervalo PR' },
+      ],
+      classification: 'Bloqueo auriculoventricular de 1.er grado marcado (PR > 300 ms)',
+      definition: 'Retraso extremo pero 1:1 de la conducción nodal auriculoventricular (PR > 300 ms) que desplaza la onda P sinusal sobre el descenso de la onda T del latido precedente.',
+      electrophysiologicalMechanism: 'Conducción lenta extrema por el nodo AV (habitualmente vía lenta nodal o efecto frenador farmacológico) sin interrupción del paso de impulsos.',
+      stSegment: 'Isoeléctrico.',
+      tWave: 'Muescada o deformada en su rama descendente por la superposición constante de la onda P sinusal siguiente (especialmente visible en V1 y DII).',
+      qtInterval: 'Normal.',
+      characteristicMorphology: 'PR constante ≥ 320 ms con aparente "ausencia de P" en el segmento TP plano y deformidad constante del final de cada onda T.',
+      bestLeads: ['V1', 'II', 'I', 'aVF'],
+      diagnosticCriteria: [
+        'Intervalo PR constante > 300 ms con relación 1:1 entre cada P sinusal y su QRS.',
+        'Superposición o fusión parcial de la onda P sinusal con la rama descendente de la onda T previa.',
+        'Ausencia de pausas o ondas P bloqueadas (sin fallo de conducción).',
+      ],
+      commonCauses: ['Betabloqueantes, calcioantagonistas no dihidropiridínicos, digoxina, amiodarona', 'Degeneración senil del nodo AV, tono vagal intenso, miocarditis o carditis reumática'],
+      clinicalManifestations: ['Habitualmente asintomático; con PR > 300 ms puede causar astenia, disnea o palpitaciones cervicales ("síndrome de pseudomarcapasos")'],
+      severitySigns: ['Progresión a bloqueo AV de 2.º grado o disincronía auriculoventricular sintomática con PR > 300 ms'],
+      educationalManagement: 'Revisar fármacos frenadores del nodo AV y correlacionar con síntomas; valorar reducción de dosis o marcapasos bicameral solo si existe síndrome de pseudomarcapasos sintomático refractario.',
+      commonPitfalls: ['Diagnosticar ritmo nodal de la unión AV ("sin ondas P") por no buscar la onda P escondida sobre la onda T precedente en V1 y DII.'],
+      relatedRhythmIds: ['avb_1', 'sinus_tachy_p_on_t', 'blocked_atrial_bigeminy', 'accelerated_junctional'],
+    }
+  ),
 ];

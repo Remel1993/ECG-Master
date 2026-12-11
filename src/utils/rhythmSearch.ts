@@ -42,6 +42,9 @@ const CLINICAL_CRITERIA: ClinicalCriterionMatcher[] = [
       r.defaultParams.rrRegularity >= 0.08 ||
       blob.includes('irregular') ||
       r.id === 'pac' ||
+      r.id === 'pac_aberrant_rbbb' ||
+      r.id === 'atrial_bigeminy' ||
+      r.id === 'atrial_trigeminy' ||
       r.id === 'pjc' ||
       r.id === 'pvc' ||
       r.id === 'pvc_polymorphic' ||
@@ -88,7 +91,9 @@ const CLINICAL_CRITERIA: ClinicalCriterionMatcher[] = [
     test: (r, blob) =>
       r.id === 'wpw' ||
       r.id === 'wpw_afib' ||
-      (r.id !== 'lgl_syndrome' && (blob.includes('onda delta') || blob.includes('preexcitacion'))),
+      (r.id !== 'lgl_syndrome' &&
+        r.id !== 'physiological_short_pr' &&
+        (blob.includes('onda delta') || blob.includes('preexcitacion'))),
     boost: 14,
   },
   {
@@ -140,14 +145,29 @@ const CLINICAL_CRITERIA: ClinicalCriterionMatcher[] = [
   },
   {
     label: 'Onda U prominente',
-    patterns: [/onda\s*u\b/, /hipopotasemia/, /andersen/, /tawil/, /lqt7/],
+    patterns: [/onda\s*u\b/, /hipopotasemia/, /hipokalemia/, /andersen/, /tawil/, /lqt7/],
     test: (r, blob) =>
-      r.id === 'hypokalemia' ||
-      r.id === 'hypokalemia_severe' ||
-      r.id === 'hypomagnesemia' ||
-      r.id === 'andersen_tawil' ||
-      blob.includes('onda u'),
+      r.id !== 'hypokalemia_flat_st_no_u' &&
+      (r.id === 'hypokalemia' ||
+        r.id === 'hypokalemia_flat_stt' ||
+        r.id === 'hypokalemia_inverted_t' ||
+        r.id === 'hypokalemia_severe' ||
+        r.id === 'hypomagnesemia' ||
+        r.id === 'andersen_tawil' ||
+        blob.includes('onda u')),
     boost: 14,
+  },
+  {
+    label: 'Hipopotasemia con ST plano sin onda U',
+    patterns: [/sin\s*onda\s*u/, /hipopotasemia.*sin\s*(onda\s*)?u/, /hipokalemia.*sin\s*(onda\s*)?u/],
+    test: (r) => r.id === 'hypokalemia_flat_st_no_u',
+    boost: 28,
+  },
+  {
+    label: 'Hipopotasemia con ST plano',
+    patterns: [/st\s*plano/, /hipokalemia.*plano/, /hipopotasemia.*plano/],
+    test: (r) => r.id === 'hypokalemia_flat_st_no_u' || r.id === 'hypokalemia_flat_stt',
+    boost: 16,
   },
   {
     label: 'QT largo (> 460 ms)',
@@ -218,9 +238,14 @@ const CLINICAL_CRITERIA: ClinicalCriterionMatcher[] = [
     boost: 12,
   },
   {
-    label: 'Aberrancia de Ashman / Fase 3 / Fase 4 / Fenómeno R-sobre-T',
-    patterns: [/ashman/, /aberranci/, /fase\s*3/, /fase\s*4/, /largo[\s-]+corto/, /r[\s-]+sobre[\s-]+t/, /r[\s-]+on[\s-]+t/],
-    test: (r) => r.id === 'ashman_phenomenon' || r.id === 'phase3_aberrancy' || r.id === 'phase4_aberrancy' || r.id === 'pvc_r_on_t',
+    label: 'Aberrancia de Ashman / Fase 3 / Fase 4 / PAC aberrante / Fenómeno R-sobre-T',
+    patterns: [/ashman/, /aberranci/, /aberrante/, /fase\s*3/, /fase\s*4/, /largo[\s-]+corto/, /r[\s-]+sobre[\s-]+t/, /r[\s-]+on[\s-]+t/],
+    test: (r) =>
+      r.id === 'ashman_phenomenon' ||
+      r.id === 'phase3_aberrancy' ||
+      r.id === 'phase4_aberrancy' ||
+      r.id === 'pac_aberrant_rbbb' ||
+      r.id === 'pvc_r_on_t',
     boost: 14,
   },
   {
@@ -239,14 +264,46 @@ const CLINICAL_CRITERIA: ClinicalCriterionMatcher[] = [
   },
   {
     label: 'Ondas T aplanadas / Variantes cotidianas / EPOC',
-    patterns: [/ondas?\s*t\s*aplanad/, /ondas?\s*aplanad/, /inespec[ií]fic/, /pobre\s*progresion/, /q\s*aislada/, /\bepoc\b/, /enfisema/],
+    patterns: [
+      /ondas?\s*t\s*aplanad/,
+      /ondas?\s*aplanad/,
+      /linea\s*plana\s*st/,
+      /st[\s-]*t\s*plan/,
+      /inespec[ií]fic/,
+      /pobre\s*progresion/,
+      /q\s*aislada/,
+      /\bepoc\b/,
+      /enfisema/,
+      /patron\s*masculino/,
+      /transicion\s*precoz/,
+      /rotacion\s*antihoraria/,
+      /t\s*b[ií]fida/,
+      /t\s*mellada/,
+      /p[\s-]+sobre[\s-]+t/,
+      /p[\s-]+on[\s-]+t/,
+      /bigeminismo\s*auricular/,
+      /trigeminismo\s*auricular/,
+      /colocacion\s*alta/,
+      /2\.\s*eic/,
+    ],
     test: (r) =>
       r.id === 'nonspecific_st_t' ||
+      r.id === 'hypokalemia_flat_stt' ||
+      r.id === 'hypokalemia_flat_st_no_u' ||
       r.id === 'hypothyroidism' ||
       r.id === 'poor_r_progression' ||
       r.id === 'isolated_q3' ||
-      r.id === 'copd_emphysema',
-    boost: 14,
+      r.id === 'copd_emphysema' ||
+      r.id === 'normal_male_pattern' ||
+      r.id === 'early_precordial_transition' ||
+      r.id === 'bifid_notched_t_wave' ||
+      r.id === 'isolated_t_inversion_diii_avl' ||
+      r.id === 'sinus_tachy_p_on_t' ||
+      r.id === 'atrial_bigeminy' ||
+      r.id === 'atrial_trigeminy' ||
+      r.id === 'high_v1_v2_misplacement' ||
+      r.id === 'physiological_short_pr',
+    boost: 16,
   },
   {
     label: 'Síndrome de Lown-Ganong-Levine (PR corto sin onda delta)',
@@ -378,8 +435,38 @@ const CLINICAL_CRITERIA: ClinicalCriterionMatcher[] = [
   {
     label: 'Bradicardia (< 60 lpm)',
     patterns: [/bradicardia/, /frecuencia\s*lenta/, /lento/, /escape/, /pausa/, /bloqueada/],
-    test: (r) => (r.defaultParams.heartRate > 0 && r.defaultParams.heartRate < 60) || r.id === 'blocked_pac' || r.id === 'avb_2_2to1' || r.id === 'pacemaker_oversensing',
+    test: (r) => (r.defaultParams.heartRate > 0 && r.defaultParams.heartRate < 60) || r.id === 'blocked_pac' || r.id === 'blocked_atrial_bigeminy' || r.id === 'avb_2_2to1' || r.id === 'pacemaker_oversensing',
     boost: 7,
+  },
+  {
+    label: 'SCASEST sutil: T aplanada y Pseudonormalización de T',
+    patterns: [/scasest\s*aplanad/, /t\s*aplanad.*scasest/, /scasest.*t\s*aplanad/, /pseudonormalizacion/, /pseudonormal/, /t\s*pseudonormal/, /scasest\s*sutil/],
+    test: (r) => r.id === 'nstemi_flat_t' || r.id === 'nstemi_t_pseudonormalization',
+    boost: 26,
+  },
+  {
+    label: 'ST ascendente rápido en taquicardia (J-depression fisiológica)',
+    patterns: [/descenso\s*ascendente/, /upsloping/, /j[\s-]*depression/, /pendiente\s*ascendente/, /taquicardia.*st\s*ascendente/],
+    test: (r) => r.id === 'tachycardia_upsloping_st',
+    boost: 26,
+  },
+  {
+    label: 'Bigeminismo auricular bloqueado (Pseudo-bradicardia)',
+    patterns: [/bigeminismo\s*auricular\s*bloqueado/, /pseudo[\s-]*bradicardia/, /pseudobradicardia/, /extrasistole\s*bloquead.*bigeminismo/],
+    test: (r) => r.id === 'blocked_atrial_bigeminy',
+    boost: 26,
+  },
+  {
+    label: 'BAV de 1.º grado extremo con P sobre T (PR > 300 ms)',
+    patterns: [/bav\s*(de\s*)?1\.?\s*(er|o)?\s*grado\s*extremo/, /pr\s*(>|mayor)\s*300/, /pr\s*extremo/, /p[\s-]+sobre[\s-]+t.*bav/],
+    test: (r) => r.id === 'avb1_extreme_p_on_t',
+    boost: 26,
+  },
+  {
+    label: 'Intercambio de electrodos precordiales V2 ↔ V4',
+    patterns: [/intercambio\s*precordial/, /v2\s*(y|e|↔|-|<->)?\s*v4/, /electrodos?\s*precordial/],
+    test: (r) => r.id === 'precordial_v2_v4_swap',
+    boost: 26,
   },
 ];
 

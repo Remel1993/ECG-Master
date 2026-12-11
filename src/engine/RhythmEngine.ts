@@ -103,12 +103,18 @@ export function buildBeatDescriptor(
   const isTripletPvc1 = isTripletMod && pos7 === 2;
   const isTripletPvc2 = isTripletMod && pos7 === 3;
   const isTripletPvc3 = isTripletMod && pos7 === 4;
-  const isAtrialBigeminyMod = params.variantMod === 'atrial_bigeminy';
+  const isAtrialBigeminyMod =
+    rId === 'atrial_bigeminy' || params.variantMod === 'atrial_bigeminy';
   const isAtrialBigeminySinus = isAtrialBigeminyMod && ((beatIdx % 2) + 2) % 2 === 0;
   const isAtrialBigeminyPac = isAtrialBigeminyMod && ((beatIdx % 2) + 2) % 2 === 1;
-  const isAtrialTrigeminyMod = params.variantMod === 'atrial_trigeminy';
+  const isAtrialTrigeminyMod =
+    rId === 'atrial_trigeminy' || params.variantMod === 'atrial_trigeminy';
   const isAtrialTrigeminyPre = isAtrialTrigeminyMod && ((beatIdx % 3) + 3) % 3 === 1;
   const isAtrialTrigeminyPac = isAtrialTrigeminyMod && ((beatIdx % 3) + 3) % 3 === 2;
+  const isBlockedAtrialBigeminySinus =
+    rId === 'blocked_atrial_bigeminy' && ((beatIdx % 2) + 2) % 2 === 0;
+  const isBlockedAtrialBigeminyPac =
+    rId === 'blocked_atrial_bigeminy' && ((beatIdx % 2) + 2) % 2 === 1;
   const isNsvtBurst = rId === 'nsvt' && pos10 >= nsvtStart && pos10 < nsvtStart + nsvtLen;
 
   const isIsoPvcRhythm =
@@ -117,7 +123,7 @@ export function buildBeatDescriptor(
     rId === 'pvc_r_on_t' ||
     rId === 'andersen_tawil' ||
     rId === 'chagas_cardiomyopathy';
-  const isIsoPacRhythm = rId === 'pac' || rId === 'blocked_pac';
+  const isIsoPacRhythm = rId === 'pac' || rId === 'blocked_pac' || rId === 'pac_aberrant_rbbb';
   const isIsoPjcRhythm = rId === 'pjc';
   const isAshmanAberrant = rId === 'ashman_phenomenon' && pos6 === 3;
   const isDoubleFireSecond = rId === 'dual_av_nodal_double_fire' && ((beatIdx % 2) + 2) % 2 === 1;
@@ -131,6 +137,7 @@ export function buildBeatDescriptor(
   const isPreIsoPvc = isIsoPvcRhythm && pos5 === slot5 - 1;
   const isScheduledIsoPac = isIsoPacRhythm && !isAtrialBigeminyMod && !isAtrialTrigeminyMod && pos5 === slot5;
   const isPreIsoPac = isIsoPacRhythm && !isAtrialBigeminyMod && !isAtrialTrigeminyMod && pos5 === slot5 - 1;
+  const isPacAberrantRbbb = rId === 'pac_aberrant_rbbb' && isScheduledIsoPac;
   const isScheduledIsoPjc = isIsoPjcRhythm && pos5 === slot5;
   const isPreIsoPjc = isIsoPjcRhythm && pos5 === slot5 - 1;
 
@@ -144,6 +151,7 @@ export function buildBeatDescriptor(
     !isTripletMod &&
     !isAtrialBigeminyMod &&
     !isAtrialTrigeminyMod &&
+    rId !== 'blocked_atrial_bigeminy' &&
     Math.abs(hashNoise(epoch5 * 83 + 13)) < Math.min(0.95, params.ectopicRate * 1.9);
   const isInjectedBeat = triggerInjected && pos5 === injectedEctopicSlot;
   const isPreInjected = triggerInjected && pos5 === injectedEctopicSlot - 1;
@@ -155,6 +163,7 @@ export function buildBeatDescriptor(
     isTripletPre ||
     isAtrialBigeminySinus ||
     isAtrialTrigeminyPre ||
+    isBlockedAtrialBigeminySinus ||
     isPreIsoPvc ||
     isPreIsoPac ||
     isPreIsoPjc ||
@@ -176,6 +185,7 @@ export function buildBeatDescriptor(
   const isEctopicPac =
     isAtrialBigeminyPac ||
     isAtrialTrigeminyPac ||
+    isBlockedAtrialBigeminyPac ||
     isScheduledIsoPac ||
     (isInjectedBeat && params.ectopicType === 'pac');
 
@@ -186,11 +196,15 @@ export function buildBeatDescriptor(
     rr =
       rId === 'blocked_pac'
         ? baseRr * (0.52 + 0.06 * Math.abs(hashNoise(epoch5 * 19)))
+        : isBlockedAtrialBigeminySinus
+        ? baseRr * 0.56
         : isBigeminySinus || isTrigeminyPre || isAtrialBigeminySinus || isAtrialTrigeminyPre
         ? baseRr * (0.70 + (organicMode ? 0.04 * rNoise2 : 0))
         : isCoupletPre || isTripletPre
         ? baseRr * 0.65
         : baseRr * coupling5;
+  } else if (isBlockedAtrialBigeminyPac) {
+    rr = baseRr * 1.44;
   } else if (isBigeminyPvc || isTrigeminyPvc || isCoupletSecond || isTripletPvc3) {
     // Full compensatory pause after ventricular ectopy
     rr = baseRr * (1.28 + (organicMode ? 0.05 * rNoise2 : 0));
@@ -298,7 +312,7 @@ export function buildBeatDescriptor(
     }
   } else if (rId === 'mat' || rId === 'wandering_pacemaker') {
     prMs = Math.max(105, Math.min(220, params.prIntervalMs + Math.round(rNoise2 * 42)));
-  } else if (rId === 'blocked_pac' && isScheduledIsoPac) {
+  } else if ((rId === 'blocked_pac' && isScheduledIsoPac) || isBlockedAtrialBigeminyPac) {
     isDroppedQrs = true;
   } else if (rId === 'interpolated_pvc' && pos6 === 3) {
     // Concealed retrograde AV conduction slightly prolongs post-interpolated PR
@@ -374,6 +388,7 @@ export function buildBeatDescriptor(
     isDoubleFireSecond,
     isPhase3Aberrant,
     isPhase4Aberrant,
+    isPacAberrantRbbb,
     isWpwPreexcited,
     isPostEctopic,
     ectopicFocusIndex,
@@ -767,6 +782,8 @@ export function getRhythmDisplayLabel(id: RhythmId): string {
     hyperkalemia: 'Hiperpotasemia Severa',
     hyperkalemia_sine_wave: 'Hiperpotasemia Extrema (Patrón Sinusoidal)',
     hypokalemia: 'Hipopotasemia (Onda U Prominente)',
+    hypokalemia_flat_stt: 'Hipopotasemia (Línea Plana ST-T / Onda T Borrada)',
+    hypokalemia_inverted_t: 'Hipopotasemia (Onda T Invertida + Onda U Prominente)',
     hypercalcemia: 'Hipercalcemia (Acortamiento QT)',
     hypocalcemia: 'Hipocalcemia (Prolongación ST/QT)',
     hypocalcemia_severe: 'Hipocalcemia Grave (QTc > 520 ms + Segmento ST Plano Prolongado)',
@@ -835,6 +852,25 @@ export function getRhythmDisplayLabel(id: RhythmId): string {
     pompe_disease: 'Enfermedad de Pompe / Glucogenosis Cardíaca (QRS Gigantes + PR Corto)',
     athlete_high_voltage: 'Corazón de Atleta de Élite (Alto Voltaje Fisiológico + Repolarización Precoz)',
     rvh_extreme: 'Hipertensión Pulmonar Severa / HVD Extrema (R Gigante V1 + P Pulmonale)',
+    // M. Variantes Cotidianas y Matices Clínicos Diarios
+    hypokalemia_flat_st_no_u: 'Hipopotasemia (ST Plano Sin Onda U)',
+    normal_male_pattern: 'Patrón Masculino Benigno en V2–V3 (Elevación Fisiológica del Punto J)',
+    high_v1_v2_misplacement: 'Mala Colocación Alta de V1–V2 (2.º EIC · rSr\' y T Negativa)',
+    pac_aberrant_rbbb: 'Extrasístole Auricular con Conducción Aberrante (Morfología BRDHH)',
+    sinus_tachy_p_on_t: 'Taquicardia Sinusal con Fusión P-sobre-T (P-on-T)',
+    atrial_bigeminy: 'Bigeminismo Auricular',
+    atrial_trigeminy: 'Trigeminismo Auricular',
+    isolated_t_inversion_diii_avl: 'Inversión Aislada de Onda T en DIII / aVL (Variante Posicional)',
+    bifid_notched_t_wave: 'Onda T Bífida / Mellada (Fusión Parcial T–U Fisiológica)',
+    early_precordial_transition: 'Transición Precordial Precoz (Rotación Antihoraria Fisiológica)',
+    physiological_short_pr: 'PR Corto Aislado Fisiológico (Sin Onda Delta ni Taquicardias)',
+    // N. SCASEST Aplanados y Trampas Cotidianas Adicionales
+    nstemi_flat_t: 'SCASEST con Onda T Aplanada / ST Recto Sutil',
+    nstemi_t_pseudonormalization: 'SCASEST con Pseudonormalización Aguda de Onda T',
+    tachycardia_upsloping_st: 'Descenso del ST Ascendente Rápido por Taquicardia (J-Depression)',
+    blocked_atrial_bigeminy: 'Bigeminismo Auricular Bloqueado (Pseudo-Bradicardia Sinusal)',
+    avb1_extreme_p_on_t: 'Bloqueo AV de 1.º Grado Extremo con P Sobre T (PR > 320 ms)',
+    precordial_v2_v4_swap: 'Intercambio de Electrodos Precordiales (V2 ↔ V4)',
   };
   return labels[id] ?? id;
 }
@@ -849,6 +885,7 @@ export function getDisplayedHeartRate(
     case 'avb_2_2to1':
     case 'pat_with_block':
     case 'digitalis_toxicity':
+    case 'blocked_atrial_bigeminy':
       return Math.max(1, Math.round(params.heartRate * 0.5));
     case 'avb_2_advanced':
       return Math.max(1, Math.round(params.heartRate / 3));

@@ -219,6 +219,8 @@ export type RhythmId =
   | 'hyperkalemia'
   | 'hyperkalemia_sine_wave'
   | 'hypokalemia'
+  | 'hypokalemia_flat_stt'
+  | 'hypokalemia_inverted_t'
   | 'hypercalcemia'
   | 'hypocalcemia'
   | 'hypocalcemia_severe'
@@ -286,7 +288,26 @@ export type RhythmId =
   | 'lvh_extreme_voltage'
   | 'pompe_disease'
   | 'athlete_high_voltage'
-  | 'rvh_extreme';
+  | 'rvh_extreme'
+  // M. Variantes Cotidianas y Matices Clínicos Diarios
+  | 'hypokalemia_flat_st_no_u'
+  | 'normal_male_pattern'
+  | 'high_v1_v2_misplacement'
+  | 'pac_aberrant_rbbb'
+  | 'sinus_tachy_p_on_t'
+  | 'atrial_bigeminy'
+  | 'atrial_trigeminy'
+  | 'isolated_t_inversion_diii_avl'
+  | 'bifid_notched_t_wave'
+  | 'early_precordial_transition'
+  | 'physiological_short_pr'
+  // N. SCASEST Aplanados y Trampas Cotidianas Adicionales
+  | 'nstemi_flat_t'
+  | 'nstemi_t_pseudonormalization'
+  | 'tachycardia_upsloping_st'
+  | 'blocked_atrial_bigeminy'
+  | 'avb1_extreme_p_on_t'
+  | 'precordial_v2_v4_swap';
 
 export type EcgVariantMod =
   | 'atrial_bigeminy'

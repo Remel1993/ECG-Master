@@ -11,6 +11,7 @@ export interface BeatEvent {
   isDoubleFireSecond?: boolean;
   isPhase3Aberrant?: boolean;
   isPhase4Aberrant?: boolean;
+  isPacAberrantRbbb?: boolean;
   isWpwPreexcited?: boolean;
   ectopicFocusIndex?: number;
   prMs: number;
@@ -67,6 +68,8 @@ export interface BeatContribution {
   pBayesIExtraMv: number;
   prAtrialInfMv: number;
   cardiacMemoryTLeadIMv: number;
+  tIsoLeadIMv: number;
+  tIsoLeadIIMv: number;
   limbScale: number;
   axisBeatShiftDeg: number;
   isVentricularBeat: boolean;
@@ -129,4 +132,6 @@ export interface DipoleSample {
   isCopd: boolean;
   isDextrocardia: boolean;
   isKatzWachtel: boolean;
+  isEarlyPrecTrans: boolean;
+  isPrecordialV2V4Swap: boolean;
 }

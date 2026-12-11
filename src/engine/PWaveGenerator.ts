@@ -55,8 +55,9 @@ export function synthesizeBeatAtrialActivity(
       pShape = morphIdx === 0 ? 1.15 : morphIdx === 1 ? 0.48 : -0.68;
       pShift = morphIdx === 1 ? 0.008 : morphIdx === 2 ? -0.006 : 0;
     } else if (beat.isPac) {
-      pShape = rId === 'blocked_pac' ? -0.72 : -0.58;
-      pShift = rId === 'blocked_pac' ? -0.012 : 0;
+      const isBlockedPacShape = rId === 'blocked_pac' || rId === 'blocked_atrial_bigeminy';
+      pShape = isBlockedPacShape ? -0.72 : -0.58;
+      pShift = isBlockedPacShape ? -0.012 : 0;
     }
     if (rId === 'pacemaker_fusion' && beat.pacemakerBeatMode === 'paced') {
       // Pure paced beat outpaces or hides the sinus P wave inside ventricular activation
@@ -123,11 +124,15 @@ export function synthesizeBeatAtrialActivity(
         -0.13 * pAmp * pShape * skewWave(localT, pCenter + pShift + 0.062, 0.026, 0.036);
       acc.pWaveVal += pWave + taWave;
 
-      acc.pWaveV1Val +=
-        pAmp *
-        pShape *
-        (0.55 * gaussian(localT, pCenter + pShift - 0.015, 0.014) -
-          0.44 * gaussian(localT, pCenter + pShift + 0.015, 0.014));
+      if (rId === 'high_v1_v2_misplacement') {
+        acc.pWaveV1Val += -0.92 * pAmp * skewWave(localT, pCenter + pShift, 0.022, 0.020);
+      } else {
+        acc.pWaveV1Val +=
+          pAmp *
+          pShape *
+          (0.55 * gaussian(localT, pCenter + pShift - 0.015, 0.014) -
+            0.44 * gaussian(localT, pCenter + pShift + 0.015, 0.014));
+      }
     }
 
     if (

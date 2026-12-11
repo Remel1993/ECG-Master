@@ -27,9 +27,9 @@ function countRPeaks(series: Float32Array, sampleRate: number, thresholdMv = 0.4
   return peaks;
 }
 
-test('Automated rhythm catalog quality audit passes with zero errors across all 217 patterns', () => {
+test('Automated rhythm catalog quality audit passes with zero errors across all 236 patterns', () => {
   const report = auditRhythmCatalog(RHYTHM_CATALOG);
-  assert.equal(report.totalCount, 217, `Expected 217 rhythms, got ${report.totalCount}`);
+  assert.equal(report.totalCount, 236, `Expected 236 rhythms, got ${report.totalCount}`);
   assert.deepEqual(report.errors, [], `Quality audit found errors: ${report.errors.join(' | ')}`);
   assert.equal(report.valid, true);
 });
@@ -197,6 +197,45 @@ test('Smart clinical search resolves natural-language morphology queries accurat
 
   const highJConvexHits = searchRhythmsSmart('punto J ascendido convexo', RHYTHM_CATALOG);
   assert.ok(highJConvexHits.some((h) => h.rhythm.id === 'stemi_high_j_convex'));
+
+  const hypoFlatHits = searchRhythmsSmart('hipokalemia linea plana st-t', RHYTHM_CATALOG);
+  assert.ok(hypoFlatHits.some((h) => h.rhythm.id === 'hypokalemia_flat_stt'));
+
+  const hypoInvHits = searchRhythmsSmart('hipokalemia onda T invertida onda U', RHYTHM_CATALOG);
+  assert.ok(hypoInvHits.some((h) => h.rhythm.id === 'hypokalemia_inverted_t'));
+
+  const hypoNoUHits = searchRhythmsSmart('hipokalemia st plano sin onda u', RHYTHM_CATALOG);
+  assert.equal(hypoNoUHits[0]?.rhythm.id, 'hypokalemia_flat_st_no_u');
+
+  const malePatternHits = searchRhythmsSmart('patron masculino punto J V2 V3', RHYTHM_CATALOG);
+  assert.ok(malePatternHits.some((h) => h.rhythm.id === 'normal_male_pattern'));
+
+  const highV1Hits = searchRhythmsSmart('colocacion alta V1 V2 2. EIC', RHYTHM_CATALOG);
+  assert.ok(highV1Hits.some((h) => h.rhythm.id === 'high_v1_v2_misplacement'));
+
+  const atrialBigemHits = searchRhythmsSmart('bigeminismo auricular', RHYTHM_CATALOG);
+  assert.equal(atrialBigemHits[0]?.rhythm.id, 'atrial_bigeminy');
+
+  const pacAberrHits = searchRhythmsSmart('extrasistole auricular aberrante', RHYTHM_CATALOG);
+  assert.ok(pacAberrHits.some((h) => h.rhythm.id === 'pac_aberrant_rbbb'));
+
+  const nstemiFlatHits = searchRhythmsSmart('scasest aplanado onda t aplanada', RHYTHM_CATALOG);
+  assert.ok(nstemiFlatHits.some((h) => h.rhythm.id === 'nstemi_flat_t'));
+
+  const pseudoHits = searchRhythmsSmart('pseudonormalizacion onda t', RHYTHM_CATALOG);
+  assert.equal(pseudoHits[0]?.rhythm.id, 'nstemi_t_pseudonormalization');
+
+  const upslopingHits = searchRhythmsSmart('descenso ascendente taquicardia upsloping', RHYTHM_CATALOG);
+  assert.equal(upslopingHits[0]?.rhythm.id, 'tachycardia_upsloping_st');
+
+  const blockedBigemHits = searchRhythmsSmart('bigeminismo auricular bloqueado pseudobradicardia', RHYTHM_CATALOG);
+  assert.equal(blockedBigemHits[0]?.rhythm.id, 'blocked_atrial_bigeminy');
+
+  const extremeAvb1Hits = searchRhythmsSmart('bav 1 grado extremo pr > 300', RHYTHM_CATALOG);
+  assert.equal(extremeAvb1Hits[0]?.rhythm.id, 'avb1_extreme_p_on_t');
+
+  const v2v4SwapHits = searchRhythmsSmart('intercambio precordial V2 V4', RHYTHM_CATALOG);
+  assert.equal(v2v4SwapHits[0]?.rhythm.id, 'precordial_v2_v4_swap');
 });
 
 test('Document extractor parses chapters, classifies ECG topics, and returns cited page snippets', () => {
