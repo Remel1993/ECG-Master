@@ -234,6 +234,7 @@ interface AtlasDiagramProps {
   kind: AtlasDiagramKind;
   hybridView: 'diagram' | 'plate';
   isPlaying: boolean;
+  hasAnimated?: boolean;
   phaseProgress: number;
   animStepIdx: number;
   activeHotspot?: AtlasHotspot;
@@ -243,13 +244,16 @@ export const AtlasProfessionalDiagram: React.FC<AtlasDiagramProps> = ({
   kind,
   hybridView,
   isPlaying,
+  hasAnimated,
   phaseProgress,
   animStepIdx,
   activeHotspot,
 }) => {
+  const showAnim = isPlaying || (hasAnimated ?? (phaseProgress > 0 || animStepIdx > 0));
+
   // 1. Conduction plate overlay
   if (kind === 'conduction_plate') {
-    const t = isPlaying ? phaseProgress : (animStepIdx + 0.35) / 4;
+    const t = phaseProgress;
     const trunkPts = [
       { x: 228, y: 206 },
       { x: 276, y: 228 },
@@ -286,7 +290,7 @@ export const AtlasProfessionalDiagram: React.FC<AtlasDiagramProps> = ({
           strokeOpacity="0.72"
           strokeWidth="4.5"
           strokeDasharray="10 6"
-          strokeDashoffset={isPlaying ? flowOffset : 0}
+          strokeDashoffset={flowOffset}
         />
         <path
           d="M 228 206 Q 324 180 438 214"
@@ -295,7 +299,7 @@ export const AtlasProfessionalDiagram: React.FC<AtlasDiagramProps> = ({
           strokeOpacity="0.65"
           strokeWidth="3.8"
           strokeDasharray="8 6"
-          strokeDashoffset={isPlaying ? flowOffset : 0}
+          strokeDashoffset={flowOffset}
         />
         <path
           d="M 372 282 Q 418 338 472 422"
@@ -304,7 +308,7 @@ export const AtlasProfessionalDiagram: React.FC<AtlasDiagramProps> = ({
           strokeOpacity="0.72"
           strokeWidth="4.5"
           strokeDasharray="10 6"
-          strokeDashoffset={isPlaying ? flowOffset : 0}
+          strokeDashoffset={flowOffset}
         />
         <path
           d="M 372 282 Q 484 342 608 400"
@@ -313,7 +317,7 @@ export const AtlasProfessionalDiagram: React.FC<AtlasDiagramProps> = ({
           strokeOpacity="0.8"
           strokeWidth="4.5"
           strokeDasharray="10 6"
-          strokeDashoffset={isPlaying ? flowOffset : 0}
+          strokeDashoffset={flowOffset}
         />
 
         {t < 0.36 && <ElectricSpark x={bachSpark.x} y={bachSpark.y} color="#38BDF8" radius={8} />}
@@ -330,11 +334,11 @@ export const AtlasProfessionalDiagram: React.FC<AtlasDiagramProps> = ({
 
   // 2. Anatomy plate overlay
   if (kind === 'anatomy_plate') {
-    const isAtrial = isPlaying ? phaseProgress < 0.42 : animStepIdx <= 1;
+    const isAtrial = phaseProgress < 0.42;
     const pulseR = 24 + (phaseProgress % 0.5) * 32;
     return (
       <g transform="scale(0.5)" pointerEvents="none">
-        {isPlaying && (
+        {showAnim && (
           <>
             <circle
               cx={isAtrial ? 276 : 370}
@@ -362,7 +366,7 @@ export const AtlasProfessionalDiagram: React.FC<AtlasDiagramProps> = ({
 
   // 3. Action Potential (Clinical Oscilloscope + Synchronized Surface P-QRS-ST-T ECG)
   if (kind === 'action_potential_hybrid' && hybridView === 'diagram') {
-    const t = isPlaying ? phaseProgress : [0.14, 0.34, 0.58, 0.82][animStepIdx % 4];
+    const t = phaseProgress;
 
     // Smooth ventricular AP sampled analytically (Phase 0 starts at u=0.135 right after atrial P wave)
     const apPts: Array<{ x: number; y: number }> = [];
@@ -543,7 +547,7 @@ export const AtlasProfessionalDiagram: React.FC<AtlasDiagramProps> = ({
 
   // 4. Vectors plate overlay
   if (kind === 'vectors_plate') {
-    const prog = isPlaying ? phaseProgress : 0.75;
+    const prog = phaseProgress;
     const x1 = 370;
     const y1 = 280;
     const x2 = 370 + 132 * (0.25 + 0.75 * prog);
@@ -647,7 +651,7 @@ export const AtlasProfessionalDiagram: React.FC<AtlasDiagramProps> = ({
           <text x="410" y="550" fill="#F9A8D4" textAnchor="middle">Intervalo QT / QTc · ≤ 450–460 ms</text>
         </g>
 
-        {isPlaying && <ElectricSpark x={spark.x} y={spark.y} color="#38BDF8" radius={8} />}
+        {showAnim && <ElectricSpark x={spark.x} y={spark.y} color="#38BDF8" radius={8} />}
       </g>
     );
   }
@@ -760,7 +764,7 @@ export const AtlasProfessionalDiagram: React.FC<AtlasDiagramProps> = ({
         </text>
 
         {/* Active Animated Scan Highlight */}
-        {isPlaying && (
+        {showAnim && (
           <rect
             x={312 + Math.floor(phaseProgress * 4) * 80}
             y="160"
@@ -797,14 +801,14 @@ export const AtlasProfessionalDiagram: React.FC<AtlasDiagramProps> = ({
           strokeWidth="2.4"
           strokeDasharray="6 4"
         />
-        {isPlaying && (
+        {showAnim && (
           <circle
             cx={animStepIdx === 0 ? 164 : animStepIdx === 1 ? 462 : 368}
             cy={animStepIdx === 0 ? 484 : animStepIdx === 1 ? 252 : 228}
             r={22 + phaseProgress * 22}
             fill="none"
             stroke="#38BDF8"
-            strokeOpacity={1 - phaseProgress}
+            strokeOpacity={Math.max(0.25, 1 - phaseProgress * 0.75)}
             strokeWidth="3.5"
           />
         )}
@@ -819,9 +823,7 @@ export const AtlasProfessionalDiagram: React.FC<AtlasDiagramProps> = ({
     const r = 192;
     const sweepDeg =
       kind === 'electric_axis_svg'
-        ? isPlaying
-          ? [-60, 60, 120, -135][animStepIdx % 4]
-          : [60, -60, 120, -135][animStepIdx % 4]
+        ? [60, -60, 120, -130][animStepIdx % 4]
         : 60;
     const rad = (sweepDeg * Math.PI) / 180;
     const ax = cx + (r - 22) * Math.cos(rad);
@@ -1077,7 +1079,7 @@ export const AtlasProfessionalDiagram: React.FC<AtlasDiagramProps> = ({
 
   // 11. Wiggers Cardiac Cycle (Multi-Channel Polygraph)
   if (kind === 'cardiac_cycle_hybrid' && hybridView === 'diagram') {
-    const t = isPlaying ? phaseProgress : (animStepIdx + 0.35) / 4;
+    const t = phaseProgress;
     const cx = 96 + t * 648;
     const ecgPts = sampleSmoothEcgTrace({
       x0: 96,
@@ -1221,7 +1223,7 @@ export const AtlasProfessionalDiagram: React.FC<AtlasDiagramProps> = ({
         <text x="178" y="200" fill="#FCA5A5" fontSize="15.5" fontWeight="700" fontFamily={FONT_MONO} textAnchor="end">
           TCI / LMCA
         </text>
-        {isPlaying && (
+        {showAnim && (
           <>
             <ElectricSpark x={ladFlow.x} y={ladFlow.y} color="#E34F55" radius={8} />
             <ElectricSpark x={rcaFlow.x} y={rcaFlow.y} color="#E5B85C" radius={8} />
@@ -1309,7 +1311,7 @@ export const AtlasProfessionalDiagram: React.FC<AtlasDiagramProps> = ({
 
         {/* Precordial Electrode Pins on Chest Wall (no overlapping trace boxes!) */}
         {miniLeads.map((v, idx) => {
-          const lit = isPlaying && animStepIdx % 3 === Math.floor(idx / 2);
+          const lit = showAnim && animStepIdx % 3 === Math.floor(idx / 2);
           return (
             <g key={`pin-${v.l}`}>
               <circle cx={v.x} cy={v.y} r="15.5" fill={lit ? '#38BDF8' : '#08120F'} stroke="#38BDF8" strokeWidth="2" />
@@ -1326,7 +1328,7 @@ export const AtlasProfessionalDiagram: React.FC<AtlasDiagramProps> = ({
           V1 → V6
         </text>
         {miniLeads.map((v, idx) => {
-          const lit = isPlaying && animStepIdx % 3 === Math.floor(idx / 2);
+          const lit = showAnim && animStepIdx % 3 === Math.floor(idx / 2);
           const tx = 684;
           const miniPts = sampleSmoothEcgTrace({
             x0: tx,
@@ -1463,10 +1465,10 @@ export const AtlasProfessionalDiagram: React.FC<AtlasDiagramProps> = ({
         ))}
 
         {/* Internodal & Bachmann Conduction Pathways */}
-        <path d="M 210 192 C 242 232, 260 278, 274 332" fill="none" stroke="#38BDF8" strokeWidth="4.2" strokeDasharray="8 5" strokeDashoffset={isPlaying ? flowOffset : 0} />
-        <path d="M 210 192 C 304 176, 404 198, 532 296" fill="none" stroke="#E5B85C" strokeWidth="4.5" strokeDasharray="9 5" strokeDashoffset={isPlaying ? flowOffset : 0} />
+        <path d="M 210 192 C 242 232, 260 278, 274 332" fill="none" stroke="#38BDF8" strokeWidth="4.2" strokeDasharray="8 5" strokeDashoffset={flowOffset} />
+        <path d="M 210 192 C 304 176, 404 198, 532 296" fill="none" stroke="#E5B85C" strokeWidth="4.5" strokeDasharray="9 5" strokeDashoffset={flowOffset} />
 
-        {isPlaying && (
+        {showAnim && (
           <>
             <ElectricSpark x={raWave.x} y={raWave.y} color="#38BDF8" radius={8} />
             <ElectricSpark x={bachWave.x} y={bachWave.y} color="#E5B85C" radius={9} />
@@ -1491,7 +1493,7 @@ export const AtlasProfessionalDiagram: React.FC<AtlasDiagramProps> = ({
         </text>
         <line x1="40" y1="530" x2="242" y2="530" stroke="#1E3A5F" strokeWidth="1" />
         <PhosphorTrace d={pointsToPath(pDiiPts)} color="#38BDF8" width={3.4} />
-        {isPlaying && <ElectricSpark x={pDiiWave.x} y={pDiiWave.y} color="#38BDF8" radius={6.5} />}
+        {showAnim && <ElectricSpark x={pDiiWave.x} y={pDiiWave.y} color="#38BDF8" radius={6.5} />}
 
         <line x1="270" y1="432" x2="270" y2="578" stroke="#172E4D" strokeWidth="1" />
         <text x="400" y="450" fill="#FDE68A" fontSize="15.5" fontWeight="700" fontFamily={FONT_MONO} textAnchor="middle">
@@ -1499,7 +1501,7 @@ export const AtlasProfessionalDiagram: React.FC<AtlasDiagramProps> = ({
         </text>
         <line x1="296" y1="516" x2="504" y2="516" stroke="#1E3A5F" strokeWidth="1" />
         <PhosphorTrace d={pointsToPath(pV1Pts)} color="#E5B85C" width={3.4} />
-        {isPlaying && <ElectricSpark x={pV1Wave.x} y={pV1Wave.y} color="#E5B85C" radius={6.5} />}
+        {showAnim && <ElectricSpark x={pV1Wave.x} y={pV1Wave.y} color="#E5B85C" radius={6.5} />}
 
         <line x1="530" y1="432" x2="530" y2="578" stroke="#172E4D" strokeWidth="1" />
         <text x="658" y="450" fill="#7DD3FC" fontSize="15.5" fontWeight="700" fontFamily={FONT_MONO} textAnchor="middle">
@@ -1558,7 +1560,7 @@ export const AtlasProfessionalDiagram: React.FC<AtlasDiagramProps> = ({
         <line x1="420" y1="322" x2="546" y2="412" stroke="#38BDF8" strokeWidth={animStepIdx === 1 ? 7.5 : 5} markerEnd="url(#vqArr2)" />
         <line x1="392" y1="242" x2="322" y2="188" stroke="#38BDF8" strokeWidth={animStepIdx === 2 ? 7 : 4.8} markerEnd="url(#vqArr3)" />
 
-        {isPlaying && (
+        {showAnim && (
           <>
             {t < 0.36 && <ElectricSpark x={v1Pt.x} y={v1Pt.y} color="#E5B85C" radius={8.5} />}
             {t >= 0.32 && t < 0.72 && <ElectricSpark x={v2Pt.x} y={v2Pt.y} color="#38BDF8" radius={9.5} />}
@@ -1660,7 +1662,7 @@ export const AtlasProfessionalDiagram: React.FC<AtlasDiagramProps> = ({
 
         {/* Repolarization Wavefront Arrow (placed cleanly clear of rep-epi@560,184 and rep-endo@260,324) */}
         <line x1="600" y1="242" x2="210" y2="242" stroke="#38BDF8" strokeWidth="4.5" markerEnd="url(#repVec)" />
-        {isPlaying && <ElectricSpark x={waveX} y={242} color="#38BDF8" radius={8.5} />}
+        {showAnim && <ElectricSpark x={waveX} y={242} color="#38BDF8" radius={8.5} />}
 
         <text x="410" y="284" fill="#7DD3FC" fontSize="15" fontWeight="700" fontFamily={FONT_MONO} textAnchor="middle">
           Frente repolarizante (−): Epicardio → Endocardio
@@ -1726,10 +1728,10 @@ export const AtlasProfessionalDiagram: React.FC<AtlasDiagramProps> = ({
         />
 
         {/* Anatomical Conduction Curves */}
-        <path d="M 316 128 Q 302 176 316 224" fill="none" stroke="#38BDF8" strokeWidth="4.4" strokeDasharray="8 5" strokeDashoffset={isPlaying ? flowOffset : 0} />
-        <path d="M 316 224 Q 354 256 392 296" fill="none" stroke="#E5B85C" strokeWidth="4.4" strokeDasharray="8 5" strokeDashoffset={isPlaying ? flowOffset : 0} />
-        <path d="M 392 296 Q 348 368 304 430" fill="none" stroke="#38BDF8" strokeWidth="4.8" strokeDasharray="8 5" strokeDashoffset={isPlaying ? flowOffset : 0} />
-        <path d="M 392 296 Q 468 350 530 410" fill="none" stroke="#38BDF8" strokeWidth="4.8" strokeDasharray="8 5" strokeDashoffset={isPlaying ? flowOffset : 0} />
+        <path d="M 316 128 Q 302 176 316 224" fill="none" stroke="#38BDF8" strokeWidth="4.4" strokeDasharray="8 5" strokeDashoffset={flowOffset} />
+        <path d="M 316 224 Q 354 256 392 296" fill="none" stroke="#E5B85C" strokeWidth="4.4" strokeDasharray="8 5" strokeDashoffset={flowOffset} />
+        <path d="M 392 296 Q 348 368 304 430" fill="none" stroke="#38BDF8" strokeWidth="4.8" strokeDasharray="8 5" strokeDashoffset={flowOffset} />
+        <path d="M 392 296 Q 468 350 530 410" fill="none" stroke="#38BDF8" strokeWidth="4.8" strokeDasharray="8 5" strokeDashoffset={flowOffset} />
 
         {/* Conduction Nodes */}
         <circle cx="316" cy="128" r="24" fill="#091426" stroke="#38BDF8" strokeWidth="2.6" />
@@ -1741,7 +1743,7 @@ export const AtlasProfessionalDiagram: React.FC<AtlasDiagramProps> = ({
         <circle cx="392" cy="296" r="22" fill="#091426" stroke="#E34F55" strokeWidth="2.6" />
         <text x="392" y="302" fill="#FCA5A5" fontSize="16" fontWeight="700" fontFamily={FONT_MONO} textAnchor="middle">HIS</text>
 
-        {isPlaying && (
+        {showAnim && (
           <>
             {t < 0.52 && <ElectricSpark x={trunkSpark.x} y={trunkSpark.y} color="#38BDF8" radius={8.5} />}
             {t >= 0.45 && (

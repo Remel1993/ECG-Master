@@ -59,6 +59,25 @@ const AUTO_PLAY_KINDS = new Set<AtlasDiagramKind>([
   'normal_abnormal_conduction_svg',
 ]);
 
+interface AtlasSyncSnapshot {
+  atlasId: string;
+  isPlaying: boolean;
+  hasAnimated: boolean;
+  animStepIdx: number;
+  animTick: number;
+}
+
+const atlasSyncSnapshots = new Map<string, AtlasSyncSnapshot>();
+const atlasSyncListeners = new Map<string, Set<(snap: AtlasSyncSnapshot) => void>>();
+
+function publishAtlasSync(key: string, snap: AtlasSyncSnapshot) {
+  atlasSyncSnapshots.set(key, snap);
+  const subs = atlasSyncListeners.get(key);
+  if (subs) {
+    subs.forEach((cb) => cb(snap));
+  }
+}
+
 interface VisualAtlasStageProps {
   atlas: VisualAtlasItem;
   compact?: boolean;
@@ -66,6 +85,10 @@ interface VisualAtlasStageProps {
   onSelectHotspot?: (hotspot: AtlasHotspot) => void;
   exerciseActive?: boolean;
   onExerciseHotspotPick?: (hotspotId: string) => void;
+  /** Shared sync identifier (used on whiteboard to keep loupe mirror synced to pinned card) */
+  syncKey?: string;
+  /** Passive mirror mode (subscribes to syncKey without running its own timers) */
+  mirrorOnly?: boolean;
 }
 
 export const VisualAtlasStage: React.FC<VisualAtlasStageProps> = ({
@@ -75,6 +98,8 @@ export const VisualAtlasStage: React.FC<VisualAtlasStageProps> = ({
   onSelectHotspot,
   exerciseActive = false,
   onExerciseHotspotPick,
+  syncKey,
+  mirrorOnly = false,
 }) => {
   const [internalHotspotId, setInternalHotspotId] = useState<string>(
     atlas.hotspots[0]?.id ?? ''
@@ -83,10 +108,16 @@ export const VisualAtlasStage: React.FC<VisualAtlasStageProps> = ({
   const [isPlaying, setIsPlaying] = useState<boolean>(() =>
     AUTO_PLAY_KINDS.has(atlas.diagramKind)
   );
+  const [hasAnimated, setHasAnimated] = useState<boolean>(() =>
+    AUTO_PLAY_KINDS.has(atlas.diagramKind)
+  );
   const [animStepIdx, setAnimStepIdx] = useState<number>(0);
   const [animTick, setAnimTick] = useState<number>(0);
   const [hybridView, setHybridView] = useState<'diagram' | 'plate'>('diagram');
   const [fullscreen, setFullscreen] = useState<boolean>(false);
+  const [mirroredSnap, setMirroredSnap] = useState<AtlasSyncSnapshot | null>(() =>
+    mirrorOnly && syncKey ? atlasSyncSnapshots.get(syncKey) ?? null : null
+  );
 
   const annotator = useDiagramAnnotator({
     persistKey: compact ? undefined : `visual-atlas-${atlas.id}`,
@@ -94,10 +125,12 @@ export const VisualAtlasStage: React.FC<VisualAtlasStageProps> = ({
 
   // Reset state & auto-enable electrical flow animation on propagation atlases
   useEffect(() => {
+    const autoPlay = AUTO_PLAY_KINDS.has(atlas.diagramKind);
     setInternalHotspotId(atlas.hotspots[0]?.id ?? '');
     setAnimStepIdx(0);
     setAnimTick(0);
-    setIsPlaying(AUTO_PLAY_KINDS.has(atlas.diagramKind));
+    setIsPlaying(autoPlay);
+    setHasAnimated(autoPlay);
     setHybridView(
       atlas.diagramKind === 'action_potential_hybrid' ||
         atlas.diagramKind === 'cardiac_cycle_hybrid' ||
@@ -107,9 +140,44 @@ export const VisualAtlasStage: React.FC<VisualAtlasStageProps> = ({
     );
   }, [atlas.id, atlas.diagramKind, atlas.hotspots]);
 
+  // Subscribe passive mirrors (e.g., whiteboard optical loupe) to primary pinned card state
+  useEffect(() => {
+    if (!mirrorOnly || !syncKey) return;
+    setMirroredSnap(atlasSyncSnapshots.get(syncKey) ?? null);
+    let subs = atlasSyncListeners.get(syncKey);
+    if (!subs) {
+      subs = new Set();
+      atlasSyncListeners.set(syncKey, subs);
+    }
+    const listener = (snap: AtlasSyncSnapshot) => {
+      if (snap.atlasId === atlas.id) {
+        setMirroredSnap(snap);
+      }
+    };
+    subs.add(listener);
+    return () => {
+      subs?.delete(listener);
+      if (subs && subs.size === 0) {
+        atlasSyncListeners.delete(syncKey);
+      }
+    };
+  }, [mirrorOnly, syncKey, atlas.id]);
+
+  // Publish primary playback state for passive mirrors
+  useEffect(() => {
+    if (mirrorOnly || !syncKey) return;
+    publishAtlasSync(syncKey, {
+      atlasId: atlas.id,
+      isPlaying,
+      hasAnimated,
+      animStepIdx,
+      animTick,
+    });
+  }, [mirrorOnly, syncKey, atlas.id, isPlaying, hasAnimated, animStepIdx, animTick]);
+
   // Smooth 24fps clock for continuous electrical conduction & physiological phase stepping
   useEffect(() => {
-    if (!isPlaying) return;
+    if (mirrorOnly || !isPlaying) return;
     const tickTimer = window.setInterval(() => {
       setAnimTick((t) => (t + 1) % 120);
     }, 45);
@@ -120,7 +188,7 @@ export const VisualAtlasStage: React.FC<VisualAtlasStageProps> = ({
       window.clearInterval(tickTimer);
       window.clearInterval(stepTimer);
     };
-  }, [isPlaying, atlas.animationSteps.length]);
+  }, [mirrorOnly, isPlaying, atlas.animationSteps.length]);
 
   useEffect(() => {
     if (!fullscreen) return;
@@ -131,6 +199,15 @@ export const VisualAtlasStage: React.FC<VisualAtlasStageProps> = ({
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [fullscreen]);
 
+  const effectiveIsPlaying =
+    mirrorOnly && mirroredSnap?.atlasId === atlas.id ? mirroredSnap.isPlaying : isPlaying;
+  const effectiveHasAnimated =
+    mirrorOnly && mirroredSnap?.atlasId === atlas.id ? mirroredSnap.hasAnimated : hasAnimated;
+  const effectiveStepIdx =
+    mirrorOnly && mirroredSnap?.atlasId === atlas.id ? mirroredSnap.animStepIdx : animStepIdx;
+  const effectiveTick =
+    mirrorOnly && mirroredSnap?.atlasId === atlas.id ? mirroredSnap.animTick : animTick;
+
   const activeHotspotId = selectedHotspotId ?? internalHotspotId;
   const activeHotspot = useMemo(
     () => atlas.hotspots.find((h) => h.id === activeHotspotId) ?? atlas.hotspots[0],
@@ -138,8 +215,36 @@ export const VisualAtlasStage: React.FC<VisualAtlasStageProps> = ({
   );
 
   const currentStep =
-    atlas.animationSteps[animStepIdx % Math.max(1, atlas.animationSteps.length)] ??
+    atlas.animationSteps[effectiveStepIdx % Math.max(1, atlas.animationSteps.length)] ??
     atlas.animationSteps[0];
+
+  const handleTogglePlay = () => {
+    setIsPlaying((prev) => {
+      const next = !prev;
+      if (next) setHasAnimated(true);
+      return next;
+    });
+  };
+
+  const handleNextStep = () => {
+    const stepCount = Math.max(1, atlas.animationSteps.length);
+    const nextIdx = (animStepIdx + 1) % stepCount;
+    setIsPlaying(false);
+    setHasAnimated(true);
+    setAnimStepIdx(nextIdx);
+    const customProgress =
+      atlas.diagramKind === 'action_potential_hybrid'
+        ? [0.14, 0.34, 0.58, 0.82][nextIdx % 4]
+        : (nextIdx + 0.35) / stepCount;
+    setAnimTick(Math.max(1, Math.min(119, Math.round(customProgress * 120))));
+  };
+
+  const handleResetAnim = () => {
+    setIsPlaying(false);
+    setHasAnimated(false);
+    setAnimStepIdx(0);
+    setAnimTick(0);
+  };
 
   const handleHotspotClick = (hs: AtlasHotspot) => {
     setInternalHotspotId(hs.id);
@@ -158,7 +263,7 @@ export const VisualAtlasStage: React.FC<VisualAtlasStageProps> = ({
   const showPhotoBackground =
     hasPhotoPlate && (!isHybridDiagram || hybridView === 'plate');
 
-  const phaseProgress = (animTick % 120) / 120;
+  const phaseProgress = (effectiveTick % 120) / 120;
 
   const renderStageCanvas = (isModal: boolean) => {
     const stageArtwork = (
@@ -182,9 +287,10 @@ export const VisualAtlasStage: React.FC<VisualAtlasStageProps> = ({
           <AtlasProfessionalDiagram
             kind={atlas.diagramKind}
             hybridView={hybridView}
-            isPlaying={isPlaying}
+            isPlaying={effectiveIsPlaying}
+            hasAnimated={effectiveHasAnimated}
             phaseProgress={phaseProgress}
-            animStepIdx={animStepIdx}
+            animStepIdx={effectiveStepIdx}
             activeHotspot={activeHotspot}
           />
 
@@ -281,14 +387,14 @@ export const VisualAtlasStage: React.FC<VisualAtlasStageProps> = ({
           <button
             type="button"
             data-no-board-pan="true"
-            onClick={() => setIsPlaying((p) => !p)}
+            onClick={handleTogglePlay}
             className={`min-h-[32px] px-2.5 py-1 text-xs font-semibold inline-flex items-center gap-1.5 border transition-colors ${
-              isPlaying
+              effectiveIsPlaying
                 ? 'bg-[#E5B85C] border-[#E5B85C] text-[#061221]'
                 : 'bg-[#38BDF8] border-[#38BDF8] text-[#061221]'
             }`}
           >
-            {isPlaying ? (
+            {effectiveIsPlaying ? (
               <>
                 <Pause className="w-3.5 h-3.5" aria-hidden="true" />
                 <span>Pausar</span>
@@ -304,25 +410,19 @@ export const VisualAtlasStage: React.FC<VisualAtlasStageProps> = ({
           <button
             type="button"
             data-no-board-pan="true"
-            onClick={() => {
-              setIsPlaying(false);
-              setAnimStepIdx((idx) => (idx + 1) % Math.max(1, atlas.animationSteps.length));
-            }}
+            onClick={handleNextStep}
             title="Avanzar al siguiente paso fisiológico"
             className="min-h-[32px] px-2.5 py-1 border border-[#24344D] bg-[#0F172A] hover:bg-[#1B2942] text-xs font-medium text-[#CBD9EC] inline-flex items-center gap-1"
           >
             <SkipForward className="w-3.5 h-3.5 text-[#38BDF8]" aria-hidden="true" />
-            <span>Paso {animStepIdx + 1}/{atlas.animationSteps.length}</span>
+            <span>Paso {effectiveStepIdx + 1}/{atlas.animationSteps.length}</span>
           </button>
 
-          {isPlaying && (
+          {(effectiveIsPlaying || effectiveTick > 0 || effectiveStepIdx > 0) && (
             <button
               type="button"
               data-no-board-pan="true"
-              onClick={() => {
-                setIsPlaying(false);
-                setAnimStepIdx(0);
-              }}
+              onClick={handleResetAnim}
               aria-label="Reiniciar animación"
               className="min-h-[32px] px-2 py-1 border border-[#24344D] bg-[#0F172A] text-[#889DBB] hover:text-[#EDF4FC] inline-flex items-center"
             >
@@ -528,6 +628,36 @@ export const VisualAtlasStage: React.FC<VisualAtlasStageProps> = ({
               <div className="flex flex-wrap items-center gap-1.5 max-w-full">
                 <button
                   type="button"
+                  onClick={handleTogglePlay}
+                  className={`min-h-[32px] px-2.5 py-1 text-xs font-semibold inline-flex items-center gap-1 border transition-colors ${
+                    effectiveIsPlaying
+                      ? 'bg-[#E5B85C] border-[#E5B85C] text-[#061221]'
+                      : 'bg-[#38BDF8] border-[#38BDF8] text-[#061221]'
+                  }`}
+                >
+                  {effectiveIsPlaying ? (
+                    <>
+                      <Pause className="w-3.5 h-3.5" aria-hidden="true" />
+                      <span>Pausar</span>
+                    </>
+                  ) : (
+                    <>
+                      <Play className="w-3.5 h-3.5" aria-hidden="true" />
+                      <span>Animar</span>
+                    </>
+                  )}
+                </button>
+                <button
+                  type="button"
+                  onClick={handleNextStep}
+                  title="Avanzar al siguiente paso fisiológico"
+                  className="min-h-[32px] px-2.5 py-1 border border-[#334A6D] bg-[#131E33] hover:bg-[#1B2942] text-xs font-medium text-[#CBD9EC] inline-flex items-center gap-1"
+                >
+                  <SkipForward className="w-3.5 h-3.5 text-[#38BDF8]" aria-hidden="true" />
+                  <span>Paso {effectiveStepIdx + 1}/{atlas.animationSteps.length}</span>
+                </button>
+                <button
+                  type="button"
                   onClick={() => annotator.selectTool('loupe')}
                   aria-pressed={annotator.tool === 'loupe'}
                   className={`min-h-[32px] px-2.5 py-1 border text-xs inline-flex items-center gap-1 ${
@@ -566,7 +696,7 @@ export const VisualAtlasStage: React.FC<VisualAtlasStageProps> = ({
             <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain">
               <DiagramAnnotatorToolbar controller={annotator} />
               {renderStageCanvas(true)}
-              {((isPlaying && currentStep) || activeHotspot) && (
+              {(currentStep || activeHotspot) && (
                 <div className="px-3.5 py-2.5 border-t border-[#24344D] bg-[#0B1220] text-xs text-[#CBD9EC] flex flex-wrap items-center justify-between gap-2">
                   {activeHotspot && (
                     <span className="break-words min-w-0">
@@ -577,7 +707,7 @@ export const VisualAtlasStage: React.FC<VisualAtlasStageProps> = ({
                     </span>
                   )}
                   <span className="text-[11px] font-mono-tabular text-[#E5B85C] break-words">
-                    {isPlaying && currentStep
+                    {currentStep
                       ? `${currentStep.label} · ${currentStep.ecgPhase}`
                       : activeHotspot?.ecgCorrelation}
                   </span>

@@ -9096,7 +9096,11 @@ export const WhiteboardView: React.FC = () => {
                             />
                           )}
                           {w.kind === 'fundamental_atlas' && w.atlasId && (
-                            <VisualAtlasStage atlas={getVisualAtlasById(w.atlasId)} compact />
+                            <VisualAtlasStage
+                              atlas={getVisualAtlasById(w.atlasId)}
+                              compact
+                              syncKey={w.id}
+                            />
                           )}
                           {w.kind === 'hd_plate' && w.plateKey && (
                             <PinnedMedicalPlateWidget
@@ -9276,7 +9280,12 @@ export const WhiteboardView: React.FC = () => {
                             />
                           )}
                           {w.kind === 'fundamental_atlas' && w.atlasId && (
-                            <VisualAtlasStage atlas={getVisualAtlasById(w.atlasId)} compact />
+                            <VisualAtlasStage
+                              atlas={getVisualAtlasById(w.atlasId)}
+                              compact
+                              syncKey={w.id}
+                              mirrorOnly
+                            />
                           )}
                           {w.kind === 'hd_plate' && w.plateKey && (
                             <PinnedMedicalPlateWidget plateKey={w.plateKey} />
