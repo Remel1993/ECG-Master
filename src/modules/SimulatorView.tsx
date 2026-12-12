@@ -442,15 +442,9 @@ export const SimulatorView: React.FC = () => {
           role="dialog"
           aria-modal="true"
           aria-label="Vista previa de captura ECG"
-          className="fixed inset-0 z-50 flex items-center justify-center p-2.5 sm:p-5 pl-[max(0.625rem,env(safe-area-inset-left))] pr-[max(0.625rem,env(safe-area-inset-right))]"
+          className="fixed inset-0 z-50 bg-[#131E33] w-full h-[100dvh] pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)] flex flex-col divide-y divide-[#24344D] overflow-hidden"
         >
-          <button
-            type="button"
-            aria-label="Cerrar vista previa"
-            onClick={() => setExportPreview(null)}
-            className="absolute inset-0 bg-[#060B14]/85"
-          />
-          <div className="relative z-10 w-full max-w-3xl max-h-[calc(100dvh-1.5rem)] sm:max-h-[90dvh] flex flex-col rounded-lg border border-[#24344D] bg-[#131E33] divide-y divide-[#24344D] overflow-hidden">
+          <div className="w-full h-full flex flex-col divide-y divide-[#24344D] overflow-hidden">
             <div className="px-4 py-3 flex flex-wrap items-center justify-between gap-3 shrink-0">
               <div className="min-w-0 flex-1">
                 <div className="text-sm font-semibold text-[#EDF4FC]">Captura ECG generada</div>

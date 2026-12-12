@@ -2992,7 +2992,7 @@ export const WhiteboardView: React.FC = () => {
     const isPortrait = ch > cw * 1.05;
 
     const innerW =
-      req.kind === 'hd_plate'
+      (req.kind === 'hd_plate'
         ? 480
         : req.kind === 'fundamental_atlas'
           ? 460
@@ -3000,7 +3000,7 @@ export const WhiteboardView: React.FC = () => {
             ? 410
             : req.kind === 'criteria_card'
               ? 360
-              : 440;
+              : 440) + 36;
     const maxInnerH =
       req.kind === 'hd_plate'
         ? 460
@@ -8685,6 +8685,64 @@ export const WhiteboardView: React.FC = () => {
                   const topPx = oy + w.y * curScale;
                   const cssScale = (w.w * curScale) / w.innerW;
 
+                  const handleMovePointerDown = (e: React.PointerEvent<HTMLElement>) => {
+                    if (!interactive || widgetsLocked) return;
+                    e.stopPropagation();
+                    try {
+                      e.currentTarget.setPointerCapture(e.pointerId);
+                    } catch {
+                      // Ignore synthetic capture errors
+                    }
+                    bringWidgetToFront(w.id);
+                    draggingWidgetRef.current = {
+                      mode: 'move',
+                      id: w.id,
+                      startClientX: e.clientX,
+                      startClientY: e.clientY,
+                      origX: w.x,
+                      origY: w.y,
+                      liveX: w.x,
+                      liveY: w.y,
+                    };
+                  };
+
+                  const handleMovePointerMove = (e: React.PointerEvent<HTMLElement>) => {
+                    const d = draggingWidgetRef.current;
+                    if (!d || d.mode !== 'move' || d.id !== w.id) return;
+                    e.stopPropagation();
+                    const dxWorld = (e.clientX - d.startClientX) / curScale;
+                    const dyWorld = (e.clientY - d.startClientY) / curScale;
+                    d.liveX = d.origX + dxWorld;
+                    d.liveY = d.origY + dyWorld;
+                    const el = widgetElemRefs.current.get(w.id);
+                    if (el) {
+                      const nextLeftPx = ox + d.liveX * curScale;
+                      const nextTopPx = oy + d.liveY * curScale;
+                      el.style.transform = `translate3d(${nextLeftPx}px, ${nextTopPx}px, 0) scale(${cssScale})`;
+                    }
+                  };
+
+                  const handleMovePointerEnd = (e: React.PointerEvent<HTMLElement>) => {
+                    const d = draggingWidgetRef.current;
+                    if (d?.id === w.id && d.mode === 'move') {
+                      e.stopPropagation();
+                      try {
+                        if (e.currentTarget.hasPointerCapture(e.pointerId)) {
+                          e.currentTarget.releasePointerCapture(e.pointerId);
+                        }
+                      } catch {
+                        // Ignore synthetic release errors
+                      }
+                      draggingWidgetRef.current = null;
+                      const { liveX, liveY } = d;
+                      setPinnedWidgets((prev) =>
+                        prev.map((item) =>
+                          item.id === w.id ? { ...item, x: liveX, y: liveY } : item
+                        )
+                      );
+                    }
+                  };
+
                   return (
                     <div
                       key={w.id}
@@ -8900,214 +8958,180 @@ export const WhiteboardView: React.FC = () => {
                         transform: `translate3d(${leftPx}px, ${topPx}px, 0) scale(${cssScale})`,
                         transformOrigin: 'top left',
                       }}
-                      className={`border-2 ${
+                      className={`border-2 flex flex-row items-stretch ${
                         widgetsLocked ? 'border-[#E5B85C]/90' : 'border-[#38BDF8]/85'
                       } bg-[#0F172A] shadow-2xl overflow-hidden ${
                         interactive ? 'pointer-events-auto touch-none' : 'pointer-events-none opacity-95'
                       }`}
                     >
-                      {/* Draggable Widget Header Bar */}
+                      {/* Dedicated Left-Side Drag Strip (Banda Lateral Izquierda) */}
                       <div
-                        onPointerDown={(e) => {
-                          if (!interactive || widgetsLocked) return;
-                          e.stopPropagation();
-                          try {
-                            e.currentTarget.setPointerCapture(e.pointerId);
-                          } catch {
-                            // Ignore synthetic capture errors
-                          }
-                          bringWidgetToFront(w.id);
-                          draggingWidgetRef.current = {
-                            mode: 'move',
-                            id: w.id,
-                            startClientX: e.clientX,
-                            startClientY: e.clientY,
-                            origX: w.x,
-                            origY: w.y,
-                            liveX: w.x,
-                            liveY: w.y,
-                          };
-                        }}
-                        onPointerMove={(e) => {
-                          const d = draggingWidgetRef.current;
-                          if (!d || d.mode !== 'move' || d.id !== w.id) return;
-                          e.stopPropagation();
-                          const dxWorld = (e.clientX - d.startClientX) / curScale;
-                          const dyWorld = (e.clientY - d.startClientY) / curScale;
-                          d.liveX = d.origX + dxWorld;
-                          d.liveY = d.origY + dyWorld;
-                          const el = widgetElemRefs.current.get(w.id);
-                          if (el) {
-                            const nextLeftPx = ox + d.liveX * curScale;
-                            const nextTopPx = oy + d.liveY * curScale;
-                            el.style.transform = `translate3d(${nextLeftPx}px, ${nextTopPx}px, 0) scale(${cssScale})`;
-                          }
-                        }}
-                        onPointerUp={(e) => {
-                          const d = draggingWidgetRef.current;
-                          if (d?.id === w.id && d.mode === 'move') {
-                            e.stopPropagation();
-                            try {
-                              if (e.currentTarget.hasPointerCapture(e.pointerId)) {
-                                e.currentTarget.releasePointerCapture(e.pointerId);
-                              }
-                            } catch {
-                              // Ignore synthetic release errors
-                            }
-                            draggingWidgetRef.current = null;
-                            const { liveX, liveY } = d;
-                            setPinnedWidgets((prev) =>
-                              prev.map((item) =>
-                                item.id === w.id ? { ...item, x: liveX, y: liveY } : item
-                              )
-                            );
-                          }
-                        }}
-                        onPointerCancel={(e) => {
-                          const d = draggingWidgetRef.current;
-                          if (d?.id === w.id && d.mode === 'move') {
-                            e.stopPropagation();
-                            try {
-                              if (e.currentTarget.hasPointerCapture(e.pointerId)) {
-                                e.currentTarget.releasePointerCapture(e.pointerId);
-                              }
-                            } catch {
-                              // Ignore synthetic release errors
-                            }
-                            draggingWidgetRef.current = null;
-                            const { liveX, liveY } = d;
-                            setPinnedWidgets((prev) =>
-                              prev.map((item) =>
-                                item.id === w.id ? { ...item, x: liveX, y: liveY } : item
-                              )
-                            );
-                          }
-                        }}
-                        className={`min-h-[34px] px-2.5 py-1.5 bg-[#131E33] border-b border-[#24344D] flex items-center justify-between gap-2 touch-none select-none ${
-                          widgetsLocked ? 'cursor-grab active:cursor-grabbing' : 'cursor-move'
+                        role="button"
+                        tabIndex={-1}
+                        aria-label={`Banda lateral para arrastrar ${w.title}`}
+                        title={
+                          widgetsLocked
+                            ? 'Controles bloqueados: arrastra para mover la pizarra'
+                            : 'Arrastra desde esta banda lateral izquierda para mover la ventana libremente'
+                        }
+                        onPointerDown={handleMovePointerDown}
+                        onPointerMove={handleMovePointerMove}
+                        onPointerUp={handleMovePointerEnd}
+                        onPointerCancel={handleMovePointerEnd}
+                        className={`w-9 shrink-0 border-r border-[#24344D] flex flex-col items-center justify-center gap-3 touch-none select-none transition-colors ${
+                          widgetsLocked
+                            ? 'bg-[#0F172A] cursor-grab active:cursor-grabbing'
+                            : 'bg-[#131E33] hover:bg-[#1B2942] active:bg-[#233452] cursor-move'
                         }`}
                       >
-                        <div className="flex items-center gap-1.5 min-w-0">
-                          <GripVertical
-                            className={`w-3.5 h-3.5 shrink-0 ${
-                              widgetsLocked ? 'text-[#E5B85C]' : 'text-[#38BDF8]'
-                            }`}
-                            aria-hidden="true"
-                          />
-                          <span className="text-xs font-semibold text-[#EDF4FC] leading-snug">
-                            {w.title}
-                          </span>
-                        </div>
-                        <div
-                          className="flex items-center gap-1 shrink-0"
-                          onPointerDown={(e) => e.stopPropagation()}
+                        <GripVertical
+                          className={`w-4 h-4 shrink-0 ${
+                            widgetsLocked ? 'text-[#E5B85C]' : 'text-[#38BDF8]'
+                          }`}
+                          aria-hidden="true"
+                        />
+                        <span
+                          className={`text-[9px] font-mono-tabular font-bold tracking-widest uppercase [writing-mode:vertical-rl] rotate-180 ${
+                            widgetsLocked ? 'text-[#E5B85C]/80' : 'text-[#7DD3FC]'
+                          }`}
                         >
-                          <button
-                            type="button"
-                            onClick={() => setWidgetsLocked((v) => !v)}
-                            aria-pressed={widgetsLocked}
-                            aria-label={
-                              widgetsLocked
-                                ? 'Desbloquear controles interactivos'
-                                : 'Candado: bloquear controles para mover la pizarra sin tocarlos'
-                            }
-                            title={
-                              widgetsLocked
-                                ? 'Desbloquear controles interactivos'
-                                : 'Candado: bloquear controles para arrastrar la pizarra libremente'
-                            }
-                            className={`w-6 h-6 border flex items-center justify-center transition-colors ${
-                              widgetsLocked
-                                ? 'bg-[#E5B85C] border-[#E5B85C] text-[#061221]'
-                                : 'bg-[#0B1220] border-[#24344D] text-[#CBD9EC] hover:border-[#38BDF8]'
-                            }`}
-                          >
-                            {widgetsLocked ? (
-                              <Lock className="w-3.5 h-3.5" aria-hidden="true" />
-                            ) : (
-                              <Unlock className="w-3.5 h-3.5" aria-hidden="true" />
-                            )}
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => nudgeWidgetSize(w.id, 0.85)}
-                            aria-label="Reducir tamaño"
-                            title="Reducir tamaño"
-                            className="w-6 h-6 border border-[#24344D] bg-[#0B1220] text-[#CBD9EC] hover:border-[#38BDF8] text-xs font-mono-tabular flex items-center justify-center"
-                          >
-                            −
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => nudgeWidgetSize(w.id, 1.18)}
-                            aria-label="Aumentar tamaño"
-                            title="Aumentar tamaño"
-                            className="w-6 h-6 border border-[#24344D] bg-[#0B1220] text-[#CBD9EC] hover:border-[#38BDF8] text-xs font-mono-tabular flex items-center justify-center"
-                          >
-                            +
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => removePinnedWidget(w.id)}
-                            aria-label={`Quitar ${w.title} de la pizarra`}
-                            title="Quitar de la pizarra"
-                            className="w-6 h-6 border border-[#24344D] bg-[#0B1220] text-[#889DBB] hover:border-[#E34F55] hover:text-[#E34F55] flex items-center justify-center"
-                          >
-                            <X className="w-3.5 h-3.5" aria-hidden="true" />
-                          </button>
-                        </div>
+                          {widgetsLocked ? 'Fijo' : 'Mover'}
+                        </span>
+                        <GripVertical
+                          className={`w-4 h-4 shrink-0 ${
+                            widgetsLocked ? 'text-[#E5B85C]' : 'text-[#38BDF8]'
+                          }`}
+                          aria-hidden="true"
+                        />
                       </div>
 
-                      {/* Interactive Widget Body */}
-                      <div
-                        className={`p-1.5 bg-[#0B1220] ${
-                          interactive ? 'touch-none cursor-grab active:cursor-grabbing' : ''
-                        }`}
-                      >
-                        <div className={widgetsLocked ? 'pointer-events-none select-none opacity-95' : ''}>
-                          {w.kind === 'hexaxial' && <HexaxialAxisCard compact />}
-                          {w.kind === 'electrodes' && (
-                            <ClinicalAnatomyAtlas initialTab="electrodes" compact />
-                          )}
-                          {w.kind === 'conduction' && (
-                            <ClinicalAnatomyAtlas initialTab="conduction" compact />
-                          )}
-                          {w.kind === 'measures' && <EcgWaveMeasurementsCard compact />}
-                          {w.kind === 'rhythm_guide' && <RhythmReadingCard compact />}
-                          {w.kind === 'criteria_card' && w.criteriaId && (
-                            <PinnedCriteriaWidget
-                              criteriaId={w.criteriaId}
-                              checkedMap={w.criteriaChecks}
-                              onToggleCheck={(checkIdx) =>
-                                setPinnedWidgets((prev) =>
-                                  prev.map((item) =>
-                                    item.id === w.id
-                                      ? {
-                                          ...item,
-                                          criteriaChecks: {
-                                            ...(item.criteriaChecks ?? {}),
-                                            [checkIdx]: !item.criteriaChecks?.[checkIdx],
-                                          },
-                                        }
-                                      : item
-                                  )
-                                )
+                      <div className="flex-1 min-w-0 flex flex-col">
+                        {/* Draggable Widget Header Bar */}
+                        <div
+                          onPointerDown={handleMovePointerDown}
+                          onPointerMove={handleMovePointerMove}
+                          onPointerUp={handleMovePointerEnd}
+                          onPointerCancel={handleMovePointerEnd}
+                          className={`min-h-[34px] px-2.5 py-1.5 bg-[#131E33] border-b border-[#24344D] flex items-center justify-between gap-2 touch-none select-none ${
+                            widgetsLocked ? 'cursor-grab active:cursor-grabbing' : 'cursor-move'
+                          }`}
+                        >
+                          <div className="flex items-center gap-1.5 min-w-0">
+                            <span className="text-xs font-semibold text-[#EDF4FC] leading-snug">
+                              {w.title}
+                            </span>
+                          </div>
+                          <div
+                            className="flex items-center gap-1 shrink-0"
+                            onPointerDown={(e) => e.stopPropagation()}
+                          >
+                            <button
+                              type="button"
+                              onClick={() => setWidgetsLocked((v) => !v)}
+                              aria-pressed={widgetsLocked}
+                              aria-label={
+                                widgetsLocked
+                                  ? 'Desbloquear controles interactivos'
+                                  : 'Candado: bloquear controles para mover la pizarra sin tocarlos'
                               }
-                            />
-                          )}
-                          {w.kind === 'fundamental_atlas' && w.atlasId && (
-                            <VisualAtlasStage
-                              atlas={getVisualAtlasById(w.atlasId)}
-                              compact
-                              syncKey={w.id}
-                            />
-                          )}
-                          {w.kind === 'hd_plate' && w.plateKey && (
-                            <PinnedMedicalPlateWidget
-                              plateKey={w.plateKey}
-                              onSetAsBackground={handleSelectPlateBg}
-                            />
-                          )}
+                              title={
+                                widgetsLocked
+                                  ? 'Desbloquear controles interactivos'
+                                  : 'Candado: bloquear controles para arrastrar la pizarra libremente'
+                              }
+                              className={`w-6 h-6 border flex items-center justify-center transition-colors ${
+                                widgetsLocked
+                                  ? 'bg-[#E5B85C] border-[#E5B85C] text-[#061221]'
+                                  : 'bg-[#0B1220] border-[#24344D] text-[#CBD9EC] hover:border-[#38BDF8]'
+                              }`}
+                            >
+                              {widgetsLocked ? (
+                                <Lock className="w-3.5 h-3.5" aria-hidden="true" />
+                              ) : (
+                                <Unlock className="w-3.5 h-3.5" aria-hidden="true" />
+                              )}
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => nudgeWidgetSize(w.id, 0.85)}
+                              aria-label="Reducir tamaño"
+                              title="Reducir tamaño"
+                              className="w-6 h-6 border border-[#24344D] bg-[#0B1220] text-[#CBD9EC] hover:border-[#38BDF8] text-xs font-mono-tabular flex items-center justify-center"
+                            >
+                              −
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => nudgeWidgetSize(w.id, 1.18)}
+                              aria-label="Aumentar tamaño"
+                              title="Aumentar tamaño"
+                              className="w-6 h-6 border border-[#24344D] bg-[#0B1220] text-[#CBD9EC] hover:border-[#38BDF8] text-xs font-mono-tabular flex items-center justify-center"
+                            >
+                              +
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => removePinnedWidget(w.id)}
+                              aria-label={`Quitar ${w.title} de la pizarra`}
+                              title="Quitar de la pizarra"
+                              className="w-6 h-6 border border-[#24344D] bg-[#0B1220] text-[#889DBB] hover:border-[#E34F55] hover:text-[#E34F55] flex items-center justify-center"
+                            >
+                              <X className="w-3.5 h-3.5" aria-hidden="true" />
+                            </button>
+                          </div>
+                        </div>
+
+                        {/* Interactive Widget Body (flush without extra concentric inset frame) */}
+                        <div
+                          className={`bg-[#0B1220] ${
+                            interactive ? 'touch-none cursor-grab active:cursor-grabbing' : ''
+                          }`}
+                        >
+                          <div className={widgetsLocked ? 'pointer-events-none select-none opacity-95' : ''}>
+                            {w.kind === 'hexaxial' && <HexaxialAxisCard compact />}
+                            {w.kind === 'electrodes' && (
+                              <ClinicalAnatomyAtlas initialTab="electrodes" compact />
+                            )}
+                            {w.kind === 'conduction' && (
+                              <ClinicalAnatomyAtlas initialTab="conduction" compact />
+                            )}
+                            {w.kind === 'measures' && <EcgWaveMeasurementsCard compact />}
+                            {w.kind === 'rhythm_guide' && <RhythmReadingCard compact />}
+                            {w.kind === 'criteria_card' && w.criteriaId && (
+                              <PinnedCriteriaWidget
+                                criteriaId={w.criteriaId}
+                                checkedMap={w.criteriaChecks}
+                                onToggleCheck={(checkIdx) =>
+                                  setPinnedWidgets((prev) =>
+                                    prev.map((item) =>
+                                      item.id === w.id
+                                        ? {
+                                            ...item,
+                                            criteriaChecks: {
+                                              ...(item.criteriaChecks ?? {}),
+                                              [checkIdx]: !item.criteriaChecks?.[checkIdx],
+                                            },
+                                          }
+                                        : item
+                                    )
+                                  )
+                                }
+                              />
+                            )}
+                            {w.kind === 'fundamental_atlas' && w.atlasId && (
+                              <VisualAtlasStage
+                                atlas={getVisualAtlasById(w.atlasId)}
+                                compact
+                                syncKey={w.id}
+                              />
+                            )}
+                            {w.kind === 'hd_plate' && w.plateKey && (
+                              <PinnedMedicalPlateWidget
+                                plateKey={w.plateKey}
+                                onSetAsBackground={handleSelectPlateBg}
+                              />
+                            )}
+                          </div>
                         </div>
                       </div>
 
@@ -9259,37 +9283,40 @@ export const WhiteboardView: React.FC = () => {
                           transform: `translate3d(${leftPx}px, ${topPx}px, 0) scale(${cssScale})`,
                           transformOrigin: 'top left',
                         }}
-                        className="border-2 border-[#38BDF8]/85 bg-[#0F172A] overflow-hidden"
+                        className="border-2 border-[#38BDF8]/85 bg-[#0F172A] overflow-hidden flex flex-row items-stretch"
                       >
-                        <div className="px-2.5 py-1.5 bg-[#131E33] border-b border-[#24344D] text-xs font-semibold text-[#EDF4FC] leading-snug">
-                          {w.title}
-                        </div>
-                        <div className="p-1.5 bg-[#0B1220]">
-                          {w.kind === 'hexaxial' && <HexaxialAxisCard compact />}
-                          {w.kind === 'electrodes' && (
-                            <ClinicalAnatomyAtlas initialTab="electrodes" compact />
-                          )}
-                          {w.kind === 'conduction' && (
-                            <ClinicalAnatomyAtlas initialTab="conduction" compact />
-                          )}
-                          {w.kind === 'measures' && <EcgWaveMeasurementsCard compact />}
-                          {w.kind === 'criteria_card' && w.criteriaId && (
-                            <PinnedCriteriaWidget
-                              criteriaId={w.criteriaId}
-                              checkedMap={w.criteriaChecks}
-                            />
-                          )}
-                          {w.kind === 'fundamental_atlas' && w.atlasId && (
-                            <VisualAtlasStage
-                              atlas={getVisualAtlasById(w.atlasId)}
-                              compact
-                              syncKey={w.id}
-                              mirrorOnly
-                            />
-                          )}
-                          {w.kind === 'hd_plate' && w.plateKey && (
-                            <PinnedMedicalPlateWidget plateKey={w.plateKey} />
-                          )}
+                        <div className="w-9 shrink-0 border-r border-[#24344D] bg-[#131E33]" />
+                        <div className="flex-1 min-w-0 flex flex-col">
+                          <div className="px-2.5 py-1.5 bg-[#131E33] border-b border-[#24344D] text-xs font-semibold text-[#EDF4FC] leading-snug">
+                            {w.title}
+                          </div>
+                          <div className="bg-[#0B1220]">
+                            {w.kind === 'hexaxial' && <HexaxialAxisCard compact />}
+                            {w.kind === 'electrodes' && (
+                              <ClinicalAnatomyAtlas initialTab="electrodes" compact />
+                            )}
+                            {w.kind === 'conduction' && (
+                              <ClinicalAnatomyAtlas initialTab="conduction" compact />
+                            )}
+                            {w.kind === 'measures' && <EcgWaveMeasurementsCard compact />}
+                            {w.kind === 'criteria_card' && w.criteriaId && (
+                              <PinnedCriteriaWidget
+                                criteriaId={w.criteriaId}
+                                checkedMap={w.criteriaChecks}
+                              />
+                            )}
+                            {w.kind === 'fundamental_atlas' && w.atlasId && (
+                              <VisualAtlasStage
+                                atlas={getVisualAtlasById(w.atlasId)}
+                                compact
+                                syncKey={w.id}
+                                mirrorOnly
+                              />
+                            )}
+                            {w.kind === 'hd_plate' && w.plateKey && (
+                              <PinnedMedicalPlateWidget plateKey={w.plateKey} />
+                            )}
+                          </div>
                         </div>
                       </div>
                     );
@@ -10212,19 +10239,15 @@ export const WhiteboardView: React.FC = () => {
         className="hidden"
       />
 
-      {/* Background / Frozen ECG Picker Modal */}
+      {/* Background / Frozen ECG Picker View (Full-width edge-to-edge) */}
       {pickerOpen && (
         <div
           role="dialog"
           aria-modal="true"
           aria-label="Seleccionar trazo ECG congelado o fondo"
-          className="fixed inset-0 z-[60] bg-[#060B14]/85 py-3 pl-[max(0.75rem,env(safe-area-inset-left))] pr-[max(0.75rem,env(safe-area-inset-right))] sm:p-6 flex items-center justify-center"
-          onClick={() => setPickerOpen(false)}
+          className="fixed inset-0 z-[60] bg-[#131E33] w-full h-[100dvh] pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)] flex flex-col overflow-hidden"
         >
-          <div
-            className="w-full max-w-2xl max-h-[calc(100dvh-1.5rem)] sm:max-h-[85dvh] border border-[#334A6D] bg-[#131E33] flex flex-col overflow-hidden"
-            onClick={(e) => e.stopPropagation()}
-          >
+          <div className="w-full h-full flex flex-col overflow-hidden">
             <div className="px-4 py-3 border-b border-[#24344D] flex flex-wrap items-center justify-between gap-2 bg-[#0F172A] shrink-0">
               <div className="min-w-0 flex-1">
                 <h3 className="text-sm font-semibold text-[#EDF4FC]">
@@ -10513,19 +10536,15 @@ export const WhiteboardView: React.FC = () => {
         </div>
       )}
 
-      {/* Quick Measurements Reference Modal */}
+      {/* Quick Measurements Reference View (Full-width edge-to-edge) */}
       {measuresOpen && (
         <div
           role="dialog"
           aria-modal="true"
           aria-label="Cuadro rápido de medidas normales del ECG"
-          className="fixed inset-0 z-[60] bg-[#060B14]/85 py-3 pl-[max(0.75rem,env(safe-area-inset-left))] pr-[max(0.75rem,env(safe-area-inset-right))] sm:p-6 flex items-center justify-center"
-          onClick={() => setMeasuresOpen(false)}
+          className="fixed inset-0 z-[60] bg-[#131E33] w-full h-[100dvh] pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)] flex flex-col overflow-hidden"
         >
-          <div
-            className="w-full max-w-3xl max-h-[calc(100dvh-1.5rem)] sm:max-h-[88dvh] border border-[#334A6D] bg-[#131E33] flex flex-col overflow-hidden"
-            onClick={(e) => e.stopPropagation()}
-          >
+          <div className="w-full h-full flex flex-col overflow-hidden">
             <div className="px-4 py-2.5 border-b border-[#24344D] bg-[#0F172A] flex flex-wrap items-center justify-between gap-2 shrink-0">
               <span className="text-xs sm:text-sm font-semibold text-[#EDF4FC] min-w-0 flex-1 break-words">
                 Referencia Rápida · Medidas Normales P–QRS–T

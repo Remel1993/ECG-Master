@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import {
   Activity,
+  Box,
   Compass,
   Eye,
   EyeOff,
@@ -20,12 +21,13 @@ import {
   useDiagramAnnotator,
 } from './DiagramAnnotator';
 import { EcgWaveMeasurementsCard } from './EcgWaveMeasurementsCard';
+import { Heart3DTerritoriesPanel } from './Heart3DTerritoriesPanel';
 import { HexaxialAxisCard } from './HexaxialAxisCard';
 import { useAppStore } from '../../store/useAppStore';
 import { LeadName, RhythmId } from '../../types/ecg';
 import { notifySubViewPushed, useBackInterceptor } from '../../utils/backNavigation';
 
-type AtlasTab = 'electrodes' | 'conduction' | 'measurements' | 'hexaxial';
+type AtlasTab = 'electrodes' | 'conduction' | 'measurements' | 'hexaxial' | 'heart3d';
 type ColorStandard = 'iec' | 'aha';
 
 interface ElectrodePoint {
@@ -806,11 +808,11 @@ export const ClinicalAnatomyAtlas: React.FC<ClinicalAnatomyAtlasProps> = ({
         </div>
       </div>
 
-      {/* Responsive 2x2 (mobile) / 4-column (desktop) Atlas Tab Bar */}
+      {/* Responsive 2-col (mobile) / 5-column (desktop) Atlas Tab Bar */}
       <div
         role="tablist"
         aria-label="Láminas del Atlas Anatómico"
-        className="grid grid-cols-2 sm:grid-cols-4 bg-[#0F172A]"
+        className="grid grid-cols-2 sm:grid-cols-5 bg-[#0F172A]"
       >
         {(
           [
@@ -823,6 +825,11 @@ export const ClinicalAnatomyAtlas: React.FC<ClinicalAnatomyAtlasProps> = ({
               id: 'conduction' as const,
               fullLabel: 'Sistema de Conducción',
               icon: HeartPulse,
+            },
+            {
+              id: 'heart3d' as const,
+              fullLabel: 'Corazón 3D · Territorios',
+              icon: Box,
             },
             {
               id: 'measurements' as const,
@@ -839,9 +846,9 @@ export const ClinicalAnatomyAtlas: React.FC<ClinicalAnatomyAtlasProps> = ({
           const Icon = item.icon;
           const active = tab === item.id;
           const borderClasses = [
-            idx % 2 === 0 ? 'border-r border-[#24344D]' : '',
-            idx < 2 ? 'border-b border-[#24344D] sm:border-b-0' : '',
-            idx < 3 ? 'sm:border-r sm:border-[#24344D]' : '',
+            idx % 2 === 0 ? 'border-r border-[#24344D] sm:border-r-0' : '',
+            idx < 4 ? 'border-b border-[#24344D] sm:border-b-0 sm:border-r sm:border-[#24344D]' : '',
+            idx === 4 ? 'col-span-2 sm:col-span-1' : '',
           ].join(' ');
           return (
             <button
@@ -850,7 +857,7 @@ export const ClinicalAnatomyAtlas: React.FC<ClinicalAnatomyAtlasProps> = ({
               role="tab"
               aria-selected={active}
               onClick={() => setTab(item.id)}
-              className={`min-h-[44px] px-2.5 sm:px-3 py-2 text-xs font-semibold flex items-center justify-center gap-1.5 text-center transition-colors min-w-0 ${borderClasses} ${
+              className={`min-h-[44px] px-2 sm:px-2.5 py-2 text-xs font-semibold flex items-center justify-center gap-1.5 text-center transition-colors min-w-0 ${borderClasses} ${
                 active
                   ? 'bg-[#1B2942] text-[#38BDF8] shadow-[inset_0_-2px_0_0_#38BDF8]'
                   : 'text-[#889DBB] hover:text-[#EDF4FC] hover:bg-[#131E33]'
@@ -863,10 +870,10 @@ export const ClinicalAnatomyAtlas: React.FC<ClinicalAnatomyAtlasProps> = ({
         })}
       </div>
 
-      {tab === 'measurements' ? (
-        <div className="p-3.5 sm:p-4 bg-[#131E33]">
-          <EcgWaveMeasurementsCard compact={compact} />
-        </div>
+      {tab === 'heart3d' ? (
+        <Heart3DTerritoriesPanel compact={compact} />
+      ) : tab === 'measurements' ? (
+        <EcgWaveMeasurementsCard compact={compact} />
       ) : tab === 'hexaxial' ? (
         <HexaxialAxisCard compact={compact} />
       ) : (
@@ -1080,19 +1087,15 @@ export const ClinicalAnatomyAtlas: React.FC<ClinicalAnatomyAtlasProps> = ({
       </div>
       )}
 
-      {/* Fullscreen Zoom Modal */}
+      {/* Fullscreen Zoom View (Edge-to-edge full width) */}
       {fullscreen && (
         <div
           role="dialog"
           aria-modal="true"
           aria-label="Vista ampliada del atlas anatómico"
-          className="fixed inset-0 z-50 bg-[#060B14]/90 py-3 pl-[max(0.75rem,env(safe-area-inset-left))] pr-[max(0.75rem,env(safe-area-inset-right))] sm:p-6 flex flex-col items-center justify-center"
-          onClick={() => setFullscreen(false)}
+          className="fixed inset-0 z-50 bg-[#0F172A] w-full h-[100dvh] pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)] flex flex-col overflow-hidden"
         >
-          <div
-            className="w-full max-w-5xl max-h-[calc(100dvh-1.5rem)] sm:max-h-[92dvh] border border-[#334A6D] bg-[#0F172A] flex flex-col overflow-hidden"
-            onClick={(e) => e.stopPropagation()}
-          >
+          <div className="w-full h-full flex flex-col overflow-hidden">
             <div className="px-3.5 py-2.5 border-b border-[#24344D] flex flex-wrap items-center justify-between gap-2 shrink-0">
               <div className="text-xs sm:text-sm font-semibold text-[#EDF4FC] leading-snug min-w-0 flex-1 break-words">
                 {tab === 'electrodes'

@@ -839,7 +839,7 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
 
         <main
           ref={mainRef}
-          className="flex-1 min-w-0 overflow-x-clip pl-[max(0.75rem,env(safe-area-inset-left))] pr-[max(0.75rem,env(safe-area-inset-right))] py-3 sm:py-4 lg:p-6 max-w-[1440px] w-full mx-auto"
+          className="flex-1 min-w-0 overflow-x-clip pl-[max(0.25rem,env(safe-area-inset-left))] pr-[max(0.25rem,env(safe-area-inset-right))] sm:pl-[max(0.75rem,env(safe-area-inset-left))] sm:pr-[max(0.75rem,env(safe-area-inset-right))] py-2 sm:py-3 lg:px-4 lg:py-3 w-full"
         >
           {children}
         </main>

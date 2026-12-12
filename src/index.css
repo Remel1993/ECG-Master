@@ -309,6 +309,10 @@ html.theme-light .inset-0.bg-\[\#060B14\]\/80 { background-color: rgba(15, 30, 5
 html.theme-light .bg-\[\#060B14\]\/82,
 html.theme-light .bg-\[\#060B14\]\/80:not(.fixed):not(.inset-0) { background-color: rgba(243, 247, 252, 0.94) !important; }
 html.theme-light .bg-\[\#2B121B\] { background-color: #FCEAEF !important; }
+html.theme-light .bg-\[\#121831\] { background-color: #EEF2FF !important; }
+html.theme-light .bg-\[\#241D11\] { background-color: #FEF3C7 !important; }
+html.theme-light .bg-\[\#281316\] { background-color: #FEE2E2 !important; }
+html.theme-light .bg-\[\#1B1722\] { background-color: #FCEAEF !important; }
 html.theme-light .bg-\[\#EDF4FC\]\/15 { background-color: rgba(15, 30, 54, 0.09) !important; }
 html.theme-light .bg-\[\#060C0A\] { background-color: #060C0A !important; }
 

@@ -3,6 +3,7 @@ import {
   Activity,
   ArrowLeft,
   BookOpen,
+  Box,
   CheckCircle2,
   ChevronRight,
   ClipboardCheck,
@@ -16,6 +17,7 @@ import {
 } from 'lucide-react';
 import { MiniEcgStrip } from '../components/canvas/MiniEcgStrip';
 import { EcgWaveMeasurementsCard } from '../components/ui/EcgWaveMeasurementsCard';
+import { Heart3DTerritoriesPanel } from '../components/ui/Heart3DTerritoriesPanel';
 import { HexaxialAxisCard } from '../components/ui/HexaxialAxisCard';
 import { VisualAtlasStage } from '../components/ui/VisualAtlasStage';
 import {
@@ -348,9 +350,9 @@ export const VisualFundamentalsView: React.FC = () => {
 
         {/* Right Detail Workspace */}
         {showDetailPane && (
-          <section className="lg:col-span-8 border border-[#24344D] bg-[#131E33] divide-y divide-[#24344D]">
+          <section className="lg:col-span-8 border-y sm:border border-[#24344D] bg-[#131E33] divide-y divide-[#24344D]">
             {/* Detail Header */}
-            <div className="p-3.5 sm:p-4 bg-[#0F172A] space-y-2.5">
+            <div className="p-2.5 sm:p-4 bg-[#0F172A] space-y-2.5">
               {isMobile && (
                 <button
                   type="button"
@@ -430,7 +432,11 @@ export const VisualFundamentalsView: React.FC = () => {
 
             {/* TAB 1: Interactive Illustration + Animation + Practical Exercise */}
             {detailTab === 'visual' && (
-              <div className="p-3.5 sm:p-4 space-y-4">
+              <div className="p-1.5 sm:p-3.5 space-y-3">
+                {activeAtlas.id === 'atlas-09-derivaciones-territorios' && (
+                  <Heart3DTerritoriesPanel />
+                )}
+
                 <VisualAtlasStage
                   atlas={activeAtlas}
                   exerciseActive={
@@ -440,21 +446,18 @@ export const VisualFundamentalsView: React.FC = () => {
                   onExerciseHotspotPick={(id) => setExerciseHotspotPick(id)}
                 />
 
-                {/* Embedded Special Interactive Tools for Hexaxial & Waves */}
+                {/* Embedded Special Interactive Tools for Hexaxial, Waves & 3D Heart */}
+                {activeAtlas.embedWidget === 'heart3d' &&
+                  activeAtlas.id !== 'atlas-09-derivaciones-territorios' && (
+                    <Heart3DTerritoriesPanel />
+                  )}
+
                 {activeAtlas.embedWidget === 'hexaxial' && (
-                  <div className="border border-[#24344D] bg-[#0F172A]">
-                    <div className="px-3.5 py-2 border-b border-[#24344D] flex items-center gap-2 text-xs font-semibold text-[#38BDF8]">
-                      <Compass className="w-4 h-4" aria-hidden="true" />
-                      <span>Simulador interactivo de Eje Eléctrico y Polaridades Frontales</span>
-                    </div>
-                    <HexaxialAxisCard />
-                  </div>
+                  <HexaxialAxisCard />
                 )}
 
                 {activeAtlas.embedWidget === 'measures' && (
-                  <div className="border border-[#24344D] bg-[#0F172A] p-3.5">
-                    <EcgWaveMeasurementsCard />
-                  </div>
+                  <EcgWaveMeasurementsCard />
                 )}
 
                 {/* Interactive Practical Exercise */}

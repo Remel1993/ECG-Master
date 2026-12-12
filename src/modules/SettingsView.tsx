@@ -81,7 +81,7 @@ export const SettingsView: React.FC = () => {
   };
 
   return (
-    <div className="max-w-4xl space-y-3">
+    <div className="w-full space-y-3">
       {/* User Profile */}
       <SlidingDrawerBox
         title="Perfil del usuario"

@@ -510,7 +510,7 @@ export const MasterclassViewer: React.FC<MasterclassViewerProps> = ({
   const caption = captionOverride ?? plate.caption;
 
   return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-8 py-6 sm:py-10 grid grid-cols-1 xl:grid-cols-12 gap-8 xl:gap-12 items-start">
+    <div className="w-full px-3 sm:px-6 py-4 sm:py-6 grid grid-cols-1 xl:grid-cols-12 gap-6 xl:gap-10 items-start">
       {/* Left column: Pure image ALWAYS clean, spacious, and visible while reading */}
       <aside className="xl:col-span-5 xl:sticky xl:top-6 space-y-5 text-left">
         <div className="bg-[#060B14] overflow-hidden rounded-sm">

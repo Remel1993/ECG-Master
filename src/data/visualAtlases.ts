@@ -162,7 +162,7 @@ export interface VisualAtlasItem {
   difficulty: 'Básico' | 'Intermedio' | 'Avanzado';
   diagramKind: AtlasDiagramKind;
   imageKey?: AtlasImageKey;
-  embedWidget?: 'hexaxial' | 'measures';
+  embedWidget?: 'hexaxial' | 'measures' | 'heart3d';
   summary: string;
   basicExplanation: string[];
   advancedExplanation: string[];
@@ -1821,6 +1821,7 @@ export const VISUAL_ATLAS_CATALOG: VisualAtlasItem[] = [
     subtitle: 'Cara inferior, anterior, septal, lateral, posterior y ventrículo derecho',
     difficulty: 'Intermedio',
     diagramKind: 'territories_svg',
+    embedWidget: 'heart3d',
     summary:
       'Agrupación anatómica de las 12 derivaciones estándar y extensiones (V3R–V4R, V7–V9) para localizar con precisión el territorio miocárdico afectado por isquemia o necrosis.',
     basicExplanation: [
@@ -2370,6 +2371,7 @@ export const VISUAL_ATLAS_CATALOG: VisualAtlasItem[] = [
     difficulty: 'Intermedio',
     diagramKind: 'coronary_plate',
     imageKey: 'coronary',
+    embedWidget: 'heart3d',
     summary:
       'Anatomía arterial coronaria epicárdica y correspondencia exacta entre cada arteria ocluida, el sistema de conducción irrigado y el patrón de derivaciones en el ECG.',
     basicExplanation: [
@@ -2533,6 +2535,7 @@ export const VISUAL_ATLAS_CATALOG: VisualAtlasItem[] = [
     subtitle: 'Relación entre estructuras cardíacas, derivaciones y representación eléctrica',
     difficulty: 'Intermedio',
     diagramKind: 'anatomic_correlation_svg',
+    embedWidget: 'heart3d',
     summary:
       'Visión integrada en dos planos ortogonales (frontal y horizontal axial) que vincula directamente la geometría tridimensional del corazón con la morfología esperada en cada derivación.',
     basicExplanation: [

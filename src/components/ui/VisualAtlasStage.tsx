@@ -608,19 +608,15 @@ export const VisualAtlasStage: React.FC<VisualAtlasStageProps> = ({
         })}
       </div>
 
-      {/* Fullscreen Zoom Modal */}
+      {/* Fullscreen Zoom View (Edge-to-edge full width) */}
       {fullscreen && (
         <div
           role="dialog"
           aria-modal="true"
           aria-label={`Vista ampliada: ${atlas.title}`}
-          className="fixed inset-0 z-50 bg-[#060B14]/90 py-3 pl-[max(0.75rem,env(safe-area-inset-left))] pr-[max(0.75rem,env(safe-area-inset-right))] sm:p-6 flex flex-col items-center justify-center"
-          onClick={() => setFullscreen(false)}
+          className="fixed inset-0 z-50 bg-[#0F172A] w-full h-[100dvh] pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)] flex flex-col overflow-hidden"
         >
-          <div
-            className="w-full max-w-5xl max-h-[calc(100dvh-1.5rem)] sm:max-h-[92dvh] border border-[#334A6D] bg-[#0F172A] flex flex-col overflow-hidden"
-            onClick={(e) => e.stopPropagation()}
-          >
+          <div className="w-full h-full flex flex-col overflow-hidden">
             <div className="px-3.5 py-2.5 border-b border-[#24344D] flex flex-wrap items-center justify-between gap-2 shrink-0">
               <div className="text-xs sm:text-sm font-semibold text-[#EDF4FC] leading-snug min-w-0 flex-1 break-words">
                 {atlas.number}. {atlas.title}

@@ -3,6 +3,7 @@ import { getDisplayedHeartRate, sampleLeadAtTime } from '../../engine/ecgMath';
 import { EcgParameters, LeadName, MonitorSettings } from '../../types/ecg';
 import { getEcgPalette } from '../../utils/ecgCanvasTheme';
 import { processMonitorAudioSweep } from '../../utils/monitorAudio';
+import { LeftEdgeScrollStrip } from '../ui/LeftEdgeScrollStrip';
 
 interface EcgMonitorCanvasProps {
   params: EcgParameters;
@@ -1005,8 +1006,15 @@ export const EcgMonitorCanvas: React.FC<EcgMonitorCanvasProps> = ({
     : 0;
   const caliperEquivBpm = caliperDeltaMs > 40 ? Math.round(60000 / caliperDeltaMs) : 0;
 
+  const hasTouchTrap =
+    settings.heightRulerActive || settings.caliperActive || !running;
+
   return (
-    <div ref={containerRef} className="relative w-full select-none bg-[#060C0A]">
+    <div className="flex flex-row items-stretch w-full bg-[#060C0A]">
+      {hasTouchTrap && (
+        <LeftEdgeScrollStrip label="Borde lateral para deslizar la pantalla sobre el monitor ECG" />
+      )}
+      <div ref={containerRef} className="relative flex-1 min-w-0 select-none bg-[#060C0A]">
       <canvas
         ref={canvasRef}
         data-testid="ecg-monitor-canvas"
@@ -1117,6 +1125,7 @@ export const EcgMonitorCanvas: React.FC<EcgMonitorCanvasProps> = ({
           </div>
         </div>
       )}
+      </div>
     </div>
   );
 };

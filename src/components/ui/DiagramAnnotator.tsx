@@ -22,6 +22,7 @@ import {
   beautifyFreehandStroke,
   pointsToSmoothSvgPath,
 } from '../../utils/strokeBeautifier';
+import { LeftEdgeScrollStrip } from './LeftEdgeScrollStrip';
 
 export type DiagramTool =
   | 'explore'
@@ -1251,8 +1252,15 @@ export const DiagramAnnotatorStage: React.FC<DiagramAnnotatorStageProps> = ({
   }, [showLoupe, loupePos, stageSize]);
 
   return (
-    <div ref={containerRef} className={`relative ${className}`}>
-      {children}
+    <div className={`flex flex-row items-stretch ${className}`}>
+      {tool !== 'explore' && (
+        <LeftEdgeScrollStrip label="Borde lateral para deslizar la pantalla sobre la lámina" />
+      )}
+      <div
+        ref={containerRef}
+        className={`relative flex-1 min-w-0 ${className.includes('h-full') ? 'h-full' : ''}`}
+      >
+        {children}
 
       {/* Crisp Interactive Vector Annotation Layer */}
       {renderAnnotationsSvg(true)}
@@ -1374,6 +1382,7 @@ export const DiagramAnnotatorStage: React.FC<DiagramAnnotatorStageProps> = ({
           </form>
         </div>
       )}
+      </div>
     </div>
   );
 };

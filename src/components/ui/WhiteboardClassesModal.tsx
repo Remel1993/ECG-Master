@@ -276,13 +276,9 @@ export const WhiteboardClassesModal: React.FC<WhiteboardClassesModalProps> = ({
       role="dialog"
       aria-modal="true"
       aria-label="Clases preparadas para pizarra interactiva"
-      className="fixed inset-0 z-[70] bg-[#060B14]/85 py-2 pl-[max(0.625rem,env(safe-area-inset-left))] pr-[max(0.625rem,env(safe-area-inset-right))] sm:p-5 flex items-center justify-center"
-      onClick={onClose}
+      className="fixed inset-0 z-[70] bg-[#131E33] w-full h-[100dvh] pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)] flex flex-col overflow-hidden"
     >
-      <div
-        className="w-full max-w-5xl max-h-[calc(100dvh-1rem)] sm:max-h-[90dvh] border border-[#334A6D] bg-[#131E33] flex flex-col [@media(max-height:540px)]:overflow-y-auto [@media(min-height:541px)]:overflow-hidden shadow-2xl"
-        onClick={(e) => e.stopPropagation()}
-      >
+      <div className="w-full h-full flex flex-col [@media(max-height:540px)]:overflow-y-auto [@media(min-height:541px)]:overflow-hidden">
         {/* Modal Header */}
         <div className="px-4 py-3 border-b border-[#24344D] bg-[#0F172A] flex flex-wrap items-center justify-between gap-2 shrink-0">
           <div className="flex items-center gap-2.5 min-w-0">

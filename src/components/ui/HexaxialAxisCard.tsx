@@ -5,6 +5,7 @@ import {
   DiagramAnnotatorToolbar,
   useDiagramAnnotator,
 } from './DiagramAnnotator';
+import { LeftEdgeScrollStrip } from './LeftEdgeScrollStrip';
 
 interface FrontalLeadDef {
   id: 'I' | 'II' | 'III' | 'aVR' | 'aVL' | 'aVF';
@@ -431,14 +432,21 @@ export const HexaxialAxisCard: React.FC<{ compact?: boolean }> = ({
             return compact ? (
               hexSvg
             ) : (
-              <DiagramAnnotatorStage
-                controller={annotator}
-                coordW={400}
-                coordH={360}
-                className="w-full"
-              >
-                {hexSvg}
-              </DiagramAnnotatorStage>
+              <div className="flex flex-row items-stretch w-full">
+                {annotator.tool === 'explore' && (
+                  <LeftEdgeScrollStrip label="Borde lateral para deslizar la pantalla sobre la rueda hexaxial" />
+                )}
+                <div className="flex-1 min-w-0">
+                  <DiagramAnnotatorStage
+                    controller={annotator}
+                    coordW={400}
+                    coordH={360}
+                    className="w-full"
+                  >
+                    {hexSvg}
+                  </DiagramAnnotatorStage>
+                </div>
+              </div>
             );
           })()}
         </div>
