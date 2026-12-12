@@ -47,83 +47,127 @@ export const ProgressView: React.FC = () => {
     [persisted.modeScores]
   );
 
+  const lessonsPercent =
+    analytics.totalLessonsCount > 0
+      ? Math.round((analytics.lessonsCompletedCount / analytics.totalLessonsCount) * 100)
+      : 0;
+  const accuracyPercent = analytics.averageAccuracyPercent ?? 0;
+
   return (
     <div className="space-y-4">
       {/* Hairline-Divided Telemetry KPI Strip */}
-      <section className="border border-[#24344D] bg-[#131E33] grid grid-cols-2 lg:grid-cols-4 divide-y lg:divide-y-0 lg:divide-x divide-[#24344D]">
+      <section className="rounded-xl border border-[#24344D] bg-[#131E33] clinical-card overflow-hidden grid grid-cols-2 lg:grid-cols-4 divide-y lg:divide-y-0 lg:divide-x divide-[#24344D]">
         <button
           type="button"
           onClick={() => setActiveModule('perfil')}
-          className="p-4 text-left hover:bg-[#1B2942] transition-colors group cursor-pointer"
+          className="p-4 text-left hover:bg-[#1B2942] transition-colors group cursor-pointer flex flex-col justify-between gap-2.5"
         >
           <div className="flex items-center justify-between gap-2 text-xs text-[#889DBB] group-hover:text-[#EDF4FC]">
-            <span className="inline-flex items-center gap-2">
-              <Award className="w-4 h-4 text-[#38BDF8]" aria-hidden="true" />
-              <span>Nivel de dominio</span>
+            <span className="inline-flex items-center gap-2 min-w-0">
+              <span className="w-7 h-7 rounded-md bg-[#38BDF8]/15 border border-[#38BDF8]/35 text-[#38BDF8] flex items-center justify-center shrink-0">
+                <Award className="w-3.5 h-3.5" aria-hidden="true" />
+              </span>
+              <span className="leading-tight">Nivel de dominio</span>
             </span>
-            <ChevronRight className="w-3.5 h-3.5 opacity-0 group-hover:opacity-100 text-[#38BDF8] transition-opacity" aria-hidden="true" />
+            <ChevronRight className="w-3.5 h-3.5 opacity-0 group-hover:opacity-100 text-[#38BDF8] transition-opacity shrink-0" aria-hidden="true" />
           </div>
-          <div className="mt-1.5 text-2xl font-bold text-[#EDF4FC]">{analytics.computedLevel}</div>
-          <div className="mt-1 text-xs font-mono-tabular text-[#38BDF8]">
-            {analytics.overallProgressPercent}% progreso global
+          <div>
+            <div className="flex items-baseline justify-between gap-2">
+              <span className="text-xl sm:text-2xl font-bold text-[#EDF4FC]">{analytics.computedLevel}</span>
+              <span className="text-xs font-mono-tabular text-[#38BDF8]">
+                {analytics.overallProgressPercent}%
+              </span>
+            </div>
+            <div className="mt-2 h-1.5 rounded-full bg-[#24344D] overflow-hidden">
+              <div
+                className="h-full bg-[#38BDF8] transition-all"
+                style={{ width: `${analytics.overallProgressPercent}%` }}
+              />
+            </div>
           </div>
         </button>
 
         <button
           type="button"
           onClick={() => setActiveModule('evaluaciones')}
-          className="p-4 text-left hover:bg-[#1B2942] transition-colors group cursor-pointer"
+          className="p-4 text-left hover:bg-[#1B2942] transition-colors group cursor-pointer flex flex-col justify-between gap-2.5"
         >
           <div className="flex items-center justify-between gap-2 text-xs text-[#889DBB] group-hover:text-[#EDF4FC]">
-            <span className="inline-flex items-center gap-2">
-              <Target className="w-4 h-4 text-[#BAE6FD]" aria-hidden="true" />
-              <span>Precisión real</span>
+            <span className="inline-flex items-center gap-2 min-w-0">
+              <span className="w-7 h-7 rounded-md bg-[#818CF8]/15 border border-[#818CF8]/35 text-[#818CF8] flex items-center justify-center shrink-0">
+                <Target className="w-3.5 h-3.5" aria-hidden="true" />
+              </span>
+              <span className="leading-tight">Precisión real</span>
             </span>
-            <ChevronRight className="w-3.5 h-3.5 opacity-0 group-hover:opacity-100 text-[#BAE6FD] transition-opacity" aria-hidden="true" />
+            <ChevronRight className="w-3.5 h-3.5 opacity-0 group-hover:opacity-100 text-[#818CF8] transition-opacity shrink-0" aria-hidden="true" />
           </div>
-          <div className="mt-1.5 text-2xl font-bold font-mono-tabular text-[#BAE6FD]">
-            {analytics.averageAccuracyPercent !== null ? `${analytics.averageAccuracyPercent}%` : 'Sin datos'}
-          </div>
-          <div className="mt-1 text-xs text-[#889DBB]">
-            Basado en tus respuestas reales
+          <div>
+            <div className="flex items-baseline justify-between gap-2">
+              <span className="text-xl sm:text-2xl font-bold font-mono-tabular text-[#818CF8]">
+                {analytics.averageAccuracyPercent !== null ? `${analytics.averageAccuracyPercent}%` : 'Sin datos'}
+              </span>
+              <span className="text-[11px] text-[#889DBB] truncate">Respuestas</span>
+            </div>
+            <div className="mt-2 h-1.5 rounded-full bg-[#24344D] overflow-hidden">
+              <div
+                className="h-full bg-[#818CF8] transition-all"
+                style={{ width: `${accuracyPercent}%` }}
+              />
+            </div>
           </div>
         </button>
 
         <button
           type="button"
           onClick={() => setActiveModule('evaluaciones')}
-          className="p-4 text-left hover:bg-[#1B2942] transition-colors group cursor-pointer"
+          className="p-4 text-left hover:bg-[#1B2942] transition-colors group cursor-pointer flex flex-col justify-between gap-2.5"
         >
           <div className="flex items-center justify-between gap-2 text-xs text-[#889DBB] group-hover:text-[#EDF4FC]">
-            <span className="inline-flex items-center gap-2">
-              <Clock className="w-4 h-4 text-[#E5B85C]" aria-hidden="true" />
-              <span>Tiempo promedio / ítem</span>
+            <span className="inline-flex items-center gap-2 min-w-0">
+              <span className="w-7 h-7 rounded-md bg-[#E5B85C]/15 border border-[#E5B85C]/35 text-[#E5B85C] flex items-center justify-center shrink-0">
+                <Clock className="w-3.5 h-3.5" aria-hidden="true" />
+              </span>
+              <span className="leading-tight">Tiempo / ítem</span>
             </span>
-            <ChevronRight className="w-3.5 h-3.5 opacity-0 group-hover:opacity-100 text-[#E5B85C] transition-opacity" aria-hidden="true" />
+            <ChevronRight className="w-3.5 h-3.5 opacity-0 group-hover:opacity-100 text-[#E5B85C] transition-opacity shrink-0" aria-hidden="true" />
           </div>
-          <div className="mt-1.5 text-2xl font-bold font-mono-tabular text-[#EDF4FC]">
-            {analytics.averageResponseTimeSec !== null ? `${analytics.averageResponseTimeSec} s` : '—'}
+          <div>
+            <div className="text-xl sm:text-2xl font-bold font-mono-tabular text-[#E5B85C]">
+              {analytics.averageResponseTimeSec !== null ? `${analytics.averageResponseTimeSec} s` : '—'}
+            </div>
+            <div className="mt-1 text-xs text-[#889DBB]">En exámenes y biblioteca</div>
           </div>
-          <div className="mt-1 text-xs text-[#889DBB]">En exámenes y biblioteca</div>
         </button>
 
         <button
           type="button"
           onClick={() => setActiveModule('academia')}
-          className="p-4 text-left hover:bg-[#1B2942] transition-colors group cursor-pointer"
+          className="p-4 text-left hover:bg-[#1B2942] transition-colors group cursor-pointer flex flex-col justify-between gap-2.5"
         >
           <div className="flex items-center justify-between gap-2 text-xs text-[#889DBB] group-hover:text-[#EDF4FC]">
-            <span className="inline-flex items-center gap-2">
-              <BookOpen className="w-4 h-4 text-[#38BDF8]" aria-hidden="true" />
-              <span>Actividad completada</span>
+            <span className="inline-flex items-center gap-2 min-w-0">
+              <span className="w-7 h-7 rounded-md bg-[#20D69A]/15 border border-[#20D69A]/35 text-[#20D69A] flex items-center justify-center shrink-0">
+                <BookOpen className="w-3.5 h-3.5" aria-hidden="true" />
+              </span>
+              <span className="leading-tight">Actividad</span>
             </span>
-            <ChevronRight className="w-3.5 h-3.5 opacity-0 group-hover:opacity-100 text-[#38BDF8] transition-opacity" aria-hidden="true" />
+            <ChevronRight className="w-3.5 h-3.5 opacity-0 group-hover:opacity-100 text-[#20D69A] transition-opacity shrink-0" aria-hidden="true" />
           </div>
-          <div className="mt-1.5 text-2xl font-bold font-mono-tabular text-[#EDF4FC]">
-            {analytics.lessonsCompletedCount}/{analytics.totalLessonsCount}
-          </div>
-          <div className="mt-1 text-xs font-mono-tabular text-[#889DBB]">
-            {analytics.scenariosCompletedCount} emergencias · {analytics.examCount} exámenes
+          <div>
+            <div className="flex items-baseline justify-between gap-2">
+              <span className="text-xl sm:text-2xl font-bold font-mono-tabular text-[#EDF4FC]">
+                {analytics.lessonsCompletedCount}/{analytics.totalLessonsCount}
+              </span>
+              <span className="text-[11px] font-mono-tabular text-[#20D69A]">
+                {analytics.examCount} ex.
+              </span>
+            </div>
+            <div className="mt-2 h-1.5 rounded-full bg-[#24344D] overflow-hidden">
+              <div
+                className="h-full bg-[#20D69A] transition-all"
+                style={{ width: `${lessonsPercent}%` }}
+              />
+            </div>
           </div>
         </button>
       </section>

@@ -45,7 +45,7 @@ export const SlidingDrawerBox: React.FC<SlidingDrawerBoxProps> = ({
   };
 
   return (
-    <section className="border border-[#24344D] bg-[#131E33] rounded-sm overflow-hidden">
+    <section className="border border-[#24344D] bg-[#131E33] clinical-card rounded-lg overflow-hidden">
       <div
         className={`flex flex-wrap items-center justify-between gap-x-3 gap-y-2 bg-[#131E33] ${
           compact ? 'px-3 py-2' : 'px-3.5 sm:px-4 py-3'
@@ -57,8 +57,12 @@ export const SlidingDrawerBox: React.FC<SlidingDrawerBoxProps> = ({
           aria-expanded={isOpen}
           className="flex-1 min-w-[min(100%,220px)] flex items-center justify-between gap-2.5 text-left cursor-pointer group"
         >
-          <div className="flex items-start gap-2.5 min-w-0 flex-1">
-            {icon && <span className="shrink-0 mt-0.5">{icon}</span>}
+          <div className="flex items-center gap-2.5 min-w-0 flex-1">
+            {icon && (
+              <span className="w-7 h-7 rounded-md bg-[#1B2942] border border-[#24344D] flex items-center justify-center shrink-0">
+                {icon}
+              </span>
+            )}
             <div className="min-w-0 flex-1">
               <div
                 className={`${

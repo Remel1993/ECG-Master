@@ -62,6 +62,101 @@ export const NAV_ITEMS: NavItem[] = [
   { id: 'configuracion', label: 'Configuración', shortLabel: 'Ajustes', group: 'cuenta', icon: Settings },
 ];
 
+interface ModuleAccentStyle {
+  iconText: string;
+  activeNav: string;
+  activeIconBox: string;
+  bottomActive: string;
+  headerBadge: string;
+}
+
+const MODULE_ACCENTS: Record<ModuleId, ModuleAccentStyle> = {
+  inicio: {
+    iconText: 'text-[#38BDF8]',
+    activeNav: 'bg-[#38BDF8]/15 text-[#38BDF8] border-[#38BDF8]/40',
+    activeIconBox: 'bg-[#38BDF8]/15 border-[#38BDF8]/35 text-[#38BDF8]',
+    bottomActive: 'text-[#38BDF8] border-t-[#38BDF8] bg-[#131E33]',
+    headerBadge: 'bg-[#38BDF8]/15 border-[#38BDF8]/35 text-[#38BDF8]',
+  },
+  simulador: {
+    iconText: 'text-[#20D69A]',
+    activeNav: 'bg-[#20D69A]/15 text-[#20D69A] border-[#20D69A]/40',
+    activeIconBox: 'bg-[#20D69A]/15 border-[#20D69A]/35 text-[#20D69A]',
+    bottomActive: 'text-[#20D69A] border-t-[#20D69A] bg-[#131E33]',
+    headerBadge: 'bg-[#20D69A]/15 border-[#20D69A]/35 text-[#20D69A]',
+  },
+  biblioteca: {
+    iconText: 'text-[#38BDF8]',
+    activeNav: 'bg-[#38BDF8]/15 text-[#38BDF8] border-[#38BDF8]/40',
+    activeIconBox: 'bg-[#38BDF8]/15 border-[#38BDF8]/35 text-[#38BDF8]',
+    bottomActive: 'text-[#38BDF8] border-t-[#38BDF8] bg-[#131E33]',
+    headerBadge: 'bg-[#38BDF8]/15 border-[#38BDF8]/35 text-[#38BDF8]',
+  },
+  fundamentos: {
+    iconText: 'text-[#2DD4BF]',
+    activeNav: 'bg-[#2DD4BF]/15 text-[#2DD4BF] border-[#2DD4BF]/45',
+    activeIconBox: 'bg-[#2DD4BF]/15 border-[#2DD4BF]/35 text-[#2DD4BF]',
+    bottomActive: 'text-[#2DD4BF] border-t-[#2DD4BF] bg-[#131E33]',
+    headerBadge: 'bg-[#2DD4BF]/15 border-[#2DD4BF]/35 text-[#2DD4BF]',
+  },
+  academia: {
+    iconText: 'text-[#E5B85C]',
+    activeNav: 'bg-[#E5B85C]/15 text-[#E5B85C] border-[#E5B85C]/40',
+    activeIconBox: 'bg-[#E5B85C]/15 border-[#E5B85C]/35 text-[#E5B85C]',
+    bottomActive: 'text-[#E5B85C] border-t-[#E5B85C] bg-[#131E33]',
+    headerBadge: 'bg-[#E5B85C]/15 border-[#E5B85C]/35 text-[#E5B85C]',
+  },
+  evaluaciones: {
+    iconText: 'text-[#818CF8]',
+    activeNav: 'bg-[#818CF8]/15 text-[#818CF8] border-[#818CF8]/45',
+    activeIconBox: 'bg-[#818CF8]/15 border-[#818CF8]/35 text-[#818CF8]',
+    bottomActive: 'text-[#818CF8] border-t-[#818CF8] bg-[#131E33]',
+    headerBadge: 'bg-[#818CF8]/15 border-[#818CF8]/35 text-[#818CF8]',
+  },
+  emergencias: {
+    iconText: 'text-[#E34F55]',
+    activeNav: 'bg-[#E34F55]/15 text-[#E34F55] border-[#E34F55]/45',
+    activeIconBox: 'bg-[#E34F55]/15 border-[#E34F55]/40 text-[#E34F55]',
+    bottomActive: 'text-[#E34F55] border-t-[#E34F55] bg-[#131E33]',
+    headerBadge: 'bg-[#E34F55]/15 border-[#E34F55]/40 text-[#E34F55]',
+  },
+  pizarra: {
+    iconText: 'text-[#2DD4BF]',
+    activeNav: 'bg-[#2DD4BF]/15 text-[#2DD4BF] border-[#2DD4BF]/45',
+    activeIconBox: 'bg-[#2DD4BF]/15 border-[#2DD4BF]/35 text-[#2DD4BF]',
+    bottomActive: 'text-[#2DD4BF] border-t-[#2DD4BF] bg-[#131E33]',
+    headerBadge: 'bg-[#2DD4BF]/15 border-[#2DD4BF]/35 text-[#2DD4BF]',
+  },
+  bibliografia: {
+    iconText: 'text-[#E5B85C]',
+    activeNav: 'bg-[#E5B85C]/15 text-[#E5B85C] border-[#E5B85C]/40',
+    activeIconBox: 'bg-[#E5B85C]/15 border-[#E5B85C]/35 text-[#E5B85C]',
+    bottomActive: 'text-[#E5B85C] border-t-[#E5B85C] bg-[#131E33]',
+    headerBadge: 'bg-[#E5B85C]/15 border-[#E5B85C]/35 text-[#E5B85C]',
+  },
+  progreso: {
+    iconText: 'text-[#818CF8]',
+    activeNav: 'bg-[#818CF8]/15 text-[#818CF8] border-[#818CF8]/45',
+    activeIconBox: 'bg-[#818CF8]/15 border-[#818CF8]/35 text-[#818CF8]',
+    bottomActive: 'text-[#818CF8] border-t-[#818CF8] bg-[#131E33]',
+    headerBadge: 'bg-[#818CF8]/15 border-[#818CF8]/35 text-[#818CF8]',
+  },
+  perfil: {
+    iconText: 'text-[#38BDF8]',
+    activeNav: 'bg-[#38BDF8]/15 text-[#38BDF8] border-[#38BDF8]/40',
+    activeIconBox: 'bg-[#38BDF8]/15 border-[#38BDF8]/35 text-[#38BDF8]',
+    bottomActive: 'text-[#38BDF8] border-t-[#38BDF8] bg-[#131E33]',
+    headerBadge: 'bg-[#38BDF8]/15 border-[#38BDF8]/35 text-[#38BDF8]',
+  },
+  configuracion: {
+    iconText: 'text-[#BAE6FD]',
+    activeNav: 'bg-[#38BDF8]/15 text-[#38BDF8] border-[#38BDF8]/40',
+    activeIconBox: 'bg-[#38BDF8]/15 border-[#38BDF8]/35 text-[#38BDF8]',
+    bottomActive: 'text-[#38BDF8] border-t-[#38BDF8] bg-[#131E33]',
+    headerBadge: 'bg-[#38BDF8]/15 border-[#38BDF8]/35 text-[#38BDF8]',
+  },
+};
+
 const MOBILE_PRIMARY_IDS: ModuleId[] = ['inicio', 'biblioteca', 'simulador', 'perfil'];
 const APP_LOGO_SRC = `${import.meta.env.BASE_URL}icon.svg`;
 
@@ -406,6 +501,7 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
         {items.map((item) => {
           const Icon = item.icon;
           const isActive = activeModule === item.id;
+          const accent = MODULE_ACCENTS[item.id];
           return (
             <button
               key={item.id}
@@ -416,13 +512,19 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
               aria-current={isActive ? 'page' : undefined}
               className={`w-full flex items-center ${
                 sidebarCollapsed ? 'justify-center px-0' : 'gap-2.5 px-2.5'
-              } min-h-[38px] py-1.5 text-[13px] font-medium transition-colors text-left rounded-md ${
+              } min-h-[38px] py-1.5 text-[13px] font-medium transition-colors text-left rounded-md border ${
                 isActive
-                  ? 'bg-[#38BDF8]/15 text-[#38BDF8] border border-[#38BDF8]/35'
-                  : 'text-[#889DBB] hover:text-[#EDF4FC] hover:bg-[#131E33] border border-transparent'
+                  ? accent.activeNav
+                  : 'text-[#889DBB] hover:text-[#EDF4FC] hover:bg-[#131E33] border-transparent'
               }`}
             >
-              <Icon className="w-4 h-4 shrink-0" aria-hidden="true" />
+              <span
+                className={`w-6 h-6 rounded flex items-center justify-center shrink-0 transition-colors ${
+                  isActive ? `${accent.activeIconBox} border` : `${accent.iconText} opacity-85`
+                }`}
+              >
+                <Icon className="w-3.5 h-3.5" aria-hidden="true" />
+              </span>
               {!sidebarCollapsed && <span className="leading-snug">{item.label}</span>}
             </button>
           );
@@ -441,6 +543,7 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
         {items.map((item) => {
           const Icon = item.icon;
           const isActive = activeModule === item.id;
+          const accent = MODULE_ACCENTS[item.id];
           return (
             <button
               key={item.id}
@@ -448,16 +551,26 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
               onClick={() => handleSelect(item.id)}
               className={`w-full min-h-[46px] flex items-center justify-between px-4 py-2.5 text-sm font-medium text-left transition-colors ${
                 isActive
-                  ? 'bg-[#1B2942] text-[#38BDF8]'
+                  ? 'bg-[#1B2942] text-[#EDF4FC]'
                   : 'bg-[#0F172A] text-[#EDF4FC] active:bg-[#131E33]'
               }`}
             >
               <span className="flex items-center gap-3">
-                <Icon className="w-4 h-4 shrink-0" aria-hidden="true" />
+                <span
+                  className={`w-7 h-7 rounded-md flex items-center justify-center shrink-0 border ${
+                    isActive
+                      ? accent.activeIconBox
+                      : `bg-[#131E33] border-[#24344D] ${accent.iconText}`
+                  }`}
+                >
+                  <Icon className="w-3.5 h-3.5" aria-hidden="true" />
+                </span>
                 <span>{item.label}</span>
               </span>
               {isActive && (
-                <span className="text-[11px] font-mono-tabular text-[#38BDF8]">Activo</span>
+                <span className={`text-[11px] font-mono-tabular font-semibold ${accent.iconText}`}>
+                  Activo
+                </span>
               )}
             </button>
           );
@@ -663,8 +776,8 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
       {/* Main Content Area */}
       <div className="flex-1 min-w-0 flex flex-col pb-[calc(4.75rem+env(safe-area-inset-bottom))] [@media(max-height:500px)]:pb-[calc(3.25rem+env(safe-area-inset-bottom))] lg:pb-0">
         {/* Desktop Top Ribbon */}
-        <div className="hidden lg:flex items-center justify-between gap-6 px-5 min-h-[48px] py-1.5 border-b border-[#24344D] bg-[#0F172A]">
-          <div className="flex items-center gap-3 min-w-0">
+        <div className="hidden lg:flex items-center justify-between gap-6 px-5 min-h-[50px] py-1.5 border-b border-[#24344D] bg-[#0F172A]">
+          <div className="flex items-center gap-2.5 min-w-0">
             {canGoBack && (
               <button
                 type="button"
@@ -676,6 +789,17 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
                 <span>{backTargetLabel}</span>
               </button>
             )}
+            {(() => {
+              const ActiveIcon = activeItem.icon;
+              const accent = MODULE_ACCENTS[activeItem.id];
+              return (
+                <span
+                  className={`w-7 h-7 rounded-md border flex items-center justify-center shrink-0 ${accent.headerBadge}`}
+                >
+                  <ActiveIcon className="w-3.5 h-3.5" aria-hidden="true" />
+                </span>
+              );
+            })()}
             <h1 className="text-sm font-semibold text-[#EDF4FC] leading-snug">
               {activeItem.label}
             </h1>
@@ -704,9 +828,10 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
               <button
                 type="button"
                 onClick={() => handleSelect('simulador')}
-                className="px-3.5 py-1.5 bg-[#38BDF8] text-[#061221] hover:bg-[#60CFFF] text-xs font-semibold transition-colors whitespace-nowrap rounded-md"
+                className="px-3.5 py-1.5 bg-[#20D69A] text-[#061221] hover:bg-[#34E5AA] text-xs font-semibold inline-flex items-center gap-1.5 transition-colors whitespace-nowrap rounded-md shadow-sm"
               >
-                Abrir Simulador
+                <Activity className="w-3.5 h-3.5" aria-hidden="true" />
+                <span>Abrir Simulador</span>
               </button>
             )}
           </div>
@@ -729,6 +854,7 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
           const item = NAV_ITEMS.find((n) => n.id === id)!;
           const Icon = item.icon;
           const isActive = activeModule === id;
+          const accent = MODULE_ACCENTS[id];
           return (
             <button
               key={id}
@@ -737,11 +863,16 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
               aria-current={isActive ? 'page' : undefined}
               className={`min-w-0 px-0.5 py-1 [@media(max-height:500px)]:py-0.5 flex flex-col [@media(max-height:500px)]:flex-row items-center justify-center gap-0.5 [@media(max-height:500px)]:gap-1 font-medium transition-colors border-t-2 ${
                 isActive
-                  ? 'text-[#38BDF8] border-t-[#38BDF8] bg-[#131E33]'
+                  ? accent.bottomActive
                   : 'text-[#889DBB] border-t-transparent active:bg-[#131E33]'
               }`}
             >
-              <Icon className="w-4 h-4 [@media(max-height:500px)]:w-3.5 [@media(max-height:500px)]:h-3.5 shrink-0" aria-hidden="true" />
+              <Icon
+                className={`w-4 h-4 [@media(max-height:500px)]:w-3.5 [@media(max-height:500px)]:h-3.5 shrink-0 ${
+                  isActive ? '' : accent.iconText
+                }`}
+                aria-hidden="true"
+              />
               <span className="text-[10px] sm:text-[11px] leading-tight text-center max-w-full break-words">
                 {item.shortLabel}
               </span>
@@ -754,7 +885,7 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
           aria-label="Más módulos"
           className={`min-w-0 px-0.5 py-1 [@media(max-height:500px)]:py-0.5 flex flex-col [@media(max-height:500px)]:flex-row items-center justify-center gap-0.5 [@media(max-height:500px)]:gap-1 font-medium transition-colors border-t-2 ${
             !MOBILE_PRIMARY_IDS.includes(activeModule)
-              ? 'text-[#BAE6FD] border-t-[#BAE6FD] bg-[#131E33]'
+              ? MODULE_ACCENTS[activeModule].bottomActive
               : 'text-[#889DBB] border-t-transparent active:bg-[#131E33]'
           }`}
         >

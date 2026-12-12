@@ -385,19 +385,24 @@ export const EmergenciesView: React.FC = () => {
       </SlidingDrawerBox>
 
       {/* Split Patient Telemetry + Clinical Decision Console */}
-      <div className="border border-[#24344D] bg-[#131E33] grid grid-cols-1 xl:grid-cols-12 divide-y xl:divide-y-0 xl:divide-x divide-[#24344D] items-stretch">
+      <div className="rounded-xl clinical-card border border-[#24344D] bg-[#131E33] grid grid-cols-1 xl:grid-cols-12 divide-y xl:divide-y-0 xl:divide-x divide-[#24344D] items-stretch overflow-hidden">
         <section className="xl:col-span-5 divide-y divide-[#24344D]">
-          <div className="p-3.5 sm:p-4 flex items-start justify-between gap-2">
-            <div>
-              <div className="text-xs font-mono-tabular text-[#BAE6FD]">
-                {selectedScenario.patientName} · {selectedScenario.patientAge} años (ficticio)
+          <div className="p-3.5 sm:p-4 flex items-start justify-between gap-2.5 bg-[#0F172A]/60">
+            <div className="flex items-start gap-2.5 min-w-0">
+              <div className="w-8 h-8 rounded-lg bg-[#E34F55]/15 border border-[#E34F55]/35 flex items-center justify-center shrink-0 mt-0.5">
+                <AlertTriangle className="w-4 h-4 text-[#E34F55]" aria-hidden="true" />
               </div>
-              <h3 className="text-base sm:text-lg font-bold text-[#EDF4FC] mt-0.5">
-                {selectedScenario.title}
-              </h3>
+              <div className="min-w-0">
+                <div className="text-xs font-mono-tabular text-[#BAE6FD]">
+                  {selectedScenario.patientName} · {selectedScenario.patientAge} años (ficticio)
+                </div>
+                <h3 className="text-base sm:text-lg font-bold text-[#EDF4FC] mt-0.5">
+                  {selectedScenario.title}
+                </h3>
+              </div>
             </div>
-            <div className="flex items-center gap-1.5 text-xs font-mono-tabular text-[#889DBB]">
-              <Clock className="w-3.5 h-3.5" aria-hidden="true" />
+            <div className="flex items-center gap-1.5 text-xs font-mono-tabular text-[#889DBB] shrink-0">
+              <Clock className="w-3.5 h-3.5 text-[#E5B85C]" aria-hidden="true" />
               <span>{elapsedSec} s</span>
             </div>
           </div>

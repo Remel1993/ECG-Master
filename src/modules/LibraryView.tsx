@@ -287,14 +287,14 @@ export const LibraryView: React.FC = () => {
       {/* Top Library Workspace Tabs */}
       <nav
         aria-label="Vistas de Biblioteca ECG"
-        className="rounded-lg border border-[#24344D] bg-[#0F172A] p-1.5 grid grid-cols-2 sm:flex sm:flex-wrap items-stretch sm:items-center gap-1.5"
+        className="rounded-xl clinical-card border border-[#24344D] bg-[#0F172A] p-1.5 grid grid-cols-2 sm:flex sm:flex-wrap items-stretch sm:items-center gap-1.5"
       >
         <button
           type="button"
           onClick={() => setWorkspaceTab('archivo500')}
-          className={`min-h-[38px] px-2.5 sm:px-3.5 py-1.5 text-xs font-semibold rounded-md border transition-colors text-center leading-tight max-w-full ${
+          className={`min-h-[38px] px-2.5 sm:px-3.5 py-1.5 text-xs font-semibold rounded-lg border transition-colors text-center leading-tight max-w-full ${
             workspaceTab === 'archivo500'
-              ? 'bg-[#38BDF8]/15 border-[#38BDF8] text-[#38BDF8]'
+              ? 'bg-[#38BDF8]/15 border-[#38BDF8]/60 text-[#38BDF8]'
               : 'bg-[#0B1220] border-[#24344D] text-[#889DBB] hover:text-[#EDF4FC]'
           }`}
         >
@@ -303,9 +303,9 @@ export const LibraryView: React.FC = () => {
         <button
           type="button"
           onClick={() => setWorkspaceTab('evoluciones')}
-          className={`min-h-[38px] px-2.5 sm:px-3.5 py-1.5 text-xs font-semibold rounded-md border transition-colors text-center leading-tight max-w-full ${
+          className={`min-h-[38px] px-2.5 sm:px-3.5 py-1.5 text-xs font-semibold rounded-lg border transition-colors text-center leading-tight max-w-full ${
             workspaceTab === 'evoluciones'
-              ? 'bg-[#BAE6FD]/15 border-[#BAE6FD] text-[#BAE6FD]'
+              ? 'bg-[#818CF8]/15 border-[#818CF8]/60 text-[#818CF8]'
               : 'bg-[#0B1220] border-[#24344D] text-[#889DBB] hover:text-[#EDF4FC]'
           }`}
         >
@@ -314,9 +314,9 @@ export const LibraryView: React.FC = () => {
         <button
           type="button"
           onClick={() => setWorkspaceTab('base124')}
-          className={`min-h-[38px] px-2.5 sm:px-3.5 py-1.5 text-xs font-semibold rounded-md border transition-colors text-center leading-tight max-w-full ${
+          className={`min-h-[38px] px-2.5 sm:px-3.5 py-1.5 text-xs font-semibold rounded-lg border transition-colors text-center leading-tight max-w-full ${
             workspaceTab === 'base124'
-              ? 'bg-[#38BDF8]/15 border-[#38BDF8] text-[#38BDF8]'
+              ? 'bg-[#38BDF8]/15 border-[#38BDF8]/60 text-[#38BDF8]'
               : 'bg-[#0B1220] border-[#24344D] text-[#889DBB] hover:text-[#EDF4FC]'
           }`}
         >
@@ -325,9 +325,9 @@ export const LibraryView: React.FC = () => {
         <button
           type="button"
           onClick={() => setWorkspaceTab('atlas')}
-          className={`min-h-[38px] px-2.5 sm:px-3.5 py-1.5 text-xs font-semibold rounded-md border transition-colors text-center leading-tight max-w-full ${
+          className={`min-h-[38px] px-2.5 sm:px-3.5 py-1.5 text-xs font-semibold rounded-lg border transition-colors text-center leading-tight max-w-full ${
             workspaceTab === 'atlas'
-              ? 'bg-[#38BDF8]/15 border-[#38BDF8] text-[#38BDF8]'
+              ? 'bg-[#2DD4BF]/15 border-[#2DD4BF]/60 text-[#2DD4BF]'
               : 'bg-[#0B1220] border-[#24344D] text-[#889DBB] hover:text-[#EDF4FC]'
           }`}
         >
@@ -343,7 +343,7 @@ export const LibraryView: React.FC = () => {
         <>
           {/* Compact Streamlined Search & Mega-Category Header */}
           <section
-            className={`rounded-lg border border-[#24344D] bg-[#131E33] divide-y divide-[#24344D] overflow-hidden ${
+            className={`rounded-xl clinical-card border border-[#24344D] bg-[#131E33] divide-y divide-[#24344D] overflow-hidden ${
               mobileShowDetail ? 'hidden lg:block' : 'block'
             }`}
           >

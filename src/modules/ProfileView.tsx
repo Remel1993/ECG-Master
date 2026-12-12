@@ -82,9 +82,9 @@ export const ProfileView: React.FC = () => {
   return (
     <div className="space-y-4">
       {/* Identity Hero Card */}
-      <section className="border border-[#24344D] bg-[#131E33] p-4 sm:p-6 flex flex-col md:flex-row md:items-center justify-between gap-4">
+      <section className="rounded-xl border border-[#24344D] bg-[#131E33] clinical-card-hero p-4 sm:p-6 flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div className="flex items-start sm:items-center gap-4 min-w-0">
-          <div className="w-14 h-14 sm:w-16 sm:h-16 rounded-sm bg-[#38BDF8]/15 border border-[#38BDF8]/45 flex items-center justify-center shrink-0">
+          <div className="w-14 h-14 sm:w-16 sm:h-16 rounded-lg bg-[#38BDF8]/15 border border-[#38BDF8]/45 flex items-center justify-center shrink-0">
             <span className="text-lg sm:text-xl font-bold font-mono-tabular text-[#38BDF8]">
               {getInitials(persisted.profile.name)}
             </span>
@@ -106,31 +106,33 @@ export const ProfileView: React.FC = () => {
           <button
             type="button"
             onClick={() => setActiveModule('progreso')}
-            className="min-h-[42px] px-4 py-2 bg-[#1B2942] hover:bg-[#233452] border border-[#24344D] text-xs font-medium text-[#EDF4FC] inline-flex items-center gap-2 rounded-sm transition-colors"
+            className="min-h-[42px] px-4 py-2 bg-[#1B2942] hover:bg-[#233452] border border-[#24344D] hover:border-[#818CF8] text-xs font-medium text-[#EDF4FC] inline-flex items-center gap-2 rounded-md transition-colors"
           >
-            <BarChart3 className="w-4 h-4 text-[#38BDF8]" aria-hidden="true" />
+            <BarChart3 className="w-4 h-4 text-[#818CF8]" aria-hidden="true" />
             <span>Ver estadísticas</span>
           </button>
           <button
             type="button"
             onClick={() => setActiveModule('configuracion')}
-            className="min-h-[42px] px-4 py-2 bg-[#1B2942] hover:bg-[#233452] border border-[#24344D] text-xs font-medium text-[#EDF4FC] inline-flex items-center gap-2 rounded-sm transition-colors"
+            className="min-h-[42px] px-4 py-2 bg-[#1B2942] hover:bg-[#233452] border border-[#24344D] hover:border-[#38BDF8] text-xs font-medium text-[#EDF4FC] inline-flex items-center gap-2 rounded-md transition-colors"
           >
-            <Settings className="w-4 h-4 text-[#BAE6FD]" aria-hidden="true" />
+            <Settings className="w-4 h-4 text-[#38BDF8]" aria-hidden="true" />
             <span>Configuración</span>
           </button>
         </div>
       </section>
 
       {/* 4-Column Clinical Metrics Strip */}
-      <section className="border border-[#24344D] bg-[#131E33] grid grid-cols-2 lg:grid-cols-4 divide-y lg:divide-y-0 divide-x divide-[#24344D]">
+      <section className="rounded-xl border border-[#24344D] bg-[#131E33] clinical-card overflow-hidden grid grid-cols-2 lg:grid-cols-4 divide-y lg:divide-y-0 divide-x divide-[#24344D]">
         <button
           type="button"
           onClick={openLevelAssessment}
-          className="p-4 space-y-1 text-left hover:bg-[#1B2942] transition-colors cursor-pointer"
+          className="p-4 space-y-2 text-left hover:bg-[#1B2942] transition-colors cursor-pointer"
         >
-          <div className="flex items-center gap-1.5 text-xs text-[#889DBB]">
-            <Award className="w-3.5 h-3.5 text-[#38BDF8] shrink-0" aria-hidden="true" />
+          <div className="flex items-center gap-2 text-xs text-[#889DBB]">
+            <span className="w-7 h-7 rounded-md bg-[#38BDF8]/15 border border-[#38BDF8]/35 text-[#38BDF8] flex items-center justify-center shrink-0">
+              <Award className="w-3.5 h-3.5" aria-hidden="true" />
+            </span>
             <span>Nivel real</span>
           </div>
           <div className="text-xl sm:text-2xl font-bold text-[#EDF4FC]">
@@ -146,13 +148,15 @@ export const ProfileView: React.FC = () => {
         <button
           type="button"
           onClick={() => setActiveModule('biblioteca')}
-          className="p-4 space-y-1 text-left hover:bg-[#1B2942] transition-colors cursor-pointer"
+          className="p-4 space-y-2 text-left hover:bg-[#1B2942] transition-colors cursor-pointer"
         >
-          <div className="flex items-center gap-1.5 text-xs text-[#889DBB]">
-            <Target className="w-3.5 h-3.5 text-[#BAE6FD] shrink-0" aria-hidden="true" />
+          <div className="flex items-center gap-2 text-xs text-[#889DBB]">
+            <span className="w-7 h-7 rounded-md bg-[#818CF8]/15 border border-[#818CF8]/35 text-[#818CF8] flex items-center justify-center shrink-0">
+              <Target className="w-3.5 h-3.5" aria-hidden="true" />
+            </span>
             <span>Precisión media</span>
           </div>
-          <div className="text-xl sm:text-2xl font-bold font-mono-tabular text-[#BAE6FD]">
+          <div className="text-xl sm:text-2xl font-bold font-mono-tabular text-[#818CF8]">
             {analytics.averageAccuracyPercent !== null ? `${analytics.averageAccuracyPercent}%` : 'Sin datos'}
           </div>
           <div className="text-[11px] text-[#889DBB]">
@@ -163,10 +167,12 @@ export const ProfileView: React.FC = () => {
         <button
           type="button"
           onClick={() => setActiveModule('inicio')}
-          className="p-4 space-y-1 text-left hover:bg-[#1B2942] transition-colors cursor-pointer"
+          className="p-4 space-y-2 text-left hover:bg-[#1B2942] transition-colors cursor-pointer"
         >
-          <div className="flex items-center gap-1.5 text-xs text-[#889DBB]">
-            <StreakFireIcon active={streakStatus.isActive} className="w-4 h-4" />
+          <div className="flex items-center gap-2 text-xs text-[#889DBB]">
+            <span className="w-7 h-7 rounded-md bg-[#E5B85C]/15 border border-[#E5B85C]/35 flex items-center justify-center shrink-0">
+              <StreakFireIcon active={streakStatus.isActive} className="w-4 h-4" />
+            </span>
             <span>Racha diaria</span>
           </div>
           <div
@@ -193,10 +199,12 @@ export const ProfileView: React.FC = () => {
         <button
           type="button"
           onClick={() => setActiveModule('evaluaciones')}
-          className="p-4 space-y-1 text-left hover:bg-[#1B2942] transition-colors cursor-pointer"
+          className="p-4 space-y-2 text-left hover:bg-[#1B2942] transition-colors cursor-pointer"
         >
-          <div className="flex items-center gap-1.5 text-xs text-[#889DBB]">
-            <ClipboardCheck className="w-3.5 h-3.5 text-[#38BDF8] shrink-0" aria-hidden="true" />
+          <div className="flex items-center gap-2 text-xs text-[#889DBB]">
+            <span className="w-7 h-7 rounded-md bg-[#20D69A]/15 border border-[#20D69A]/35 text-[#20D69A] flex items-center justify-center shrink-0">
+              <ClipboardCheck className="w-3.5 h-3.5" aria-hidden="true" />
+            </span>
             <span>Sesiones guardadas</span>
           </div>
           <div className="text-xl sm:text-2xl font-bold font-mono-tabular text-[#EDF4FC]">
@@ -210,7 +218,7 @@ export const ProfileView: React.FC = () => {
 
       {/* Split Editable Profile + Saved Top Scores */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
-        <section className="lg:col-span-6 border border-[#24344D] bg-[#131E33] p-4 sm:p-5 flex flex-col justify-between gap-4">
+        <section className="lg:col-span-6 rounded-xl border border-[#24344D] bg-[#131E33] clinical-card p-4 sm:p-5 flex flex-col justify-between gap-4">
           <div className="space-y-4">
             <div className="flex items-center gap-2">
               <User className="w-4 h-4 text-[#38BDF8]" aria-hidden="true" />

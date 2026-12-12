@@ -421,20 +421,25 @@ export const EvaluationsView: React.FC = () => {
     return (
       <div className="space-y-3 sm:space-y-4">
         {showChrome && (
-          <section className="border border-[#24344D] bg-[#131E33] p-3.5 sm:p-4 space-y-3">
-            <div className="space-y-1">
-              <h2 className="text-sm sm:text-base font-semibold text-[#EDF4FC]">
-                Centro de Entrenamiento y Evaluaciones ECG
-              </h2>
-              <p className="text-xs text-[#889DBB]">
-                Mide tu nivel real con el examen diagnóstico de 30 preguntas, practica en los {ECG_CATALOG_TOTAL} trazados o realiza exámenes estructurados del banco clásico.
-              </p>
+          <section className="rounded-xl border border-[#24344D] bg-[#131E33] clinical-card p-4 sm:p-5 space-y-3">
+            <div className="flex items-start gap-3">
+              <span className="w-8 h-8 rounded-md bg-[#818CF8]/15 border border-[#818CF8]/35 text-[#818CF8] flex items-center justify-center shrink-0 mt-0.5">
+                <ClipboardCheck className="w-4 h-4" aria-hidden="true" />
+              </span>
+              <div className="space-y-1 min-w-0">
+                <h2 className="text-sm sm:text-base font-semibold text-[#EDF4FC]">
+                  Centro de Entrenamiento y Evaluaciones ECG
+                </h2>
+                <p className="text-xs text-[#889DBB]">
+                  Mide tu nivel real con el examen diagnóstico de 30 preguntas, practica en los {ECG_CATALOG_TOTAL} trazados o realiza exámenes estructurados del banco clásico.
+                </p>
+              </div>
             </div>
-            <div className="flex flex-wrap items-center gap-1.5">
+            <div className="flex flex-wrap items-center gap-2">
               <button
                 type="button"
                 onClick={() => selectEvalTab('nivelacion')}
-                className={`min-h-[36px] px-3 py-1.5 text-xs font-semibold rounded-sm border text-left leading-snug max-w-full inline-flex items-center gap-1.5 transition-colors ${
+                className={`min-h-[36px] px-3 py-1.5 text-xs font-semibold rounded-md border text-left leading-snug max-w-full inline-flex items-center gap-1.5 transition-colors ${
                   evalTab === 'nivelacion'
                     ? 'bg-[#20D69A]/15 border-[#20D69A] text-[#20D69A]'
                     : 'bg-[#0B1220] border-[#24344D] text-[#889DBB] hover:text-[#EDF4FC]'
@@ -446,7 +451,7 @@ export const EvaluationsView: React.FC = () => {
               <button
                 type="button"
                 onClick={() => selectEvalTab('training500')}
-                className={`min-h-[36px] px-3 py-1.5 text-xs font-semibold rounded-sm border text-left leading-snug max-w-full transition-colors ${
+                className={`min-h-[36px] px-3 py-1.5 text-xs font-semibold rounded-md border text-left leading-snug max-w-full transition-colors ${
                   evalTab === 'training500'
                     ? 'bg-[#38BDF8]/15 border-[#38BDF8] text-[#38BDF8]'
                     : 'bg-[#0B1220] border-[#24344D] text-[#889DBB] hover:text-[#EDF4FC]'
@@ -457,9 +462,9 @@ export const EvaluationsView: React.FC = () => {
               <button
                 type="button"
                 onClick={() => selectEvalTab('classic')}
-                className={`min-h-[36px] px-3 py-1.5 text-xs font-semibold rounded-sm border text-left leading-snug max-w-full transition-colors ${
+                className={`min-h-[36px] px-3 py-1.5 text-xs font-semibold rounded-md border text-left leading-snug max-w-full transition-colors ${
                   evalTab === 'classic'
-                    ? 'bg-[#BAE6FD]/15 border-[#BAE6FD] text-[#BAE6FD]'
+                    ? 'bg-[#818CF8]/15 border-[#818CF8] text-[#818CF8]'
                     : 'bg-[#0B1220] border-[#24344D] text-[#889DBB] hover:text-[#EDF4FC]'
                 }`}
               >
