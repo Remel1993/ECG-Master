@@ -9,12 +9,17 @@ import {
   ChevronLeft,
   ChevronRight,
   ChevronUp,
+  ListChecks,
   Search,
   Sparkles,
   XCircle,
 } from 'lucide-react';
 import { MiniEcgStrip } from '../components/canvas/MiniEcgStrip';
 import { ClinicalAnatomyAtlas } from '../components/ui/ClinicalAnatomyAtlas';
+import {
+  CRITERIA_LIBRARY,
+  ClinicalCriteriaLibraryView,
+} from '../components/ui/ClinicalCriteriaCatalog';
 import { ClinicalLeadSelector } from '../components/ui/ClinicalLeadSelector';
 import { SlidingDrawerBox } from '../components/ui/SlidingDrawerBox';
 import { MEGA_CATEGORY_META, getBibliographySourceById } from '../data/bibliography';
@@ -38,7 +43,7 @@ const QUICK_CLINICAL_QUERIES = [
   'artefacto o inversión electrodos',
 ];
 
-type LibraryWorkspaceTab = 'archivo500' | 'evoluciones' | 'base124' | 'atlas';
+type LibraryWorkspaceTab = 'archivo500' | 'evoluciones' | 'base124' | 'atlas' | 'criterios';
 
 export const LibraryView: React.FC = () => {
   const isMobile = useIsMobile(768);
@@ -333,11 +338,24 @@ export const LibraryView: React.FC = () => {
         >
           Atlas Anatómico
         </button>
+        <button
+          type="button"
+          onClick={() => setWorkspaceTab('criterios')}
+          className={`col-span-2 sm:col-span-1 min-h-[38px] px-2.5 sm:px-3.5 py-1.5 text-xs font-semibold rounded-lg border transition-colors inline-flex items-center justify-center gap-1.5 text-center leading-tight max-w-full ${
+            workspaceTab === 'criterios'
+              ? 'bg-[#E5B85C]/15 border-[#E5B85C]/60 text-[#E5B85C]'
+              : 'bg-[#0B1220] border-[#24344D] text-[#889DBB] hover:text-[#EDF4FC]'
+          }`}
+        >
+          <ListChecks className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+          <span>Criterios Importantes ({CRITERIA_LIBRARY.length})</span>
+        </button>
       </nav>
 
       {workspaceTab === 'archivo500' && <Ecg500ArchivePane subMode="archive" />}
       {workspaceTab === 'evoluciones' && <Ecg500ArchivePane subMode="evolutions" />}
       {workspaceTab === 'atlas' && <ClinicalAnatomyAtlas />}
+      {workspaceTab === 'criterios' && <ClinicalCriteriaLibraryView />}
 
       {workspaceTab === 'base124' && (
         <>

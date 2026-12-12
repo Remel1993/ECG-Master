@@ -31,7 +31,7 @@ import {
 } from '../types/ecg';
 
 export interface ModuleViewMemory {
-  libraryTab?: 'archivo500' | 'base124' | 'evoluciones' | 'atlas';
+  libraryTab?: 'archivo500' | 'base124' | 'evoluciones' | 'atlas' | 'criterios';
   libraryBase124Detail?: boolean;
   ecg500SelectedId?: string;
   ecg500MobileDetail?: boolean;
