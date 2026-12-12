@@ -96,7 +96,7 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
     root.style.removeProperty('color-scheme');
     const metaTheme = document.querySelector('meta[name="theme-color"]');
     if (metaTheme) {
-      metaTheme.setAttribute('content', isLight ? '#E8F0FA' : '#0B1220');
+      metaTheme.setAttribute('content', isLight ? '#D8E4F2' : '#0E1624');
     }
   }, [uiTheme]);
 

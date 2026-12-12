@@ -13,11 +13,11 @@
     --font-sans: 'IBM Plex Sans', system-ui, -apple-system, sans-serif;
     --font-mono: 'IBM Plex Mono', ui-monospace, SFMono-Regular, monospace;
 
-    --bg-canvas: #0B1220;
-    --bg-shell: #0F172A;
-    --bg-panel: #131E33;
-    --bg-surface: #1B2942;
-    --border-hairline: #24344D;
+    --bg-canvas: #0E1624;
+    --bg-shell: #152134;
+    --bg-panel: #1E2E4A;
+    --bg-surface: #273A5C;
+    --border-hairline: #31486E;
     --text-primary: #F3F8FE;
     --text-secondary: #ACC0DC;
     --ecg-blue: #38BDF8;
@@ -108,13 +108,13 @@
   height: 8px;
 }
 ::-webkit-scrollbar-track {
-  background: #0B1220;
+  background: #0E1624;
 }
 ::-webkit-scrollbar-thumb {
-  background: #24344D;
+  background: #31486E;
 }
 ::-webkit-scrollbar-thumb:hover {
-  background: #334A6D;
+  background: #476699;
 }
 
 /* Portrait-first layout framing preserved across mobile screens */
@@ -127,6 +127,78 @@
   }
 }
 
+/* Dark mode intermediate surface hierarchy for windows, sub-windows & squares (keeps OLED #060C0A and paper ECG intact) */
+html:not(.theme-light),
+html:not(.theme-light) body {
+  background-color: #0E1624;
+  color: #F3F8FE;
+}
+
+html:not(.theme-light) .bg-\[\#0B1220\] { background-color: #0E1624 !important; }
+html:not(.theme-light) main .bg-\[\#0B1220\]:not(.fixed),
+html:not(.theme-light) .bg-\[\#131E33\] .bg-\[\#0B1220\],
+html:not(.theme-light) .bg-\[\#0F172A\] .bg-\[\#0B1220\],
+html:not(.theme-light) .bg-\[\#152238\] .bg-\[\#0B1220\],
+html:not(.theme-light) .bg-\[\#1B2942\] .bg-\[\#0B1220\] { background-color: #17243B !important; }
+html:not(.theme-light) .bg-\[\#0B1220\]\/60,
+html:not(.theme-light) .bg-\[\#0B1220\]\/70 { background-color: rgba(23, 36, 59, 0.82) !important; }
+html:not(.theme-light) .bg-\[\#0B1220\]\/80,
+html:not(.theme-light) .bg-\[\#0B1220\]\/92,
+html:not(.theme-light) .bg-\[\#0B1220\]\/95 { background-color: rgba(23, 36, 59, 0.94) !important; }
+
+html:not(.theme-light) .bg-\[\#0F172A\] { background-color: #152134 !important; }
+html:not(.theme-light) .bg-\[\#0F172A\]\/60 { background-color: rgba(21, 33, 52, 0.78) !important; }
+html:not(.theme-light) .bg-\[\#0F172A\]\/80,
+html:not(.theme-light) .bg-\[\#0F172A\]\/85,
+html:not(.theme-light) .bg-\[\#0F172A\]\/95 { background-color: rgba(21, 33, 52, 0.95) !important; }
+
+html:not(.theme-light) .bg-\[\#080E1A\],
+html:not(.theme-light) .bg-\[\#070C17\],
+html:not(.theme-light) .bg-\[\#081017\],
+html:not(.theme-light) .bg-\[\#0F1E26\] { background-color: #17243B !important; }
+html:not(.theme-light) .bg-\[\#080E1A\]\/75 { background-color: rgba(23, 36, 59, 0.84) !important; }
+html:not(.theme-light) .bg-\[\#080E1A\]\/80,
+html:not(.theme-light) .bg-\[\#080E1A\]\/88,
+html:not(.theme-light) .bg-\[\#080E1A\]\/90,
+html:not(.theme-light) .bg-\[\#080E1A\]\/92,
+html:not(.theme-light) .bg-\[\#080E1A\]\/94,
+html:not(.theme-light) .bg-\[\#080E1A\]\/95,
+html:not(.theme-light) .bg-\[\#080E1A\]\/96,
+html:not(.theme-light) .bg-\[\#070C17\]\/95 { background-color: rgba(23, 36, 59, 0.95) !important; }
+
+html:not(.theme-light) .bg-\[\#131E33\] { background-color: #1E2E4A !important; }
+html:not(.theme-light) .bg-\[\#131E33\]\/50,
+html:not(.theme-light) .bg-\[\#131E33\]\/60 { background-color: rgba(30, 46, 74, 0.72) !important; }
+html:not(.theme-light) .bg-\[\#131E33\]\/70,
+html:not(.theme-light) .bg-\[\#131E33\]\/80,
+html:not(.theme-light) .bg-\[\#131E33\]\/85 { background-color: rgba(30, 46, 74, 0.9) !important; }
+
+html:not(.theme-light) .bg-\[\#152238\] { background-color: #223352 !important; }
+html:not(.theme-light) .bg-\[\#1B2942\] { background-color: #273A5C !important; }
+html:not(.theme-light) .bg-\[\#233452\] { background-color: #2F466E !important; }
+html:not(.theme-light) .bg-\[\#24344D\],
+html:not(.theme-light) .bg-\[\#1C2E3C\] { background-color: #31486E !important; }
+html:not(.theme-light) .active\:bg-\[\#131E33\]:active { background-color: #273A5C !important; }
+
+html:not(.theme-light) .border-\[\#24344D\],
+html:not(.theme-light) .border-t-\[\#24344D\],
+html:not(.theme-light) .border-b-\[\#24344D\],
+html:not(.theme-light) .border-l-\[\#24344D\],
+html:not(.theme-light) .border-r-\[\#24344D\],
+html:not(.theme-light) .border-y-\[\#24344D\],
+html:not(.theme-light) .sm\:border-\[\#24344D\] { border-color: #31486E !important; }
+html:not(.theme-light) .border-\[\#24344D\]\/60 { border-color: rgba(49, 72, 110, 0.65) !important; }
+html:not(.theme-light) .border-\[\#24344D\]\/70 { border-color: rgba(49, 72, 110, 0.74) !important; }
+html:not(.theme-light) .border-\[\#24344D\]\/80,
+html:not(.theme-light) .border-\[\#24344D\]\/85 { border-color: rgba(49, 72, 110, 0.86) !important; }
+html:not(.theme-light) .border-\[\#293C59\],
+html:not(.theme-light) .border-t-\[\#293C59\],
+html:not(.theme-light) .border-b-\[\#293C59\] { border-color: #3A5480 !important; }
+html:not(.theme-light) .border-\[\#334A6D\] { border-color: #476699 !important; }
+html:not(.theme-light) .border-\[\#0B1220\] { border-color: #17243B !important; }
+html:not(.theme-light) .divide-\[\#24344D\] > :not(:last-child) { border-color: #31486E !important; }
+html:not(.theme-light) .divide-\[\#24344D\]\/60 > :not(:last-child) { border-color: rgba(49, 72, 110, 0.65) !important; }
+
 /* Dark mode typography contrast boost (keeps OLED and paper ECG colors intact) */
 html:not(.theme-light) .text-\[\#EDF4FC\] { color: #F3F8FE !important; }
 html:not(.theme-light) .text-\[\#EDF4FC\]\/90 { color: #EAF2FC !important; }
@@ -136,12 +208,12 @@ html:not(.theme-light) .text-\[\#CBD9EC\]\/90 { color: #CEDDF0 !important; }
 html:not(.theme-light) .text-\[\#CBD9EC\]\/80 { color: #C2D4EB !important; }
 html:not(.theme-light) .text-\[\#9EB2CE\],
 html:not(.theme-light) .text-\[\#9FB8AF\] { color: #C2D3E8 !important; }
-html:not(.theme-light) .text-\[\#889DBB\] { color: #AEC2DE !important; }
-html:not(.theme-light) .text-\[\#889DBB\]\/80 { color: #9FB5D4 !important; }
-html:not(.theme-light) .text-\[\#889DBB\]\/60 { color: #91A9CA !important; }
-html:not(.theme-light) .text-\[\#647A99\] { color: #94ACC9 !important; }
+html:not(.theme-light) .text-\[\#889DBB\] { color: #B4C7E2 !important; }
+html:not(.theme-light) .text-\[\#889DBB\]\/80 { color: #A6BBD9 !important; }
+html:not(.theme-light) .text-\[\#889DBB\]\/60 { color: #96AED0 !important; }
+html:not(.theme-light) .text-\[\#647A99\] { color: #9CB3D1 !important; }
 html:not(.theme-light) .placeholder\:text-\[\#889DBB\]::placeholder,
-html:not(.theme-light) .placeholder\:text-\[\#647A99\]::placeholder { color: #94ACC9 !important; }
+html:not(.theme-light) .placeholder\:text-\[\#647A99\]::placeholder { color: #9CB3D1 !important; }
 html:not(.theme-light) .text-\[\#E34F55\],
 html:not(.theme-light) .text-\[\#EF4444\] { color: #FF7D85 !important; }
 html:not(.theme-light) .text-\[\#E87176\] { color: #FF8E95 !important; }
@@ -149,14 +221,14 @@ html:not(.theme-light) .text-\[\#818CF8\] { color: #A5B4FC !important; }
 html:not(.theme-light) .text-\[\#F59E0B\] { color: #FBBF24 !important; }
 html:not(.theme-light) .text-\[\#E5B85C\] { color: #F2C96B !important; }
 
-/* Clinical Light Mode (preserves ECG canvas monitor/paper rendering) */
+/* Clinical Light Mode (intermediate soft-slate windows & squares; preserves ECG canvas monitor/paper rendering) */
 html.theme-light {
   color-scheme: light;
-  --bg-canvas: #F3F7FC;
-  --bg-shell: #E8F0FA;
-  --bg-panel: #FFFFFF;
-  --bg-surface: #E2ECF8;
-  --border-hairline: #C7D7EB;
+  --bg-canvas: #E3ECF6;
+  --bg-shell: #D8E4F2;
+  --bg-panel: #F3F7FC;
+  --bg-surface: #D0DFF0;
+  --border-hairline: #B2C7E0;
   --text-primary: #0B172B;
   --text-secondary: #2F466B;
   --ecg-blue: #0284C7;
@@ -167,41 +239,51 @@ html.theme-light {
 
 html.theme-light,
 html.theme-light body {
-  background-color: #F3F7FC;
+  background-color: #E3ECF6;
   color: #0B172B;
 }
 
 /* Surfaces */
-html.theme-light .bg-\[\#0B1220\] { background-color: #F3F7FC !important; }
+html.theme-light .bg-\[\#0B1220\] { background-color: #E3ECF6 !important; }
+html.theme-light main .bg-\[\#0B1220\]:not(.fixed),
+html.theme-light .bg-\[\#131E33\] .bg-\[\#0B1220\],
+html.theme-light .bg-\[\#0F172A\] .bg-\[\#0B1220\],
+html.theme-light .bg-\[\#152238\] .bg-\[\#0B1220\],
+html.theme-light .bg-\[\#1B2942\] .bg-\[\#0B1220\] { background-color: #E9F0F8 !important; }
 html.theme-light .bg-\[\#0B1220\]\/60,
-html.theme-light .bg-\[\#0B1220\]\/70 { background-color: rgba(243, 247, 252, 0.92) !important; }
+html.theme-light .bg-\[\#0B1220\]\/70 { background-color: rgba(233, 240, 248, 0.92) !important; }
 html.theme-light .bg-\[\#0B1220\]\/80,
 html.theme-light .bg-\[\#0B1220\]\/92,
-html.theme-light .bg-\[\#0B1220\]\/95 { background-color: rgba(255, 255, 255, 0.96) !important; }
-html.theme-light .bg-\[\#0F172A\] { background-color: #E8F0FA !important; }
-html.theme-light .bg-\[\#0F172A\]\/60 { background-color: rgba(232, 240, 250, 0.8) !important; }
+html.theme-light .bg-\[\#0B1220\]\/95 { background-color: rgba(243, 247, 252, 0.96) !important; }
+html.theme-light .bg-\[\#0F172A\] { background-color: #D8E4F2 !important; }
+html.theme-light .bg-\[\#0F172A\]\/60 { background-color: rgba(216, 228, 242, 0.84) !important; }
 html.theme-light .bg-\[\#0F172A\]\/80,
 html.theme-light .bg-\[\#0F172A\]\/85,
-html.theme-light .bg-\[\#0F172A\]\/95 { background-color: rgba(232, 240, 250, 0.96) !important; }
-html.theme-light .bg-\[\#152238\] { background-color: #E2ECF8 !important; }
+html.theme-light .bg-\[\#0F172A\]\/95 { background-color: rgba(216, 228, 242, 0.96) !important; }
+html.theme-light .bg-\[\#152238\] { background-color: #DCE7F5 !important; }
 html.theme-light .bg-\[\#080E1A\],
 html.theme-light .bg-\[\#070C17\],
 html.theme-light .bg-\[\#081017\],
-html.theme-light .bg-\[\#0F1E26\] { background-color: #DFE9F5 !important; }
+html.theme-light .bg-\[\#0F1E26\] { background-color: #E2ECF7 !important; }
+html.theme-light .bg-\[\#080E1A\]\/80,
 html.theme-light .bg-\[\#080E1A\]\/88,
+html.theme-light .bg-\[\#080E1A\]\/90,
 html.theme-light .bg-\[\#080E1A\]\/92,
 html.theme-light .bg-\[\#080E1A\]\/94,
 html.theme-light .bg-\[\#080E1A\]\/95,
 html.theme-light .bg-\[\#080E1A\]\/96,
-html.theme-light .bg-\[\#070C17\]\/95 { background-color: rgba(255, 255, 255, 0.96) !important; }
-html.theme-light .bg-\[\#080E1A\]\/75 { background-color: rgba(243, 247, 252, 0.92) !important; }
-html.theme-light .bg-\[\#131E33\] { background-color: #FFFFFF !important; }
+html.theme-light .bg-\[\#070C17\]\/95 { background-color: rgba(243, 247, 252, 0.96) !important; }
+html.theme-light .bg-\[\#080E1A\]\/75 { background-color: rgba(227, 236, 246, 0.92) !important; }
+html.theme-light .bg-\[\#131E33\] { background-color: #F3F7FC !important; }
+html.theme-light .bg-\[\#131E33\]\/50,
 html.theme-light .bg-\[\#131E33\]\/60,
-html.theme-light .bg-\[\#131E33\]\/80 { background-color: rgba(255, 255, 255, 0.94) !important; }
-html.theme-light .bg-\[\#1B2942\] { background-color: #DCE8F6 !important; }
-html.theme-light .bg-\[\#233452\] { background-color: #CFE0F2 !important; }
+html.theme-light .bg-\[\#131E33\]\/70,
+html.theme-light .bg-\[\#131E33\]\/80,
+html.theme-light .bg-\[\#131E33\]\/85 { background-color: rgba(243, 247, 252, 0.94) !important; }
+html.theme-light .bg-\[\#1B2942\] { background-color: #D0DFF0 !important; }
+html.theme-light .bg-\[\#233452\] { background-color: #C2D5EB !important; }
 html.theme-light .bg-\[\#24344D\],
-html.theme-light .bg-\[\#1C2E3C\] { background-color: #C7D7EB !important; }
+html.theme-light .bg-\[\#1C2E3C\] { background-color: #B2C7E0 !important; }
 html.theme-light .bg-\[\#060B14\]\/45,
 html.theme-light .bg-\[\#060B14\]\/55,
 html.theme-light .bg-\[\#060B14\]\/85,
@@ -209,17 +291,18 @@ html.theme-light .bg-\[\#060B14\]\/90,
 html.theme-light .fixed.bg-\[\#060B14\]\/80,
 html.theme-light .inset-0.bg-\[\#060B14\]\/80 { background-color: rgba(15, 30, 54, 0.52) !important; }
 html.theme-light .bg-\[\#060B14\]\/82,
-html.theme-light .bg-\[\#060B14\]\/80:not(.fixed):not(.inset-0) { background-color: rgba(255, 255, 255, 0.94) !important; }
-html.theme-light .bg-\[\#2B121B\] { background-color: #FFF1F2 !important; }
+html.theme-light .bg-\[\#060B14\]\/80:not(.fixed):not(.inset-0) { background-color: rgba(243, 247, 252, 0.94) !important; }
+html.theme-light .bg-\[\#2B121B\] { background-color: #FCEAEF !important; }
 html.theme-light .bg-\[\#EDF4FC\]\/15 { background-color: rgba(15, 30, 54, 0.09) !important; }
 html.theme-light .bg-\[\#060C0A\] { background-color: #060C0A !important; }
 
 /* Active tap surface */
-html.theme-light .active\:bg-\[\#131E33\]:active { background-color: #D8E5F5 !important; }
+html.theme-light .active\:bg-\[\#131E33\]:active { background-color: #C9DAEE !important; }
 
 /* Borders & dividers */
 html.theme-light .border-\[\#24344D\],
 html.theme-light .border-\[\#24344D\]\/60,
+html.theme-light .border-\[\#24344D\]\/70,
 html.theme-light .border-\[\#24344D\]\/80,
 html.theme-light .border-\[\#24344D\]\/85,
 html.theme-light .border-t-\[\#24344D\],
@@ -230,13 +313,13 @@ html.theme-light .border-y-\[\#24344D\],
 html.theme-light .sm\:border-\[\#24344D\],
 html.theme-light .border-\[\#293C59\],
 html.theme-light .border-t-\[\#293C59\],
-html.theme-light .border-b-\[\#293C59\] { border-color: #C7D7EB !important; }
-html.theme-light .border-\[\#0B1220\] { border-color: #DFE9F5 !important; }
-html.theme-light .border-\[\#334A6D\] { border-color: #9CB4D4 !important; }
+html.theme-light .border-b-\[\#293C59\] { border-color: #B2C7E0 !important; }
+html.theme-light .border-\[\#0B1220\] { border-color: #D5E2F1 !important; }
+html.theme-light .border-\[\#334A6D\] { border-color: #88A4CA !important; }
 html.theme-light .border-\[\#EDF4FC\]\/50,
 html.theme-light .border-\[\#EDF4FC\]\/70 { border-color: rgba(15, 30, 54, 0.45) !important; }
 html.theme-light .divide-\[\#24344D\] > :not(:last-child),
-html.theme-light .divide-\[\#24344D\]\/60 > :not(:last-child) { border-color: #C7D7EB !important; }
+html.theme-light .divide-\[\#24344D\]\/60 > :not(:last-child) { border-color: #B2C7E0 !important; }
 
 html.theme-light .border-\[\#38BDF8\],
 html.theme-light .border-l-\[\#38BDF8\],
@@ -456,18 +539,26 @@ html.theme-light .bg-\[\#EF4444\]\/20 { background-color: rgba(185, 28, 28, 0.13
 
 /* Hover overrides strictly for fine pointer (mouse/trackpad) so touch taps never stick shaded */
 @media (hover: hover) and (pointer: fine) {
+  html:not(.theme-light) .hover\:bg-\[\#0F172A\]:hover { background-color: #1A2840 !important; }
+  html:not(.theme-light) .hover\:bg-\[\#131E33\]:hover,
+  html:not(.theme-light) .group:hover .group-hover\:bg-\[\#131E33\] { background-color: #233554 !important; }
+  html:not(.theme-light) .hover\:bg-\[\#131E33\]\/60:hover { background-color: rgba(35, 53, 84, 0.78) !important; }
+  html:not(.theme-light) .hover\:bg-\[\#1B2942\]:hover { background-color: #2C4166 !important; }
+  html:not(.theme-light) .hover\:bg-\[\#233452\]:hover { background-color: #354E78 !important; }
+  html:not(.theme-light) .hover\:border-\[\#334A6D\]:hover { border-color: #5376AD !important; }
+
   html:not(.theme-light) .group:hover .group-hover\:text-\[\#CBD9EC\] { color: #D6E3F3 !important; }
   html:not(.theme-light) .hover\:text-\[\#E34F55\]:hover { color: #FF7D85 !important; }
   html:not(.theme-light) .hover\:text-\[\#818CF8\]:hover { color: #A5B4FC !important; }
 
-  html.theme-light .hover\:bg-\[\#0F172A\]:hover { background-color: #DFE9F5 !important; }
+  html.theme-light .hover\:bg-\[\#0F172A\]:hover { background-color: #D2DFEE !important; }
   html.theme-light .hover\:bg-\[\#131E33\]:hover,
-  html.theme-light .group:hover .group-hover\:bg-\[\#131E33\] { background-color: #FFFFFF !important; }
-  html.theme-light .hover\:bg-\[\#131E33\]\/60:hover { background-color: rgba(255, 255, 255, 0.88) !important; }
-  html.theme-light .hover\:bg-\[\#1B2942\]:hover { background-color: #D8E5F5 !important; }
-  html.theme-light .hover\:bg-\[\#233452\]:hover { background-color: #CADCF0 !important; }
+  html.theme-light .group:hover .group-hover\:bg-\[\#131E33\] { background-color: #FAFCFF !important; }
+  html.theme-light .hover\:bg-\[\#131E33\]\/60:hover { background-color: rgba(243, 247, 252, 0.9) !important; }
+  html.theme-light .hover\:bg-\[\#1B2942\]:hover { background-color: #C7D8EC !important; }
+  html.theme-light .hover\:bg-\[\#233452\]:hover { background-color: #B9CDE4 !important; }
 
-  html.theme-light .hover\:border-\[\#334A6D\]:hover { border-color: #7E9BC2 !important; }
+  html.theme-light .hover\:border-\[\#334A6D\]:hover { border-color: #7492BA !important; }
   html.theme-light .hover\:border-\[\#EDF4FC\]\/60:hover { border-color: rgba(15, 30, 54, 0.45) !important; }
   html.theme-light .hover\:border-\[\#38BDF8\]:hover { border-color: #0284C7 !important; }
   html.theme-light .hover\:border-\[\#38BDF8\]\/70:hover { border-color: rgba(2, 132, 199, 0.55) !important; }
@@ -507,6 +598,6 @@ html.theme-light .bg-\[\#EF4444\]\/20 { background-color: rgba(185, 28, 28, 0.13
 }
 
 /* Scrollbars in light mode */
-html.theme-light ::-webkit-scrollbar-track { background: #E8F0FA; }
-html.theme-light ::-webkit-scrollbar-thumb { background: #ADC0DA; }
-html.theme-light ::-webkit-scrollbar-thumb:hover { background: #89A3C7; }
+html.theme-light ::-webkit-scrollbar-track { background: #D8E4F2; }
+html.theme-light ::-webkit-scrollbar-thumb { background: #9FB5D4; }
+html.theme-light ::-webkit-scrollbar-thumb:hover { background: #7D99C0; }
