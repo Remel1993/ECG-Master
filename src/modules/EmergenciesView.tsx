@@ -16,6 +16,7 @@ import {
 } from 'lucide-react';
 import { Ecg12LeadView } from '../components/canvas/Ecg12LeadView';
 import { MiniEcgStrip } from '../components/canvas/MiniEcgStrip';
+import { SlidingDrawerBox } from '../components/ui/SlidingDrawerBox';
 import { EMERGENCY_SCENARIOS } from '../data/emergencies';
 import { getRhythmById } from '../data/rhythms';
 import { DEFAULT_ECG_PARAMS, applyNoisePreset } from '../engine/ecgMath';
@@ -342,16 +343,14 @@ export const EmergenciesView: React.FC = () => {
 
   return (
     <div className="space-y-3 sm:space-y-4">
-      {/* Responsive Scenario Selector Grid */}
-      <section className="border border-[#24344D] bg-[#131E33] divide-y divide-[#24344D]">
-        <div className="px-3.5 sm:px-4 py-2.5 flex flex-wrap items-center justify-between gap-2">
-          <h2 className="text-sm sm:text-base font-semibold text-[#EDF4FC]">
-            Escenarios de Emergencias Cardiovasculares
-          </h2>
-          <span className="text-[11px] sm:text-xs font-mono-tabular text-[#889DBB] shrink-0">
-            {EMERGENCY_SCENARIOS.length} casos
-          </span>
-        </div>
+      {/* Collapsible Scenario Selector Drawer */}
+      <SlidingDrawerBox
+        title="Escenarios de Emergencias Cardiovasculares"
+        badge={`Activo: ${selectedScenario.title} · ${EMERGENCY_SCENARIOS.length} casos`}
+        icon={<AlertTriangle className="w-4 h-4 text-[#E34F55]" aria-hidden="true" />}
+        defaultOpen={false}
+        maxHeightClass="max-h-80"
+      >
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-px bg-[#24344D]">
           {EMERGENCY_SCENARIOS.map((sc) => {
             const active = sc.id === selectedScenario.id;
@@ -383,7 +382,7 @@ export const EmergenciesView: React.FC = () => {
             );
           })}
         </div>
-      </section>
+      </SlidingDrawerBox>
 
       {/* Split Patient Telemetry + Clinical Decision Console */}
       <div className="border border-[#24344D] bg-[#131E33] grid grid-cols-1 xl:grid-cols-12 divide-y xl:divide-y-0 xl:divide-x divide-[#24344D] items-stretch">
@@ -566,150 +565,161 @@ export const EmergenciesView: React.FC = () => {
             )}
           </div>
 
-          {/* Interactive Defibrillator / Cardioversion & Transcutaneous Pacer Console */}
+          {/* Collapsible Interactive Defibrillator / Cardioversion & Transcutaneous Pacer Console */}
           <div className="p-3 sm:p-3.5 bg-[#0F172A] space-y-2.5">
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
-              {/* Defibrillator / Cardioversion */}
-              <div className="border border-[#24344D] bg-[#0B1220] p-2.5 space-y-2">
-                <div className="flex flex-wrap items-center justify-between gap-1.5 text-[11px] font-mono-tabular">
-                  <span className="font-semibold text-[#E5B85C] uppercase tracking-wider">
-                    Desfibrilador / Cardioversor
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() => setSyncEnabled((s) => !s)}
-                    className={`px-2 py-0.5 border text-[11px] font-semibold rounded-sm transition-colors ${
-                      syncEnabled
-                        ? 'bg-[#BAE6FD]/20 border-[#BAE6FD] text-[#BAE6FD]'
-                        : 'bg-[#131E33] border-[#24344D] text-[#889DBB]'
-                    }`}
-                  >
-                    {syncEnabled ? 'SYNC: ON' : 'SYNC: OFF'}
-                  </button>
-                </div>
-
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div className="flex flex-wrap items-center border border-[#24344D] bg-[#131E33] divide-x divide-[#24344D] max-w-full">
-                    {([50, 100, 150, 200] as const).map((j) => (
-                      <button
-                        key={j}
-                        type="button"
-                        onClick={() => setShockEnergy(j)}
-                        className={`px-2 py-1 text-[11px] font-mono-tabular transition-colors ${
-                          shockEnergy === j
-                            ? 'bg-[#E5B85C]/20 text-[#E5B85C] font-semibold'
-                            : 'text-[#889DBB] hover:text-[#EDF4FC]'
-                        }`}
-                      >
-                        {j}J
-                      </button>
-                    ))}
-                  </div>
-
-                  <button
-                    type="button"
-                    onClick={handleDeliverShock}
-                    className="min-h-[32px] px-2.5 py-1 bg-[#E34F55] hover:bg-[#CF4147] text-white text-xs font-semibold inline-flex items-center justify-center gap-1 rounded-sm"
-                  >
-                    <Zap className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-                    <span>Descarga</span>
-                  </button>
-                </div>
-              </div>
-
-              {/* Transcutaneous Pacemaker */}
-              <div className="border border-[#24344D] bg-[#0B1220] p-2.5 space-y-2">
-                <div className="flex flex-wrap items-center justify-between gap-1.5 text-[11px] font-mono-tabular">
-                  <span className="font-semibold text-[#38BDF8] uppercase tracking-wider">
-                    Marcapasos Transcutáneo
-                  </span>
-                  <button
-                    type="button"
-                    onClick={handleTogglePacing}
-                    className={`px-2 py-0.5 border text-[11px] font-semibold rounded-sm transition-colors ${
-                      pacingActive
-                        ? 'bg-[#38BDF8]/20 border-[#38BDF8] text-[#38BDF8]'
-                        : 'bg-[#131E33] border-[#24344D] text-[#889DBB]'
-                    }`}
-                  >
-                    {pacingActive ? 'MCP: ON' : 'MCP: OFF'}
-                  </button>
-                </div>
-
-                <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono-tabular">
-                  <div className="flex items-center border border-[#24344D] bg-[#131E33] divide-x divide-[#24344D]">
-                    {([60, 70, 80] as const).map((bpm) => (
-                      <button
-                        key={bpm}
-                        type="button"
-                        onClick={() => setPacingRate(bpm)}
-                        className={`px-2 py-1 transition-colors ${
-                          pacingRate === bpm
-                            ? 'bg-[#38BDF8]/20 text-[#38BDF8] font-semibold'
-                            : 'text-[#889DBB]'
-                        }`}
-                      >
-                        {bpm} lpm
-                      </button>
-                    ))}
-                  </div>
-
-                  <div className="flex items-center gap-1">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        const nextMa = Math.max(20, pacingMa - 10);
-                        setPacingMa(nextMa);
-                        if (pacingActive && PACING_RESPONSIVE_RHYTHMS.has(ecgState.rhythmId ?? 'nsr')) {
-                          setDeviceFeedback(
-                            nextMa >= 60
-                              ? {
-                                  type: 'optimal',
-                                  message: `MCP activo a ${pacingRate} lpm (${nextMa} mA): captura eléctrica visible en el monitor.`,
-                                }
-                              : {
-                                  type: 'warning',
-                                  message: `MCP activo a ${nextMa} mA sin captura aún: aumenta la salida (≥ 60 mA) hasta capturar cada espiga.`,
-                                }
-                          );
-                        }
-                      }}
-                      className="px-2 py-1 border border-[#24344D] bg-[#131E33] text-[#EDF4FC] hover:border-[#BAE6FD] rounded-sm"
-                      aria-label="Reducir corriente del marcapasos"
-                    >
-                      −
-                    </button>
-                    <span className="px-1.5 text-[#EDF4FC] min-w-[46px] text-center">
-                      {pacingMa} mA
+            <SlidingDrawerBox
+              title="Desfibrilador / Cardioversor y Marcapasos Transcutáneo"
+              badge={`${syncEnabled ? 'SYNC: ON' : 'SYNC: OFF'} · ${shockEnergy} J · ${
+                pacingActive ? `MCP ${pacingRate} lpm (${pacingMa} mA)` : 'MCP: OFF'
+              }`}
+              icon={<Zap className="w-4 h-4 text-[#E5B85C]" aria-hidden="true" />}
+              compact
+              defaultOpen={false}
+              maxHeightClass="max-h-96"
+            >
+              <div className="p-2.5 sm:p-3 grid grid-cols-1 md:grid-cols-2 gap-2.5">
+                {/* Defibrillator / Cardioversion */}
+                <div className="border border-[#24344D] bg-[#131E33] p-2.5 space-y-2">
+                  <div className="flex flex-wrap items-center justify-between gap-1.5 text-[11px] font-mono-tabular">
+                    <span className="font-semibold text-[#E5B85C] uppercase tracking-wider">
+                      Desfibrilador / Cardioversor
                     </span>
                     <button
                       type="button"
-                      onClick={() => {
-                        const nextMa = Math.min(120, pacingMa + 10);
-                        setPacingMa(nextMa);
-                        if (pacingActive && PACING_RESPONSIVE_RHYTHMS.has(ecgState.rhythmId ?? 'nsr')) {
-                          setDeviceFeedback(
-                            nextMa >= 60
-                              ? {
-                                  type: 'optimal',
-                                  message: `MCP activo a ${pacingRate} lpm (${nextMa} mA): captura eléctrica visible en el monitor.`,
-                                }
-                              : {
-                                  type: 'warning',
-                                  message: `MCP activo a ${nextMa} mA sin captura aún: aumenta la salida (≥ 60 mA) hasta capturar cada espiga.`,
-                                }
-                          );
-                        }
-                      }}
-                      className="px-2 py-1 border border-[#24344D] bg-[#131E33] text-[#EDF4FC] hover:border-[#BAE6FD] rounded-sm"
-                      aria-label="Aumentar corriente del marcapasos"
+                      onClick={() => setSyncEnabled((s) => !s)}
+                      className={`px-2 py-0.5 border text-[11px] font-semibold rounded-sm transition-colors ${
+                        syncEnabled
+                          ? 'bg-[#BAE6FD]/20 border-[#BAE6FD] text-[#BAE6FD]'
+                          : 'bg-[#0B1220] border-[#24344D] text-[#889DBB]'
+                      }`}
                     >
-                      +
+                      {syncEnabled ? 'SYNC: ON' : 'SYNC: OFF'}
+                    </button>
+                  </div>
+
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex flex-wrap items-center border border-[#24344D] bg-[#0B1220] divide-x divide-[#24344D] max-w-full">
+                      {([50, 100, 150, 200] as const).map((j) => (
+                        <button
+                          key={j}
+                          type="button"
+                          onClick={() => setShockEnergy(j)}
+                          className={`px-2 py-1 text-[11px] font-mono-tabular transition-colors ${
+                            shockEnergy === j
+                              ? 'bg-[#E5B85C]/20 text-[#E5B85C] font-semibold'
+                              : 'text-[#889DBB] hover:text-[#EDF4FC]'
+                          }`}
+                        >
+                          {j}J
+                        </button>
+                      ))}
+                    </div>
+
+                    <button
+                      type="button"
+                      onClick={handleDeliverShock}
+                      className="min-h-[32px] px-2.5 py-1 bg-[#E34F55] hover:bg-[#CF4147] text-white text-xs font-semibold inline-flex items-center justify-center gap-1 rounded-sm"
+                    >
+                      <Zap className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                      <span>Descarga</span>
                     </button>
                   </div>
                 </div>
+
+                {/* Transcutaneous Pacemaker */}
+                <div className="border border-[#24344D] bg-[#131E33] p-2.5 space-y-2">
+                  <div className="flex flex-wrap items-center justify-between gap-1.5 text-[11px] font-mono-tabular">
+                    <span className="font-semibold text-[#38BDF8] uppercase tracking-wider">
+                      Marcapasos Transcutáneo
+                    </span>
+                    <button
+                      type="button"
+                      onClick={handleTogglePacing}
+                      className={`px-2 py-0.5 border text-[11px] font-semibold rounded-sm transition-colors ${
+                        pacingActive
+                          ? 'bg-[#38BDF8]/20 border-[#38BDF8] text-[#38BDF8]'
+                          : 'bg-[#0B1220] border-[#24344D] text-[#889DBB]'
+                      }`}
+                    >
+                      {pacingActive ? 'MCP: ON' : 'MCP: OFF'}
+                    </button>
+                  </div>
+
+                  <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono-tabular">
+                    <div className="flex items-center border border-[#24344D] bg-[#0B1220] divide-x divide-[#24344D]">
+                      {([60, 70, 80] as const).map((bpm) => (
+                        <button
+                          key={bpm}
+                          type="button"
+                          onClick={() => setPacingRate(bpm)}
+                          className={`px-2 py-1 transition-colors ${
+                            pacingRate === bpm
+                              ? 'bg-[#38BDF8]/20 text-[#38BDF8] font-semibold'
+                              : 'text-[#889DBB]'
+                          }`}
+                        >
+                          {bpm} lpm
+                        </button>
+                      ))}
+                    </div>
+
+                    <div className="flex items-center gap-1">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const nextMa = Math.max(20, pacingMa - 10);
+                          setPacingMa(nextMa);
+                          if (pacingActive && PACING_RESPONSIVE_RHYTHMS.has(ecgState.rhythmId ?? 'nsr')) {
+                            setDeviceFeedback(
+                              nextMa >= 60
+                                ? {
+                                    type: 'optimal',
+                                    message: `MCP activo a ${pacingRate} lpm (${nextMa} mA): captura eléctrica visible en el monitor.`,
+                                  }
+                                : {
+                                    type: 'warning',
+                                    message: `MCP activo a ${nextMa} mA sin captura aún: aumenta la salida (≥ 60 mA) hasta capturar cada espiga.`,
+                                  }
+                            );
+                          }
+                        }}
+                        className="px-2 py-1 border border-[#24344D] bg-[#0B1220] text-[#EDF4FC] hover:border-[#BAE6FD] rounded-sm"
+                        aria-label="Reducir corriente del marcapasos"
+                      >
+                        −
+                      </button>
+                      <span className="px-1.5 text-[#EDF4FC] min-w-[46px] text-center">
+                        {pacingMa} mA
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const nextMa = Math.min(120, pacingMa + 10);
+                          setPacingMa(nextMa);
+                          if (pacingActive && PACING_RESPONSIVE_RHYTHMS.has(ecgState.rhythmId ?? 'nsr')) {
+                            setDeviceFeedback(
+                              nextMa >= 60
+                                ? {
+                                    type: 'optimal',
+                                    message: `MCP activo a ${pacingRate} lpm (${nextMa} mA): captura eléctrica visible en el monitor.`,
+                                  }
+                                : {
+                                    type: 'warning',
+                                    message: `MCP activo a ${nextMa} mA sin captura aún: aumenta la salida (≥ 60 mA) hasta capturar cada espiga.`,
+                                  }
+                            );
+                          }
+                        }}
+                        className="px-2 py-1 border border-[#24344D] bg-[#0B1220] text-[#EDF4FC] hover:border-[#BAE6FD] rounded-sm"
+                        aria-label="Aumentar corriente del marcapasos"
+                      >
+                        +
+                      </button>
+                    </div>
+                  </div>
+                </div>
               </div>
-            </div>
+            </SlidingDrawerBox>
 
             {deviceFeedback && (
               <div

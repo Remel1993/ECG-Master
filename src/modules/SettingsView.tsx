@@ -7,9 +7,13 @@ import {
   RefreshCw,
   RotateCcw,
   Save,
+  SlidersHorizontal,
+  Smartphone,
   Upload,
+  User,
 } from 'lucide-react';
 import { PWAInstallButton } from '../components/pwa/PWAInstallButton';
+import { SlidingDrawerBox } from '../components/ui/SlidingDrawerBox';
 import { useAppStore } from '../store/useAppStore';
 import { DisplayTheme } from '../types/ecg';
 import {
@@ -77,121 +81,16 @@ export const SettingsView: React.FC = () => {
   };
 
   return (
-    <div className="max-w-4xl border border-[#24344D] bg-[#131E33] divide-y divide-[#24344D]">
-      {/* Native PWA Installation */}
-      <section className="p-5 space-y-3">
-        <h2 className="text-sm font-semibold uppercase tracking-wider text-[#889DBB]">
-          Instalación como App Nativa
-        </h2>
-        <PWAInstallButton variant="card" />
-      </section>
-
-      {/* In-App APK Updates (GitHub Releases) */}
-      <section className="p-5 space-y-3 text-xs">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div>
-            <h2 className="text-sm font-semibold uppercase tracking-wider text-[#889DBB]">
-              Actualizaciones de la App (APK)
-            </h2>
-            <p className="text-[#889DBB] mt-1">
-              Versión instalada:{' '}
-              <span className="font-mono-tabular text-[#EDF4FC] font-semibold">
-                v{CURRENT_APP_VERSION}
-              </span>
-              {CURRENT_BUILD_NUMBER > 0 && (
-                <span className="font-mono-tabular text-[#889DBB]">
-                  {' '}
-                  (compilación #{CURRENT_BUILD_NUMBER})
-                </span>
-              )}
-            </p>
-          </div>
-          <button
-            type="button"
-            disabled={checkingUpdate}
-            onClick={() => void handleCheckUpdate()}
-            className="min-h-[38px] px-3.5 py-2 bg-[#1B2942] hover:bg-[#233452] disabled:opacity-60 border border-[#24344D] hover:border-[#38BDF8] text-[#EDF4FC] font-medium inline-flex items-center gap-2 rounded-sm"
-          >
-            <RefreshCw
-              className={`w-3.5 h-3.5 text-[#38BDF8] ${checkingUpdate ? 'animate-spin' : ''}`}
-              aria-hidden="true"
-            />
-            <span>{checkingUpdate ? 'Buscando...' : 'Buscar actualización'}</span>
-          </button>
-        </div>
-
-        {updateResult && (
-          <div
-            role="status"
-            className={`border p-3.5 space-y-2.5 rounded-sm ${
-              updateResult.status === 'update-available'
-                ? 'border-[#38BDF8]/50 bg-[#0B1220]'
-                : updateResult.status === 'up-to-date'
-                ? 'border-[#24344D] bg-[#0F172A]'
-                : 'border-[#E5B85C]/40 bg-[#0F172A]'
-            }`}
-          >
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="inline-flex items-center gap-2 font-semibold text-[#EDF4FC]">
-                {updateResult.status === 'up-to-date' && (
-                  <CheckCircle2 className="w-4 h-4 text-[#38BDF8] shrink-0" aria-hidden="true" />
-                )}
-                <span>{updateResult.message}</span>
-              </div>
-              {updateResult.publishedAt && (
-                <span className="text-[11px] font-mono-tabular text-[#889DBB]">
-                  {new Date(updateResult.publishedAt).toLocaleDateString('es-ES', {
-                    day: '2-digit',
-                    month: 'short',
-                    year: 'numeric',
-                  })}
-                </span>
-              )}
-            </div>
-
-            {updateResult.status === 'update-available' && (
-              <p className="text-[#889DBB] leading-relaxed">
-                {updateResult.isSignedRelease
-                  ? 'Al descargar este APK firmado podrás instalarlo encima sin desinstalar y conservando todas tus puntuaciones.'
-                  : 'APK en modo debug: si Android no te deja instalar encima, configura el keystore fijo en los Secrets de GitHub.'}
-              </p>
-            )}
-
-            <div className="flex flex-wrap items-center gap-2">
-              {updateResult.apkDownloadUrl && updateResult.status === 'update-available' && (
-                <button
-                  type="button"
-                  onClick={() => void openUpdateDownloadUrl(updateResult.apkDownloadUrl!)}
-                  className="min-h-[38px] px-4 py-2 bg-[#38BDF8] hover:bg-[#60CFFF] text-[#061221] font-semibold inline-flex items-center gap-2 rounded-sm"
-                >
-                  <Download className="w-3.5 h-3.5" aria-hidden="true" />
-                  <span>
-                    Descargar APK
-                    {updateResult.apkSizeBytes ? ` (${formatBytes(updateResult.apkSizeBytes)})` : ''}
-                  </span>
-                </button>
-              )}
-              {updateResult.releasePageUrl && (
-                <button
-                  type="button"
-                  onClick={() => void openUpdateDownloadUrl(updateResult.releasePageUrl!)}
-                  className="min-h-[38px] px-3 py-2 border border-[#24344D] bg-[#131E33] hover:border-[#BAE6FD] text-[#BAE6FD] font-medium inline-flex items-center gap-1.5 rounded-sm"
-                >
-                  <ExternalLink className="w-3.5 h-3.5" aria-hidden="true" />
-                  <span>Ver en GitHub Releases</span>
-                </button>
-              )}
-            </div>
-          </div>
-        )}
-      </section>
-
+    <div className="max-w-4xl space-y-3">
       {/* User Profile */}
-      <section className="p-5 space-y-4">
-        <h2 className="text-sm font-semibold uppercase tracking-wider text-[#889DBB]">
-          Perfil del usuario
-        </h2>
-        <form onSubmit={handleSaveProfile} className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
+      <SlidingDrawerBox
+        title="Perfil del usuario"
+        badge={`${persisted.profile.name} · ${persisted.profile.role}`}
+        icon={<User className="w-4 h-4 text-[#38BDF8]" aria-hidden="true" />}
+        defaultOpen
+        maxHeightClass="max-h-96"
+      >
+        <form onSubmit={handleSaveProfile} className="p-4 sm:p-5 grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
           <div>
             <label htmlFor="profile-name" className="block text-[#889DBB] mb-1">
               Nombre completo o alias
@@ -201,7 +100,7 @@ export const SettingsView: React.FC = () => {
               type="text"
               value={name}
               onChange={(e) => setName(e.target.value)}
-              className="w-full bg-[#0B1220] border border-[#24344D] px-3 py-2 text-[#EDF4FC] focus:outline-none focus:border-[#BAE6FD] rounded-sm"
+              className="w-full bg-[#131E33] border border-[#24344D] px-3 py-2 text-[#EDF4FC] focus:outline-none focus:border-[#BAE6FD] rounded-sm"
             />
           </div>
           <div>
@@ -213,7 +112,7 @@ export const SettingsView: React.FC = () => {
               type="text"
               value={role}
               onChange={(e) => setRole(e.target.value)}
-              className="w-full bg-[#0B1220] border border-[#24344D] px-3 py-2 text-[#EDF4FC] focus:outline-none focus:border-[#BAE6FD] rounded-sm"
+              className="w-full bg-[#131E33] border border-[#24344D] px-3 py-2 text-[#EDF4FC] focus:outline-none focus:border-[#BAE6FD] rounded-sm"
             />
           </div>
           <div className="sm:col-span-2 flex items-center gap-3">
@@ -227,13 +126,19 @@ export const SettingsView: React.FC = () => {
             {statusMsg && <span className="text-[#BAE6FD]">{statusMsg}</span>}
           </div>
         </form>
-      </section>
+      </SlidingDrawerBox>
 
       {/* Default Simulator Calibration */}
-      <section className="p-5 space-y-4 text-xs">
-        <h3 className="text-sm font-semibold uppercase tracking-wider text-[#889DBB]">
-          Preferencias del Monitor ECG
-        </h3>
+      <SlidingDrawerBox
+        title="Preferencias del Monitor ECG"
+        badge={`${persisted.settings.defaultSpeed} mm/s · ${persisted.settings.defaultGain} mm/mV · ${persisted.settings.defaultSamplingHz} Hz · ${
+          (persisted.settings.displayTheme ?? 'monitor') === 'paper' ? 'Papel ECG' : 'Monitor OLED'
+        }`}
+        icon={<SlidersHorizontal className="w-4 h-4 text-[#BAE6FD]" aria-hidden="true" />}
+        defaultOpen
+        maxHeightClass="max-h-[540px]"
+      >
+        <div className="p-4 sm:p-5 space-y-4 text-xs">
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
           <div className="space-y-1.5">
             <span className="text-[#889DBB] block">Velocidad predeterminada</span>
@@ -393,74 +298,195 @@ export const SettingsView: React.FC = () => {
             />
             <span>Sonido clínico al capturar imagen del ECG</span>
           </label>
+          </div>
         </div>
-      </section>
+      </SlidingDrawerBox>
 
-      {/* Persistence & Local vs External Sync Info */}
-      <section className="p-5 space-y-4 text-xs">
-        <div className="flex items-center gap-2">
-          <Database className="w-4 h-4 text-[#BAE6FD]" aria-hidden="true" />
-          <h3 className="text-sm font-semibold uppercase tracking-wider text-[#889DBB]">
-            Almacenamiento y Sincronización
-          </h3>
+      {/* Native PWA Installation */}
+      <SlidingDrawerBox
+        title="Instalación como App Nativa (PWA)"
+        badge="Acceso sin conexión y pantalla completa"
+        icon={<Smartphone className="w-4 h-4 text-[#38BDF8]" aria-hidden="true" />}
+        defaultOpen={false}
+        maxHeightClass="max-h-80"
+      >
+        <div className="p-4 sm:p-5">
+          <PWAInstallButton variant="card" />
         </div>
-        <p className="text-[#889DBB] leading-relaxed">
-          Modo activo:{' '}
-          <strong className="text-[#38BDF8]">
-            {storageMode === 'indexeddb' ? 'Modo Local Persistente (IndexedDB)' : 'Modo Local'}
-          </strong>
-          . Tu progreso de Academia, estadísticas de ritmos, historial de evaluaciones y configuraciones del Simulador se guardan localmente en este dispositivo. No hay un servidor externo Supabase/PostgreSQL configurado en esta sesión, por lo que puedes exportar e importar tus datos en JSON cuando cambies de dispositivo.
-        </p>
+      </SlidingDrawerBox>
 
-        <div className="flex flex-wrap items-center gap-3">
-          <button
-            type="button"
-            onClick={handleExportJson}
-            className="px-3.5 py-2 bg-[#1B2942] hover:bg-[#233452] border border-[#24344D] text-[#EDF4FC] font-medium inline-flex items-center gap-1.5 rounded-sm"
-          >
-            <Download className="w-3.5 h-3.5 text-[#BAE6FD]" aria-hidden="true" />
-            <span>Exportar respaldo JSON</span>
-          </button>
-
-          <label className="px-3.5 py-2 bg-[#1B2942] hover:bg-[#233452] border border-[#24344D] text-[#EDF4FC] font-medium inline-flex items-center gap-1.5 cursor-pointer rounded-sm">
-            <Upload className="w-3.5 h-3.5 text-[#38BDF8]" aria-hidden="true" />
-            <span>Importar respaldo JSON</span>
-            <input type="file" accept="application/json" onChange={handleImportJson} className="sr-only" />
-          </label>
-
-          {!confirmReset ? (
+      {/* In-App APK Updates (GitHub Releases) */}
+      <SlidingDrawerBox
+        title="Actualizaciones de la App (APK)"
+        badge={`Versión instalada: v${CURRENT_APP_VERSION}${
+          CURRENT_BUILD_NUMBER > 0 ? ` · #${CURRENT_BUILD_NUMBER}` : ''
+        }`}
+        icon={<RefreshCw className="w-4 h-4 text-[#38BDF8]" aria-hidden="true" />}
+        defaultOpen={false}
+        maxHeightClass="max-h-96"
+      >
+        <div className="p-4 sm:p-5 space-y-3 text-xs">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <p className="text-[#889DBB]">
+              Versión instalada:{' '}
+              <span className="font-mono-tabular text-[#EDF4FC] font-semibold">
+                v{CURRENT_APP_VERSION}
+              </span>
+              {CURRENT_BUILD_NUMBER > 0 && (
+                <span className="font-mono-tabular text-[#889DBB]">
+                  {' '}
+                  (compilación #{CURRENT_BUILD_NUMBER})
+                </span>
+              )}
+            </p>
             <button
               type="button"
-              onClick={() => setConfirmReset(true)}
-              className="px-3.5 py-2 bg-[#E34F55]/12 border border-[#E34F55]/40 text-[#E34F55] font-medium inline-flex items-center gap-1.5 rounded-sm"
+              disabled={checkingUpdate}
+              onClick={() => void handleCheckUpdate()}
+              className="min-h-[38px] px-3.5 py-2 bg-[#1B2942] hover:bg-[#233452] disabled:opacity-60 border border-[#24344D] hover:border-[#38BDF8] text-[#EDF4FC] font-medium inline-flex items-center gap-2 rounded-sm"
             >
-              <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
-              <span>Restablecer progreso</span>
+              <RefreshCw
+                className={`w-3.5 h-3.5 text-[#38BDF8] ${checkingUpdate ? 'animate-spin' : ''}`}
+                aria-hidden="true"
+              />
+              <span>{checkingUpdate ? 'Buscando...' : 'Buscar actualización'}</span>
             </button>
-          ) : (
-            <div className="flex items-center gap-2">
-              <button
-                type="button"
-                onClick={async () => {
-                  await resetAllProgress();
-                  setConfirmReset(false);
-                  setStatusMsg('Progreso local restablecido.');
-                }}
-                className="px-3 py-2 bg-[#E34F55] text-white font-semibold rounded-sm"
-              >
-                Confirmar borrado
-              </button>
-              <button
-                type="button"
-                onClick={() => setConfirmReset(false)}
-                className="px-3 py-2 bg-[#1B2942] border border-[#24344D] text-[#EDF4FC] rounded-sm"
-              >
-                Cancelar
-              </button>
+          </div>
+
+          {updateResult && (
+            <div
+              role="status"
+              className={`border p-3.5 space-y-2.5 rounded-sm ${
+                updateResult.status === 'update-available'
+                  ? 'border-[#38BDF8]/50 bg-[#131E33]'
+                  : updateResult.status === 'up-to-date'
+                  ? 'border-[#24344D] bg-[#0F172A]'
+                  : 'border-[#E5B85C]/40 bg-[#0F172A]'
+              }`}
+            >
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="inline-flex items-center gap-2 font-semibold text-[#EDF4FC]">
+                  {updateResult.status === 'up-to-date' && (
+                    <CheckCircle2 className="w-4 h-4 text-[#38BDF8] shrink-0" aria-hidden="true" />
+                  )}
+                  <span>{updateResult.message}</span>
+                </div>
+                {updateResult.publishedAt && (
+                  <span className="text-[11px] font-mono-tabular text-[#889DBB]">
+                    {new Date(updateResult.publishedAt).toLocaleDateString('es-ES', {
+                      day: '2-digit',
+                      month: 'short',
+                      year: 'numeric',
+                    })}
+                  </span>
+                )}
+              </div>
+
+              {updateResult.status === 'update-available' && (
+                <p className="text-[#889DBB] leading-relaxed">
+                  {updateResult.isSignedRelease
+                    ? 'Al descargar este APK firmado podrás instalarlo encima sin desinstalar y conservando todas tus puntuaciones.'
+                    : 'APK en modo debug: si Android no te deja instalar encima, configura el keystore fijo en los Secrets de GitHub.'}
+                </p>
+              )}
+
+              <div className="flex flex-wrap items-center gap-2">
+                {updateResult.apkDownloadUrl && updateResult.status === 'update-available' && (
+                  <button
+                    type="button"
+                    onClick={() => void openUpdateDownloadUrl(updateResult.apkDownloadUrl!)}
+                    className="min-h-[38px] px-4 py-2 bg-[#38BDF8] hover:bg-[#60CFFF] text-[#061221] font-semibold inline-flex items-center gap-2 rounded-sm"
+                  >
+                    <Download className="w-3.5 h-3.5" aria-hidden="true" />
+                    <span>
+                      Descargar APK
+                      {updateResult.apkSizeBytes ? ` (${formatBytes(updateResult.apkSizeBytes)})` : ''}
+                    </span>
+                  </button>
+                )}
+                {updateResult.releasePageUrl && (
+                  <button
+                    type="button"
+                    onClick={() => void openUpdateDownloadUrl(updateResult.releasePageUrl!)}
+                    className="min-h-[38px] px-3 py-2 border border-[#24344D] bg-[#131E33] hover:border-[#BAE6FD] text-[#BAE6FD] font-medium inline-flex items-center gap-1.5 rounded-sm"
+                  >
+                    <ExternalLink className="w-3.5 h-3.5" aria-hidden="true" />
+                    <span>Ver en GitHub Releases</span>
+                  </button>
+                )}
+              </div>
             </div>
           )}
         </div>
-      </section>
+      </SlidingDrawerBox>
+
+      {/* Persistence & Local vs External Sync Info */}
+      <SlidingDrawerBox
+        title="Almacenamiento, Respaldo JSON y Reinicio"
+        badge={storageMode === 'indexeddb' ? 'IndexedDB local persistente' : 'Almacenamiento local'}
+        icon={<Database className="w-4 h-4 text-[#BAE6FD]" aria-hidden="true" />}
+        defaultOpen={false}
+        maxHeightClass="max-h-96"
+      >
+        <div className="p-4 sm:p-5 space-y-4 text-xs">
+          <p className="text-[#889DBB] leading-relaxed">
+            Modo activo:{' '}
+            <strong className="text-[#38BDF8]">
+              {storageMode === 'indexeddb' ? 'Modo Local Persistente (IndexedDB)' : 'Modo Local'}
+            </strong>
+            . Tu progreso de Academia, estadísticas de ritmos, historial de evaluaciones y configuraciones del Simulador se guardan localmente en este dispositivo. Puedes exportar e importar tus datos en JSON cuando cambies de dispositivo.
+          </p>
+
+          <div className="flex flex-wrap items-center gap-3">
+            <button
+              type="button"
+              onClick={handleExportJson}
+              className="px-3.5 py-2 bg-[#1B2942] hover:bg-[#233452] border border-[#24344D] text-[#EDF4FC] font-medium inline-flex items-center gap-1.5 rounded-sm"
+            >
+              <Download className="w-3.5 h-3.5 text-[#BAE6FD]" aria-hidden="true" />
+              <span>Exportar respaldo JSON</span>
+            </button>
+
+            <label className="px-3.5 py-2 bg-[#1B2942] hover:bg-[#233452] border border-[#24344D] text-[#EDF4FC] font-medium inline-flex items-center gap-1.5 cursor-pointer rounded-sm">
+              <Upload className="w-3.5 h-3.5 text-[#38BDF8]" aria-hidden="true" />
+              <span>Importar respaldo JSON</span>
+              <input type="file" accept="application/json" onChange={handleImportJson} className="sr-only" />
+            </label>
+
+            {!confirmReset ? (
+              <button
+                type="button"
+                onClick={() => setConfirmReset(true)}
+                className="px-3.5 py-2 bg-[#E34F55]/12 border border-[#E34F55]/40 text-[#E34F55] font-medium inline-flex items-center gap-1.5 rounded-sm"
+              >
+                <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
+                <span>Restablecer progreso</span>
+              </button>
+            ) : (
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={async () => {
+                    await resetAllProgress();
+                    setConfirmReset(false);
+                    setStatusMsg('Progreso local restablecido.');
+                  }}
+                  className="px-3 py-2 bg-[#E34F55] text-white font-semibold rounded-sm"
+                >
+                  Confirmar borrado
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setConfirmReset(false)}
+                  className="px-3 py-2 bg-[#1B2942] border border-[#24344D] text-[#EDF4FC] rounded-sm"
+                >
+                  Cancelar
+                </button>
+              </div>
+            )}
+          </div>
+        </div>
+      </SlidingDrawerBox>
     </div>
   );
 };

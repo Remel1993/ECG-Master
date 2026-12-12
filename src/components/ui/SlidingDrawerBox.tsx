@@ -1,11 +1,15 @@
 import React, { useState } from 'react';
 import { ChevronDown } from 'lucide-react';
+import { useScrollChain } from '../../utils/scrollChain';
 
 interface SlidingDrawerBoxProps {
   title: string;
   badge?: string;
   icon?: React.ReactNode;
   defaultOpen?: boolean;
+  open?: boolean;
+  onToggle?: (nextOpen: boolean) => void;
+  compact?: boolean;
   maxHeightClass?: string;
   headerRightExtra?: React.ReactNode;
   children: React.ReactNode;
@@ -16,29 +20,55 @@ export const SlidingDrawerBox: React.FC<SlidingDrawerBoxProps> = ({
   badge,
   icon,
   defaultOpen = false,
+  open,
+  onToggle,
+  compact = false,
   maxHeightClass = 'max-h-60',
   headerRightExtra,
   children,
 }) => {
-  const [isOpen, setIsOpen] = useState(defaultOpen);
+  const [internalOpen, setInternalOpen] = useState(defaultOpen);
+  const isControlled = open !== undefined;
+  const isOpen = isControlled ? open : internalOpen;
+  const canClip = maxHeightClass !== 'max-h-none';
+  const { containerRef, hasOverflow } = useScrollChain<HTMLDivElement>(
+    isOpen && canClip,
+    `${isOpen}-${maxHeightClass}`
+  );
+
+  const handleToggle = () => {
+    const next = !isOpen;
+    if (!isControlled) {
+      setInternalOpen(next);
+    }
+    onToggle?.(next);
+  };
 
   return (
     <section className="border border-[#24344D] bg-[#131E33] rounded-sm overflow-hidden">
-      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 px-3.5 sm:px-4 py-3 bg-[#131E33]">
+      <div
+        className={`flex flex-wrap items-center justify-between gap-x-3 gap-y-2 bg-[#131E33] ${
+          compact ? 'px-3 py-2' : 'px-3.5 sm:px-4 py-3'
+        }`}
+      >
         <button
           type="button"
-          onClick={() => setIsOpen((v) => !v)}
+          onClick={handleToggle}
           aria-expanded={isOpen}
-          className="flex-1 min-w-[min(100%,250px)] flex items-center justify-between gap-2.5 text-left cursor-pointer group"
+          className="flex-1 min-w-[min(100%,220px)] flex items-center justify-between gap-2.5 text-left cursor-pointer group"
         >
           <div className="flex items-start gap-2.5 min-w-0 flex-1">
             {icon && <span className="shrink-0 mt-0.5">{icon}</span>}
             <div className="min-w-0 flex-1">
-              <div className="text-xs sm:text-sm font-semibold text-[#EDF4FC] group-hover:text-[#38BDF8] transition-colors leading-snug">
+              <div
+                className={`${
+                  compact ? 'text-xs' : 'text-xs sm:text-sm'
+                } font-semibold text-[#EDF4FC] group-hover:text-[#38BDF8] transition-colors leading-snug`}
+              >
                 {title}
               </div>
               {badge && (
-                <div className="text-[11px] font-mono-tabular text-[#889DBB] leading-snug mt-0.5">
+                <div className="text-[11px] font-mono-tabular text-[#889DBB] leading-snug mt-0.5 truncate">
                   {badge}
                 </div>
               )}
@@ -69,7 +99,12 @@ export const SlidingDrawerBox: React.FC<SlidingDrawerBoxProps> = ({
 
       {isOpen && (
         <div
-          className={`border-t border-[#24344D] bg-[#0B1220] overflow-y-auto overscroll-contain ${maxHeightClass}`}
+          ref={containerRef}
+          className={`border-t border-[#24344D] bg-[#0B1220] touch-pan-y overscroll-auto ${
+            canClip
+              ? `${maxHeightClass} ${hasOverflow ? 'overflow-y-auto' : 'overflow-visible'}`
+              : 'overflow-visible'
+          }`}
         >
           {children}
         </div>

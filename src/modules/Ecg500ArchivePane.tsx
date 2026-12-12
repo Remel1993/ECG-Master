@@ -16,6 +16,7 @@ import {
 import { Ecg12LeadView } from '../components/canvas/Ecg12LeadView';
 import { MiniEcgStrip } from '../components/canvas/MiniEcgStrip';
 import { ClinicalLeadSelector } from '../components/ui/ClinicalLeadSelector';
+import { SlidingDrawerBox } from '../components/ui/SlidingDrawerBox';
 import { getBibliographySourceById } from '../data/bibliography';
 import {
   ECG_500_CATALOG,
@@ -36,6 +37,7 @@ import {
   LeadName,
 } from '../types/ecg';
 import { resetScrollToTop } from '../utils/scrollUtils';
+import { useScrollChain } from '../utils/scrollChain';
 import { notifySubViewPushed, useBackInterceptor } from '../utils/backNavigation';
 
 interface Ecg500ArchivePaneProps {
@@ -113,10 +115,21 @@ export const Ecg500ArchivePane: React.FC<Ecg500ArchivePaneProps> = ({ subMode })
   const [stageIdx, setStageIdx] = useState<number>(0);
   const [evoLeadMode, setEvoLeadMode] = useState<'single' | 'twelve'>('single');
   const [evoLead, setEvoLead] = useState<LeadName>('V2');
+  const [evoTopicsOpen, setEvoTopicsOpen] = useState<boolean>(true);
 
   const listRef = useRef<HTMLDivElement>(null);
+  const { containerRef: evoListRef, hasOverflow: evoListHasOverflow } =
+    useScrollChain<HTMLDivElement>(
+      subMode === 'evolutions' && evoTopicsOpen,
+      `${evoCategoryFilter}-${evoTopicsOpen}`
+    );
+  useScrollChain<HTMLDivElement>(
+    subMode === 'archive',
+    `${categoryFilter}-${levelFilter}-${query}-${visibleLimit}`,
+    listRef
+  );
   const detailRef = useRef<HTMLElement>(null);
-  const evoSelectorRef = useRef<HTMLElement>(null);
+  const evoSelectorRef = useRef<HTMLDivElement>(null);
   const evoDetailRef = useRef<HTMLElement>(null);
   const stripSectionRef = useRef<HTMLDivElement>(null);
   const bottomStepperRef = useRef<HTMLDivElement>(null);
@@ -301,52 +314,26 @@ export const Ecg500ArchivePane: React.FC<Ecg500ArchivePaneProps> = ({ subMode })
           </span>
         </div>
 
-        <section
-          ref={evoSelectorRef}
-          className="scroll-mt-14 lg:scroll-mt-4 border border-[#24344D] bg-[#131E33] p-3.5 sm:p-4 space-y-3"
-        >
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div>
-              <h3 className="text-sm sm:text-base font-semibold text-[#EDF4FC]">
-                Evolución Temporal Electrocardiográfica
-              </h3>
+        <div ref={evoSelectorRef} className="scroll-mt-14 lg:scroll-mt-4">
+          <SlidingDrawerBox
+            title="Evolución Temporal Electrocardiográfica · Temas"
+            badge={`${activeSequence.title} · ${filteredSequences.length} de ${ECG_TEMPORAL_SEQUENCES.length} secuencias`}
+            icon={<Layers className="w-4 h-4 text-[#38BDF8]" aria-hidden="true" />}
+            open={evoTopicsOpen}
+            onToggle={setEvoTopicsOpen}
+            maxHeightClass="max-h-none"
+          >
+            <div className="p-3.5 sm:p-4 space-y-3">
               <p className="text-xs text-[#889DBB]">
-                Progresiones seriadas ordenadas por patología: desplaza la caja y toca un tema para ir directo a su trazado y estadios.
+                Progresiones seriadas ordenadas por patología: desplaza la caja y toca un tema para ir directo a su trazado y estadios. Puedes plegar este panel cuando compares las 12 derivaciones.
               </p>
-            </div>
-          </div>
 
-          <div className="flex flex-wrap items-center gap-1.5">
-            <button
-              type="button"
-              onClick={() => {
-                setEvoCategoryFilter('todas');
-                const first = ECG_TEMPORAL_SEQUENCES[0];
-                if (first) {
-                  setSelectedSeqId(first.id);
-                  setStageIdx(0);
-                  const rec = getEcg500ById(first.stages[0].ecgId);
-                  if (rec) setEvoLead(rec.affectedLeads[0] ?? 'II');
-                }
-              }}
-              className={`px-2.5 py-1 text-[11px] border rounded-sm text-left leading-snug max-w-full break-words transition-colors ${
-                evoCategoryFilter === 'todas'
-                  ? 'bg-[#38BDF8]/15 border-[#38BDF8] text-[#38BDF8]'
-                  : 'bg-[#0B1220] border-[#24344D] text-[#889DBB] hover:text-[#EDF4FC]'
-              }`}
-            >
-              Todas ({ECG_TEMPORAL_SEQUENCES.length})
-            </button>
-            {ECG_TEMPORAL_CATEGORIES.map((cat) => {
-              const count = ECG_TEMPORAL_SEQUENCES.filter((s) => s.category === cat.id).length;
-              if (count === 0) return null;
-              return (
+              <div className="flex flex-wrap items-center gap-1.5">
                 <button
-                  key={cat.id}
                   type="button"
                   onClick={() => {
-                    setEvoCategoryFilter(cat.id);
-                    const first = ECG_TEMPORAL_SEQUENCES.find((s) => s.category === cat.id);
+                    setEvoCategoryFilter('todas');
+                    const first = ECG_TEMPORAL_SEQUENCES[0];
                     if (first) {
                       setSelectedSeqId(first.id);
                       setStageIdx(0);
@@ -355,58 +342,88 @@ export const Ecg500ArchivePane: React.FC<Ecg500ArchivePaneProps> = ({ subMode })
                     }
                   }}
                   className={`px-2.5 py-1 text-[11px] border rounded-sm text-left leading-snug max-w-full break-words transition-colors ${
-                    evoCategoryFilter === cat.id
+                    evoCategoryFilter === 'todas'
                       ? 'bg-[#38BDF8]/15 border-[#38BDF8] text-[#38BDF8]'
-                      : 'bg-[#0B1220] border-[#24344D] text-[#889DBB] hover:text-[#EDF4FC]'
+                      : 'bg-[#131E33] border-[#24344D] text-[#889DBB] hover:text-[#EDF4FC]'
                   }`}
                 >
-                  {cat.label} ({count})
+                  Todas ({ECG_TEMPORAL_SEQUENCES.length})
                 </button>
-              );
-            })}
-          </div>
+                {ECG_TEMPORAL_CATEGORIES.map((cat) => {
+                  const count = ECG_TEMPORAL_SEQUENCES.filter((s) => s.category === cat.id).length;
+                  if (count === 0) return null;
+                  return (
+                    <button
+                      key={cat.id}
+                      type="button"
+                      onClick={() => {
+                        setEvoCategoryFilter(cat.id);
+                        const first = ECG_TEMPORAL_SEQUENCES.find((s) => s.category === cat.id);
+                        if (first) {
+                          setSelectedSeqId(first.id);
+                          setStageIdx(0);
+                          const rec = getEcg500ById(first.stages[0].ecgId);
+                          if (rec) setEvoLead(rec.affectedLeads[0] ?? 'II');
+                        }
+                      }}
+                      className={`px-2.5 py-1 text-[11px] border rounded-sm text-left leading-snug max-w-full break-words transition-colors ${
+                        evoCategoryFilter === cat.id
+                          ? 'bg-[#38BDF8]/15 border-[#38BDF8] text-[#38BDF8]'
+                          : 'bg-[#131E33] border-[#24344D] text-[#889DBB] hover:text-[#EDF4FC]'
+                      }`}
+                    >
+                      {cat.label} ({count})
+                    </button>
+                  );
+                })}
+              </div>
 
-          <div
-            role="region"
-            aria-label="Lista desplazable de progresiones electrocardiográficas"
-            className="max-h-[248px] sm:max-h-[296px] overflow-y-auto overscroll-contain touch-pan-y border border-[#24344D] bg-[#080E1A]/80 p-2 rounded-sm"
-          >
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
-              {filteredSequences.map((seq) => {
-                const active = seq.id === activeSequence.id;
-                const catLabel = seq.category ? evoCategoryLabelMap.get(seq.category) : undefined;
-                return (
-                  <button
-                    key={seq.id}
-                    type="button"
-                    onClick={() => {
-                      setSelectedSeqId(seq.id);
-                      setStageIdx(0);
-                      const rec = getEcg500ById(seq.stages[0].ecgId);
-                      if (rec) setEvoLead(rec.affectedLeads[0] ?? 'II');
-                      scrollToEvoTarget(evoDetailRef.current);
-                    }}
-                    className={`min-w-0 w-full p-3 text-left border transition-colors rounded-sm space-y-1.5 overflow-hidden ${
-                      active
-                        ? 'bg-[#1B2942] border-[#38BDF8] text-[#EDF4FC]'
-                        : 'bg-[#0B1220] border-[#24344D] text-[#889DBB] hover:border-[#BAE6FD] hover:text-[#EDF4FC]'
-                    }`}
-                  >
-                    {catLabel && evoCategoryFilter === 'todas' && (
-                      <div className="text-[10px] font-mono-tabular px-1.5 py-0.5 border border-[#24344D] bg-[#131E33] text-[#889DBB] rounded-sm w-fit max-w-full leading-snug break-words">
-                        {catLabel}
-                      </div>
-                    )}
-                    <div className="text-xs font-semibold leading-snug break-words">{seq.title}</div>
-                    <div className="text-[11px] font-mono-tabular text-[#BAE6FD] leading-snug break-words">
-                      {seq.stages.length} estadios · {seq.pathology}
-                    </div>
-                  </button>
-                );
-              })}
+              <div
+                ref={evoListRef}
+                role="region"
+                aria-label="Lista desplazable de progresiones electrocardiográficas"
+                className={`max-h-[248px] sm:max-h-[296px] overscroll-auto touch-pan-y border border-[#24344D] bg-[#080E1A]/80 p-2 rounded-sm ${
+                  evoListHasOverflow ? 'overflow-y-auto' : 'overflow-visible'
+                }`}
+              >
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
+                  {filteredSequences.map((seq) => {
+                    const active = seq.id === activeSequence.id;
+                    const catLabel = seq.category ? evoCategoryLabelMap.get(seq.category) : undefined;
+                    return (
+                      <button
+                        key={seq.id}
+                        type="button"
+                        onClick={() => {
+                          setSelectedSeqId(seq.id);
+                          setStageIdx(0);
+                          const rec = getEcg500ById(seq.stages[0].ecgId);
+                          if (rec) setEvoLead(rec.affectedLeads[0] ?? 'II');
+                          scrollToEvoTarget(evoDetailRef.current);
+                        }}
+                        className={`min-w-0 w-full p-3 text-left border transition-colors rounded-sm space-y-1.5 overflow-hidden ${
+                          active
+                            ? 'bg-[#1B2942] border-[#38BDF8] text-[#EDF4FC]'
+                            : 'bg-[#0B1220] border-[#24344D] text-[#889DBB] hover:border-[#BAE6FD] hover:text-[#EDF4FC]'
+                        }`}
+                      >
+                        {catLabel && evoCategoryFilter === 'todas' && (
+                          <div className="text-[10px] font-mono-tabular px-1.5 py-0.5 border border-[#24344D] bg-[#131E33] text-[#889DBB] rounded-sm w-fit max-w-full leading-snug break-words">
+                            {catLabel}
+                          </div>
+                        )}
+                        <div className="text-xs font-semibold leading-snug break-words">{seq.title}</div>
+                        <div className="text-[11px] font-mono-tabular text-[#BAE6FD] leading-snug break-words">
+                          {seq.stages.length} estadios · {seq.pathology}
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
             </div>
-          </div>
-        </section>
+          </SlidingDrawerBox>
+        </div>
 
         <section
           ref={evoDetailRef}
@@ -433,7 +450,10 @@ export const Ecg500ArchivePane: React.FC<Ecg500ArchivePaneProps> = ({ subMode })
               <div className="flex flex-wrap gap-2 w-full sm:w-auto">
                 <button
                   type="button"
-                  onClick={() => scrollToEvoTarget(evoSelectorRef.current)}
+                  onClick={() => {
+                    setEvoTopicsOpen(true);
+                    scrollToEvoTarget(evoSelectorRef.current);
+                  }}
                   className="min-h-[38px] px-3 py-2 bg-[#1B2942] hover:bg-[#233452] border border-[#24344D] text-[#BAE6FD] text-xs font-medium inline-flex items-center justify-center gap-1.5 rounded-sm"
                 >
                   <ArrowUp className="w-3.5 h-3.5" aria-hidden="true" />
@@ -485,7 +505,7 @@ export const Ecg500ArchivePane: React.FC<Ecg500ArchivePaneProps> = ({ subMode })
 
           <div className="p-3.5 sm:p-4 bg-[#0B1220] space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="flex flex-wrap items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2 min-w-0">
                 <span className="text-xs font-mono-tabular text-[#38BDF8] font-semibold">
                   {activeStageRecord.id}
                 </span>
@@ -495,6 +515,38 @@ export const Ecg500ArchivePane: React.FC<Ecg500ArchivePaneProps> = ({ subMode })
               </div>
 
               <div className="flex flex-wrap items-center gap-2">
+                <div
+                  className="inline-flex items-center border border-[#24344D] bg-[#131E33] rounded-sm overflow-hidden"
+                  role="group"
+                  aria-label="Comparar estadios de progresión"
+                >
+                  <button
+                    type="button"
+                    disabled={clampedStageIdx === 0}
+                    onClick={() => setStageIdx((i) => Math.max(0, i - 1))}
+                    title="Estadio anterior"
+                    aria-label="Estadio anterior"
+                    className="min-h-[32px] px-2 py-1 text-[#EDF4FC] hover:bg-[#1B2942] disabled:opacity-35 disabled:pointer-events-none transition-colors inline-flex items-center justify-center border-r border-[#24344D]"
+                  >
+                    <ChevronLeft className="w-4 h-4" aria-hidden="true" />
+                  </button>
+                  <span className="px-2.5 py-1 text-[11px] font-mono-tabular text-[#BAE6FD] whitespace-nowrap">
+                    {clampedStageIdx + 1}/{activeSequence.stages.length} · {activeStage.timeOffsetLabel}
+                  </span>
+                  <button
+                    type="button"
+                    disabled={clampedStageIdx >= activeSequence.stages.length - 1}
+                    onClick={() =>
+                      setStageIdx((i) => Math.min(activeSequence.stages.length - 1, i + 1))
+                    }
+                    title="Siguiente estadio"
+                    aria-label="Siguiente estadio"
+                    className="min-h-[32px] px-2 py-1 text-[#EDF4FC] hover:bg-[#1B2942] disabled:opacity-35 disabled:pointer-events-none transition-colors inline-flex items-center justify-center border-l border-[#24344D]"
+                  >
+                    <ChevronRight className="w-4 h-4" aria-hidden="true" />
+                  </button>
+                </div>
+
                 <div className="inline-flex flex-wrap max-w-full border border-[#24344D] bg-[#24344D] gap-px rounded-sm overflow-hidden">
                   <button
                     type="button"
@@ -508,10 +560,11 @@ export const Ecg500ArchivePane: React.FC<Ecg500ArchivePaneProps> = ({ subMode })
                   <button
                     type="button"
                     onClick={() => setEvoLeadMode('twelve')}
-                    className={`px-2.5 py-1.5 text-[11px] font-medium leading-tight ${
+                    className={`px-2.5 py-1.5 text-[11px] font-medium leading-tight inline-flex items-center gap-1 ${
                       evoLeadMode === 'twelve' ? 'bg-[#38BDF8]/15 text-[#38BDF8]' : 'bg-[#131E33] text-[#889DBB]'
                     }`}
                   >
+                    <Layers className="w-3 h-3 shrink-0" />
                     12 Derivaciones
                   </button>
                 </div>
@@ -559,6 +612,34 @@ export const Ecg500ArchivePane: React.FC<Ecg500ArchivePaneProps> = ({ subMode })
                 height={isMobile ? 132 : 168}
                 label={`${activeStageRecord.id} · ${evoLead} · ${activeStage.timeOffsetLabel}`}
               />
+            )}
+
+            {evoLeadMode === 'twelve' && (
+              <div className="flex flex-wrap items-center justify-between gap-2 border border-[#24344D] bg-[#131E33] px-3 py-2 rounded-sm">
+                <button
+                  type="button"
+                  disabled={clampedStageIdx === 0}
+                  onClick={() => setStageIdx((i) => Math.max(0, i - 1))}
+                  className="min-h-[34px] px-2.5 py-1 bg-[#1B2942] hover:bg-[#233452] border border-[#24344D] text-xs font-medium text-[#EDF4FC] disabled:opacity-40 disabled:pointer-events-none inline-flex items-center gap-1.5 rounded-sm transition-colors"
+                >
+                  <ChevronLeft className="w-4 h-4" aria-hidden="true" />
+                  <span>Anterior (12D)</span>
+                </button>
+                <div className="text-[11px] font-mono-tabular text-[#BAE6FD] text-center">
+                  Estadio {clampedStageIdx + 1} de {activeSequence.stages.length} · {activeStage.stageLabel}
+                </div>
+                <button
+                  type="button"
+                  disabled={clampedStageIdx >= activeSequence.stages.length - 1}
+                  onClick={() =>
+                    setStageIdx((i) => Math.min(activeSequence.stages.length - 1, i + 1))
+                  }
+                  className="min-h-[34px] px-2.5 py-1 bg-[#38BDF8] hover:bg-[#60CFFF] text-[#061221] text-xs font-semibold disabled:opacity-40 disabled:pointer-events-none inline-flex items-center gap-1.5 rounded-sm transition-colors"
+                >
+                  <span>Siguiente (12D)</span>
+                  <ChevronRight className="w-4 h-4" aria-hidden="true" />
+                </button>
+              </div>
             )}
 
             <div className="border border-[#24344D] bg-[#131E33] p-3 text-xs space-y-2">
@@ -680,84 +761,97 @@ export const Ecg500ArchivePane: React.FC<Ecg500ArchivePaneProps> = ({ subMode })
           </div>
         </div>
 
-        {/* Difficulty Levels & Sort Order */}
-        <div className="px-3 sm:px-4 py-2 bg-[#080E1A] flex flex-wrap items-center justify-between gap-2">
-          <div className="flex flex-wrap items-center gap-1.5 min-w-0 max-w-full">
-            <span className="text-[10px] font-mono-tabular text-[#889DBB] shrink-0 mr-1">NIVEL:</span>
-            {LEVELS.map((lvl) => (
+        {/* Collapsible Difficulty Levels, Sort Order & 8 Clinical Categories */}
+        <SlidingDrawerBox
+          title="Filtros por nivel, orden y 8 categorías"
+          badge={`${levelFilter === 'todos' ? 'Todos los niveles' : levelFilter} · ${
+            categoryFilter === 'todas'
+              ? 'Todas las categorías'
+              : ECG_500_CATEGORIES.find((c) => c.id === categoryFilter)?.shortTitle ?? categoryFilter
+          } · ${filteredRecords.length} resultados`}
+          compact
+          defaultOpen={false}
+          maxHeightClass="max-h-96"
+        >
+          <div className="divide-y divide-[#24344D]">
+            <div className="px-3 sm:px-4 py-2 bg-[#080E1A] flex flex-wrap items-center justify-between gap-2">
+              <div className="flex flex-wrap items-center gap-1.5 min-w-0 max-w-full">
+                <span className="text-[10px] font-mono-tabular text-[#889DBB] shrink-0 mr-1">NIVEL:</span>
+                {LEVELS.map((lvl) => (
+                  <button
+                    key={lvl}
+                    type="button"
+                    onClick={() => setLevelFilter(lvl)}
+                    className={`px-2.5 py-1 text-[11px] border rounded-sm leading-tight max-w-full transition-colors ${
+                      levelFilter === lvl
+                        ? 'bg-[#BAE6FD]/15 border-[#BAE6FD] text-[#BAE6FD]'
+                        : 'bg-[#0B1220] border-[#24344D] text-[#889DBB] hover:text-[#EDF4FC]'
+                    }`}
+                  >
+                    {lvl === 'todos' ? 'Todos los niveles' : lvl}
+                  </button>
+                ))}
+              </div>
+              <div className="flex flex-wrap items-center gap-2.5">
+                <div className="inline-flex items-center border border-[#24344D] bg-[#24344D] gap-px rounded-sm overflow-hidden">
+                  <button
+                    type="button"
+                    onClick={() => setSortBy('clinical')}
+                    className={`px-2 py-1 text-[11px] leading-tight transition-colors ${
+                      sortBy === 'clinical'
+                        ? 'bg-[#38BDF8]/15 text-[#38BDF8] font-medium'
+                        : 'bg-[#0B1220] text-[#889DBB] hover:text-[#EDF4FC]'
+                    }`}
+                  >
+                    Orden clínico
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setSortBy('id')}
+                    className={`px-2 py-1 text-[11px] leading-tight transition-colors ${
+                      sortBy === 'id'
+                        ? 'bg-[#38BDF8]/15 text-[#38BDF8] font-medium'
+                        : 'bg-[#0B1220] text-[#889DBB] hover:text-[#EDF4FC]'
+                    }`}
+                  >
+                    Por ID
+                  </button>
+                </div>
+                <span className="text-[11px] font-mono-tabular text-[#889DBB]">
+                  {filteredRecords.length} resultados
+                </span>
+              </div>
+            </div>
+
+            <div className="px-3 sm:px-4 py-2.5 flex flex-wrap items-center gap-1.5 bg-[#0F172A]">
               <button
-                key={lvl}
                 type="button"
-                onClick={() => setLevelFilter(lvl)}
-                className={`px-2.5 py-1 text-[11px] border rounded-sm leading-tight max-w-full transition-colors ${
-                  levelFilter === lvl
-                    ? 'bg-[#BAE6FD]/15 border-[#BAE6FD] text-[#BAE6FD]'
+                onClick={() => setCategoryFilter('todas')}
+                className={`min-h-[34px] px-2.5 py-1 border text-xs font-medium transition-colors text-left leading-snug max-w-full rounded-sm ${
+                  categoryFilter === 'todas'
+                    ? 'bg-[#38BDF8]/15 border-[#38BDF8] text-[#38BDF8]'
                     : 'bg-[#0B1220] border-[#24344D] text-[#889DBB] hover:text-[#EDF4FC]'
                 }`}
               >
-                {lvl === 'todos' ? 'Todos los niveles' : lvl}
+                Todas ({ECG_500_CATALOG.length})
               </button>
-            ))}
-          </div>
-          <div className="flex flex-wrap items-center gap-2.5">
-            <div className="inline-flex items-center border border-[#24344D] bg-[#24344D] gap-px rounded-sm overflow-hidden">
-              <button
-                type="button"
-                onClick={() => setSortBy('clinical')}
-                className={`px-2 py-1 text-[11px] leading-tight transition-colors ${
-                  sortBy === 'clinical'
-                    ? 'bg-[#38BDF8]/15 text-[#38BDF8] font-medium'
-                    : 'bg-[#0B1220] text-[#889DBB] hover:text-[#EDF4FC]'
-                }`}
-              >
-                Orden clínico
-              </button>
-              <button
-                type="button"
-                onClick={() => setSortBy('id')}
-                className={`px-2 py-1 text-[11px] leading-tight transition-colors ${
-                  sortBy === 'id'
-                    ? 'bg-[#38BDF8]/15 text-[#38BDF8] font-medium'
-                    : 'bg-[#0B1220] text-[#889DBB] hover:text-[#EDF4FC]'
-                }`}
-              >
-                Por ID
-              </button>
+              {ECG_500_CATEGORIES.map((cat) => (
+                <button
+                  key={cat.id}
+                  type="button"
+                  onClick={() => setCategoryFilter(cat.id)}
+                  className={`min-h-[34px] px-2.5 py-1 border text-xs font-medium transition-colors text-left leading-snug max-w-full rounded-sm ${
+                    categoryFilter === cat.id
+                      ? 'bg-[#38BDF8]/15 border-[#38BDF8] text-[#38BDF8]'
+                      : 'bg-[#0B1220] border-[#24344D] text-[#889DBB] hover:text-[#EDF4FC]'
+                  }`}
+                >
+                  {cat.code}. {cat.shortTitle} ({cat.targetCount})
+                </button>
+              ))}
             </div>
-            <span className="text-[11px] font-mono-tabular text-[#889DBB]">
-              {filteredRecords.length} resultados
-            </span>
           </div>
-        </div>
-
-        {/* 8 Mandatory Categories */}
-        <div className="px-3 sm:px-4 py-2.5 flex flex-wrap items-center gap-1.5 bg-[#0F172A]">
-          <button
-            type="button"
-            onClick={() => setCategoryFilter('todas')}
-            className={`min-h-[34px] px-2.5 py-1 border text-xs font-medium transition-colors text-left leading-snug max-w-full rounded-sm ${
-              categoryFilter === 'todas'
-                ? 'bg-[#38BDF8]/15 border-[#38BDF8] text-[#38BDF8]'
-                : 'bg-[#0B1220] border-[#24344D] text-[#889DBB] hover:text-[#EDF4FC]'
-            }`}
-          >
-            Todas ({ECG_500_CATALOG.length})
-          </button>
-          {ECG_500_CATEGORIES.map((cat) => (
-            <button
-              key={cat.id}
-              type="button"
-              onClick={() => setCategoryFilter(cat.id)}
-              className={`min-h-[34px] px-2.5 py-1 border text-xs font-medium transition-colors text-left leading-snug max-w-full rounded-sm ${
-                categoryFilter === cat.id
-                  ? 'bg-[#38BDF8]/15 border-[#38BDF8] text-[#38BDF8]'
-                  : 'bg-[#0B1220] border-[#24344D] text-[#889DBB] hover:text-[#EDF4FC]'
-              }`}
-            >
-              {cat.code}. {cat.shortTitle} ({cat.targetCount})
-            </button>
-          ))}
-        </div>
+        </SlidingDrawerBox>
       </section>
 
       {/* Master-Detail Workstation */}
@@ -765,7 +859,7 @@ export const Ecg500ArchivePane: React.FC<Ecg500ArchivePaneProps> = ({ subMode })
         {/* Directory List */}
         <div
           ref={listRef}
-          className={`lg:col-span-5 divide-y divide-[#24344D] lg:max-h-[960px] lg:overflow-y-auto bg-[#0F172A] ${
+          className={`lg:col-span-5 divide-y divide-[#24344D] lg:max-h-[960px] lg:overflow-y-auto overscroll-auto touch-pan-y bg-[#0F172A] ${
             mobileShowDetail ? 'hidden lg:block' : 'block'
           }`}
         >
@@ -1107,82 +1201,102 @@ export const Ecg500ArchivePane: React.FC<Ecg500ArchivePaneProps> = ({ subMode })
             </div>
           </div>
 
-          {/* Morphology, Interpretation, Findings, Differentials, Pitfalls & Bibliography */}
-          <div className="p-4 sm:p-5 space-y-4 text-xs leading-relaxed">
-            <div className="space-y-2 border border-[#24344D] bg-[#0F172A] p-3.5">
-              <h4 className="font-semibold text-[#EDF4FC]">Morfología detallada de ondas</h4>
-              <p className="text-[#CBD9EC]">
-                <strong className="text-[#BAE6FD]">Onda P:</strong> {selectedRecord.morphology.pWave}
-              </p>
-              <p className="text-[#CBD9EC]">
-                <strong className="text-[#BAE6FD]">Complejo QRS:</strong>{' '}
-                {selectedRecord.morphology.qrsComplex}
-              </p>
-              <p className="text-[#CBD9EC]">
-                <strong className="text-[#BAE6FD]">Onda T:</strong> {selectedRecord.morphology.tWave}
-              </p>
-            </div>
-
-            <div>
-              <h4 className="font-semibold text-[#38BDF8] mb-1">
-                Interpretación sistemática paso a paso
-              </h4>
-              <p className="text-[#CBD9EC]">{selectedRecord.interpretationExplanation}</p>
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <div>
-                <h4 className="font-semibold text-[#38BDF8] mb-1">Hallazgos característicos</h4>
-                <ul className="list-disc pl-4 space-y-1 text-[#CBD9EC]">
-                  {selectedRecord.characteristicFindings.map((f) => (
-                    <li key={f}>{f}</li>
-                  ))}
-                </ul>
+          {/* Morphology, Interpretation, Findings, Differentials, Pitfalls & Bibliography in Sliding Drawers */}
+          <div className="p-3.5 sm:p-4 space-y-2.5 bg-[#0F172A] text-xs leading-relaxed">
+            <SlidingDrawerBox
+              title="Morfología detallada de ondas e interpretación paso a paso"
+              badge="Onda P · Complejo QRS · Onda T · Lectura sistemática"
+              icon={<Activity className="w-4 h-4 text-[#38BDF8]" aria-hidden="true" />}
+              defaultOpen
+              maxHeightClass="max-h-96"
+            >
+              <div className="p-3.5 sm:p-4 space-y-3">
+                <div className="space-y-1.5 border border-[#24344D] bg-[#131E33] p-3">
+                  <p className="text-[#CBD9EC]">
+                    <strong className="text-[#BAE6FD]">Onda P:</strong> {selectedRecord.morphology.pWave}
+                  </p>
+                  <p className="text-[#CBD9EC]">
+                    <strong className="text-[#BAE6FD]">Complejo QRS:</strong>{' '}
+                    {selectedRecord.morphology.qrsComplex}
+                  </p>
+                  <p className="text-[#CBD9EC]">
+                    <strong className="text-[#BAE6FD]">Onda T:</strong> {selectedRecord.morphology.tWave}
+                  </p>
+                </div>
+                <div>
+                  <h4 className="font-semibold text-[#38BDF8] mb-1">
+                    Interpretación sistemática paso a paso
+                  </h4>
+                  <p className="text-[#CBD9EC]">{selectedRecord.interpretationExplanation}</p>
+                </div>
               </div>
-              <div>
-                <h4 className="font-semibold text-[#EDF4FC] mb-1">Diagnósticos diferenciales</h4>
-                <ul className="list-disc pl-4 space-y-1 text-[#889DBB]">
-                  {selectedRecord.differentialDiagnoses.map((d) => (
-                    <li key={d}>{d}</li>
-                  ))}
-                </ul>
+            </SlidingDrawerBox>
+
+            <SlidingDrawerBox
+              title="Hallazgos clave, diferenciales y errores frecuentes"
+              badge={`${selectedRecord.characteristicFindings.length} hallazgos · ${selectedRecord.differentialDiagnoses.length} diferenciales · ${selectedRecord.clinicalRelevance.commonPitfalls.length} alertas`}
+              icon={<AlertTriangle className="w-4 h-4 text-[#E5B85C]" aria-hidden="true" />}
+              defaultOpen={false}
+              maxHeightClass="max-h-96"
+            >
+              <div className="p-3.5 sm:p-4 space-y-4">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <div>
+                    <h4 className="font-semibold text-[#38BDF8] mb-1">Hallazgos característicos</h4>
+                    <ul className="list-disc pl-4 space-y-1 text-[#CBD9EC]">
+                      {selectedRecord.characteristicFindings.map((f) => (
+                        <li key={f}>{f}</li>
+                      ))}
+                    </ul>
+                  </div>
+                  <div>
+                    <h4 className="font-semibold text-[#EDF4FC] mb-1">Diagnósticos diferenciales</h4>
+                    <ul className="list-disc pl-4 space-y-1 text-[#889DBB]">
+                      {selectedRecord.differentialDiagnoses.map((d) => (
+                        <li key={d}>{d}</li>
+                      ))}
+                    </ul>
+                  </div>
+                </div>
+
+                <div className="border border-[#E5B85C]/30 bg-[#E5B85C]/8 p-3 space-y-1">
+                  <h4 className="font-semibold text-[#E5B85C] inline-flex items-center gap-1.5">
+                    <AlertTriangle className="w-3.5 h-3.5" aria-hidden="true" />
+                    <span>Errores frecuentes de interpretación</span>
+                  </h4>
+                  <ul className="list-disc pl-4 space-y-1 text-[#CBD9EC]">
+                    {selectedRecord.clinicalRelevance.commonPitfalls.map((p) => (
+                      <li key={p}>{p}</li>
+                    ))}
+                  </ul>
+                </div>
               </div>
-            </div>
+            </SlidingDrawerBox>
 
-            <div className="border border-[#E5B85C]/30 bg-[#E5B85C]/8 p-3 space-y-1">
-              <h4 className="font-semibold text-[#E5B85C] inline-flex items-center gap-1.5">
-                <AlertTriangle className="w-3.5 h-3.5" aria-hidden="true" />
-                <span>Errores frecuentes de interpretación</span>
-              </h4>
-              <ul className="list-disc pl-4 space-y-1 text-[#CBD9EC]">
-                {selectedRecord.clinicalRelevance.commonPitfalls.map((p) => (
-                  <li key={p}>{p}</li>
-                ))}
-              </ul>
-            </div>
-
-            <div className="border-t border-[#24344D] pt-3 space-y-2">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <h4 className="font-semibold text-[#BAE6FD] inline-flex items-center gap-1.5">
-                  <BookMarked className="w-3.5 h-3.5" aria-hidden="true" />
-                  <span>Referencias bibliográficas</span>
-                </h4>
+            <SlidingDrawerBox
+              title="Referencias bibliográficas vinculadas"
+              badge={`${selectedRecord.bibliography.length} fuentes`}
+              icon={<BookMarked className="w-4 h-4 text-[#BAE6FD]" aria-hidden="true" />}
+              defaultOpen={false}
+              maxHeightClass="max-h-72"
+              headerRightExtra={
                 <button
                   type="button"
                   onClick={() => setActiveModule('bibliografia')}
-                  className="text-[11px] text-[#38BDF8] hover:underline"
+                  className="text-[11px] text-[#38BDF8] hover:underline whitespace-nowrap"
                 >
                   Abrir Bibliografía
                 </button>
-              </div>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+              }
+            >
+              <div className="p-3.5 grid grid-cols-1 sm:grid-cols-2 gap-2">
                 {selectedRecord.bibliography.map((cite, idx) => {
                   const src = getBibliographySourceById(cite.sourceId);
                   if (!src) return null;
                   return (
                     <div
                       key={`${cite.sourceId}_${idx}`}
-                      className="border border-[#24344D] bg-[#0B1220] p-2.5 space-y-0.5 text-[11px]"
+                      className="border border-[#24344D] bg-[#131E33] p-2.5 space-y-0.5 text-[11px]"
                     >
                       <div className="font-semibold text-[#EDF4FC]">{src.title}</div>
                       <div className="text-[#889DBB]">
@@ -1193,7 +1307,7 @@ export const Ecg500ArchivePane: React.FC<Ecg500ArchivePaneProps> = ({ subMode })
                   );
                 })}
               </div>
-            </div>
+            </SlidingDrawerBox>
           </div>
 
           {/* Mobile Bottom Back-to-List Bar */}

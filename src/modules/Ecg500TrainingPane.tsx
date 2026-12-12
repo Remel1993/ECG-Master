@@ -9,6 +9,7 @@ import {
   Layers,
   RotateCcw,
   ShieldAlert,
+  SlidersHorizontal,
   Sparkles,
   Target,
   Timer,
@@ -19,6 +20,7 @@ import {
 import { Ecg12LeadView } from '../components/canvas/Ecg12LeadView';
 import { MiniEcgStrip } from '../components/canvas/MiniEcgStrip';
 import { ClinicalSelect } from '../components/ui/ClinicalSelect';
+import { SlidingDrawerBox } from '../components/ui/SlidingDrawerBox';
 import {
   ECG_500_CATEGORIES,
   Ecg500QuizQuestion,
@@ -343,8 +345,21 @@ export const Ecg500TrainingPane: React.FC = () => {
         </div>
 
         {/* Session Configuration Filters */}
-        <section className="border border-[#24344D] bg-[#131E33] p-3.5 sm:p-4 space-y-3">
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
+        <SlidingDrawerBox
+          title="Configuración de sesión y filtros"
+          badge={`${
+            categoryFilter === 'todas'
+              ? 'Todas las categorías'
+              : ECG_500_CATEGORIES.find((c) => c.id === categoryFilter)?.shortTitle ?? categoryFilter
+          } · ${levelFilter === 'todos' ? 'Todos los niveles' : levelFilter} · ${questionCount} trazados · ${
+            timerEnabled ? 'Cronómetro ON' : 'Sin cronómetro'
+          }`}
+          icon={<SlidersHorizontal className="w-4 h-4 text-[#38BDF8]" aria-hidden="true" />}
+          compact
+          defaultOpen={false}
+          maxHeightClass="max-h-96"
+        >
+          <div className="p-3.5 sm:p-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
             <div className="space-y-1">
               <span className="text-[11px] font-mono-tabular text-[#889DBB]">CATEGORÍA ({ECG_CATALOG_TOTAL} ECG)</span>
               <ClinicalSelect<Ecg500CategoryId | 'todas'>
@@ -400,7 +415,7 @@ export const Ecg500TrainingPane: React.FC = () => {
                 className={`min-h-[38px] px-3 border text-xs font-medium inline-flex items-center justify-center gap-2 rounded-sm ${
                   timerEnabled
                     ? 'bg-[#BAE6FD]/15 border-[#BAE6FD] text-[#BAE6FD]'
-                    : 'bg-[#0B1220] border-[#24344D] text-[#889DBB]'
+                    : 'bg-[#131E33] border-[#24344D] text-[#889DBB]'
                 }`}
               >
                 <Clock className="w-3.5 h-3.5" />
@@ -408,7 +423,7 @@ export const Ecg500TrainingPane: React.FC = () => {
               </button>
             </div>
           </div>
-        </section>
+        </SlidingDrawerBox>
 
         {/* Refuerzo de Ritmos Pendientes y Fallados */}
         {(analytics.failedRhythmIds.length > 0 ||

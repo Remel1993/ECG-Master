@@ -4,6 +4,7 @@ import {
   AlertTriangle,
   ArrowUpDown,
   Camera,
+  ChevronDown,
   ChevronLeft,
   ChevronRight,
   ClipboardList,
@@ -38,6 +39,7 @@ import {
 } from '../components/ui/EqualizerAlertPanel';
 import { EcgContractPanel } from '../components/ui/EcgContractPanel';
 import { SimulatorClinicalPanel } from '../components/ui/SimulatorClinicalPanel';
+import { SlidingDrawerBox } from '../components/ui/SlidingDrawerBox';
 import { RHYTHM_CATALOG, getRhythmById } from '../data/rhythms';
 import {
   CLINICAL_CONSTITUTION_PROFILES,
@@ -71,6 +73,7 @@ export const SimulatorView: React.FC = () => {
   const [mobileToolsOpen, setMobileToolsOpen] = useState(false);
   const [paramTab, setParamTab] = useState<ParamTab>('rhythm');
   const [bottomDockTab, setBottomDockTab] = useState<BottomDockTab>('clinical');
+  const [bottomDockOpen, setBottomDockOpen] = useState(true);
   const simRunning = useAppStore((s) => s.simRunning);
   const simResetToken = useAppStore((s) => s.simResetToken);
   const ecgParams = useAppStore((s) => s.ecgParams);
@@ -1030,16 +1033,23 @@ export const SimulatorView: React.FC = () => {
               )}
             </div>
 
-            {/* Unified Bottom Clinical & Contract Tabbed Dock */}
+            {/* Unified Collapsible Bottom Clinical & Contract Tabbed Dock */}
             <div className="space-y-2.5">
               {!blindMode && (
                 <div className="rounded-lg border border-[#24344D] bg-[#131E33] p-1.5 flex flex-wrap items-center justify-between gap-2 min-w-0">
                   <div className="flex flex-wrap items-center gap-1.5 min-w-0">
                     <button
                       type="button"
-                      onClick={() => setBottomDockTab('clinical')}
+                      onClick={() => {
+                        if (bottomDockTab === 'clinical' && bottomDockOpen) {
+                          setBottomDockOpen(false);
+                        } else {
+                          setBottomDockTab('clinical');
+                          setBottomDockOpen(true);
+                        }
+                      }}
                       className={`min-h-[36px] px-3 py-1.5 text-xs font-semibold rounded-md inline-flex items-center gap-1.5 transition-colors ${
-                        bottomDockTab === 'clinical'
+                        bottomDockTab === 'clinical' && bottomDockOpen
                           ? 'bg-[#38BDF8]/15 text-[#38BDF8] border border-[#38BDF8]/40'
                           : 'text-[#889DBB] hover:text-[#EDF4FC] border border-transparent'
                       }`}
@@ -1049,9 +1059,16 @@ export const SimulatorView: React.FC = () => {
                     </button>
                     <button
                       type="button"
-                      onClick={() => setBottomDockTab('contract')}
+                      onClick={() => {
+                        if (bottomDockTab === 'contract' && bottomDockOpen) {
+                          setBottomDockOpen(false);
+                        } else {
+                          setBottomDockTab('contract');
+                          setBottomDockOpen(true);
+                        }
+                      }}
                       className={`min-h-[36px] px-3 py-1.5 text-xs font-semibold rounded-md inline-flex items-center gap-1.5 transition-colors ${
-                        bottomDockTab === 'contract'
+                        bottomDockTab === 'contract' && bottomDockOpen
                           ? 'bg-[#38BDF8]/15 text-[#38BDF8] border border-[#38BDF8]/40'
                           : 'text-[#889DBB] hover:text-[#EDF4FC] border border-transparent'
                       }`}
@@ -1061,11 +1078,14 @@ export const SimulatorView: React.FC = () => {
                     </button>
                   </div>
 
-                  <div className="flex items-center gap-2 pr-1 text-[11px] font-mono-tabular">
+                  <div className="flex flex-wrap items-center gap-2 pr-1 text-[11px] font-mono-tabular">
                     {equalizerReport.suggestedAlternative && (
                       <button
                         type="button"
-                        onClick={() => setBottomDockTab('contract')}
+                        onClick={() => {
+                          setBottomDockTab('contract');
+                          setBottomDockOpen(true);
+                        }}
                         className="text-[#FDA4AF] hover:underline inline-flex items-center gap-1"
                       >
                         <AlertTriangle className="w-3 h-3" aria-hidden="true" />
@@ -1086,11 +1106,25 @@ export const SimulatorView: React.FC = () => {
                         Autochequeo {passedCount}/{totalChecks}
                       </span>
                     </span>
+                    <button
+                      type="button"
+                      onClick={() => setBottomDockOpen((v) => !v)}
+                      aria-expanded={bottomDockOpen}
+                      className="min-h-[30px] px-2 py-1 border border-[#24344D] bg-[#0B1220] hover:border-[#38BDF8] text-[#38BDF8] text-[11px] font-sans font-medium inline-flex items-center gap-1 rounded-md transition-colors"
+                    >
+                      <span>{bottomDockOpen ? 'Plegar' : 'Abrir'}</span>
+                      <ChevronDown
+                        className={`w-3.5 h-3.5 transition-transform duration-200 ${
+                          bottomDockOpen ? 'rotate-180' : ''
+                        }`}
+                        aria-hidden="true"
+                      />
+                    </button>
                   </div>
                 </div>
               )}
 
-              {(blindMode || bottomDockTab === 'clinical') && (
+              {(blindMode || (bottomDockOpen && bottomDockTab === 'clinical')) && (
                 <SimulatorClinicalPanel
                   rhythm={activeRhythm}
                   activeLead={monitorSettings.activeLead}
@@ -1104,7 +1138,7 @@ export const SimulatorView: React.FC = () => {
                 />
               )}
 
-              {!blindMode && bottomDockTab === 'contract' && (
+              {!blindMode && bottomDockOpen && bottomDockTab === 'contract' && (
                 <EcgContractPanel
                   contract={contract}
                   blindMode={blindMode}
@@ -1194,18 +1228,19 @@ export const SimulatorView: React.FC = () => {
                     </p>
                   </div>
 
-                  {/* Constitutional Patient Variability Presets */}
+                  {/* Constitutional Patient Variability Presets in Collapsible Drawer */}
                   {ecgParams.rhythmId !== 'asystole' && ecgParams.rhythmId !== 'vfib' && (
-                    <div className="space-y-1">
-                      <div className="flex flex-wrap items-center justify-between gap-2 text-[10px] text-[#889DBB]">
-                        <span>Variación clínica normal (Biotipo / Edad)</span>
-                        <span className="font-mono-tabular text-[#BAE6FD]">
-                          {CLINICAL_CONSTITUTION_PROFILES.find((p) =>
-                            isConstitutionMatched(p.id)
-                          )?.shortLabel ?? 'Personalizado'}
-                        </span>
-                      </div>
-                      <div className="grid grid-cols-2 sm:grid-cols-3 gap-1 p-1 rounded-md border border-[#24344D] bg-[#0B1220]">
+                    <SlidingDrawerBox
+                      title="Variación clínica normal (Biotipo / Edad)"
+                      badge={
+                        CLINICAL_CONSTITUTION_PROFILES.find((p) => isConstitutionMatched(p.id))
+                          ?.shortLabel ?? 'Personalizado'
+                      }
+                      compact
+                      defaultOpen={false}
+                      maxHeightClass="max-h-52"
+                    >
+                      <div className="grid grid-cols-2 sm:grid-cols-3 gap-1 p-1.5 bg-[#0B1220]">
                         {CLINICAL_CONSTITUTION_PROFILES.map((prof) => {
                           const selected = isConstitutionMatched(prof.id);
                           return (
@@ -1233,36 +1268,38 @@ export const SimulatorView: React.FC = () => {
                           );
                         })}
                       </div>
-                    </div>
+                    </SlidingDrawerBox>
                   )}
 
-                  {/* Acute STEMI ST Morphology Switcher */}
+                  {/* Acute STEMI ST Morphology Switcher in Collapsible Drawer */}
                   {(ecgParams.rhythmId.startsWith('stemi_') ||
                     ecgParams.rhythmId === 'prinzmetal_vasospasm' ||
                     ecgParams.rhythmId === 'kounis_syndrome') &&
                     ecgParams.rhythmId !== 'stemi_posterior' && (
-                      <div className="space-y-1">
-                        <div className="flex flex-wrap items-center justify-between gap-2 text-[10px] text-[#889DBB]">
-                          <span>Morfología ST (SCACEST / IAMCEST)</span>
-                          <span className="font-mono-tabular text-[#E5B85C]">
-                            {ecgParams.variantMod === 'stemi_concave'
-                              ? 'Cóncavo'
-                              : ecgParams.variantMod === 'stemi_straight'
-                              ? 'Recto / Plano'
-                              : ecgParams.variantMod === 'stemi_high_j_straight'
-                              ? 'Punto J alto + Recto'
-                              : ecgParams.variantMod === 'stemi_high_j_plateau'
-                              ? 'Punto J alto + Meseta'
-                              : ecgParams.variantMod === 'stemi_high_j_concave'
-                              ? 'Punto J alto + Cóncavo'
-                              : ecgParams.variantMod === 'stemi_high_j_convex'
-                              ? 'Punto J alto + Convexo'
-                              : ecgParams.variantMod === 'stemi_minimal'
-                              ? 'Elevación mínima'
-                              : 'Convexo clásico'}
-                          </span>
-                        </div>
-                        <div className="grid grid-cols-2 sm:grid-cols-4 gap-1 p-1 rounded-md border border-[#24344D] bg-[#0B1220]">
+                      <SlidingDrawerBox
+                        title="Morfología ST (SCACEST / IAMCEST)"
+                        badge={
+                          ecgParams.variantMod === 'stemi_concave'
+                            ? 'Cóncavo'
+                            : ecgParams.variantMod === 'stemi_straight'
+                            ? 'Recto / Plano'
+                            : ecgParams.variantMod === 'stemi_high_j_straight'
+                            ? 'Punto J alto + Recto'
+                            : ecgParams.variantMod === 'stemi_high_j_plateau'
+                            ? 'Punto J alto + Meseta'
+                            : ecgParams.variantMod === 'stemi_high_j_concave'
+                            ? 'Punto J alto + Cóncavo'
+                            : ecgParams.variantMod === 'stemi_high_j_convex'
+                            ? 'Punto J alto + Convexo'
+                            : ecgParams.variantMod === 'stemi_minimal'
+                            ? 'Elevación mínima'
+                            : 'Convexo clásico'
+                        }
+                        compact
+                        defaultOpen={false}
+                        maxHeightClass="max-h-56"
+                      >
+                        <div className="grid grid-cols-2 sm:grid-cols-4 gap-1 p-1.5 bg-[#0B1220]">
                           {(
                             [
                               { id: undefined, label: 'Convexo clásico' },
@@ -1302,7 +1339,7 @@ export const SimulatorView: React.FC = () => {
                             );
                           })}
                         </div>
-                      </div>
+                      </SlidingDrawerBox>
                     )}
 
                   {/* Fixed-height status strip */}
@@ -1561,14 +1598,29 @@ export const SimulatorView: React.FC = () => {
             </div>
 
             {!blindMode && (
-              <div className="p-3.5 sm:p-4 bg-[#0B1220]">
-                <EqualizerAlertPanel
-                  report={equalizerReport}
-                  onRestoreBaseline={restoreSimulatorBaseline}
-                  onResetToNormal={resetSimulatorToNormal}
-                  onResetSingleParam={(key) => resetSimulatorParam(key)}
-                  onApplyAlternative={(alt) => updateEcgParams(alt)}
-                />
+              <div className="p-3 bg-[#0B1220]">
+                <SlidingDrawerBox
+                  title="Alertas y coherencia del ecualizador"
+                  badge={
+                    equalizerReport.hasAlterations
+                      ? `${equalizerReport.alteredKeys.length} parámetros modificados`
+                      : 'Sin alteraciones respecto a la base'
+                  }
+                  icon={<AlertTriangle className="w-4 h-4 text-[#E5B85C]" aria-hidden="true" />}
+                  compact
+                  defaultOpen={false}
+                  maxHeightClass="max-h-80"
+                >
+                  <div className="p-2.5">
+                    <EqualizerAlertPanel
+                      report={equalizerReport}
+                      onRestoreBaseline={restoreSimulatorBaseline}
+                      onResetToNormal={resetSimulatorToNormal}
+                      onResetSingleParam={(key) => resetSimulatorParam(key)}
+                      onApplyAlternative={(alt) => updateEcgParams(alt)}
+                    />
+                  </div>
+                </SlidingDrawerBox>
               </div>
             )}
           </aside>

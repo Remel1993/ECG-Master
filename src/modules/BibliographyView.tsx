@@ -20,6 +20,7 @@ import {
   Upload,
 } from 'lucide-react';
 import { ClinicalSelect } from '../components/ui/ClinicalSelect';
+import { SlidingDrawerBox } from '../components/ui/SlidingDrawerBox';
 import {
   MasterclassViewer,
   MedicalPlateVisual,
@@ -614,7 +615,7 @@ export const BibliographyView: React.FC = () => {
               )}
             </div>
 
-            <div className="divide-y divide-[#24344D] lg:max-h-[820px] lg:overflow-y-auto">
+            <div className="divide-y divide-[#24344D] lg:max-h-[820px] lg:overflow-y-auto overscroll-auto touch-pan-y">
               {filteredSources.map((src) => {
                 const isSelected = src.id === activeSource.id;
                 const citedIds = new Set(
@@ -841,149 +842,166 @@ export const BibliographyView: React.FC = () => {
               );
             })()}
 
-            {/* Key Takeaways */}
-            {activeSource.keyTakeaways && activeSource.keyTakeaways.length > 0 && (
-              <div className="p-4 sm:p-5 bg-[#0F172A] space-y-2">
-                <h4 className="text-xs font-semibold uppercase tracking-wider text-[#38BDF8] inline-flex items-center gap-1.5">
-                  <Sparkles className="w-3.5 h-3.5" aria-hidden="true" />
-                  <span>Perlas y Aportes Clínicos Clave</span>
-                </h4>
-                <ul className="space-y-1.5">
-                  {activeSource.keyTakeaways.map((point) => (
-                    <li
-                      key={point}
-                      className="text-xs text-[#CBD9EC] leading-relaxed flex items-start gap-2"
-                    >
-                      <CheckCircle2 className="w-3.5 h-3.5 text-[#38BDF8] shrink-0 mt-0.5" aria-hidden="true" />
-                      <span>{point}</span>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            )}
+            <div className="p-4 sm:p-5 bg-[#0F172A] space-y-3">
+              {/* Key Takeaways */}
+              {activeSource.keyTakeaways && activeSource.keyTakeaways.length > 0 && (
+                <SlidingDrawerBox
+                  title="Perlas y Aportes Clínicos Clave"
+                  badge={`${activeSource.keyTakeaways.length} puntos clave`}
+                  icon={<Sparkles className="w-4 h-4 text-[#38BDF8]" aria-hidden="true" />}
+                  defaultOpen={false}
+                  maxHeightClass="max-h-72"
+                >
+                  <div className="p-4 space-y-1.5">
+                    <ul className="space-y-1.5">
+                      {activeSource.keyTakeaways.map((point) => (
+                        <li
+                          key={point}
+                          className="text-xs text-[#CBD9EC] leading-relaxed flex items-start gap-2"
+                        >
+                          <CheckCircle2 className="w-3.5 h-3.5 text-[#38BDF8] shrink-0 mt-0.5" aria-hidden="true" />
+                          <span>{point}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                </SlidingDrawerBox>
+              )}
 
-            {/* Interactive Chapters (click to filter linked rhythms below) */}
-            <div className="p-4 sm:p-5 space-y-2.5">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <h4 className="text-xs font-semibold uppercase tracking-wider text-[#EDF4FC]">
-                  Capítulos / Secciones Indexadas
-                </h4>
-                {selectedChapterFilter ? (
+              {/* Interactive Chapters (click to filter linked rhythms below) */}
+              <SlidingDrawerBox
+                title="Capítulos / Secciones Indexadas"
+                badge={
+                  selectedChapterFilter
+                    ? `Filtro: ${selectedChapterFilter}`
+                    : `${activeSource.chapters.length} secciones`
+                }
+                icon={<BookMarked className="w-4 h-4 text-[#BAE6FD]" aria-hidden="true" />}
+                defaultOpen={false}
+                maxHeightClass="max-h-80"
+                headerRightExtra={
+                  selectedChapterFilter ? (
+                    <button
+                      type="button"
+                      onClick={() => setSelectedChapterFilter(null)}
+                      className="text-[11px] text-[#38BDF8] hover:underline cursor-pointer"
+                    >
+                      Mostrar todos ({rhythmsForSource.length})
+                    </button>
+                  ) : undefined
+                }
+              >
+                <div className="p-4 space-y-3">
+                  <div className="text-[11px] font-mono-tabular text-[#889DBB]">
+                    Toca un capítulo para filtrar los trazados vinculados debajo.
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 text-xs">
+                    {activeSource.chapters.map((ch) => {
+                      const active = selectedChapterFilter === ch;
+                      return (
+                        <button
+                          key={ch}
+                          type="button"
+                          onClick={() => setSelectedChapterFilter(active ? null : ch)}
+                          className={`text-left border px-2.5 py-2 transition-colors flex items-center justify-between gap-2 cursor-pointer rounded-sm ${
+                            active
+                              ? 'border-[#38BDF8] bg-[#38BDF8]/12 text-[#EDF4FC]'
+                              : 'border-[#24344D] bg-[#131E33] text-[#CBD9EC] hover:border-[#BAE6FD]'
+                          }`}
+                        >
+                          <span className="leading-snug">{ch}</span>
+                          <ChevronRight
+                            className={`w-3.5 h-3.5 shrink-0 ${
+                              active ? 'text-[#38BDF8]' : 'text-[#889DBB]'
+                            }`}
+                            aria-hidden="true"
+                          />
+                        </button>
+                      );
+                    })}
+                  </div>
+                  {rulesForSource.length > 0 && (
+                    <div className="pt-2 flex flex-wrap items-center gap-2 border-t border-[#24344D]">
+                      {rulesForSource.map((rule) => (
+                        <button
+                          key={rule.id}
+                          type="button"
+                          onClick={() => setActiveTab('reglas')}
+                          className="px-3 py-1.5 bg-[#131E33] border border-[#24344D] hover:border-[#38BDF8] text-[11px] font-medium text-[#38BDF8] inline-flex items-center gap-1.5 rounded-sm transition-colors cursor-pointer"
+                        >
+                          <Calculator className="w-3.5 h-3.5" aria-hidden="true" />
+                          <span>Ver regla documentada: {rule.title}</span>
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              </SlidingDrawerBox>
+
+              {/* Linked Rhythms */}
+              <SlidingDrawerBox
+                title={`Trazados y Ritmos Vinculados (${displayedRhythmsForSource.length}${
+                  selectedChapterFilter ? ` de ${rhythmsForSource.length}` : ''
+                })`}
+                badge={selectedChapterFilter ?? 'Acceso directo a Ficha y Simulador'}
+                icon={<Activity className="w-4 h-4 text-[#38BDF8]" aria-hidden="true" />}
+                defaultOpen
+                maxHeightClass="max-h-[380px]"
+                headerRightExtra={
                   <button
                     type="button"
-                    onClick={() => setSelectedChapterFilter(null)}
-                    className="text-[11px] text-[#38BDF8] hover:underline cursor-pointer"
+                    onClick={() => setActiveTab('atlas')}
+                    className="text-[11px] font-mono-tabular text-[#BAE6FD] hover:text-[#38BDF8] hover:underline cursor-pointer"
                   >
-                    Mostrar todos los ritmos ({rhythmsForSource.length})
+                    Explorar Atlas Visual →
                   </button>
-                ) : (
-                  <span className="text-[10px] font-mono-tabular text-[#889DBB]">
-                    Toca un capítulo para filtrar trazados
-                  </span>
-                )}
-              </div>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 text-xs">
-                {activeSource.chapters.map((ch) => {
-                  const active = selectedChapterFilter === ch;
-                  return (
-                    <button
-                      key={ch}
-                      type="button"
-                      onClick={() => setSelectedChapterFilter(active ? null : ch)}
-                      className={`text-left border px-2.5 py-2 transition-colors flex items-center justify-between gap-2 cursor-pointer rounded-sm ${
-                        active
-                          ? 'border-[#38BDF8] bg-[#38BDF8]/12 text-[#EDF4FC]'
-                          : 'border-[#24344D] bg-[#0F172A] text-[#CBD9EC] hover:border-[#BAE6FD]'
-                      }`}
-                    >
-                      <span className="leading-snug">{ch}</span>
-                      <ChevronRight
-                        className={`w-3.5 h-3.5 shrink-0 ${
-                          active ? 'text-[#38BDF8]' : 'text-[#889DBB]'
-                        }`}
-                        aria-hidden="true"
-                      />
-                    </button>
-                  );
-                })}
-              </div>
-              {rulesForSource.length > 0 && (
-                <div className="pt-2 flex flex-wrap items-center gap-2">
-                  {rulesForSource.map((rule) => (
-                    <button
-                      key={rule.id}
-                      type="button"
-                      onClick={() => setActiveTab('reglas')}
-                      className="px-3 py-1.5 bg-[#0F172A] border border-[#24344D] hover:border-[#38BDF8] text-[11px] font-medium text-[#38BDF8] inline-flex items-center gap-1.5 rounded-sm transition-colors cursor-pointer"
-                    >
-                      <Calculator className="w-3.5 h-3.5" aria-hidden="true" />
-                      <span>Ver regla documentada: {rule.title}</span>
-                    </button>
-                  ))}
-                </div>
-              )}
-            </div>
-
-            {/* Linked Rhythms */}
-            <div className="p-4 sm:p-5 space-y-3">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <h4 className="text-xs font-semibold uppercase tracking-wider text-[#EDF4FC]">
-                  Trazados y Ritmos Vinculados ({displayedRhythmsForSource.length}
-                  {selectedChapterFilter ? ` de ${rhythmsForSource.length}` : ''})
-                </h4>
-                <button
-                  type="button"
-                  onClick={() => setActiveTab('atlas')}
-                  className="text-[11px] font-mono-tabular text-[#BAE6FD] hover:text-[#38BDF8] hover:underline cursor-pointer"
-                >
-                  Explorar Atlas Visual →
-                </button>
-              </div>
-
-              <div className="divide-y divide-[#24344D] border border-[#24344D] max-h-[380px] overflow-y-auto bg-[#0B1220]">
-                {displayedRhythmsForSource.map((r) => {
-                  const cite = r.citations?.find((c) => c.sourceId === activeSource.id);
-                  return (
-                    <div
-                      key={r.id}
-                      className="p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 hover:bg-[#0F172A] transition-colors"
-                    >
-                      <button
-                        type="button"
-                        onClick={() => openRhythmInLibrary(r.id)}
-                        className="min-w-0 text-left space-y-0.5 cursor-pointer group"
+                }
+              >
+                <div className="divide-y divide-[#24344D]">
+                  {displayedRhythmsForSource.map((r) => {
+                    const cite = r.citations?.find((c) => c.sourceId === activeSource.id);
+                    return (
+                      <div
+                        key={r.id}
+                        className="p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 hover:bg-[#131E33] transition-colors"
                       >
-                        <div className="text-xs font-semibold text-[#EDF4FC] group-hover:text-[#38BDF8] transition-colors">
-                          {r.name}
-                        </div>
-                        <div className="text-[11px] text-[#889DBB]">
-                          {cite?.chapter
-                            ? `Capítulo: ${cite.chapter}`
-                            : `Patrón destacado · ${r.category}`}
-                        </div>
-                      </button>
-                      <div className="flex items-center gap-1.5 shrink-0">
                         <button
                           type="button"
                           onClick={() => openRhythmInLibrary(r.id)}
-                          className="px-2.5 py-1.5 bg-[#131E33] border border-[#24344D] hover:border-[#BAE6FD] text-[11px] font-medium text-[#BAE6FD] inline-flex items-center gap-1 rounded-sm cursor-pointer"
+                          className="min-w-0 text-left space-y-0.5 cursor-pointer group"
                         >
-                          <BookOpen className="w-3 h-3" />
-                          <span>Ficha</span>
+                          <div className="text-xs font-semibold text-[#EDF4FC] group-hover:text-[#38BDF8] transition-colors">
+                            {r.name}
+                          </div>
+                          <div className="text-[11px] text-[#889DBB]">
+                            {cite?.chapter
+                              ? `Capítulo: ${cite.chapter}`
+                              : `Patrón destacado · ${r.category}`}
+                          </div>
                         </button>
-                        <button
-                          type="button"
-                          onClick={() => loadRhythmInSimulator(r.id, true)}
-                          className="px-2.5 py-1.5 bg-[#38BDF8]/12 border border-[#38BDF8]/40 hover:border-[#38BDF8] text-[11px] font-medium text-[#38BDF8] inline-flex items-center gap-1 rounded-sm cursor-pointer"
-                        >
-                          <Activity className="w-3 h-3" />
-                          <span>Simular</span>
-                        </button>
+                        <div className="flex items-center gap-1.5 shrink-0">
+                          <button
+                            type="button"
+                            onClick={() => openRhythmInLibrary(r.id)}
+                            className="px-2.5 py-1.5 bg-[#131E33] border border-[#24344D] hover:border-[#BAE6FD] text-[11px] font-medium text-[#BAE6FD] inline-flex items-center gap-1 rounded-sm cursor-pointer"
+                          >
+                            <BookOpen className="w-3 h-3" />
+                            <span>Ficha</span>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => loadRhythmInSimulator(r.id, true)}
+                            className="px-2.5 py-1.5 bg-[#38BDF8]/12 border border-[#38BDF8]/40 hover:border-[#38BDF8] text-[11px] font-medium text-[#38BDF8] inline-flex items-center gap-1 rounded-sm cursor-pointer"
+                          >
+                            <Activity className="w-3 h-3" />
+                            <span>Simular</span>
+                          </button>
+                        </div>
                       </div>
-                    </div>
-                  );
-                })}
-              </div>
+                    );
+                  })}
+                </div>
+              </SlidingDrawerBox>
             </div>
           </div>
         </div>
@@ -1098,104 +1116,112 @@ export const BibliographyView: React.FC = () => {
         </div>
       ) : activeTab === 'reglas' ? (
         <div className="space-y-3">
-          {BIBLIOGRAPHY_CLINICAL_RULES.map((rule) => {
+          {BIBLIOGRAPHY_CLINICAL_RULES.map((rule, idx) => {
             const src = getBibliographySourceById(rule.sourceId);
             const practiceRhythm = rule.practiceRhythmId
               ? getRhythmById(rule.practiceRhythmId)
               : null;
             return (
-              <section
+              <SlidingDrawerBox
                 key={rule.id}
-                className="border border-[#24344D] bg-[#131E33] divide-y divide-[#24344D]"
+                title={rule.title}
+                badge={`${rule.category} · ${rule.chapterRef}`}
+                icon={<Calculator className="w-4 h-4 text-[#38BDF8]" aria-hidden="true" />}
+                defaultOpen={idx === 0}
+                maxHeightClass="max-h-[540px]"
+                headerRightExtra={
+                  src ? (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setSelectedSourceId(src.id);
+                        setSelectedChapterFilter(null);
+                        setMobileShowSource(true);
+                        setActiveTab('fuentes');
+                      }}
+                      className="text-[11px] font-mono-tabular text-[#BAE6FD] hover:text-[#38BDF8] hover:underline cursor-pointer"
+                    >
+                      {src.author}
+                    </button>
+                  ) : undefined
+                }
               >
-                <div className="p-4 sm:p-5 space-y-2">
-                  <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono-tabular">
-                    <span className="text-[#38BDF8] uppercase tracking-wider">{rule.category}</span>
+                <div className="divide-y divide-[#24344D]">
+                  <div className="p-4 space-y-1.5 bg-[#131E33]/50">
                     {src && (
+                      <div className="text-[11px] text-[#889DBB]">
+                        Fuente: <span className="text-[#BAE6FD]">{src.author} · {src.title}</span>
+                      </div>
+                    )}
+                    <p className="text-xs text-[#CBD9EC] leading-relaxed">{rule.summary}</p>
+                  </div>
+
+                  <div className="p-4 grid grid-cols-1 lg:grid-cols-12 gap-4 bg-[#0F172A]">
+                    <div className="lg:col-span-6 space-y-2">
+                      <h4 className="text-xs font-semibold uppercase tracking-wider text-[#EDF4FC]">
+                        Procedimiento paso a paso
+                      </h4>
+                      <ul className="space-y-1.5 text-xs text-[#CBD9EC] leading-relaxed">
+                        {rule.steps.map((step) => (
+                          <li
+                            key={step}
+                            className="border border-[#24344D] bg-[#0B1220] px-3 py-2"
+                          >
+                            {step}
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+
+                    <div className="lg:col-span-6 space-y-2">
+                      <h4 className="text-xs font-semibold uppercase tracking-wider text-[#EDF4FC]">
+                        Tabla de referencia rápida (25 mm/s)
+                      </h4>
+                      <div className="border border-[#24344D] bg-[#0B1220] divide-y divide-[#24344D]">
+                        {rule.table.map((row) => (
+                          <div
+                            key={row.marker}
+                            className="px-3 py-2 flex flex-wrap items-center justify-between gap-2 text-xs font-mono-tabular"
+                          >
+                            <span className="text-[#CBD9EC]">{row.marker}</span>
+                            <div className="flex items-center gap-3">
+                              {row.detail && (
+                                <span className="text-[11px] text-[#889DBB]">{row.detail}</span>
+                              )}
+                              <span className="text-[#38BDF8] font-bold">{row.value}</span>
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="px-4 py-3 bg-[#0B1220] flex flex-wrap items-center justify-between gap-3">
+                    <div className="text-xs text-[#ECC778] leading-relaxed flex-1 min-w-0 basis-full sm:basis-[240px]">
+                      <strong>Nota clínica y calibración:</strong> {rule.clinicalCaveat}
+                    </div>
+                    <div className="flex flex-wrap items-center gap-2 max-w-full">
+                      {practiceRhythm && (
+                        <button
+                          type="button"
+                          onClick={() => loadRhythmInSimulator(practiceRhythm.id, true)}
+                          className="px-3 py-1.5 bg-[#38BDF8]/12 border border-[#38BDF8]/40 hover:border-[#38BDF8] text-[11px] font-medium text-[#38BDF8] inline-flex items-center gap-1.5 text-left leading-snug max-w-full rounded-sm cursor-pointer"
+                        >
+                          <Activity className="w-3.5 h-3.5 shrink-0" />
+                          <span>Practicar: {practiceRhythm.name}</span>
+                        </button>
+                      )}
                       <button
                         type="button"
-                        onClick={() => {
-                          setSelectedSourceId(src.id);
-                          setSelectedChapterFilter(null);
-                          setMobileShowSource(true);
-                          setActiveTab('fuentes');
-                        }}
-                        className="text-[#BAE6FD] hover:text-[#38BDF8] hover:underline cursor-pointer"
+                        onClick={() => setActiveModule('evaluaciones')}
+                        className="px-3 py-1.5 bg-[#131E33] border border-[#24344D] hover:border-[#BAE6FD] text-[11px] font-medium text-[#BAE6FD] rounded-sm cursor-pointer"
                       >
-                        {src.author} · {src.title}
+                        Ir a Evaluaciones
                       </button>
-                    )}
-                  </div>
-                  <h3 className="text-base sm:text-lg font-bold text-[#EDF4FC]">{rule.title}</h3>
-                  <div className="text-[11px] text-[#889DBB]">Sección: {rule.chapterRef}</div>
-                  <p className="text-xs text-[#CBD9EC] leading-relaxed pt-1">{rule.summary}</p>
-                </div>
-
-                <div className="p-4 sm:p-5 grid grid-cols-1 lg:grid-cols-12 gap-4 bg-[#0F172A]">
-                  <div className="lg:col-span-6 space-y-2">
-                    <h4 className="text-xs font-semibold uppercase tracking-wider text-[#EDF4FC]">
-                      Procedimiento paso a paso
-                    </h4>
-                    <ul className="space-y-1.5 text-xs text-[#CBD9EC] leading-relaxed">
-                      {rule.steps.map((step) => (
-                        <li
-                          key={step}
-                          className="border border-[#24344D] bg-[#0B1220] px-3 py-2"
-                        >
-                          {step}
-                        </li>
-                      ))}
-                    </ul>
-                  </div>
-
-                  <div className="lg:col-span-6 space-y-2">
-                    <h4 className="text-xs font-semibold uppercase tracking-wider text-[#EDF4FC]">
-                      Tabla de referencia rápida (25 mm/s)
-                    </h4>
-                    <div className="border border-[#24344D] bg-[#0B1220] divide-y divide-[#24344D]">
-                      {rule.table.map((row) => (
-                        <div
-                          key={row.marker}
-                          className="px-3 py-2 flex flex-wrap items-center justify-between gap-2 text-xs font-mono-tabular"
-                        >
-                          <span className="text-[#CBD9EC]">{row.marker}</span>
-                          <div className="flex items-center gap-3">
-                            {row.detail && (
-                              <span className="text-[11px] text-[#889DBB]">{row.detail}</span>
-                            )}
-                            <span className="text-[#38BDF8] font-bold">{row.value}</span>
-                          </div>
-                        </div>
-                      ))}
                     </div>
                   </div>
                 </div>
-
-                <div className="px-4 sm:px-5 py-3 bg-[#0B1220] flex flex-wrap items-center justify-between gap-3">
-                  <div className="text-xs text-[#ECC778] leading-relaxed flex-1 min-w-0 basis-full sm:basis-[240px]">
-                    <strong>Nota clínica y calibración:</strong> {rule.clinicalCaveat}
-                  </div>
-                  <div className="flex flex-wrap items-center gap-2 max-w-full">
-                    {practiceRhythm && (
-                      <button
-                        type="button"
-                        onClick={() => loadRhythmInSimulator(practiceRhythm.id, true)}
-                        className="px-3 py-1.5 bg-[#38BDF8]/12 border border-[#38BDF8]/40 hover:border-[#38BDF8] text-[11px] font-medium text-[#38BDF8] inline-flex items-center gap-1.5 text-left leading-snug max-w-full rounded-sm cursor-pointer"
-                      >
-                        <Activity className="w-3.5 h-3.5 shrink-0" />
-                        <span>Practicar: {practiceRhythm.name}</span>
-                      </button>
-                    )}
-                    <button
-                      type="button"
-                      onClick={() => setActiveModule('evaluaciones')}
-                      className="px-3 py-1.5 bg-[#131E33] border border-[#24344D] hover:border-[#BAE6FD] text-[11px] font-medium text-[#BAE6FD] rounded-sm cursor-pointer"
-                    >
-                      Ir a Evaluaciones
-                    </button>
-                  </div>
-                </div>
-              </section>
+              </SlidingDrawerBox>
             );
           })}
         </div>
@@ -1312,7 +1338,7 @@ export const BibliographyView: React.FC = () => {
               </div>
 
               {docSearchQuery.trim().length > 0 && (
-                <div className="divide-y divide-[#24344D] border border-[#24344D] bg-[#0B1220] max-h-[320px] overflow-y-auto">
+                <div className="divide-y divide-[#24344D] border border-[#24344D] bg-[#0B1220] max-h-[320px] overflow-y-auto overscroll-auto touch-pan-y">
                   {docSearchHits.length === 0 ? (
                     <div className="p-4 text-xs text-[#889DBB]">
                       No se encontraron coincidencias en los documentos cargados para &ldquo;{docSearchQuery}&rdquo;.
@@ -1458,7 +1484,7 @@ export const BibliographyView: React.FC = () => {
                       <div className="text-xs font-semibold text-[#38BDF8]">
                         {selectedDoc.pages[activePageIndex].chapter}
                       </div>
-                      <div className="border border-[#24344D] bg-[#0B1220] p-3.5 text-xs text-[#CBD9EC] leading-relaxed whitespace-pre-wrap max-h-[420px] overflow-y-auto">
+                      <div className="border border-[#24344D] bg-[#0B1220] p-3.5 text-xs text-[#CBD9EC] leading-relaxed whitespace-pre-wrap max-h-[420px] overflow-y-auto overscroll-auto touch-pan-y">
                         {selectedDoc.pages[activePageIndex].text}
                       </div>
                     </div>

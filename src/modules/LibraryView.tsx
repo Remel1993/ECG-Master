@@ -16,6 +16,7 @@ import {
 import { MiniEcgStrip } from '../components/canvas/MiniEcgStrip';
 import { ClinicalAnatomyAtlas } from '../components/ui/ClinicalAnatomyAtlas';
 import { ClinicalLeadSelector } from '../components/ui/ClinicalLeadSelector';
+import { SlidingDrawerBox } from '../components/ui/SlidingDrawerBox';
 import { MEGA_CATEGORY_META, getBibliographySourceById } from '../data/bibliography';
 import { RHYTHM_CATALOG, getRhythmById } from '../data/rhythms';
 import { useIsMobile } from '../hooks/useIsMobile';
@@ -419,37 +420,52 @@ export const LibraryView: React.FC = () => {
               </div>
             )}
 
-            {/* Mega-Categories A-J */}
-            <div className="px-3 sm:px-4 py-2 flex flex-wrap items-center gap-1.5 bg-[#0F172A]">
-              <button
-                type="button"
-                onClick={() => setSelectedMegaCategory('all')}
-                className={`min-h-[32px] px-2.5 py-1 border text-xs font-medium transition-colors text-left leading-snug max-w-full rounded-md ${
-                  selectedMegaCategory === 'all'
-                    ? 'bg-[#38BDF8]/15 border-[#38BDF8] text-[#38BDF8]'
-                    : 'bg-[#0B1220] border-[#24344D] text-[#889DBB] hover:text-[#EDF4FC]'
-                }`}
-              >
-                Todas ({RHYTHM_CATALOG.length})
-              </button>
-              {MEGA_CATEGORY_META.map((cat) => {
-                const count = RHYTHM_CATALOG.filter((r) => r.megaCategory === cat.id).length;
-                return (
-                  <button
-                    key={cat.id}
-                    type="button"
-                    onClick={() => setSelectedMegaCategory(cat.id)}
-                    className={`min-h-[32px] px-2.5 py-1 border text-xs font-medium transition-colors text-left leading-snug max-w-full rounded-md ${
-                      selectedMegaCategory === cat.id
-                        ? 'bg-[#38BDF8]/15 border-[#38BDF8] text-[#38BDF8]'
-                        : 'bg-[#0B1220] border-[#24344D] text-[#889DBB] hover:text-[#EDF4FC]'
-                    }`}
-                  >
-                    {cat.code}. {cat.shortLabel} ({count})
-                  </button>
-                );
-              })}
-            </div>
+            {/* Mega-Categories A-J in Collapsible Drawer */}
+            <SlidingDrawerBox
+              title="Categorías A–J del Catálogo Base"
+              badge={`${
+                selectedMegaCategory === 'all'
+                  ? `Todas (${RHYTHM_CATALOG.length})`
+                  : `${MEGA_CATEGORY_META.find((m) => m.id === selectedMegaCategory)?.code ?? ''}. ${
+                      MEGA_CATEGORY_META.find((m) => m.id === selectedMegaCategory)?.shortLabel ??
+                      selectedMegaCategory
+                    }`
+              } · ${searchHits.length} resultados`}
+              compact
+              defaultOpen={false}
+              maxHeightClass="max-h-72"
+            >
+              <div className="px-3 sm:px-4 py-2.5 flex flex-wrap items-center gap-1.5 bg-[#0F172A]">
+                <button
+                  type="button"
+                  onClick={() => setSelectedMegaCategory('all')}
+                  className={`min-h-[32px] px-2.5 py-1 border text-xs font-medium transition-colors text-left leading-snug max-w-full rounded-md ${
+                    selectedMegaCategory === 'all'
+                      ? 'bg-[#38BDF8]/15 border-[#38BDF8] text-[#38BDF8]'
+                      : 'bg-[#0B1220] border-[#24344D] text-[#889DBB] hover:text-[#EDF4FC]'
+                  }`}
+                >
+                  Todas ({RHYTHM_CATALOG.length})
+                </button>
+                {MEGA_CATEGORY_META.map((cat) => {
+                  const count = RHYTHM_CATALOG.filter((r) => r.megaCategory === cat.id).length;
+                  return (
+                    <button
+                      key={cat.id}
+                      type="button"
+                      onClick={() => setSelectedMegaCategory(cat.id)}
+                      className={`min-h-[32px] px-2.5 py-1 border text-xs font-medium transition-colors text-left leading-snug max-w-full rounded-md ${
+                        selectedMegaCategory === cat.id
+                          ? 'bg-[#38BDF8]/15 border-[#38BDF8] text-[#38BDF8]'
+                          : 'bg-[#0B1220] border-[#24344D] text-[#889DBB] hover:text-[#EDF4FC]'
+                      }`}
+                    >
+                      {cat.code}. {cat.shortLabel} ({count})
+                    </button>
+                  );
+                })}
+              </div>
+            </SlidingDrawerBox>
           </section>
 
           {/* Master-Detail Workstation */}
@@ -457,7 +473,7 @@ export const LibraryView: React.FC = () => {
             {/* Directory List */}
             <div
               ref={listContainerRef}
-              className={`lg:col-span-5 divide-y divide-[#24344D] lg:max-h-[920px] lg:overflow-y-auto bg-[#0F172A] ${
+              className={`lg:col-span-5 divide-y divide-[#24344D] lg:max-h-[920px] lg:overflow-y-auto overscroll-auto touch-pan-y bg-[#0F172A] ${
                 mobileShowDetail ? 'hidden lg:block' : 'block'
               }`}
             >
@@ -705,132 +721,151 @@ export const LibraryView: React.FC = () => {
                 </div>
               </div>
 
-              {/* Diagnostic Criteria, Morphology, Causes, Manifestations & Severity */}
-              <div className="p-4 sm:p-5 space-y-4 text-xs leading-relaxed">
-                {sheet && (
-                  <div>
-                    <h4 className="font-semibold text-[#EDF4FC] mb-1">Morfología característica</h4>
-                    <p className="text-[#CBD9EC]">{sheet.characteristicMorphology}</p>
-                  </div>
-                )}
+              {/* Diagnostic Criteria, Morphology, Causes, Manifestations, Severity & Bibliography in Sliding Drawers */}
+              <div className="p-3.5 sm:p-4 space-y-2.5 bg-[#0F172A] text-xs leading-relaxed">
+                <SlidingDrawerBox
+                  title="Criterios diagnósticos, morfología y diferenciales"
+                  badge={`${(sheet?.diagnosticCriteria ?? selectedRhythm.characteristics).length} criterios · ${selectedRhythm.differentialDiagnosis.length} diferenciales`}
+                  icon={<Activity className="w-4 h-4 text-[#38BDF8]" aria-hidden="true" />}
+                  defaultOpen
+                  maxHeightClass="max-h-96"
+                >
+                  <div className="p-3.5 sm:p-4 space-y-4">
+                    {sheet && (
+                      <div>
+                        <h4 className="font-semibold text-[#EDF4FC] mb-1">Morfología característica</h4>
+                        <p className="text-[#CBD9EC]">{sheet.characteristicMorphology}</p>
+                      </div>
+                    )}
 
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                  <div>
-                    <h4 className="font-semibold text-[#38BDF8] mb-1">Criterios diagnósticos clave</h4>
-                    <ul className="list-disc pl-4 space-y-1 text-[#CBD9EC]">
-                      {(sheet?.diagnosticCriteria ?? selectedRhythm.characteristics).map((c) => (
-                        <li key={c}>{c}</li>
-                      ))}
-                    </ul>
-                  </div>
-                  <div>
-                    <h4 className="font-semibold text-[#EDF4FC] mb-1">Diagnóstico diferencial</h4>
-                    <ul className="list-disc pl-4 space-y-1 text-[#889DBB]">
-                      {selectedRhythm.differentialDiagnosis.map((d) => (
-                        <li key={d}>{d}</li>
-                      ))}
-                    </ul>
-                  </div>
-                </div>
-
-                {sheet && (
-                  <>
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                       <div>
-                        <h4 className="font-semibold text-[#EDF4FC] mb-1">Causas frecuentes</h4>
-                        <ul className="list-disc pl-4 space-y-1 text-[#889DBB]">
-                          {sheet.commonCauses.map((c) => (
+                        <h4 className="font-semibold text-[#38BDF8] mb-1">Criterios diagnósticos clave</h4>
+                        <ul className="list-disc pl-4 space-y-1 text-[#CBD9EC]">
+                          {(sheet?.diagnosticCriteria ?? selectedRhythm.characteristics).map((c) => (
                             <li key={c}>{c}</li>
                           ))}
                         </ul>
                       </div>
                       <div>
-                        <h4 className="font-semibold text-[#EDF4FC] mb-1">Manifestaciones clínicas</h4>
+                        <h4 className="font-semibold text-[#EDF4FC] mb-1">Diagnóstico diferencial</h4>
                         <ul className="list-disc pl-4 space-y-1 text-[#889DBB]">
-                          {sheet.clinicalManifestations.map((m) => (
-                            <li key={m}>{m}</li>
+                          {selectedRhythm.differentialDiagnosis.map((d) => (
+                            <li key={d}>{d}</li>
                           ))}
                         </ul>
                       </div>
                     </div>
+                  </div>
+                </SlidingDrawerBox>
 
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                      <div className="rounded-md border border-[#E34F55]/30 bg-[#E34F55]/8 p-3 space-y-1">
-                        <h4 className="font-semibold text-[#E34F55] inline-flex items-center gap-1.5">
-                          <AlertTriangle className="w-3.5 h-3.5" aria-hidden="true" />
-                          <span>Signos de gravedad / alarma</span>
-                        </h4>
-                        <ul className="list-disc pl-4 space-y-1 text-[#CBD9EC]">
-                          {sheet.severitySigns.map((s) => (
-                            <li key={s}>{s}</li>
-                          ))}
-                        </ul>
-                      </div>
-                      <div className="rounded-md border border-[#E5B85C]/30 bg-[#E5B85C]/8 p-3 space-y-1">
-                        <h4 className="font-semibold text-[#E5B85C]">Errores frecuentes de lectura</h4>
-                        <ul className="list-disc pl-4 space-y-1 text-[#CBD9EC]">
-                          {sheet.commonPitfalls.map((p) => (
-                            <li key={p}>{p}</li>
-                          ))}
-                        </ul>
-                      </div>
-                    </div>
-
-                    <div>
-                      <h4 className="font-semibold text-[#BAE6FD] mb-1">Enfoque educativo y conducta clínica</h4>
-                      <p className="text-[#CBD9EC]">{sheet.educationalManagement}</p>
-                    </div>
-
-                    {sheet.subtypes && sheet.subtypes.length > 0 && (
-                      <div>
-                        <h4 className="font-semibold text-[#EDF4FC] mb-1">Subtipos o variantes relacionadas</h4>
-                        <p className="text-[#CBD9EC] text-[11px]">
-                          {sheet.subtypes.join(' · ')}
-                        </p>
-                      </div>
-                    )}
-
-                    {sheet.relatedRhythmIds && sheet.relatedRhythmIds.length > 0 && (
-                      <div>
-                        <h4 className="font-semibold text-[#EDF4FC] mb-1.5">
-                          Comparar directamente en Biblioteca
-                        </h4>
-                        <div className="flex flex-wrap gap-1.5">
-                          {sheet.relatedRhythmIds.map((relId) => {
-                            const rel = getRhythmById(relId);
-                            return (
-                              <button
-                                key={relId}
-                                type="button"
-                                onClick={() => handleSelectRhythm(relId)}
-                                className="px-2.5 py-1 bg-[#0B1220] border border-[#24344D] hover:border-[#BAE6FD] text-[11px] text-[#BAE6FD] rounded-md"
-                              >
-                                {rel.name}
-                              </button>
-                            );
-                          })}
+                {sheet && (
+                  <SlidingDrawerBox
+                    title="Causas, clínica, signos de alarma y conducta"
+                    badge={`${sheet.commonCauses.length} causas · ${sheet.severitySigns.length} signos de alarma · ${sheet.commonPitfalls.length} errores`}
+                    icon={<AlertTriangle className="w-4 h-4 text-[#E5B85C]" aria-hidden="true" />}
+                    defaultOpen={false}
+                    maxHeightClass="max-h-[420px]"
+                  >
+                    <div className="p-3.5 sm:p-4 space-y-4">
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                        <div>
+                          <h4 className="font-semibold text-[#EDF4FC] mb-1">Causas frecuentes</h4>
+                          <ul className="list-disc pl-4 space-y-1 text-[#889DBB]">
+                            {sheet.commonCauses.map((c) => (
+                              <li key={c}>{c}</li>
+                            ))}
+                          </ul>
+                        </div>
+                        <div>
+                          <h4 className="font-semibold text-[#EDF4FC] mb-1">Manifestaciones clínicas</h4>
+                          <ul className="list-disc pl-4 space-y-1 text-[#889DBB]">
+                            {sheet.clinicalManifestations.map((m) => (
+                              <li key={m}>{m}</li>
+                            ))}
+                          </ul>
                         </div>
                       </div>
-                    )}
-                  </>
+
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                        <div className="rounded-md border border-[#E34F55]/30 bg-[#E34F55]/8 p-3 space-y-1">
+                          <h4 className="font-semibold text-[#E34F55] inline-flex items-center gap-1.5">
+                            <AlertTriangle className="w-3.5 h-3.5" aria-hidden="true" />
+                            <span>Signos de gravedad / alarma</span>
+                          </h4>
+                          <ul className="list-disc pl-4 space-y-1 text-[#CBD9EC]">
+                            {sheet.severitySigns.map((s) => (
+                              <li key={s}>{s}</li>
+                            ))}
+                          </ul>
+                        </div>
+                        <div className="rounded-md border border-[#E5B85C]/30 bg-[#E5B85C]/8 p-3 space-y-1">
+                          <h4 className="font-semibold text-[#E5B85C]">Errores frecuentes de lectura</h4>
+                          <ul className="list-disc pl-4 space-y-1 text-[#CBD9EC]">
+                            {sheet.commonPitfalls.map((p) => (
+                              <li key={p}>{p}</li>
+                            ))}
+                          </ul>
+                        </div>
+                      </div>
+
+                      <div>
+                        <h4 className="font-semibold text-[#BAE6FD] mb-1">Enfoque educativo y conducta clínica</h4>
+                        <p className="text-[#CBD9EC]">{sheet.educationalManagement}</p>
+                      </div>
+
+                      {sheet.subtypes && sheet.subtypes.length > 0 && (
+                        <div>
+                          <h4 className="font-semibold text-[#EDF4FC] mb-1">Subtipos o variantes relacionadas</h4>
+                          <p className="text-[#CBD9EC] text-[11px]">
+                            {sheet.subtypes.join(' · ')}
+                          </p>
+                        </div>
+                      )}
+
+                      {sheet.relatedRhythmIds && sheet.relatedRhythmIds.length > 0 && (
+                        <div>
+                          <h4 className="font-semibold text-[#EDF4FC] mb-1.5">
+                            Comparar directamente en Biblioteca
+                          </h4>
+                          <div className="flex flex-wrap gap-1.5">
+                            {sheet.relatedRhythmIds.map((relId) => {
+                              const rel = getRhythmById(relId);
+                              return (
+                                <button
+                                  key={relId}
+                                  type="button"
+                                  onClick={() => handleSelectRhythm(relId)}
+                                  className="px-2.5 py-1 bg-[#131E33] border border-[#24344D] hover:border-[#BAE6FD] text-[11px] text-[#BAE6FD] rounded-md"
+                                >
+                                  {rel.name}
+                                </button>
+                              );
+                            })}
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  </SlidingDrawerBox>
                 )}
 
-                {/* Verifiable Citations */}
-                <div className="border-t border-[#24344D] pt-3 space-y-2">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <h4 className="font-semibold text-[#BAE6FD] inline-flex items-center gap-1.5">
-                      <BookMarked className="w-3.5 h-3.5" aria-hidden="true" />
-                      <span>Bibliografía vinculada</span>
-                    </h4>
+                <SlidingDrawerBox
+                  title="Bibliografía vinculada"
+                  badge={`${(selectedRhythm.citations ?? []).length} referencias`}
+                  icon={<BookMarked className="w-4 h-4 text-[#BAE6FD]" aria-hidden="true" />}
+                  defaultOpen={false}
+                  maxHeightClass="max-h-72"
+                  headerRightExtra={
                     <button
                       type="button"
                       onClick={() => setActiveModule('bibliografia')}
-                      className="text-[11px] text-[#38BDF8] hover:underline"
+                      className="text-[11px] text-[#38BDF8] hover:underline whitespace-nowrap"
                     >
                       Abrir módulo Bibliografía
                     </button>
-                  </div>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                  }
+                >
+                  <div className="p-3.5 grid grid-cols-1 sm:grid-cols-2 gap-2">
                     {(selectedRhythm.citations ?? []).map((cite, idx) => {
                       const src = getBibliographySourceById(cite.sourceId);
                       if (!src) return null;
@@ -839,7 +874,7 @@ export const LibraryView: React.FC = () => {
                           key={`${cite.sourceId}_${idx}`}
                           type="button"
                           onClick={() => openBibliographySource(cite.sourceId)}
-                          className="text-left border border-[#24344D] hover:border-[#38BDF8] bg-[#0B1220] hover:bg-[#131E33] p-2.5 space-y-0.5 text-[11px] transition-colors group cursor-pointer rounded-md"
+                          className="text-left border border-[#24344D] hover:border-[#38BDF8] bg-[#131E33] hover:bg-[#1B2942] p-2.5 space-y-0.5 text-[11px] transition-colors group cursor-pointer rounded-md"
                         >
                           <div className="font-semibold text-[#EDF4FC] group-hover:text-[#38BDF8] transition-colors flex items-start justify-between gap-2">
                             <span className="leading-snug">{src.title}</span>
@@ -853,7 +888,7 @@ export const LibraryView: React.FC = () => {
                       );
                     })}
                   </div>
-                </div>
+                </SlidingDrawerBox>
               </div>
 
               {/* Recognition Mini-Quiz */}

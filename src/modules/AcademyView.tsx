@@ -1,7 +1,8 @@
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { Activity, ArrowLeft, BookOpen, CheckCircle2, ChevronRight, HeartPulse, XCircle } from 'lucide-react';
+import { Activity, ArrowLeft, BookOpen, CheckCircle2, ChevronRight, ClipboardCheck, HeartPulse, XCircle } from 'lucide-react';
 import { MiniEcgStrip } from '../components/canvas/MiniEcgStrip';
 import { ClinicalAnatomyAtlas } from '../components/ui/ClinicalAnatomyAtlas';
+import { SlidingDrawerBox } from '../components/ui/SlidingDrawerBox';
 import { ACADEMY_LESSONS } from '../data/academy';
 import { useIsMobile } from '../hooks/useIsMobile';
 import { useAppStore } from '../store/useAppStore';
@@ -408,127 +409,146 @@ export const AcademyView: React.FC = () => {
             <p className="text-xs text-[#BAE6FD] leading-relaxed">{displayedTip}</p>
           </div>
 
-          <div className="p-4 sm:p-5 space-y-3 text-xs sm:text-sm leading-relaxed">
-            {activeLesson.explanation.map((p) => (
-              <p key={p} className="text-[#CBD9EC]">
-                {p}
-              </p>
-            ))}
-            <div className="text-[11px] text-[#889DBB] pt-1">
-              Referencia bibliográfica: {activeLesson.reference}
-            </div>
-          </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-2 divide-y md:divide-y-0 md:divide-x divide-[#24344D] text-xs">
-            <div className="p-4 space-y-1.5">
-              <div className="font-semibold text-[#38BDF8]">Idea clave para recordar</div>
-              <p className="text-[#EDF4FC] leading-relaxed">
-                {activeLesson.keyFormulaOrCriteria}
-              </p>
-            </div>
-            <div className="p-4 space-y-1.5">
-              <div className="font-semibold text-[#BAE6FD]">Aplicación clínica práctica</div>
-              <p className="text-[#889DBB] leading-relaxed">{activeLesson.clinicalExample}</p>
-            </div>
-          </div>
-
-          <div className="p-4 sm:p-5 bg-[#0F172A] space-y-4">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <h4 className="text-sm font-semibold text-[#EDF4FC] flex items-center gap-2">
-                <BookOpen className="w-4 h-4 text-[#38BDF8]" aria-hidden="true" />
-                <span>Evaluación de la lección</span>
-              </h4>
-              {isCompleted && (
-                <span className="text-xs font-mono-tabular text-[#20D69A] font-medium">
-                  Aprobada ({lessonScores[activeLesson.id] ?? 100}%)
-                </span>
-              )}
-            </div>
-
-            {activeLesson.questions.map((q, qIdx) => {
-              const chosen = answers[q.id];
-              const isSubmitted = submittedLesson === activeLesson.id;
-              return (
-                <div key={q.id} className="border border-[#24344D] bg-[#131E33] p-3.5 sm:p-4 space-y-2.5">
-                  <div className="text-xs sm:text-sm font-medium text-[#EDF4FC]">
-                    {qIdx + 1}. {q.prompt}
+          <div className="p-3.5 sm:p-4 space-y-3 bg-[#0F172A]">
+            <SlidingDrawerBox
+              title="Explicación detallada, idea clave y aplicación clínica"
+              badge={`${activeLesson.durationMin} min · ${activeLesson.reference}`}
+              icon={<BookOpen className="w-4 h-4 text-[#38BDF8]" aria-hidden="true" />}
+              defaultOpen
+              maxHeightClass="max-h-[460px]"
+            >
+              <div className="divide-y divide-[#24344D]">
+                <div className="p-4 sm:p-5 space-y-3 text-xs sm:text-sm leading-relaxed">
+                  {activeLesson.explanation.map((p) => (
+                    <p key={p} className="text-[#CBD9EC]">
+                      {p}
+                    </p>
+                  ))}
+                  <div className="text-[11px] text-[#889DBB] pt-1">
+                    Referencia bibliográfica: {activeLesson.reference}
                   </div>
-                  {q.rhythmPreview && (
-                    <MiniEcgStrip
-                      params={q.rhythmPreview}
-                      lead={q.lead ?? 'II'}
-                      animate={!q.staticStrip}
-                      hideHeartRate={Boolean(q.hideHeartRate)}
-                      alignFirstRToGrid={Boolean(q.alignFirstRToGrid)}
-                      sixSecondMode={Boolean(q.sixSecondMode)}
-                      height={isMobile ? 118 : 144}
-                      label={`Derivación ${q.lead ?? 'II'} (25 mm/s, 10 mm/mV)${q.staticStrip ? ' · Tira fija' : ''}`}
-                    />
-                  )}
-                  <div className="border border-[#24344D] divide-y divide-[#24344D]">
-                    {q.options.map((opt, oIdx) => {
-                      const isCorrectOpt = oIdx === q.correctIndex;
-                      const isChosenWrong = isSubmitted && chosen === oIdx && !isCorrectOpt;
-                      let btnClass = 'bg-[#0B1220] text-[#EDF4FC] hover:bg-[#1B2942]';
-                      if (isSubmitted) {
-                        if (isCorrectOpt) {
-                          btnClass = 'bg-[#20D69A]/15 text-[#20D69A] font-medium';
-                        } else if (chosen === oIdx) {
-                          btnClass = 'bg-[#E34F55]/15 text-[#E34F55]';
-                        } else {
-                          btnClass = 'bg-[#0B1220] text-[#889DBB]';
-                        }
-                      } else if (chosen === oIdx) {
-                        btnClass = 'bg-[#BAE6FD]/15 text-[#BAE6FD] font-medium';
-                      }
-
-                      return (
-                        <button
-                          key={opt}
-                          type="button"
-                          disabled={isSubmitted}
-                          onClick={() => setAnswers((prev) => ({ ...prev, [q.id]: oIdx }))}
-                          className={`w-full min-h-[44px] text-left px-3.5 py-2.5 text-xs transition-colors flex items-center justify-between gap-2 ${btnClass}`}
-                        >
-                          <span>{opt}</span>
-                          {isSubmitted && isCorrectOpt && (
-                            <CheckCircle2 className="w-4 h-4 text-[#20D69A] shrink-0" aria-hidden="true" />
-                          )}
-                          {isChosenWrong && (
-                            <XCircle className="w-4 h-4 text-[#E34F55] shrink-0" aria-hidden="true" />
-                          )}
-                        </button>
-                      );
-                    })}
-                  </div>
-                  {isSubmitted && (
-                    <p className="text-xs text-[#889DBB] pt-1">{q.explanation}</p>
-                  )}
                 </div>
-              );
-            })}
 
-            {submittedLesson !== activeLesson.id ? (
-              <button
-                type="button"
-                disabled={!allAnswered}
-                onClick={handleSubmitQuiz}
-                className="w-full sm:w-auto min-h-[44px] px-5 py-2.5 bg-[#38BDF8] text-[#061221] disabled:opacity-45 disabled:cursor-not-allowed hover:bg-[#60CFFF] text-xs font-semibold transition-colors rounded-sm"
-              >
-                Calificar y registrar lección
-              </button>
-            ) : (
-              <button
-                type="button"
-                onClick={() => {
-                  setSubmittedLesson(null);
-                  setAnswers({});
-                }}
-                className="w-full sm:w-auto min-h-[44px] px-4 py-2 bg-[#1B2942] hover:bg-[#233452] border border-[#24344D] text-xs font-medium text-[#BAE6FD] transition-colors rounded-sm"
-              >
-                Reintentar evaluación ({activeLesson.questions.length} preguntas)
-              </button>
-            )}
+                <div className="grid grid-cols-1 md:grid-cols-2 divide-y md:divide-y-0 md:divide-x divide-[#24344D] text-xs bg-[#131E33]">
+                  <div className="p-4 space-y-1.5">
+                    <div className="font-semibold text-[#38BDF8]">Idea clave para recordar</div>
+                    <p className="text-[#EDF4FC] leading-relaxed">
+                      {activeLesson.keyFormulaOrCriteria}
+                    </p>
+                  </div>
+                  <div className="p-4 space-y-1.5">
+                    <div className="font-semibold text-[#BAE6FD]">Aplicación clínica práctica</div>
+                    <p className="text-[#889DBB] leading-relaxed">{activeLesson.clinicalExample}</p>
+                  </div>
+                </div>
+              </div>
+            </SlidingDrawerBox>
+
+            <SlidingDrawerBox
+              title="Evaluación de la lección"
+              badge={
+                isCompleted
+                  ? `Aprobada (${lessonScores[activeLesson.id] ?? 100}%) · ${activeLesson.questions.length} preguntas`
+                  : `${activeLesson.questions.length} preguntas · Toca para evaluar`
+              }
+              icon={<ClipboardCheck className="w-4 h-4 text-[#BAE6FD]" aria-hidden="true" />}
+              defaultOpen={false}
+              maxHeightClass="max-h-[640px]"
+              headerRightExtra={
+                isCompleted ? (
+                  <span className="text-xs font-mono-tabular text-[#20D69A] font-medium whitespace-nowrap">
+                    Aprobada ({lessonScores[activeLesson.id] ?? 100}%)
+                  </span>
+                ) : undefined
+              }
+            >
+              <div className="p-4 sm:p-5 space-y-4">
+                {activeLesson.questions.map((q, qIdx) => {
+                  const chosen = answers[q.id];
+                  const isSubmitted = submittedLesson === activeLesson.id;
+                  return (
+                    <div key={q.id} className="border border-[#24344D] bg-[#131E33] p-3.5 sm:p-4 space-y-2.5">
+                      <div className="text-xs sm:text-sm font-medium text-[#EDF4FC]">
+                        {qIdx + 1}. {q.prompt}
+                      </div>
+                      {q.rhythmPreview && (
+                        <MiniEcgStrip
+                          params={q.rhythmPreview}
+                          lead={q.lead ?? 'II'}
+                          animate={!q.staticStrip}
+                          hideHeartRate={Boolean(q.hideHeartRate)}
+                          alignFirstRToGrid={Boolean(q.alignFirstRToGrid)}
+                          sixSecondMode={Boolean(q.sixSecondMode)}
+                          height={isMobile ? 118 : 144}
+                          label={`Derivación ${q.lead ?? 'II'} (25 mm/s, 10 mm/mV)${q.staticStrip ? ' · Tira fija' : ''}`}
+                        />
+                      )}
+                      <div className="border border-[#24344D] divide-y divide-[#24344D]">
+                        {q.options.map((opt, oIdx) => {
+                          const isCorrectOpt = oIdx === q.correctIndex;
+                          const isChosenWrong = isSubmitted && chosen === oIdx && !isCorrectOpt;
+                          let btnClass = 'bg-[#0B1220] text-[#EDF4FC] hover:bg-[#1B2942]';
+                          if (isSubmitted) {
+                            if (isCorrectOpt) {
+                              btnClass = 'bg-[#20D69A]/15 text-[#20D69A] font-medium';
+                            } else if (chosen === oIdx) {
+                              btnClass = 'bg-[#E34F55]/15 text-[#E34F55]';
+                            } else {
+                              btnClass = 'bg-[#0B1220] text-[#889DBB]';
+                            }
+                          } else if (chosen === oIdx) {
+                            btnClass = 'bg-[#BAE6FD]/15 text-[#BAE6FD] font-medium';
+                          }
+
+                          return (
+                            <button
+                              key={opt}
+                              type="button"
+                              disabled={isSubmitted}
+                              onClick={() => setAnswers((prev) => ({ ...prev, [q.id]: oIdx }))}
+                              className={`w-full min-h-[44px] text-left px-3.5 py-2.5 text-xs transition-colors flex items-center justify-between gap-2 ${btnClass}`}
+                            >
+                              <span>{opt}</span>
+                              {isSubmitted && isCorrectOpt && (
+                                <CheckCircle2 className="w-4 h-4 text-[#20D69A] shrink-0" aria-hidden="true" />
+                              )}
+                              {isChosenWrong && (
+                                <XCircle className="w-4 h-4 text-[#E34F55] shrink-0" aria-hidden="true" />
+                              )}
+                            </button>
+                          );
+                        })}
+                      </div>
+                      {isSubmitted && (
+                        <p className="text-xs text-[#889DBB] pt-1">{q.explanation}</p>
+                      )}
+                    </div>
+                  );
+                })}
+
+                {submittedLesson !== activeLesson.id ? (
+                  <button
+                    type="button"
+                    disabled={!allAnswered}
+                    onClick={handleSubmitQuiz}
+                    className="w-full sm:w-auto min-h-[44px] px-5 py-2.5 bg-[#38BDF8] text-[#061221] disabled:opacity-45 disabled:cursor-not-allowed hover:bg-[#60CFFF] text-xs font-semibold transition-colors rounded-sm"
+                  >
+                    Calificar y registrar lección
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSubmittedLesson(null);
+                      setAnswers({});
+                    }}
+                    className="w-full sm:w-auto min-h-[44px] px-4 py-2 bg-[#1B2942] hover:bg-[#233452] border border-[#24344D] text-xs font-medium text-[#BAE6FD] transition-colors rounded-sm"
+                  >
+                    Reintentar evaluación ({activeLesson.questions.length} preguntas)
+                  </button>
+                )}
+              </div>
+            </SlidingDrawerBox>
           </div>
         </article>
       </div>
