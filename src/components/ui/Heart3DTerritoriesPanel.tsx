@@ -918,11 +918,13 @@ function addVesselLumenCap(
 
 interface Heart3DTerritoriesPanelProps {
   compact?: boolean;
+  mirrorOnly?: boolean;
   initialTerritoryId?: TerritoryId | null;
 }
 
 export const Heart3DTerritoriesPanel: React.FC<Heart3DTerritoriesPanelProps> = ({
   compact = false,
+  mirrorOnly = false,
   initialTerritoryId = null,
 }) => {
   const loadRhythmInSimulator = useAppStore((s) => s.loadRhythmInSimulator);
@@ -965,6 +967,7 @@ export const Heart3DTerritoriesPanel: React.FC<Heart3DTerritoriesPanelProps> = (
   );
 
   useEffect(() => {
+    if (mirrorOnly) return;
     const container = mountRef.current;
     if (!container) return;
 
@@ -1999,7 +2002,7 @@ export const Heart3DTerritoriesPanel: React.FC<Heart3DTerritoriesPanelProps> = (
       });
       renderer.dispose();
     };
-  }, []);
+  }, [mirrorOnly]);
 
   useEffect(() => {
     sceneControlRef.current?.refreshVisuals();
@@ -2067,7 +2070,7 @@ export const Heart3DTerritoriesPanel: React.FC<Heart3DTerritoriesPanelProps> = (
   };
 
   return (
-    <div className="border border-[#24344D] bg-[#0F172A] divide-y divide-[#24344D]" data-no-board-pan="true">
+    <div className="border border-[#24344D] bg-[#0F172A] divide-y divide-[#24344D]">
       {/* Top Hint & Active Lead Strip (above viewport, never overlapping heart) */}
       <div className="px-3 py-2 bg-[#0F172A] flex flex-wrap items-center justify-between gap-2">
         <div className="text-[11px] font-medium text-[#CBD9EC]">
@@ -2089,17 +2092,28 @@ export const Heart3DTerritoriesPanel: React.FC<Heart3DTerritoriesPanelProps> = (
 
       {/* Dedicated Unobstructed 3D WebGL Viewport + Left-Edge Scroll Strip */}
       <div className="flex flex-row items-stretch w-full bg-[#141518]">
-        {!compact && (
+        {!compact && !mirrorOnly && (
           <LeftEdgeScrollStrip label="Borde lateral para deslizar la pantalla sobre el corazón 3D" />
         )}
-        <div
-          ref={mountRef}
-          onWheel={(e) => e.stopPropagation()}
-          className={`flex-1 min-w-0 bg-[#141518] select-none cursor-grab active:cursor-grabbing ${
-            compact ? 'h-[320px]' : 'h-[390px] sm:h-[490px]'
-          }`}
-          aria-label="Corazón anatómico 3D interactivo atravesado por derivaciones del ECG"
-        />
+        {mirrorOnly ? (
+          <div
+            className={`flex-1 min-w-0 bg-[#141518] flex items-center justify-center text-xs text-[#889DBB] ${
+              compact ? 'h-[320px]' : 'h-[390px] sm:h-[490px]'
+            }`}
+          >
+            Corazón anatómico 3D interactivo
+          </div>
+        ) : (
+          <div
+            ref={mountRef}
+            data-no-board-pan="true"
+            onWheel={(e) => e.stopPropagation()}
+            className={`flex-1 min-w-0 bg-[#141518] select-none cursor-grab active:cursor-grabbing ${
+              compact ? 'h-[320px]' : 'h-[390px] sm:h-[490px]'
+            }`}
+            aria-label="Corazón anatómico 3D interactivo atravesado por derivaciones del ECG"
+          />
+        )}
       </div>
 
       {/* Bottom Control Bar (below viewport, never covering heart or inferior leads) */}
@@ -2210,7 +2224,11 @@ export const Heart3DTerritoriesPanel: React.FC<Heart3DTerritoriesPanelProps> = (
       </div>
 
       {/* 6 Myocardial Territories */}
-      <div className="p-2 sm:p-3 bg-[#0B1220] grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
+      <div
+        className={`p-2 sm:p-3 bg-[#0B1220] grid gap-2 ${
+          compact ? 'grid-cols-2' : 'grid-cols-1 sm:grid-cols-2 lg:grid-cols-3'
+        }`}
+      >
         {TERRITORIES.map((ter) => {
           const active = selectedTerritoryId === ter.id;
           return (
@@ -2254,7 +2272,11 @@ export const Heart3DTerritoriesPanel: React.FC<Heart3DTerritoriesPanelProps> = (
         <div className="text-[11px] font-semibold text-[#CBD9EC]">
           Derivaciones (frontales, precordiales, derechas y posteriores)
         </div>
-        <div className="grid grid-cols-4 sm:grid-cols-6 lg:grid-cols-9 gap-1.5">
+        <div
+          className={`grid gap-1.5 ${
+            compact ? 'grid-cols-6' : 'grid-cols-4 sm:grid-cols-6 lg:grid-cols-9'
+          }`}
+        >
           {LEAD_AXES.map((lead) => {
             const isDirect = selectedLeadId === lead.id;
             const isInTer =

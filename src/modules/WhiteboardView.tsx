@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   Activity,
   ArrowUpRight,
+  Box,
   Camera,
   ChevronDown,
   ChevronLeft,
@@ -64,6 +65,7 @@ import conductionSystemImg from '../assets/images/cardiac_conduction_system_1796
 import { ClinicalAnatomyAtlas } from '../components/ui/ClinicalAnatomyAtlas';
 import { ClinicalSelect } from '../components/ui/ClinicalSelect';
 import { EcgWaveMeasurementsCard } from '../components/ui/EcgWaveMeasurementsCard';
+import { Heart3DTerritoriesPanel } from '../components/ui/Heart3DTerritoriesPanel';
 import { HexaxialAxisCard } from '../components/ui/HexaxialAxisCard';
 import {
   PinnedMedicalPlateWidget,
@@ -2992,25 +2994,29 @@ export const WhiteboardView: React.FC = () => {
     const isPortrait = ch > cw * 1.05;
 
     const innerW =
-      (req.kind === 'hd_plate'
-        ? 480
-        : req.kind === 'fundamental_atlas'
-          ? 460
-          : req.kind === 'rhythm_guide'
-            ? 410
-            : req.kind === 'criteria_card'
-              ? 360
-              : 440) + 36;
+      (req.kind === 'heart3d'
+        ? 520
+        : req.kind === 'hd_plate'
+          ? 480
+          : req.kind === 'fundamental_atlas'
+            ? 460
+            : req.kind === 'rhythm_guide'
+              ? 410
+              : req.kind === 'criteria_card'
+                ? 360
+                : 440) + 36;
     const maxInnerH =
-      req.kind === 'hd_plate'
-        ? 460
-        : req.kind === 'fundamental_atlas'
-          ? 420
-          : req.kind === 'rhythm_guide'
-            ? 430
-            : req.kind === 'criteria_card'
-              ? 320
-              : 360;
+      req.kind === 'heart3d'
+        ? 480
+        : req.kind === 'hd_plate'
+          ? 460
+          : req.kind === 'fundamental_atlas'
+            ? 420
+            : req.kind === 'rhythm_guide'
+              ? 430
+              : req.kind === 'criteria_card'
+                ? 320
+                : 360;
 
     setPinnedWidgets((prev) => {
       const idx = prev.length;
@@ -3026,13 +3032,17 @@ export const WhiteboardView: React.FC = () => {
         const visCx = (cw / 2 - ox) / curScale;
         const visLowerY = (ch * 0.52 - oy) / curScale;
         worldW = Math.min(
-          isPortrait ? Math.round(WORLD_W * 0.86) : 780,
+          isPortrait ? Math.round(WORLD_W * 0.88) : 880,
           Math.max(460, Math.round((cw * 0.88) / curScale))
         );
         x = Math.round(visCx - worldW / 2) + (idx % 2) * 28;
         y = Math.round(visLowerY) + (idx % 3) * 32;
+      } else if (bgKind === 'empty' && idx === 0) {
+        worldW = isPortrait ? Math.round(WORLD_W * 0.88) : 880;
+        x = Math.round((WORLD_W - worldW) / 2);
+        y = 30;
       } else if (isPortrait) {
-        worldW = Math.round(WORLD_W * 0.86);
+        worldW = Math.round(WORLD_W * 0.88);
         x = Math.round((WORLD_W - worldW) / 2) + (idx % 2 === 1 ? 32 : 0);
         // Place cleanly below the ECG plate in visible white space so full unclipped cards never cover the trace
         y = WORLD_H + 36 + idx * 96;
@@ -3043,11 +3053,13 @@ export const WhiteboardView: React.FC = () => {
             ? 680
             : req.kind === 'rhythm_guide'
               ? 760
-              : req.kind === 'hd_plate'
-                ? 900
-                : req.kind === 'fundamental_atlas'
-                  ? 880
-                  : 820;
+              : req.kind === 'heart3d'
+                ? 920
+                : req.kind === 'hd_plate'
+                  ? 900
+                  : req.kind === 'fundamental_atlas'
+                    ? 880
+                    : 820;
         if (idx % 3 === 0) {
           x = WORLD_W + 45;
           y = 30;
@@ -3082,11 +3094,16 @@ export const WhiteboardView: React.FC = () => {
       slideAutoOpenedRefPanelRef.current = false;
     }
     setTool('pan');
-    showStatus(`"${req.title}" colocado. Arrastra el cuadro para mover la pantalla o usa Candado para bloquearlo.`);
-  }, [showStatus]);
+    showStatus(`"${req.title}" colocado. Arrastra el cuadro o usa la banda izquierda Mover para desplazarlo.`);
+  }, [bgKind, showStatus]);
 
   const hasRhythmGuideWidget = useMemo(
     () => pinnedWidgets.some((w) => w.kind === 'rhythm_guide'),
+    [pinnedWidgets]
+  );
+
+  const hasHeart3dWidget = useMemo(
+    () => pinnedWidgets.some((w) => w.kind === 'heart3d'),
     [pinnedWidgets]
   );
 
@@ -3106,6 +3123,22 @@ export const WhiteboardView: React.FC = () => {
     });
   }, [handlePinWidgetToBoard]);
 
+  const handleToggleHeart3dWidget = useCallback(() => {
+    const existing = pinnedWidgetsRef.current.find((w) => w.kind === 'heart3d');
+    if (existing) {
+      setPinnedWidgets((prev) => {
+        const next = prev.filter((w) => w.kind !== 'heart3d');
+        if (next.length === 0) setWidgetsLocked(false);
+        return next;
+      });
+      return;
+    }
+    handlePinWidgetToBoard({
+      kind: 'heart3d',
+      title: 'Corazón 3D · Territorios',
+    });
+  }, [handlePinWidgetToBoard]);
+
   // Automatically pin any atlas opened directly from Fundamentos Visuales
   useEffect(() => {
     if (!pendingWhiteboardAtlasId) return;
@@ -3115,6 +3148,15 @@ export const WhiteboardView: React.FC = () => {
       title: `Atlas ${atlas.number} · ${atlas.title}`,
       atlasId: atlas.id,
     });
+    if (
+      (atlas.embedWidget === 'heart3d' || atlas.id === 'atlas-09-derivaciones-territorios') &&
+      !pinnedWidgetsRef.current.some((w) => w.kind === 'heart3d')
+    ) {
+      handlePinWidgetToBoard({
+        kind: 'heart3d',
+        title: 'Corazón 3D · Territorios',
+      });
+    }
     clearPendingWhiteboardAtlasId();
   }, [pendingWhiteboardAtlasId, handlePinWidgetToBoard, clearPendingWhiteboardAtlasId]);
 
@@ -7310,6 +7352,25 @@ export const WhiteboardView: React.FC = () => {
 
               <button
                 type="button"
+                onClick={handleToggleHeart3dWidget}
+                aria-pressed={hasHeart3dWidget}
+                title={
+                  hasHeart3dWidget
+                    ? 'Quitar lámina interactiva del Corazón 3D de la pizarra'
+                    : 'Sacar lámina interactiva del Corazón 3D (17 derivaciones y territorios) a la pizarra'
+                }
+                className={`min-h-[30px] px-2.5 rounded-md text-[11px] font-semibold inline-flex items-center gap-1 shrink-0 whitespace-nowrap transition-colors ${
+                  hasHeart3dWidget
+                    ? 'bg-[#20D69A]/18 border border-[#20D69A] text-[#20D69A]'
+                    : 'border border-transparent text-[#CBD9EC] hover:bg-[#131E33] hover:text-[#20D69A]'
+                }`}
+              >
+                <Box className="w-3.5 h-3.5 text-[#20D69A] shrink-0" aria-hidden="true" />
+                <span>Corazón 3D</span>
+              </button>
+
+              <button
+                type="button"
                 onClick={() => setMeasuresOpen(true)}
                 className="min-h-[30px] px-2.5 rounded-md border border-transparent hover:bg-[#131E33] text-[11px] font-medium text-[#CBD9EC] inline-flex items-center gap-1 shrink-0 whitespace-nowrap transition-colors"
               >
@@ -8070,6 +8131,25 @@ export const WhiteboardView: React.FC = () => {
                   >
                     <HeartPulse className="w-3 h-3 text-[#38BDF8] shrink-0" aria-hidden="true" />
                     <span>Atlas</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={handleToggleHeart3dWidget}
+                    aria-pressed={hasHeart3dWidget}
+                    title={
+                      hasHeart3dWidget
+                        ? 'Quitar Corazón 3D interactivo de la pizarra'
+                        : 'Sacar Corazón 3D interactivo a la pizarra en vivo'
+                    }
+                    className={`h-6 px-2 rounded-md border text-[10.5px] font-semibold inline-flex items-center gap-1 shrink-0 whitespace-nowrap transition-colors ${
+                      hasHeart3dWidget
+                        ? 'bg-[#20D69A]/20 border-[#20D69A] text-[#20D69A]'
+                        : 'border-[#20D69A]/50 bg-[#152238] hover:border-[#20D69A] text-[#20D69A]'
+                    }`}
+                  >
+                    <Box className="w-3 h-3 shrink-0" aria-hidden="true" />
+                    <span>Corazón 3D</span>
                   </button>
 
                   <button
@@ -9095,6 +9175,7 @@ export const WhiteboardView: React.FC = () => {
                             {w.kind === 'conduction' && (
                               <ClinicalAnatomyAtlas initialTab="conduction" compact />
                             )}
+                            {w.kind === 'heart3d' && <Heart3DTerritoriesPanel compact />}
                             {w.kind === 'measures' && <EcgWaveMeasurementsCard compact />}
                             {w.kind === 'rhythm_guide' && <RhythmReadingCard compact />}
                             {w.kind === 'criteria_card' && w.criteriaId && (
@@ -9298,7 +9379,11 @@ export const WhiteboardView: React.FC = () => {
                             {w.kind === 'conduction' && (
                               <ClinicalAnatomyAtlas initialTab="conduction" compact />
                             )}
+                            {w.kind === 'heart3d' && (
+                              <Heart3DTerritoriesPanel compact mirrorOnly />
+                            )}
                             {w.kind === 'measures' && <EcgWaveMeasurementsCard compact />}
+                            {w.kind === 'rhythm_guide' && <RhythmReadingCard compact />}
                             {w.kind === 'criteria_card' && w.criteriaId && (
                               <PinnedCriteriaWidget
                                 criteriaId={w.criteriaId}
@@ -10514,6 +10599,28 @@ export const WhiteboardView: React.FC = () => {
                     </div>
                     <p className="text-[11px] text-[#889DBB]">
                       Rueda de 6 derivaciones frontales (I, II, III, aVR, aVL, aVF) y cuadrantes para trazar vectores del eje QRS.
+                    </p>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (!pinnedWidgetsRef.current.some((w) => w.kind === 'heart3d')) {
+                        handlePinWidgetToBoard({
+                          kind: 'heart3d',
+                          title: 'Corazón 3D · Territorios',
+                        });
+                      }
+                      setTool('pan');
+                      setPickerOpen(false);
+                    }}
+                    className="sm:col-span-2 p-3.5 border border-[#20D69A]/70 bg-[#0B1220] hover:border-[#20D69A] text-left space-y-1 transition-colors"
+                  >
+                    <div className="text-xs font-semibold text-[#20D69A] inline-flex items-center gap-1.5">
+                      <Box className="w-3.5 h-3.5" />
+                      Corazón 3D Interactivo (17 Derivaciones y Territorios)
+                    </div>
+                    <p className="text-[11px] text-[#889DBB]">
+                      Coloca el corazón anatómico 3D giratorio directamente en la pizarra para rotarlo, enfocar arterias coronarias y dibujar encima.
                     </p>
                   </button>
                   <button

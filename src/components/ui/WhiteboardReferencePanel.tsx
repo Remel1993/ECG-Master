@@ -46,6 +46,7 @@ export type BoardWidgetKind =
   | 'hexaxial'
   | 'electrodes'
   | 'conduction'
+  | 'heart3d'
   | 'measures'
   | 'criteria_card'
   | 'fundamental_atlas'
@@ -499,7 +500,20 @@ export const WhiteboardReferencePanel: React.FC<WhiteboardReferencePanelProps> =
         {activeTab === 'atlas' && (
           <div className="space-y-2.5">
             {onPinToBoard && (
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-1.5">
+                <button
+                  type="button"
+                  onClick={() =>
+                    onPinToBoard({
+                      kind: 'heart3d',
+                      title: 'Corazón 3D · Territorios',
+                    })
+                  }
+                  className="min-h-[32px] px-2.5 py-1 bg-[#20D69A] hover:bg-[#1BC08A] text-[#051812] text-[11px] font-semibold inline-flex items-center justify-center gap-1 transition-colors"
+                >
+                  <Pin className="w-3 h-3 shrink-0" aria-hidden="true" />
+                  <span className="leading-tight text-center">Sacar Corazón 3D</span>
+                </button>
                 <button
                   type="button"
                   onClick={() =>
