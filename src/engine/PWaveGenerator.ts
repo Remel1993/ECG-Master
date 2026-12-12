@@ -94,6 +94,13 @@ export function synthesizeBeatAtrialActivity(
       // Lead I remains positive/widened; difference applied in continuous atrial projection
       acc.pBayesIExtraMv += 0.58 * pFirst + 0.34 * pSecondMag;
       acc.pWaveV1Val += 0.42 * pFirst - 0.88 * pSecondMag;
+    } else if (rId === 'biauricular_enlargement') {
+      const raPeak = Math.max(0.26, pAmp * 1.45) * peakedTWave(localT, pCenter - 0.022, 0.015);
+      const laNotch = Math.max(0.18, pAmp * 1.05) * gaussian(localT, pCenter + 0.026, 0.015);
+      acc.pWaveVal += raPeak + laNotch;
+      acc.pWaveV1Val +=
+        Math.max(0.18, pAmp * 1.05) * peakedTWave(localT, pCenter - 0.020, 0.013) -
+        Math.max(0.13, pAmp * 0.85) * gaussian(localT, pCenter + 0.022, 0.019);
     } else if (rId === 'ebstein_anomaly') {
       // Giant "Himalayan" peaked P-wave (> 0.30-0.45 mV in II/V1) from severe RA enlargement
       const pPeak = Math.max(0.38, Math.min(0.55, pAmp * 1.16));
@@ -119,7 +126,10 @@ export function synthesizeBeatAtrialActivity(
         acc.prAtrialInfMv += (rId === 'atrial_infarction_isolated' ? 0.115 : 0.095) * prIn * prOut;
       }
     } else {
-      const pWave = pAmp * pShape * skewWave(localT, pCenter + pShift, 0.024, 0.020);
+      const is50mm = rId === 'calibration_error_50mms';
+      const pL = is50mm ? 0.042 : 0.024;
+      const pR = is50mm ? 0.036 : 0.020;
+      const pWave = pAmp * pShape * skewWave(localT, pCenter + pShift, pL, pR);
       const taWave =
         -0.13 * pAmp * pShape * skewWave(localT, pCenter + pShift + 0.062, 0.026, 0.036);
       acc.pWaveVal += pWave + taWave;
@@ -127,11 +137,13 @@ export function synthesizeBeatAtrialActivity(
       if (rId === 'high_v1_v2_misplacement') {
         acc.pWaveV1Val += -0.92 * pAmp * skewWave(localT, pCenter + pShift, 0.022, 0.020);
       } else {
+        const v1Width = is50mm ? 0.026 : 0.014;
+        const v1Shift = is50mm ? 0.026 : 0.015;
         acc.pWaveV1Val +=
           pAmp *
           pShape *
-          (0.55 * gaussian(localT, pCenter + pShift - 0.015, 0.014) -
-            0.44 * gaussian(localT, pCenter + pShift + 0.015, 0.014));
+          (0.55 * gaussian(localT, pCenter + pShift - v1Shift, v1Width) -
+            0.44 * gaussian(localT, pCenter + pShift + v1Shift, v1Width));
       }
     }
 
@@ -219,7 +231,8 @@ export interface ContinuousAtrialProjection {
 export function synthesizeContinuousAtrialActivity(
   tSec: number,
   params: EcgParameters,
-  acc: BeatContribution
+  acc: BeatContribution,
+  currBeat?: BeatEvent
 ): ContinuousAtrialProjection {
   const rId = params.rhythmId;
   let pWaveLeadI =
@@ -235,22 +248,38 @@ export function synthesizeContinuousAtrialActivity(
   let pWavePrecordial = acc.pWaveVal;
   let pWaveV1 = acc.pWaveV1Val;
 
+  let afibMix = 0;
   if (
     rId === 'afib' ||
     rId === 'wpw_afib' ||
     rId === 'ashman_phenomenon' ||
     rId === 'frederick_syndrome'
   ) {
+    afibMix = 1;
+  } else if (rId === 'afib_post_conversion_pause' && currBeat) {
+    const pos7 = ((currBeat.index % 7) + 7) % 7;
+    if (currBeat.isAfibPhase) {
+      afibMix =
+        pos7 === 4
+          ? 1 - smoothstep(currBeat.startTimeSec + 0.14, currBeat.startTimeSec + 0.45, tSec)
+          : 1;
+    } else if (pos7 === 6) {
+      const bEnd = currBeat.startTimeSec + currBeat.durationSec;
+      afibMix = smoothstep(bEnd - 0.06, bEnd - 0.004, tSec);
+    }
+  }
+
+  if (afibMix > 0) {
     const fBurst = 0.28 + 0.72 * Math.abs(chaoticSpline(tSec, 1.25, 881));
     const fWaveBase =
       fBurst *
       (0.056 * chaoticSpline(tSec, 6.8, 911) +
         0.030 * chaoticSpline(tSec + 0.03, 9.7, 947) +
         0.018 * chaoticSpline(tSec + 0.01, 13.4, 977));
-    pWaveLeadI = fWaveBase * 0.36;
-    pWaveLeadII = fWaveBase * 0.92;
-    pWavePrecordial = fWaveBase * 1.18;
-    pWaveV1 = fWaveBase * 1.65;
+    pWaveLeadI = pWaveLeadI * (1 - afibMix) + fWaveBase * 0.36 * afibMix;
+    pWaveLeadII = pWaveLeadII * (1 - afibMix) + fWaveBase * 0.92 * afibMix;
+    pWavePrecordial = pWavePrecordial * (1 - afibMix) + fWaveBase * 1.18 * afibMix;
+    pWaveV1 = pWaveV1 * (1 - afibMix) + fWaveBase * 1.65 * afibMix;
   } else if (rId === 'aflutter' || rId === 'aflutter_variable') {
     const phaseJitter =
       0.24 * Math.sin(2 * Math.PI * 0.39 * tSec) + 0.16 * chaoticSpline(tSec, 1.1, 409);

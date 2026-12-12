@@ -483,8 +483,8 @@ export const LibraryView: React.FC = () => {
                           : 'hover:bg-[#131E33]'
                       }`}
                     >
-                      <div className="min-w-0 space-y-1">
-                        <div className="flex items-center gap-2 min-w-0">
+                      <div className="min-w-0 flex-1 space-y-1">
+                        <div className="flex flex-wrap items-center gap-2 min-w-0">
                           <span
                             className={`text-sm font-semibold leading-snug break-words ${
                               isSelected ? 'text-[#38BDF8]' : 'text-[#EDF4FC]'
@@ -498,11 +498,11 @@ export const LibraryView: React.FC = () => {
                             </span>
                           )}
                         </div>
-                        <div className="text-[11px] font-mono-tabular text-[#889DBB] leading-snug">
+                        <div className="text-[11px] font-mono-tabular text-[#889DBB] leading-snug break-words">
                           {r.subcategory ?? r.category} · {r.level} · {r.rateRange}
                         </div>
                         {hit.matchedReasons.length > 0 && (
-                          <div className="text-[10px] font-mono-tabular text-[#BAE6FD]">
+                          <div className="text-[10px] font-mono-tabular text-[#BAE6FD] break-words">
                             {hit.matchedReasons.slice(0, 3).join(' · ')}
                           </div>
                         )}
@@ -569,14 +569,14 @@ export const LibraryView: React.FC = () => {
 
               {/* Header */}
               <div className="p-4 sm:p-5 flex flex-wrap items-start justify-between gap-3">
-                <div className="space-y-1">
-                  <div className="text-xs font-mono-tabular text-[#BAE6FD]">
+                <div className="space-y-1 min-w-0 flex-1">
+                  <div className="text-xs font-mono-tabular text-[#BAE6FD] break-words">
                     {activeMegaMeta ? `Sección ${activeMegaMeta.code} · ${activeMegaMeta.shortLabel}` : selectedRhythm.category}{' '}
                     · {selectedRhythm.subcategory ?? selectedRhythm.category} · Nivel {selectedRhythm.level}
                   </div>
-                  <h3 className="text-lg sm:text-xl font-bold text-[#EDF4FC]">{selectedRhythm.name}</h3>
+                  <h3 className="text-lg sm:text-xl font-bold text-[#EDF4FC] leading-snug break-words">{selectedRhythm.name}</h3>
                   {sheet && (
-                    <div className="text-xs text-[#889DBB]">{sheet.classification}</div>
+                    <div className="text-xs text-[#889DBB] break-words">{sheet.classification}</div>
                   )}
                   {practiceStats && (
                     <div className="text-[11px] font-mono-tabular text-[#38BDF8]">

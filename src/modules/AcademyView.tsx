@@ -268,7 +268,7 @@ export const AcademyView: React.FC = () => {
                     : 'bg-[#0F172A] text-[#889DBB] hover:text-[#EDF4FC] hover:bg-[#131E33]'
                 }`}
               >
-                <span className="leading-snug">{labelMap[lvl]}</span>
+                <span className="leading-snug min-w-0 break-words">{labelMap[lvl]}</span>
                 <span className="text-[10px] font-mono-tabular opacity-80 shrink-0">
                   {lvlDone}/{lvlLessons.length}
                 </span>

@@ -27,9 +27,9 @@ function countRPeaks(series: Float32Array, sampleRate: number, thresholdMv = 0.4
   return peaks;
 }
 
-test('Automated rhythm catalog quality audit passes with zero errors across all 236 patterns', () => {
+test('Automated rhythm catalog quality audit passes with zero errors across all 257 patterns', () => {
   const report = auditRhythmCatalog(RHYTHM_CATALOG);
-  assert.equal(report.totalCount, 236, `Expected 236 rhythms, got ${report.totalCount}`);
+  assert.equal(report.totalCount, 257, `Expected 257 rhythms, got ${report.totalCount}`);
   assert.deepEqual(report.errors, [], `Quality audit found errors: ${report.errors.join(' | ')}`);
   assert.equal(report.valid, true);
 });
@@ -236,6 +236,21 @@ test('Smart clinical search resolves natural-language morphology queries accurat
 
   const v2v4SwapHits = searchRhythmsSmart('intercambio precordial V2 V4', RHYTHM_CATALOG);
   assert.equal(v2v4SwapHits[0]?.rhythm.id, 'precordial_v2_v4_swap');
+
+  const speed50Hits = searchRhythmsSmart('velocidad 50 mm/s falsa bradicardia', RHYTHM_CATALOG);
+  assert.equal(speed50Hits[0]?.rhythm.id, 'calibration_error_50mms');
+
+  const v1v2SwapHits = searchRhythmsSmart('intercambio V1 V2 R alta V1', RHYTHM_CATALOG);
+  assert.equal(v1v2SwapHits[0]?.rhythm.id, 'precordial_v1_v2_swap');
+
+  const lvhVoltageHits = searchRhythmsSmart('hvi voltaje sin strain', RHYTHM_CATALOG);
+  assert.equal(lvhVoltageHits[0]?.rhythm.id, 'lvh_voltage_only');
+
+  const s1s2s3Hits = searchRhythmsSmart('S1S2S3 eje indeterminado', RHYTHM_CATALOG);
+  assert.equal(s1s2s3Hits[0]?.rhythm.id, 's1s2s3_pattern');
+
+  const parasystoleHits = searchRhythmsSmart('parasistolia acoplamiento variable fusion', RHYTHM_CATALOG);
+  assert.equal(parasystoleHits[0]?.rhythm.id, 'ventricular_parasystole');
 });
 
 test('Document extractor parses chapters, classifies ECG topics, and returns cited page snippets', () => {

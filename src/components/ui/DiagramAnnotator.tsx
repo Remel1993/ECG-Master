@@ -1334,7 +1334,7 @@ export const DiagramAnnotatorStage: React.FC<DiagramAnnotatorStageProps> = ({
       {pendingTextPt && (
         <div
           data-no-board-pan="true"
-          className="absolute inset-0 z-30 bg-[#060B14]/55 flex items-center justify-center p-3"
+          className="absolute inset-0 z-30 bg-[#060B14]/55 overflow-y-auto flex items-center justify-center p-3"
           onClick={() => setPendingTextPt(null)}
         >
           <form
@@ -1343,7 +1343,7 @@ export const DiagramAnnotatorStage: React.FC<DiagramAnnotatorStageProps> = ({
               e.preventDefault();
               commitText();
             }}
-            className="w-full max-w-xs border border-[#38BDF8] bg-[#0F172A] p-3 space-y-2 shadow-xl"
+            className="w-full max-w-xs max-h-[calc(100dvh-1.5rem)] overflow-y-auto border border-[#38BDF8] bg-[#0F172A] p-3 space-y-2 shadow-xl my-auto"
           >
             <div className="text-xs font-semibold text-[#EDF4FC]">
               Escribir etiqueta sobre la lámina
@@ -1353,7 +1353,7 @@ export const DiagramAnnotatorStage: React.FC<DiagramAnnotatorStageProps> = ({
               autoFocus
               value={pendingTextValue}
               onChange={(e) => setPendingTextValue(e.target.value)}
-              placeholder='Ej: "Nodo AV", "ST ↑", "Vector septal"...'
+              placeholder='Ej: "Nodo AV", "ST ↑", "Vector septal"'
               className="w-full min-h-[36px] px-2.5 bg-[#0B1220] border border-[#24344D] text-xs text-[#EDF4FC] focus:outline-none focus:border-[#38BDF8]"
             />
             <div className="flex items-center justify-end gap-1.5">

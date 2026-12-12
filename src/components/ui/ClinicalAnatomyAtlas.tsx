@@ -1086,15 +1086,15 @@ export const ClinicalAnatomyAtlas: React.FC<ClinicalAnatomyAtlasProps> = ({
           role="dialog"
           aria-modal="true"
           aria-label="Vista ampliada del atlas anatómico"
-          className="fixed inset-0 z-50 bg-[#060B14]/90 p-3 sm:p-6 flex flex-col items-center justify-center gap-3"
+          className="fixed inset-0 z-50 bg-[#060B14]/90 py-3 pl-[max(0.75rem,env(safe-area-inset-left))] pr-[max(0.75rem,env(safe-area-inset-right))] sm:p-6 flex flex-col items-center justify-center"
           onClick={() => setFullscreen(false)}
         >
           <div
-            className="w-full max-w-5xl border border-[#334A6D] bg-[#0F172A] overflow-hidden"
+            className="w-full max-w-5xl max-h-[calc(100dvh-1.5rem)] sm:max-h-[92dvh] border border-[#334A6D] bg-[#0F172A] flex flex-col overflow-hidden"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="px-3.5 py-2.5 border-b border-[#24344D] flex flex-wrap items-center justify-between gap-2">
-              <div className="text-xs sm:text-sm font-semibold text-[#EDF4FC] leading-snug min-w-0">
+            <div className="px-3.5 py-2.5 border-b border-[#24344D] flex flex-wrap items-center justify-between gap-2 shrink-0">
+              <div className="text-xs sm:text-sm font-semibold text-[#EDF4FC] leading-snug min-w-0 flex-1 break-words">
                 {tab === 'electrodes'
                   ? `Colocación de Electrodos (12 Derivaciones · ${standard.toUpperCase()})`
                   : 'Sistema de Conducción Eléctrico Cardíaco'}
@@ -1158,32 +1158,34 @@ export const ClinicalAnatomyAtlas: React.FC<ClinicalAnatomyAtlasProps> = ({
                 </button>
               </div>
             </div>
-            {!compact && <DiagramAnnotatorToolbar controller={annotator} />}
-            {renderIllustrationStage(true)}
-            <div className="px-3.5 py-2 border-t border-[#24344D] bg-[#0B1220] text-xs text-[#CBD9EC] flex flex-wrap items-center justify-between gap-2">
-              {tab === 'electrodes' ? (
-                <>
-                  <span>
-                    <strong className="text-[#38BDF8] font-mono-tabular">
-                      {standard === 'iec' ? selectedElectrode.labelIec : selectedElectrode.labelAha}
-                    </strong>{' '}
-                    — {selectedElectrode.landmark}
-                  </span>
-                  <span className="text-[11px] text-[#889DBB]">{selectedElectrode.territory}</span>
-                </>
-              ) : (
-                <>
-                  <span>
-                    <strong className="text-[#38BDF8] font-mono-tabular">
-                      {selectedNode.index}. {selectedNode.name}
-                    </strong>{' '}
-                    — {selectedNode.ecgCorrelation}
-                  </span>
-                  <span className="text-[11px] font-mono-tabular text-[#E5B85C]">
-                    {selectedNode.intrinsicRate} · {selectedNode.velocity}
-                  </span>
-                </>
-              )}
+            <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain">
+              {!compact && <DiagramAnnotatorToolbar controller={annotator} />}
+              {renderIllustrationStage(true)}
+              <div className="px-3.5 py-2 border-t border-[#24344D] bg-[#0B1220] text-xs text-[#CBD9EC] flex flex-wrap items-center justify-between gap-2">
+                {tab === 'electrodes' ? (
+                  <>
+                    <span className="break-words min-w-0">
+                      <strong className="text-[#38BDF8] font-mono-tabular">
+                        {standard === 'iec' ? selectedElectrode.labelIec : selectedElectrode.labelAha}
+                      </strong>{' '}
+                      — {selectedElectrode.landmark}
+                    </span>
+                    <span className="text-[11px] text-[#889DBB] break-words">{selectedElectrode.territory}</span>
+                  </>
+                ) : (
+                  <>
+                    <span className="break-words min-w-0">
+                      <strong className="text-[#38BDF8] font-mono-tabular">
+                        {selectedNode.index}. {selectedNode.name}
+                      </strong>{' '}
+                      — {selectedNode.ecgCorrelation}
+                    </span>
+                    <span className="text-[11px] font-mono-tabular text-[#E5B85C] break-words">
+                      {selectedNode.intrinsicRate} · {selectedNode.velocity}
+                    </span>
+                  </>
+                )}
+              </div>
             </div>
           </div>
         </div>

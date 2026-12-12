@@ -307,7 +307,29 @@ export type RhythmId =
   | 'tachycardia_upsloping_st'
   | 'blocked_atrial_bigeminy'
   | 'avb1_extreme_p_on_t'
-  | 'precordial_v2_v4_swap';
+  | 'precordial_v2_v4_swap'
+  // O. Diagnósticos y Trazados Cotidianos Adicionales
+  | 'beta_blocker_therapeutic'
+  | 'pediatric_sinus_baseline'
+  | 'pregnancy_physiological_ecg'
+  | 'obesity_horizontal_axis'
+  | 'atrial_quadrigeminy'
+  | 'afib_post_conversion_pause'
+  | 'ventricular_quadrigeminy'
+  | 'ventricular_parasystole'
+  | 'bifascicular_rbbb_lpfb'
+  | 'rate_dependent_lbbb'
+  | 'lvh_voltage_only'
+  | 'biauricular_enlargement'
+  | 's1s2s3_pattern'
+  | 'clockwise_rotation_isolated'
+  | 'drug_induced_mild_lqt'
+  | 'artifact_baseline_wander'
+  | 'precordial_v1_v2_swap'
+  | 'mason_likar_limb_shift'
+  | 'calibration_error_50mms'
+  | 'calibration_error_gain_half'
+  | 'calibration_error_gain_double';
 
 export type EcgVariantMod =
   | 'atrial_bigeminy'
@@ -878,10 +900,19 @@ export interface EcgTemporalStage {
   clinicalNote: string;
 }
 
+export type EcgTemporalCategory =
+  | 'conduccion'
+  | 'arritmias'
+  | 'isquemia'
+  | 'pericardio_canalopatias'
+  | 'electrolitos_toxicidad'
+  | 'marcapasos';
+
 export interface EcgTemporalSequence {
   id: string;
   title: string;
   pathology: string;
+  category?: EcgTemporalCategory;
   description: string;
   stages: EcgTemporalStage[];
 }

@@ -439,7 +439,7 @@ export const SimulatorView: React.FC = () => {
           role="dialog"
           aria-modal="true"
           aria-label="Vista previa de captura ECG"
-          className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-5"
+          className="fixed inset-0 z-50 flex items-center justify-center p-2.5 sm:p-5 pl-[max(0.625rem,env(safe-area-inset-left))] pr-[max(0.625rem,env(safe-area-inset-right))]"
         >
           <button
             type="button"
@@ -447,9 +447,9 @@ export const SimulatorView: React.FC = () => {
             onClick={() => setExportPreview(null)}
             className="absolute inset-0 bg-[#060B14]/85"
           />
-          <div className="relative z-10 w-full max-w-3xl max-h-[90dvh] flex flex-col rounded-lg border border-[#24344D] bg-[#131E33] divide-y divide-[#24344D] overflow-hidden">
-            <div className="px-4 py-3 flex flex-wrap items-center justify-between gap-3">
-              <div className="min-w-0">
+          <div className="relative z-10 w-full max-w-3xl max-h-[calc(100dvh-1.5rem)] sm:max-h-[90dvh] flex flex-col rounded-lg border border-[#24344D] bg-[#131E33] divide-y divide-[#24344D] overflow-hidden">
+            <div className="px-4 py-3 flex flex-wrap items-center justify-between gap-3 shrink-0">
+              <div className="min-w-0 flex-1">
                 <div className="text-sm font-semibold text-[#EDF4FC]">Captura ECG generada</div>
                 <div className="text-[11px] font-mono-tabular text-[#889DBB] break-all">
                   {exportPreview.filename}
@@ -463,11 +463,11 @@ export const SimulatorView: React.FC = () => {
                 Cerrar
               </button>
             </div>
-            <div className="p-3 bg-[#0B1220] overflow-auto flex-1">
+            <div className="p-3 bg-[#0B1220] overflow-auto flex-1 min-h-0">
               <img
                 src={exportPreview.url}
                 alt="Captura de trazado electrocardiográfico en papel milimetrado"
-                className="w-full h-auto border border-[#24344D] select-auto"
+                className="w-auto max-w-full max-h-[55dvh] mx-auto h-auto object-contain border border-[#24344D] select-auto"
               />
             </div>
             <div className="px-4 py-3 bg-[#0F172A] flex flex-wrap items-center justify-between gap-2 text-xs">
@@ -503,8 +503,8 @@ export const SimulatorView: React.FC = () => {
             <div className="rounded-lg border border-[#24344D] bg-[#0F172A] overflow-hidden">
               {/* Mobile Compact Vital Telemetry Strip */}
               <div className="md:hidden px-3 py-2 border-b border-[#1E332B] bg-[#060C0A] space-y-1.5">
-                <div className="flex items-center justify-between gap-3">
-                  <div className="flex items-baseline gap-2">
+                <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5">
+                  <div className="flex items-baseline gap-2 shrink-0">
                     <span className="text-3xl font-bold font-mono-tabular text-[#20D69A] leading-none">
                       {displayedHr}
                     </span>
@@ -514,11 +514,11 @@ export const SimulatorView: React.FC = () => {
                   </div>
 
                   {!blindMode ? (
-                    <div className="text-right font-mono-tabular text-[11px] min-w-0 flex-1 space-y-0.5">
-                      <div className="text-[#EAF3EF] truncate">
-                        {conductionBadge.label} {conductionBadge.value} · QRS {ecgParams.qrsDurationMs}
+                    <div className="text-right font-mono-tabular text-[11px] min-w-0 flex-1 space-y-0.5 leading-snug">
+                      <div className="text-[#EAF3EF] whitespace-normal break-words">
+                        {conductionBadge.label} {conductionBadge.value} · QRS {ecgParams.qrsDurationMs} ms
                       </div>
-                      <div className="text-[#B8F3D9] truncate">
+                      <div className="text-[#B8F3D9] whitespace-normal break-words">
                         QTcF {coherence.qtcFridericiaMs || '—'} · ST{' '}
                         {ecgParams.stDeviationMv >= 0
                           ? `+${ecgParams.stDeviationMv.toFixed(2)}`
@@ -526,7 +526,7 @@ export const SimulatorView: React.FC = () => {
                       </div>
                     </div>
                   ) : (
-                    <div className="text-right font-mono-tabular text-[11px] text-[#E5B85C]">
+                    <div className="text-right font-mono-tabular text-[11px] text-[#E5B85C] whitespace-normal">
                       Usa calibrador para medir
                     </div>
                   )}

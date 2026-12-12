@@ -669,9 +669,11 @@ export const Ecg500TrainingPane: React.FC = () => {
   return (
     <div className="space-y-3 sm:space-y-4">
       <div className="border border-[#24344D] bg-[#131E33] px-3.5 sm:px-4 py-2.5 flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-center gap-2 min-w-0">
-          <ClipboardCheck className="w-4 h-4 text-[#38BDF8] shrink-0" aria-hidden="true" />
-          <span className="text-xs sm:text-sm font-semibold text-[#EDF4FC] truncate">{activeModeTitle}</span>
+        <div className="flex items-start sm:items-center gap-2 min-w-0 flex-1">
+          <ClipboardCheck className="w-4 h-4 text-[#38BDF8] shrink-0 mt-0.5 sm:mt-0" aria-hidden="true" />
+          <span className="text-xs sm:text-sm font-semibold text-[#EDF4FC] leading-snug break-words">
+            {activeModeTitle}
+          </span>
           <span className="text-xs text-[#889DBB] font-mono-tabular shrink-0">
             · {currentIdx + 1}/{questions.length}
           </span>

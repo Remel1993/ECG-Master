@@ -15,12 +15,18 @@ import { CAT7_SYNDROMES_RECORDS } from './cat7Syndromes';
 import { CAT8_EMERGENCIES_RECORDS } from './cat8Emergencies';
 import { CAT_EXPANSION_200_RECORDS } from './catExpansion200';
 import { CAT_EXPANSION_300_RECORDS } from './catExpansion300';
+import { CAT_EXPANSION_EVERYDAY_RECORDS } from './catExpansionEveryday';
 import { ECG_500_CATEGORIES, getEcg500CategoryMeta } from './categories';
-import { ECG_TEMPORAL_SEQUENCES } from './evolutions';
+import { ECG_TEMPORAL_CATEGORIES, ECG_TEMPORAL_SEQUENCES } from './evolutions';
 import { buildEcg500CategoryRecords } from './builder';
-import { getRhythmById } from '../rhythms';
+import { getRhythmById, RHYTHM_CLINICAL_ORDER_INDEX } from '../rhythms';
 
-export { ECG_500_CATEGORIES, getEcg500CategoryMeta, ECG_TEMPORAL_SEQUENCES };
+export {
+  ECG_500_CATEGORIES,
+  getEcg500CategoryMeta,
+  ECG_TEMPORAL_CATEGORIES,
+  ECG_TEMPORAL_SEQUENCES,
+};
 
 export const ECG_500_CATALOG: Ecg500Record[] = [
   ...CAT1_SINUS_RECORDS,
@@ -33,7 +39,56 @@ export const ECG_500_CATALOG: Ecg500Record[] = [
   ...CAT8_EMERGENCIES_RECORDS,
   ...CAT_EXPANSION_200_RECORDS,
   ...CAT_EXPANSION_300_RECORDS,
+  ...CAT_EXPANSION_EVERYDAY_RECORDS,
 ];
+
+const CATEGORY_ORDER_MAP = new Map<Ecg500CategoryId, number>(
+  ECG_500_CATEGORIES.map((c) => [c.id, c.code])
+);
+
+const LEVEL_ORDER_MAP: Record<DifficultyLevel, number> = {
+  Básico: 0,
+  Intermedio: 1,
+  Avanzado: 2,
+  Experto: 3,
+};
+
+const URGENCY_ORDER_MAP: Record<Ecg500Record['clinicalRelevance']['urgency'], number> = {
+  'Rutina / Benigno': 0,
+  'Moderada / Seguimiento': 1,
+  'Alta / Urgencia': 2,
+  'Crítica / Emergencia Vital': 3,
+};
+
+function numericEcgId(id: string): number {
+  const parsed = Number.parseInt(id.replace(/\D+/g, ''), 10);
+  return Number.isFinite(parsed) ? parsed : 99999;
+}
+
+export const ECG_500_CATALOG_ORDERED: Ecg500Record[] = [...ECG_500_CATALOG].sort((a, b) => {
+  const catDiff =
+    (CATEGORY_ORDER_MAP.get(a.categoryId) ?? 99) -
+    (CATEGORY_ORDER_MAP.get(b.categoryId) ?? 99);
+  if (catDiff !== 0) return catDiff;
+
+  const rhythmDiff =
+    (RHYTHM_CLINICAL_ORDER_INDEX.get(a.params.rhythmId) ?? 9999) -
+    (RHYTHM_CLINICAL_ORDER_INDEX.get(b.params.rhythmId) ?? 9999);
+  if (rhythmDiff !== 0) return rhythmDiff;
+
+  const lvlDiff = LEVEL_ORDER_MAP[a.level] - LEVEL_ORDER_MAP[b.level];
+  if (lvlDiff !== 0) return lvlDiff;
+
+  const urgDiff =
+    URGENCY_ORDER_MAP[a.clinicalRelevance.urgency] -
+    URGENCY_ORDER_MAP[b.clinicalRelevance.urgency];
+  if (urgDiff !== 0) return urgDiff;
+
+  const hrDiff = a.measurements.heartRateBpm - b.measurements.heartRateBpm;
+  if (hrDiff !== 0) return hrDiff;
+
+  return numericEcgId(a.id) - numericEcgId(b.id);
+});
 
 const ECG_500_BY_ID = new Map<string, Ecg500Record>(
   ECG_500_CATALOG.map((rec) => [rec.id, rec])
@@ -55,15 +110,17 @@ export interface Ecg500FilterParams {
   categoryId?: Ecg500CategoryId | 'todas';
   level?: DifficultyLevel | 'todos';
   query?: string;
+  sortBy?: 'clinical' | 'id';
 }
 
 export function filterEcg500Catalog(filters: Ecg500FilterParams): Ecg500Record[] {
-  const { categoryId = 'todas', level = 'todos', query = '' } = filters;
+  const { categoryId = 'todas', level = 'todos', query = '', sortBy = 'clinical' } = filters;
   const tokens = normalizeText(query)
     .split(/\s+/)
     .filter((t) => t.length > 0);
+  const source = sortBy === 'id' ? ECG_500_CATALOG : ECG_500_CATALOG_ORDERED;
 
-  return ECG_500_CATALOG.filter((rec) => {
+  return source.filter((rec) => {
     if (categoryId !== 'todas' && rec.categoryId !== categoryId) return false;
     if (level !== 'todos' && rec.level !== level) return false;
     if (tokens.length === 0) return true;

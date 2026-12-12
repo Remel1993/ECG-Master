@@ -463,10 +463,41 @@ const CLINICAL_CRITERIA: ClinicalCriterionMatcher[] = [
     boost: 26,
   },
   {
-    label: 'Intercambio de electrodos precordiales V2 ↔ V4',
-    patterns: [/intercambio\s*precordial/, /v2\s*(y|e|↔|-|<->)?\s*v4/, /electrodos?\s*precordial/],
-    test: (r) => r.id === 'precordial_v2_v4_swap',
+    label: 'Intercambio de electrodos precordiales V2 ↔ V4 / V1 ↔ V2 y Mason-Likar',
+    patterns: [/intercambio\s*precordial/, /v2\s*(y|e|↔|-|<->)?\s*v4/, /v1\s*(y|e|↔|-|<->)?\s*v2/, /mason[\s-]*likar/, /electrodos?\s*precordial/],
+    test: (r) => r.id === 'precordial_v2_v4_swap' || r.id === 'precordial_v1_v2_swap' || r.id === 'mason_likar_limb_shift',
     boost: 26,
+  },
+  {
+    label: 'Errores de calibración (50 mm/s, 5 mm/mV, 20 mm/mV) y oscilación basal',
+    patterns: [/50\s*mm\/?s/, /5\s*mm\/?mv/, /20\s*mm\/?mv/, /calibracion/, /ganancia/, /velocidad\s*(del\s*)?papel/, /oscilacion\s*(de\s*linea\s*)?basal/, /baseline\s*wander/],
+    test: (r) =>
+      r.id === 'calibration_error_50mms' ||
+      r.id === 'calibration_error_gain_half' ||
+      r.id === 'calibration_error_gain_double' ||
+      r.id === 'artifact_baseline_wander',
+    boost: 26,
+  },
+  {
+    label: 'ECG cotidiano fisiológico y fármacos (betabloqueante, pediátrico, embarazo, obesidad, QT por fármaco)',
+    patterns: [/betabloqueant/, /pediatric/, /nino/, /embaraz/, /gestacion/, /obesidad/, /cuadrigeminismo/, /parasistolia/, /biauricular/, /s1s2s3/, /rotacion\s*horaria/, /hvi.*voltaje/, /solo\s*voltaje/, /pausa\s*post[\s-]*conversion/, /frecuencia[\s-]*dependiente/],
+    test: (r) =>
+      r.id === 'beta_blocker_therapeutic' ||
+      r.id === 'pediatric_sinus_baseline' ||
+      r.id === 'pregnancy_physiological_ecg' ||
+      r.id === 'obesity_horizontal_axis' ||
+      r.id === 'atrial_quadrigeminy' ||
+      r.id === 'afib_post_conversion_pause' ||
+      r.id === 'ventricular_quadrigeminy' ||
+      r.id === 'ventricular_parasystole' ||
+      r.id === 'bifascicular_rbbb_lpfb' ||
+      r.id === 'rate_dependent_lbbb' ||
+      r.id === 'lvh_voltage_only' ||
+      r.id === 'biauricular_enlargement' ||
+      r.id === 's1s2s3_pattern' ||
+      r.id === 'clockwise_rotation_isolated' ||
+      r.id === 'drug_induced_mild_lqt',
+    boost: 24,
   },
 ];
 

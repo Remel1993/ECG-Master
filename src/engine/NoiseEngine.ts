@@ -109,6 +109,13 @@ export function computeLeadArtifactsAndNoise(
   } else if (rId === 'artifact_loose_lead') {
     wanderBase += 0.38 * chaoticSpline(tSec, 1.35, 2207) + 0.16 * chaoticSpline(tSec, 3.1, 2239);
     wanderI += 0.12 * chaoticSpline(tSec + 0.2, 1.15, 2251);
+  } else if (rId === 'artifact_baseline_wander' && (params.baselineWander > 0 || params.noiseLevel > 0)) {
+    wanderBase +=
+      0.14 * Math.sin(2 * Math.PI * 0.24 * tSec) +
+      0.06 * Math.sin(2 * Math.PI * 0.49 * tSec + 0.7);
+    wanderI +=
+      0.10 * Math.sin(2 * Math.PI * 0.24 * tSec + 0.35) +
+      0.05 * Math.sin(2 * Math.PI * 0.43 * tSec + 1.1);
   }
 
   const ac60Mv = rId === 'artifact_ac_60hz' ? 0.095 * Math.sin(2 * Math.PI * 60 * tSec) : 0;

@@ -107,6 +107,22 @@ const MACHINE_RHYTHM_TEMPLATES: Record<RhythmId, MachineRhythmTemplate> = {
     status: 'LIMÍTROFE',
     repolarizationNote: 'Descenso del punto J con segmento ST rápidamente ascendente (no isquémico) secundario a taquicardia',
   },
+  beta_blocker_therapeutic: {
+    diagnosis: 'BRADICARDIA SINUSAL ESTABLE (EFECTO BETABLOQUEANTE TERAPÉUTICO)',
+    status: 'LIMÍTROFE',
+  },
+  pediatric_sinus_baseline: {
+    diagnosis: 'RITMO SINUSAL PEDIÁTRICO · ARRITMIA SINUSAL Y ONDAS T JUVENILES V1–V3',
+    status: 'NORMAL',
+  },
+  pregnancy_physiological_ecg: {
+    diagnosis: 'TAQUICARDIA SINUSAL LEVE · CAMBIOS FISIOLÓGICOS DEL EMBARAZO (EJE HORIZONTAL)',
+    status: 'NORMAL',
+  },
+  obesity_horizontal_axis: {
+    diagnosis: 'RITMO SINUSAL · EJE HORIZONTAL POR ELEVACIÓN DIAFRAGMÁTICA',
+    status: 'NORMAL',
+  },
 
   // B. Auriculares y Supraventriculares
   pac: { diagnosis: 'RITMO SINUSAL CON EXTRASÍSTOLES AURICULARES', status: 'LIMÍTROFE' },
@@ -125,6 +141,10 @@ const MACHINE_RHYTHM_TEMPLATES: Record<RhythmId, MachineRhythmTemplate> = {
   },
   atrial_trigeminy: {
     diagnosis: 'TRIGEMINISMO AURICULAR (EXTRASÍSTOLE AURICULAR CADA 3.ER LATIDO)',
+    status: 'LIMÍTROFE',
+  },
+  atrial_quadrigeminy: {
+    diagnosis: 'CUADRIGEMINISMO AURICULAR (EXTRASÍSTOLE AURICULAR CADA 4.º LATIDO)',
     status: 'LIMÍTROFE',
   },
   blocked_atrial_bigeminy: {
@@ -160,6 +180,11 @@ const MACHINE_RHYTHM_TEMPLATES: Record<RhythmId, MachineRhythmTemplate> = {
     diagnosis: 'FIBRILACIÓN AURICULAR',
     status: 'ANORMAL',
     repolarizationNote: 'Ausencia de ondas P con línea basal fibrilatoria e intervalos R-R irregulares',
+  },
+  afib_post_conversion_pause: {
+    diagnosis: 'FIBRILACIÓN AURICULAR CON PAUSA POST-CONVERSIÓN A RITMO SINUSAL',
+    status: 'ANORMAL',
+    alertFooter: '*** PAUSA POST-CONVERSIÓN DETECTADA — EVALUAR SÍNDROME DEL SENO ENFERMO ***',
   },
   ashman_phenomenon: {
     diagnosis: 'FIBRILACIÓN AURICULAR CON CONDUCCIÓN ABERRANTE (ASHMAN)',
@@ -243,6 +268,14 @@ const MACHINE_RHYTHM_TEMPLATES: Record<RhythmId, MachineRhythmTemplate> = {
   },
   ventricular_trigeminy: {
     diagnosis: 'TRIGEMINISMO VENTRICULAR',
+    status: 'ANORMAL',
+  },
+  ventricular_quadrigeminy: {
+    diagnosis: 'CUADRIGEMINISMO VENTRICULAR',
+    status: 'ANORMAL',
+  },
+  ventricular_parasystole: {
+    diagnosis: 'PARASISTOLIA VENTRICULAR (ACOPLAMIENTO VARIABLE Y LATIDOS DE FUSIÓN)',
     status: 'ANORMAL',
   },
   ventricular_couplet: {
@@ -384,6 +417,10 @@ const MACHINE_RHYTHM_TEMPLATES: Record<RhythmId, MachineRhythmTemplate> = {
     diagnosis: 'BLOQUEO BIFASCICULAR (BRDHH + HBAI)',
     status: 'ANORMAL',
   },
+  bifascicular_rbbb_lpfb: {
+    diagnosis: 'BLOQUEO BIFASCICULAR (BRDHH + HBPI)',
+    status: 'ANORMAL',
+  },
   trifascicular_block: {
     diagnosis: 'BLOQUEO TRIFASCICULAR (BRDHH + HBAI + BAV 1.ER GRADO)',
     status: 'ANORMAL',
@@ -391,6 +428,10 @@ const MACHINE_RHYTHM_TEMPLATES: Record<RhythmId, MachineRhythmTemplate> = {
   trifascicular_complete: {
     diagnosis: 'BLOQUEO TRIFASCICULAR AVANZADO / BLOQUEO AV COMPLETO',
     status: 'CRÍTICO',
+  },
+  rate_dependent_lbbb: {
+    diagnosis: 'BLOQUEO DE RAMA IZQUIERDA FRECUENCIA-DEPENDIENTE (FASE 3)',
+    status: 'ANORMAL',
   },
   ivcd: {
     diagnosis: 'TRASTORNO INESPECÍFICO DE LA CONDUCCIÓN INTRAVENTRICULAR',
@@ -821,6 +862,11 @@ const MACHINE_RHYTHM_TEMPLATES: Record<RhythmId, MachineRhythmTemplate> = {
     diagnosis: 'HIPERTROFIA VENTRICULAR IZQUIERDA CON SOBRECARGA SISTÓLICA',
     status: 'ANORMAL',
   },
+  lvh_voltage_only: {
+    diagnosis: 'CRITERIOS DE VOLTAJE DE HIPERTROFIA VENTRICULAR IZQUIERDA (SIN SOBRECARGA)',
+    status: 'LIMÍTROFE',
+    repolarizationNote: 'Criterios de voltaje Sokolow/Cornell positivos con segmento ST isoeléctrico y ondas T positivas',
+  },
   hcm_septal: {
     diagnosis: 'HIPERTROFIA VENTRICULAR IZQUIERDA CON ONDAS Q SEPTALES PROFUNDAS',
     status: 'ANORMAL',
@@ -856,6 +902,18 @@ const MACHINE_RHYTHM_TEMPLATES: Record<RhythmId, MachineRhythmTemplate> = {
   rae: {
     diagnosis: 'CRECIMIENTO AURICULAR DERECHO',
     status: 'LIMÍTROFE',
+  },
+  biauricular_enlargement: {
+    diagnosis: 'CRECIMIENTO BIAURICULAR (SOBRECARGA AURICULAR COMBINADA)',
+    status: 'ANORMAL',
+  },
+  s1s2s3_pattern: {
+    diagnosis: 'PATRÓN S1S2S3 (EJE ELÉCTRICO INDETERMINADO)',
+    status: 'LIMÍTROFE',
+  },
+  clockwise_rotation_isolated: {
+    diagnosis: 'ROTACIÓN HORARIA PRECORDIAL AISLADA (TRANSICIÓN TARDÍA EN V5–V6)',
+    status: 'NORMAL',
   },
   lgl_syndrome: {
     diagnosis: 'INTERVALO PR CORTO SIN ONDA DELTA (PATRÓN LOWN-GANONG-LEVINE)',
@@ -989,6 +1047,11 @@ const MACHINE_RHYTHM_TEMPLATES: Record<RhythmId, MachineRhythmTemplate> = {
     diagnosis: 'BRADICARDIA SEVERA / BLOQUEO AV (INTOXICACIÓN FARMACOLÓGICA)',
     status: 'CRÍTICO',
   },
+  drug_induced_mild_lqt: {
+    diagnosis: 'INTERVALO QTc MODERADAMENTE PROLONGADO INDUCIDO POR FÁRMACOS',
+    status: 'ANORMAL',
+    repolarizationNote: 'Prolongación adquirida del intervalo QTc (470–500 ms) · vigilar riesgo arrítmico',
+  },
   metabolic_acidosis: {
     diagnosis: 'TAQUICARDIA SINUSAL CON ONDAS T PICUDAS',
     status: 'ANORMAL',
@@ -1060,6 +1123,10 @@ const MACHINE_RHYTHM_TEMPLATES: Record<RhythmId, MachineRhythmTemplate> = {
     diagnosis: 'INTERFERENCIA ELÉCTRICA DE RED (60 Hz)',
     status: 'LIMÍTROFE',
   },
+  artifact_baseline_wander: {
+    diagnosis: 'OSCILACIÓN DE LÍNEA BASAL (ARTEFACTO RESPIRATORIO / ELECTRODO)',
+    status: 'LIMÍTROFE',
+  },
   lead_reversal_la_ra: {
     diagnosis: 'POSIBLE INVERSIÓN DE ELECTRODOS DE MIEMBROS (BRAZO IZQ. ↔ BRAZO DER.)',
     status: 'LIMÍTROFE',
@@ -1089,6 +1156,30 @@ const MACHINE_RHYTHM_TEMPLATES: Record<RhythmId, MachineRhythmTemplate> = {
     status: 'LIMÍTROFE',
     repolarizationNote: 'Progresión anómala R(V2) > R(V4) por intercambio técnico de cables precordiales sin alteración frontal',
     alertFooter: '*** VERIFICAR COLOCACIÓN DE ELECTRODOS PRECORDIALES V2 Y V4 ***',
+  },
+  precordial_v1_v2_swap: {
+    diagnosis: 'POSIBLE INTERCAMBIO DE ELECTRODOS PRECORDIALES (V1 ↔ V2)',
+    status: 'LIMÍTROFE',
+    alertFooter: '*** VERIFICAR COLOCACIÓN DE ELECTRODOS PRECORDIALES V1 Y V2 ***',
+  },
+  mason_likar_limb_shift: {
+    diagnosis: 'TRAZADO CON DERIVACIONES TORÁCICAS TIPO MASON-LIKAR (DESVIACIÓN DERECHA LEVE)',
+    status: 'LIMÍTROFE',
+  },
+  calibration_error_50mms: {
+    diagnosis: 'ERROR DE VELOCIDAD DE REGISTRO (50 mm/s · FALSA BRADICARDIA Y QRS ANCHO)',
+    status: 'LIMÍTROFE',
+    alertFooter: '*** VERIFICAR VELOCIDAD DEL PAPEL (ESTÁNDAR 25 mm/s) ***',
+  },
+  calibration_error_gain_half: {
+    diagnosis: 'ERROR DE CALIBRACIÓN A MITAD DE GANANCIA (5 mm/mV · FALSO BAJO VOLTAJE)',
+    status: 'LIMÍTROFE',
+    alertFooter: '*** VERIFICAR RECTÁNGULO DE CALIBRACIÓN (ESTÁNDAR 10 mm/mV) ***',
+  },
+  calibration_error_gain_double: {
+    diagnosis: 'ERROR DE CALIBRACIÓN A DOBLE GANANCIA (20 mm/mV · FALSO ALTO VOLTAJE)',
+    status: 'LIMÍTROFE',
+    alertFooter: '*** VERIFICAR RECTÁNGULO DE CALIBRACIÓN (ESTÁNDAR 10 mm/mV) ***',
   },
 };
 
@@ -1485,6 +1576,7 @@ export function buildMachineEcgReport(
       rId === 'mat' ||
       rId === 'wandering_pacemaker' ||
       rId === 'afib' ||
+      rId === 'afib_post_conversion_pause' ||
       rId === 'wpw_afib' ||
       rId === 'ashman_phenomenon');
 
@@ -1558,6 +1650,7 @@ export function buildMachineEcgReport(
     m.measuredRrMeanMs === null ||
     (m.rrCv >= 0.08 && rId !== 'sinus_arrhythmia') ||
     rId === 'afib' ||
+    rId === 'afib_post_conversion_pause' ||
     rId === 'wpw_afib' ||
     rId === 'ashman_phenomenon' ||
     rId === 'mat' ||
@@ -1572,6 +1665,7 @@ export function buildMachineEcgReport(
     rId === 'sick_sinus_tachy_brady' ||
     rId === 'blocked_pac' ||
     rId === 'pac' ||
+    rId === 'atrial_quadrigeminy' ||
     rId === 'pjc' ||
     rId === 'pvc' ||
     rId === 'pvc_polymorphic' ||
@@ -1579,6 +1673,8 @@ export function buildMachineEcgReport(
     rId === 'interpolated_pvc' ||
     rId === 'ventricular_bigeminy' ||
     rId === 'ventricular_trigeminy' ||
+    rId === 'ventricular_quadrigeminy' ||
+    rId === 'ventricular_parasystole' ||
     rId === 'ventricular_couplet' ||
     rId === 'nsvt' ||
     rId === 'pacemaker_failure_capture' ||

@@ -77,7 +77,7 @@ export function synthesizeBeatTWaveAndU(
   const isRvh = rId === 'rvh' || rId === 'rvh_extreme';
   const isEpsilon = rId === 'epsilon_waves';
   const isS1Q3T3 = rId === 's1q3t3';
-  const isJuvenileT = rId === 'juvenile_t_wave';
+  const isJuvenileT = rId === 'juvenile_t_wave' || rId === 'pediatric_sinus_baseline';
 
   const isStemiAnt =
     rId === 'stemi_anterior' ||
@@ -283,6 +283,10 @@ export function synthesizeBeatTWaveAndU(
     tWave = tAmp * skewWave(localT, tPeakCenter, tLeft, tRight);
     if (isOldQInf) {
       acc.t3InvExtraMv += -0.14 * beatTJitter * respAmp * skewWave(localT, tPeakCenter, 0.042, 0.034);
+    } else if (rId === 'pregnancy_physiological_ecg') {
+      acc.t3InvExtraMv += -0.15 * beatTJitter * respAmp * skewWave(localT, tPeakCenter, 0.040, 0.030);
+    } else if (rId === 'obesity_horizontal_axis') {
+      acc.t3InvExtraMv += -0.10 * beatTJitter * respAmp * skewWave(localT, tPeakCenter, 0.040, 0.030);
     }
     if (rId === 'isolated_t_inversion_diii_avl') {
       const tShape =

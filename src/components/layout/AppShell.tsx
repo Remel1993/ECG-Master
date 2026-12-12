@@ -561,8 +561,8 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
       </aside>
 
       {/* Mobile Compact App Header */}
-      <header className="lg:hidden sticky top-0 z-30 min-h-[48px] px-2.5 sm:px-3 py-1.5 flex items-center justify-between gap-1.5 sm:gap-2 bg-[#0F172A] border-b border-[#24344D] pt-[max(0.375rem,env(safe-area-inset-top))]">
-        <div className="flex items-center gap-1.5 sm:gap-2 min-w-0 flex-1 overflow-hidden">
+      <header className="lg:hidden sticky top-0 z-30 min-h-[48px] [@media(max-height:500px)]:min-h-[42px] pl-[max(0.625rem,env(safe-area-inset-left))] pr-[max(0.625rem,env(safe-area-inset-right))] sm:px-3 py-1.5 [@media(max-height:500px)]:py-1 flex items-center justify-between gap-1.5 sm:gap-2 bg-[#0F172A] border-b border-[#24344D] pt-[max(0.375rem,env(safe-area-inset-top))]">
+        <div className="flex items-center gap-1.5 sm:gap-2 min-w-0 flex-1">
           <button
             type="button"
             onClick={() => handleSelect('inicio')}
@@ -587,7 +587,7 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
               <ArrowLeft className="w-3.5 h-3.5 sm:w-4 sm:h-4" aria-hidden="true" />
             </button>
           )}
-          <span className="text-[11px] sm:text-xs font-bold tracking-tight text-[#EDF4FC] leading-tight min-w-0 break-words line-clamp-2">
+          <span className="text-[11px] sm:text-xs font-bold tracking-tight text-[#EDF4FC] leading-tight min-w-0 break-words">
             {activeModule === 'inicio' ? 'ECG PROFESSIONAL' : activeItem.shortLabel}
           </span>
         </div>
@@ -622,14 +622,14 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
 
       {/* Mobile Bottom Sheet Drawer (Grouped, Zero Duplication) */}
       {mobileMenuOpen && (
-        <div className="lg:hidden fixed inset-0 z-40 flex flex-col justify-end overscroll-none">
+        <div className="lg:hidden fixed inset-0 z-40 flex flex-col justify-end overscroll-none pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)]">
           <button
             type="button"
             aria-label="Cerrar menú"
             onClick={() => setMobileMenuOpen(false)}
             className="absolute inset-0 bg-[#060B14]/80 touch-none"
           />
-          <div className="relative z-10 bg-[#0F172A] border-t border-[#24344D] max-h-[84dvh] flex flex-col rounded-t-xl overflow-hidden overscroll-contain pb-[env(safe-area-inset-bottom)]">
+          <div className="relative z-10 bg-[#0F172A] border-t border-[#24344D] max-h-[min(86dvh,calc(100dvh-1rem))] flex flex-col rounded-t-xl overflow-hidden overscroll-contain pb-[env(safe-area-inset-bottom)]">
             <div className="min-h-[52px] px-4 py-2.5 flex items-center justify-between border-b border-[#24344D] shrink-0 touch-none">
               <div className="flex items-center gap-2.5">
                 <img
@@ -661,7 +661,7 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
       )}
 
       {/* Main Content Area */}
-      <div className="flex-1 min-w-0 flex flex-col pb-[calc(4.75rem+env(safe-area-inset-bottom))] lg:pb-0">
+      <div className="flex-1 min-w-0 flex flex-col pb-[calc(4.75rem+env(safe-area-inset-bottom))] [@media(max-height:500px)]:pb-[calc(3.25rem+env(safe-area-inset-bottom))] lg:pb-0">
         {/* Desktop Top Ribbon */}
         <div className="hidden lg:flex items-center justify-between gap-6 px-5 min-h-[48px] py-1.5 border-b border-[#24344D] bg-[#0F172A]">
           <div className="flex items-center gap-3 min-w-0">
@@ -714,7 +714,7 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
 
         <main
           ref={mainRef}
-          className="flex-1 min-w-0 p-3 sm:p-4 lg:p-6 max-w-[1440px] w-full mx-auto"
+          className="flex-1 min-w-0 overflow-x-clip pl-[max(0.75rem,env(safe-area-inset-left))] pr-[max(0.75rem,env(safe-area-inset-right))] py-3 sm:py-4 lg:p-6 max-w-[1440px] w-full mx-auto"
         >
           {children}
         </main>
@@ -723,7 +723,7 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
       {/* Mobile Bottom Navigation */}
       <nav
         aria-label="Navegación principal móvil"
-        className="lg:hidden fixed bottom-0 inset-x-0 z-30 min-h-[58px] pt-0.5 pb-[max(0.25rem,env(safe-area-inset-bottom))] bg-[#0F172A] border-t border-[#24344D] grid grid-cols-5"
+        className="lg:hidden fixed bottom-0 inset-x-0 z-30 min-h-[58px] [@media(max-height:500px)]:min-h-[42px] pt-0.5 pb-[max(0.25rem,env(safe-area-inset-bottom))] pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)] bg-[#0F172A] border-t border-[#24344D] grid grid-cols-5"
       >
         {MOBILE_PRIMARY_IDS.map((id) => {
           const item = NAV_ITEMS.find((n) => n.id === id)!;
@@ -735,13 +735,13 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
               type="button"
               onClick={() => handleSelect(id)}
               aria-current={isActive ? 'page' : undefined}
-              className={`min-w-0 px-0.5 py-1 flex flex-col items-center justify-center gap-0.5 font-medium transition-colors border-t-2 ${
+              className={`min-w-0 px-0.5 py-1 [@media(max-height:500px)]:py-0.5 flex flex-col [@media(max-height:500px)]:flex-row items-center justify-center gap-0.5 [@media(max-height:500px)]:gap-1 font-medium transition-colors border-t-2 ${
                 isActive
                   ? 'text-[#38BDF8] border-t-[#38BDF8] bg-[#131E33]'
                   : 'text-[#889DBB] border-t-transparent active:bg-[#131E33]'
               }`}
             >
-              <Icon className="w-4 h-4 shrink-0" aria-hidden="true" />
+              <Icon className="w-4 h-4 [@media(max-height:500px)]:w-3.5 [@media(max-height:500px)]:h-3.5 shrink-0" aria-hidden="true" />
               <span className="text-[10px] sm:text-[11px] leading-tight text-center max-w-full break-words">
                 {item.shortLabel}
               </span>
@@ -752,13 +752,13 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
           type="button"
           onClick={() => setMobileMenuOpen(true)}
           aria-label="Más módulos"
-          className={`min-w-0 px-0.5 py-1 flex flex-col items-center justify-center gap-0.5 font-medium transition-colors border-t-2 ${
+          className={`min-w-0 px-0.5 py-1 [@media(max-height:500px)]:py-0.5 flex flex-col [@media(max-height:500px)]:flex-row items-center justify-center gap-0.5 [@media(max-height:500px)]:gap-1 font-medium transition-colors border-t-2 ${
             !MOBILE_PRIMARY_IDS.includes(activeModule)
               ? 'text-[#BAE6FD] border-t-[#BAE6FD] bg-[#131E33]'
               : 'text-[#889DBB] border-t-transparent active:bg-[#131E33]'
           }`}
         >
-          <Menu className="w-4 h-4 shrink-0" aria-hidden="true" />
+          <Menu className="w-4 h-4 [@media(max-height:500px)]:w-3.5 [@media(max-height:500px)]:h-3.5 shrink-0" aria-hidden="true" />
           <span className="text-[10px] sm:text-[11px] leading-tight text-center max-w-full break-words">
             Más
           </span>
@@ -772,7 +772,7 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
           role="dialog"
           aria-modal="true"
           aria-labelledby="exit-modal-title"
-          className="fixed inset-0 z-50 flex items-center justify-center p-4"
+          className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 pl-[max(0.75rem,env(safe-area-inset-left))] pr-[max(0.75rem,env(safe-area-inset-right))] overflow-y-auto"
         >
           <button
             type="button"
@@ -780,7 +780,7 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
             onClick={() => setExitModalOpen(false)}
             className="absolute inset-0 bg-[#060B14]/80 backdrop-blur-[1px]"
           />
-          <div className="relative z-10 w-full max-w-sm rounded-lg border border-[#24344D] bg-[#131E33] shadow-2xl divide-y divide-[#24344D] overflow-hidden">
+          <div className="relative z-10 w-full max-w-sm max-h-[calc(100dvh-1.5rem)] rounded-lg border border-[#24344D] bg-[#131E33] shadow-2xl divide-y divide-[#24344D] overflow-y-auto">
             <div className="p-5 flex items-start gap-3.5">
               <div className="w-10 h-10 rounded-md bg-[#E34F55]/15 border border-[#E34F55]/45 flex items-center justify-center shrink-0 mt-0.5">
                 <LogOut className="w-4 h-4 text-[#E34F55]" aria-hidden="true" />

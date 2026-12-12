@@ -228,6 +228,7 @@ export function synthesizeBeatQrs(
     rId === 'rbbb' ||
     rId === 'incomplete_rbbb' ||
     rId === 'bifascicular_block' ||
+    rId === 'bifascicular_rbbb_lpfb' ||
     rId === 'trifascicular_block' ||
     rId === 'trifascicular_complete' ||
     rId === 'ebstein_anomaly' ||
@@ -266,8 +267,11 @@ export function synthesizeBeatQrs(
     return { handledFullBeat: true };
   }
 
-  // Pacemaker Fusion / Pseudofusion hybrid beat synthesis
-  if (rId === 'pacemaker_fusion' && beat.pacemakerBeatMode === 'fusion') {
+  // Pacemaker / Parasystole Fusion hybrid beat synthesis
+  if (
+    (rId === 'pacemaker_fusion' && beat.pacemakerBeatMode === 'fusion') ||
+    beat.isFusionParasystole
+  ) {
     const w = 0.118;
     const hw = w * 0.5;
     acc.qVal += -0.08 * gaussian(localT, qrsCenter - hw * 0.46, 0.011) * ampScale;
@@ -286,9 +290,10 @@ export function synthesizeBeatQrs(
     return { handledFullBeat: true };
   }
 
-  // Left Bundle Branch Block, Incomplete LBBB, Cabrera/Chapman LBBB, Sgarbossa AMI in LBBB, Phase 4 aberrancy, RVOT VT, Mahaim, & RV Pacemaker
+  // Left Bundle Branch Block, Incomplete LBBB, Cabrera/Chapman LBBB, Sgarbossa AMI in LBBB, Rate-dependent LBBB, Phase 4 aberrancy, RVOT VT, Mahaim, & RV Pacemaker
   if (
     beat.isPhase4Aberrant ||
+    beat.isRateDependentLbbb ||
     rId === 'lbbb' ||
     rId === 'lbbb_incomplete' ||
     rId === 'cabrera_chapman_lbbb' ||
@@ -314,7 +319,7 @@ export function synthesizeBeatQrs(
         ? -0.26 * gaussian(localT, qrsCenter - w * 0.22, w * 0.08)
         : 0;
     acc.rVal += (notch1 + notch2 + chapmanDip) * ampScale;
-    if (rId === 'pacemaker_fusion' || beat.isPhase4Aberrant) {
+    if (rId === 'pacemaker_fusion' || beat.isPhase4Aberrant || beat.isRateDependentLbbb) {
       // Ensure V3 projects deep negative paced/aberrant S without requiring global isLbbbPrecordial flag
       acc.sVal += -0.68 * skewWave(localT, qrsCenter - w * 0.06, w * 0.14, w * 0.20) * ampScale;
     }
@@ -449,11 +454,14 @@ export function synthesizeBeatQrs(
   const isEpsilon = rId === 'epsilon_waves';
   const isLvh =
     rId === 'lvh_strain' ||
+    rId === 'lvh_voltage_only' ||
     rId === 'hcm_septal' ||
     rId === 'hcm_apical' ||
     rId === 'lvh_extreme_voltage' ||
     rId === 'pompe_disease' ||
     rId === 'athlete_high_voltage';
+  const isClockwiseRot = rId === 'clockwise_rotation_isolated';
+  const isS1S2S3 = rId === 's1s2s3_pattern';
   const isKatzWachtel = rId === 'katz_wachtel';
   const isHcmSeptal = rId === 'hcm_septal' && params.variantMod !== 'hcm_apical';
   const isRvh = rId === 'rvh' || rId === 'rvh_extreme';
@@ -552,6 +560,7 @@ export function synthesizeBeatQrs(
     const isLvhExtreme = rId === 'lvh_extreme_voltage';
     const isPompe = rId === 'pompe_disease';
     const isAthleteHighV = rId === 'athlete_high_voltage';
+    const isLvhVoltageOnly = rId === 'lvh_voltage_only';
     const isDcm = params.variantMod === 'dcm';
     const lvhBoost = isKatzWachtel
       ? 1.04
@@ -563,6 +572,8 @@ export function synthesizeBeatQrs(
       ? 1.46
       : isAthleteHighV
       ? 1.34
+      : isLvhVoltageOnly
+      ? 1.32
       : isLvh
       ? 1.28
       : isDcm
@@ -621,6 +632,8 @@ export function synthesizeBeatQrs(
         ? 0.32
         : isPoorRProg || isCopd
         ? 0.20
+        : isClockwiseRot
+        ? 0.62
         : isDcm
         ? 0.36
         : isKatzWachtel
@@ -656,9 +669,11 @@ export function synthesizeBeatQrs(
           ? 1.42
           : isAthleteHighV
           ? 1.25
+          : isLvhVoltageOnly
+          ? 1.32
           : isLvh
           ? 1.28
-          : isPoorRProg || isCopd
+          : isPoorRProg || isCopd || isClockwiseRot
           ? 1.18
           : 1.06) *
         crispQrsDeflection(
@@ -682,9 +697,20 @@ export function synthesizeBeatQrs(
       acc.q3R1ExtraMv += 0.26 * gaussian(localT, qCenter, 0.011) * ampScale;
       acc.q3ExtraMv += -0.05 * gaussian(localT, qCenter, 0.011) * ampScale;
     }
+    if (isS1S2S3) {
+      acc.s1IExtraMv += -0.44 * crispQrsDeflection(localT, sCenter + 0.004, sRise, sFall) * ampScale;
+      acc.q3ExtraMv += -0.84 * crispQrsDeflection(localT, sCenter + 0.004, sRise, sFall) * ampScale;
+    }
     if (isIsolatedQ3) {
       acc.q3R1ExtraMv += 0.36 * skewWave(localT, qCenter, 0.012, 0.012) * ampScale;
       acc.q3ExtraMv += 0.03 * skewWave(localT, qCenter, 0.012, 0.012) * ampScale;
+    }
+    if (rId === 'pregnancy_physiological_ecg') {
+      acc.q3R1ExtraMv += 0.20 * skewWave(localT, qCenter, 0.010, 0.011) * ampScale;
+    }
+    if (rId === 'mason_likar_limb_shift') {
+      // Mason-Likar torso limb placement mildly attenuates R amplitude in Lead I / aVL
+      acc.q3R1ExtraMv += -0.07 * crispQrsDeflection(localT, qrsCenter, rRise, rFall) * ampScale;
     }
     if (isOldQInf) {
       acc.q3R1ExtraMv += 0.07 * skewWave(localT, qCenter - 0.004, 0.014, 0.014) * ampScale;

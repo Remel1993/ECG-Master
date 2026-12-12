@@ -86,7 +86,7 @@ import {
   WhiteboardClassDeck,
   WhiteboardClassSlide,
 } from '../data/whiteboardClasses';
-import { ECG_500_CATALOG } from '../data/ecg500';
+import { ECG_500_CATALOG, ECG_500_CATALOG_ORDERED } from '../data/ecg500';
 import { RHYTHM_CATALOG, getRhythmById } from '../data/rhythms';
 import {
   DEFAULT_ECG_PARAMS,
@@ -130,106 +130,6 @@ function getCachedMachineReport(
 const WORLD_W = 1600;
 const WORLD_H = 960;
 const BG_SCALE = 2; // 3200x1920 native high-definition ECG & Atlas buffer for crisp zoom
-
-function MarqueeScrollText({
-  children,
-  className = '',
-  resetKey,
-}: {
-  children: React.ReactNode;
-  className?: string;
-  resetKey?: string | number | boolean;
-}) {
-  const containerRef = useRef<HTMLDivElement>(null);
-  const pausedUntilRef = useRef<number>(0);
-  const hoverRef = useRef<boolean>(false);
-
-  useEffect(() => {
-    const el = containerRef.current;
-    if (!el) return;
-    el.scrollLeft = 0;
-    pausedUntilRef.current = performance.now() + 900;
-
-    let rafId = 0;
-    let lastTs = performance.now();
-    let dir: 1 | -1 = 1;
-    let holdUntil = performance.now() + 1100;
-    let pos = 0;
-    let maxScroll = Math.max(0, el.scrollWidth - el.clientWidth);
-
-    const prefersReduced =
-      typeof window !== 'undefined' &&
-      window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-
-    const tick = (now: number) => {
-      const dt = Math.min(0.06, Math.max(0, (now - lastTs) / 1000));
-      lastTs = now;
-
-      if (!prefersReduced && maxScroll > 3) {
-        if (!hoverRef.current && now >= pausedUntilRef.current && now >= holdUntil) {
-          pos += dir * 34 * dt;
-          if (pos >= maxScroll) {
-            pos = maxScroll;
-            dir = -1;
-            holdUntil = now + 1300;
-          } else if (pos <= 0) {
-            pos = 0;
-            dir = 1;
-            holdUntil = now + 1300;
-          }
-          el.scrollLeft = pos;
-        }
-        rafId = window.requestAnimationFrame(tick);
-      } else {
-        rafId = 0;
-      }
-    };
-
-    const updateMeasureAndStart = () => {
-      maxScroll = Math.max(0, el.scrollWidth - el.clientWidth);
-      if (!prefersReduced && maxScroll > 3 && !rafId) {
-        lastTs = performance.now();
-        rafId = window.requestAnimationFrame(tick);
-      }
-    };
-
-    updateMeasureAndStart();
-    const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(updateMeasureAndStart) : null;
-    ro?.observe(el);
-
-    return () => {
-      ro?.disconnect();
-      if (rafId) window.cancelAnimationFrame(rafId);
-    };
-  }, [resetKey]);
-
-  const pauseBriefly = () => {
-    pausedUntilRef.current = performance.now() + 2200;
-  };
-
-  return (
-    <div
-      ref={containerRef}
-      onMouseEnter={() => {
-        hoverRef.current = true;
-      }}
-      onMouseLeave={() => {
-        hoverRef.current = false;
-        pauseBriefly();
-      }}
-      onPointerDown={pauseBriefly}
-      onTouchStart={pauseBriefly}
-      onTouchMove={pauseBriefly}
-      onTouchEnd={pauseBriefly}
-      onWheel={pauseBriefly}
-      className={`overflow-x-auto no-scrollbar touch-pan-x whitespace-nowrap ${className}`}
-    >
-      <div className="inline-flex items-center whitespace-nowrap w-max pr-3">
-        {children}
-      </div>
-    </div>
-  );
-}
 
 type DrawTool =
   | 'pen'
@@ -6557,8 +6457,8 @@ export const WhiteboardView: React.FC = () => {
 
   const filteredArchive500 = useMemo(() => {
     const q = pickerQuery.trim().toLowerCase();
-    if (!q) return ECG_500_CATALOG.slice(0, 80);
-    return ECG_500_CATALOG.filter(
+    if (!q) return ECG_500_CATALOG_ORDERED.slice(0, 80);
+    return ECG_500_CATALOG_ORDERED.filter(
       (r) =>
         r.diagnosisName.toLowerCase().includes(q) ||
         r.categoryLabel.toLowerCase().includes(q) ||
@@ -7041,7 +6941,7 @@ export const WhiteboardView: React.FC = () => {
     Math.abs(zoom - 1) > 0.02 || Math.abs(pan.x) > 4 || Math.abs(pan.y) > 4;
 
   const shellClasses = fullscreen
-    ? 'fixed inset-0 z-50 w-full max-w-full h-[100dvh] bg-[#0B1220] flex flex-col overflow-x-hidden pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)]'
+    ? 'fixed inset-0 z-50 w-full max-w-full h-[100dvh] bg-[#0B1220] flex flex-col overflow-x-hidden pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)]'
     : 'w-full max-w-full min-w-0 space-y-2.5 flex flex-col';
 
   const isLiveFocus = fullscreen && liveFocusMode;
@@ -7084,11 +6984,8 @@ export const WhiteboardView: React.FC = () => {
               )}
             </div>
             <div className="min-w-0 flex-1">
-              <div className="flex items-center gap-2 min-w-0">
-                <MarqueeScrollText
-                  resetKey={`${bgKind}:${ecgSource.title}:${blindMode}:${revealed}:${customImageName}`}
-                  className="flex-1 min-w-0 text-[13px] font-semibold text-[#EDF4FC]"
-                >
+              <div className="flex items-start sm:items-center gap-2 min-w-0">
+                <div className="flex-1 min-w-0 text-xs sm:text-[13px] font-semibold text-[#EDF4FC] leading-snug break-words">
                   {isEcgBg
                     ? blindMode && !revealed
                       ? 'Caso clínico oculto'
@@ -7106,7 +7003,7 @@ export const WhiteboardView: React.FC = () => {
                               : bgKind === 'atlas_hexaxial'
                                 ? 'Lámina: Sistema Hexaxial (Bailey)'
                                 : customImageName}
-                </MarqueeScrollText>
+                </div>
                 {isEcgBg && liveSimActive && (
                   <span
                     className={`hidden sm:inline-flex items-center px-1.5 py-0.5 rounded border text-[10px] font-mono-tabular font-semibold shrink-0 ${
@@ -7501,7 +7398,7 @@ export const WhiteboardView: React.FC = () => {
                     setEditingQuestion(false);
                   }
                 }}
-                placeholder="Escribe una pregunta clínica para la clase..."
+                placeholder="Escribe una pregunta clínica para la clase"
                 className="flex-1 min-w-0 w-full min-h-[46px] max-h-[140px] resize-y px-2.5 py-1.5 rounded-lg bg-[#0B1220] border border-[#38BDF8] text-xs sm:text-sm leading-snug text-[#EDF4FC] select-text focus:outline-none"
               />
               <button
@@ -7519,7 +7416,7 @@ export const WhiteboardView: React.FC = () => {
                 className="text-left text-xs sm:text-sm font-semibold text-[#BAE6FD] hover:text-[#38BDF8] flex-1 min-w-0 whitespace-pre-wrap break-words leading-snug"
                 title="Toca para editar la pregunta"
               >
-                {questionText || 'Toca para escribir una pregunta clínica...'}
+                {questionText || 'Toca para escribir una pregunta clínica'}
               </button>
               <button
                 type="button"
@@ -8020,7 +7917,7 @@ export const WhiteboardView: React.FC = () => {
         } min-h-0 w-full overflow-hidden border border-[#24344D] bg-[#0B1220] ${
           fullscreen
             ? 'flex-1 border-0 rounded-none'
-            : 'rounded-xl h-[52dvh] sm:h-[58dvh] min-h-[290px] sm:min-h-[360px] max-h-[680px] shadow-sm'
+            : 'rounded-xl h-[52dvh] sm:h-[58dvh] [@media(max-height:500px)]:h-[60dvh] min-h-[290px] sm:min-h-[360px] [@media(max-height:500px)]:min-h-[200px] max-h-[680px] shadow-sm'
         }`}
       >
         <div
@@ -8693,22 +8590,19 @@ export const WhiteboardView: React.FC = () => {
             </div>
           )}
 
-          {/* Non-layout-shifting Revealed Diagnosis Overlay (auto-gliding & manually scrollable, zero truncation) */}
+          {/* Non-layout-shifting Revealed Diagnosis Overlay (cleanly wrapped, zero horizontal clipping) */}
           {isEcgBg && blindMode && revealed && (
             <div
               className={`pointer-events-none absolute ${
                 isLiveFocus ? 'top-[64px]' : 'top-2'
               } inset-x-2 z-[25] flex justify-center`}
             >
-              <div className="pointer-events-auto w-full max-w-3xl rounded-xl border border-[#38BDF8] bg-[#080E1A]/96 px-3 py-1.5 shadow-xl flex items-center gap-2 text-xs min-w-0">
-                <span className="font-mono-tabular text-[10px] text-[#38BDF8] font-semibold shrink-0">
+              <div className="pointer-events-auto w-full max-w-3xl rounded-xl border border-[#38BDF8] bg-[#080E1A]/96 px-3 py-2 shadow-xl flex items-start gap-2 text-xs min-w-0">
+                <span className="font-mono-tabular text-[10px] text-[#38BDF8] font-semibold shrink-0 pt-0.5">
                   DIAGNÓSTICO:
                 </span>
-                <MarqueeScrollText
-                  resetKey={`${ecgSource.title}:${ecgSource.prLabel}:${ecgSource.qrsLabel}:${ecgSource.qtcLabel}:${revealed}`}
-                  className="flex-1 min-w-0"
-                >
-                  <span className="inline-flex items-center gap-2 whitespace-nowrap">
+                <div className="flex-1 min-w-0 max-h-[28dvh] overflow-y-auto text-xs leading-snug break-words">
+                  <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
                     <strong className="text-[#EDF4FC] font-semibold">{ecgSource.title}</strong>
                     <span className="text-[11px] font-mono-tabular text-[#889DBB]">
                       (PR {ecgSource.prLabel} · QRS {ecgSource.qrsLabel} · QTc {ecgSource.qtcLabel})
@@ -8718,8 +8612,8 @@ export const WhiteboardView: React.FC = () => {
                         · {ecgSource.findings[0]}
                       </span>
                     )}
-                  </span>
-                </MarqueeScrollText>
+                  </div>
+                </div>
                 <button
                   type="button"
                   onClick={() => setRevealed(false)}
@@ -8735,13 +8629,13 @@ export const WhiteboardView: React.FC = () => {
 
           {/* Inline floating text input dialog when user taps with Text tool */}
           {pendingTextPt && (
-            <div className="absolute inset-0 z-30 bg-[#060B14]/45 flex items-center justify-center p-4">
+            <div className="absolute inset-0 z-30 bg-[#060B14]/45 overflow-y-auto flex items-center justify-center p-3 sm:p-4">
               <form
                 onSubmit={(e) => {
                   e.preventDefault();
                   commitPendingText();
                 }}
-                className="w-full max-w-sm border border-[#38BDF8] bg-[#0F172A] p-3.5 space-y-2.5 shadow-xl"
+                className="w-full max-w-sm max-h-[calc(100dvh-2rem)] overflow-y-auto border border-[#38BDF8] bg-[#0F172A] p-3.5 space-y-2.5 shadow-xl my-auto"
               >
                 <div className="text-xs font-semibold text-[#EDF4FC]">
                   Agregar etiqueta sobre la pizarra
@@ -8751,7 +8645,7 @@ export const WhiteboardView: React.FC = () => {
                   autoFocus
                   value={pendingTextValue}
                   onChange={(e) => setPendingTextValue(e.target.value)}
-                  placeholder='Ej: "Onda delta", "ST ↑ 3 mm", "PR 280 ms"...'
+                  placeholder='Ej: "Onda delta", "ST ↑ 3 mm", "PR 280 ms"'
                   className="w-full min-h-[38px] px-3 bg-[#0B1220] border border-[#24344D] text-xs text-[#EDF4FC] focus:outline-none focus:border-[#38BDF8]"
                 />
                 <div className="flex items-center justify-end gap-2">
@@ -10315,14 +10209,14 @@ export const WhiteboardView: React.FC = () => {
           role="dialog"
           aria-modal="true"
           aria-label="Seleccionar trazo ECG congelado o fondo"
-          className="fixed inset-0 z-[60] bg-[#060B14]/85 p-3 sm:p-6 flex items-center justify-center"
+          className="fixed inset-0 z-[60] bg-[#060B14]/85 py-3 pl-[max(0.75rem,env(safe-area-inset-left))] pr-[max(0.75rem,env(safe-area-inset-right))] sm:p-6 flex items-center justify-center"
           onClick={() => setPickerOpen(false)}
         >
           <div
-            className="w-full max-w-2xl max-h-[85dvh] border border-[#334A6D] bg-[#131E33] flex flex-col overflow-hidden"
+            className="w-full max-w-2xl max-h-[calc(100dvh-1.5rem)] sm:max-h-[85dvh] border border-[#334A6D] bg-[#131E33] flex flex-col overflow-hidden"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="px-4 py-3 border-b border-[#24344D] flex flex-wrap items-center justify-between gap-2 bg-[#0F172A]">
+            <div className="px-4 py-3 border-b border-[#24344D] flex flex-wrap items-center justify-between gap-2 bg-[#0F172A] shrink-0">
               <div className="min-w-0 flex-1">
                 <h3 className="text-sm font-semibold text-[#EDF4FC]">
                   Seleccionar ECG Congelado o Fondo
@@ -10341,7 +10235,7 @@ export const WhiteboardView: React.FC = () => {
               </button>
             </div>
 
-            <div className="p-2.5 border-b border-[#24344D] bg-[#0B1220] flex flex-wrap items-center gap-1.5">
+            <div className="p-2.5 border-b border-[#24344D] bg-[#0B1220] flex flex-wrap items-center gap-1.5 shrink-0">
               {(
                 [
                   { id: 'base124', label: `Modelos Base (${RHYTHM_CATALOG.length})` },
@@ -10365,21 +10259,21 @@ export const WhiteboardView: React.FC = () => {
             </div>
 
             {pickerTab !== 'templates' && (
-              <div className="p-2.5 border-b border-[#24344D] bg-[#0F172A]">
+              <div className="p-2.5 border-b border-[#24344D] bg-[#0F172A] shrink-0">
                 <div className="relative">
                   <Search className="w-4 h-4 text-[#889DBB] absolute left-3 top-1/2 -translate-y-1/2" />
                   <input
                     type="search"
                     value={pickerQuery}
                     onChange={(e) => setPickerQuery(e.target.value)}
-                    placeholder="Buscar por ritmo, bloqueo, arritmia o patología..."
+                    placeholder="Buscar por ritmo, bloqueo, arritmia o patología"
                     className="w-full min-h-[38px] pl-9 pr-3 bg-[#0B1220] border border-[#24344D] text-xs text-[#EDF4FC] focus:outline-none focus:border-[#38BDF8]"
                   />
                 </div>
               </div>
             )}
 
-            <div className="flex-1 overflow-y-auto divide-y divide-[#24344D]">
+            <div className="flex-1 min-h-0 overflow-y-auto divide-y divide-[#24344D]">
               {pickerTab === 'base124' &&
                 filteredBase124.map((r) => {
                   const params = { ...DEFAULT_ECG_PARAMS, ...r.defaultParams };
@@ -10616,15 +10510,15 @@ export const WhiteboardView: React.FC = () => {
           role="dialog"
           aria-modal="true"
           aria-label="Cuadro rápido de medidas normales del ECG"
-          className="fixed inset-0 z-[60] bg-[#060B14]/85 p-3 sm:p-6 flex items-center justify-center"
+          className="fixed inset-0 z-[60] bg-[#060B14]/85 py-3 pl-[max(0.75rem,env(safe-area-inset-left))] pr-[max(0.75rem,env(safe-area-inset-right))] sm:p-6 flex items-center justify-center"
           onClick={() => setMeasuresOpen(false)}
         >
           <div
-            className="w-full max-w-3xl max-h-[88dvh] border border-[#334A6D] bg-[#131E33] flex flex-col overflow-hidden"
+            className="w-full max-w-3xl max-h-[calc(100dvh-1.5rem)] sm:max-h-[88dvh] border border-[#334A6D] bg-[#131E33] flex flex-col overflow-hidden"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="px-4 py-2.5 border-b border-[#24344D] bg-[#0F172A] flex flex-wrap items-center justify-between gap-2">
-              <span className="text-xs sm:text-sm font-semibold text-[#EDF4FC] min-w-0 flex-1">
+            <div className="px-4 py-2.5 border-b border-[#24344D] bg-[#0F172A] flex flex-wrap items-center justify-between gap-2 shrink-0">
+              <span className="text-xs sm:text-sm font-semibold text-[#EDF4FC] min-w-0 flex-1 break-words">
                 Referencia Rápida · Medidas Normales P–QRS–T
               </span>
               <button
@@ -10636,7 +10530,7 @@ export const WhiteboardView: React.FC = () => {
                 <X className="w-4 h-4" />
               </button>
             </div>
-            <div className="p-3.5 sm:p-4 overflow-y-auto">
+            <div className="flex-1 min-h-0 p-3.5 sm:p-4 overflow-y-auto">
               <EcgWaveMeasurementsCard compact />
             </div>
           </div>

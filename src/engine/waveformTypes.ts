@@ -13,6 +13,9 @@ export interface BeatEvent {
   isPhase4Aberrant?: boolean;
   isPacAberrantRbbb?: boolean;
   isWpwPreexcited?: boolean;
+  isRateDependentLbbb?: boolean;
+  isFusionParasystole?: boolean;
+  isAfibPhase?: boolean;
   ectopicFocusIndex?: number;
   prMs: number;
   pacemakerSpike: boolean;
@@ -134,4 +137,6 @@ export interface DipoleSample {
   isKatzWachtel: boolean;
   isEarlyPrecTrans: boolean;
   isPrecordialV2V4Swap: boolean;
+  isPrecordialV1V2Swap: boolean;
+  isClockwiseRot: boolean;
 }

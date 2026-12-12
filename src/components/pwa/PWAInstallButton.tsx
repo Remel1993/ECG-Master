@@ -101,27 +101,27 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({ variant = 'c
 };
 
 const IOSInstallModal: React.FC<{ onClose: () => void }> = ({ onClose }) => (
-  <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#060B14]/80 p-4">
+  <div className="fixed inset-0 z-50 overflow-y-auto flex items-center justify-center bg-[#060B14]/80 py-3 pl-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))]">
     <div
       role="dialog"
       aria-modal="true"
       aria-labelledby="ios-install-title"
-      className="w-full max-w-sm bg-[#0F172A] border border-[#24344D] p-5 rounded-sm shadow-2xl space-y-3"
+      className="w-full max-w-sm max-h-[calc(100dvh-1.5rem)] overflow-y-auto bg-[#0F172A] border border-[#24344D] p-4 sm:p-5 rounded-sm shadow-2xl space-y-3 my-auto"
     >
-      <div className="flex items-center justify-between">
-        <h3 id="ios-install-title" className="text-sm font-semibold text-[#EDF4FC]">
+      <div className="flex items-center justify-between gap-2">
+        <h3 id="ios-install-title" className="text-sm font-semibold text-[#EDF4FC] break-words min-w-0">
           Instalar en iPhone / iPad
         </h3>
         <button
           type="button"
           onClick={onClose}
           aria-label="Cerrar guía de instalación"
-          className="p-1 text-[#889DBB] hover:text-[#EDF4FC]"
+          className="p-1 text-[#889DBB] hover:text-[#EDF4FC] shrink-0"
         >
           <X className="w-4 h-4" />
         </button>
       </div>
-      <ol className="text-xs text-[#889DBB] space-y-2 list-decimal list-inside leading-relaxed">
+      <ol className="text-xs text-[#889DBB] space-y-2 list-decimal list-inside leading-relaxed break-words">
         <li>
           Toca el botón <strong className="text-[#EDF4FC]">Compartir</strong> en la barra inferior de Safari.
         </li>

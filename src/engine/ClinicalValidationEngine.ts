@@ -176,6 +176,7 @@ const WIDE_QRS_RHYTHMS = new Set([
   'trifascicular_complete',
   'cabrera_chapman_lbbb',
   'sodium_channel_blocker_toxicity',
+  'bifascicular_rbbb_lpfb',
 ]);
 
 const NARROW_QRS_RHYTHMS = new Set([
@@ -283,6 +284,22 @@ const NARROW_QRS_RHYTHMS = new Set([
   'blocked_atrial_bigeminy',
   'avb1_extreme_p_on_t',
   'precordial_v2_v4_swap',
+  'beta_blocker_therapeutic',
+  'pediatric_sinus_baseline',
+  'pregnancy_physiological_ecg',
+  'obesity_horizontal_axis',
+  'atrial_quadrigeminy',
+  'afib_post_conversion_pause',
+  'lvh_voltage_only',
+  'biauricular_enlargement',
+  's1s2s3_pattern',
+  'clockwise_rotation_isolated',
+  'drug_induced_mild_lqt',
+  'artifact_baseline_wander',
+  'precordial_v1_v2_swap',
+  'mason_likar_limb_shift',
+  'calibration_error_gain_half',
+  'calibration_error_gain_double',
 ]);
 
 const NO_ORGANIZED_SINUS_P_RHYTHMS = new Set([
@@ -358,6 +375,23 @@ const SINUS_P_REQUIRED_RHYTHMS = new Set([
   'tachycardia_upsloping_st',
   'avb1_extreme_p_on_t',
   'precordial_v2_v4_swap',
+  'beta_blocker_therapeutic',
+  'pediatric_sinus_baseline',
+  'pregnancy_physiological_ecg',
+  'obesity_horizontal_axis',
+  'bifascicular_rbbb_lpfb',
+  'rate_dependent_lbbb',
+  'lvh_voltage_only',
+  'biauricular_enlargement',
+  's1s2s3_pattern',
+  'clockwise_rotation_isolated',
+  'drug_induced_mild_lqt',
+  'artifact_baseline_wander',
+  'precordial_v1_v2_swap',
+  'mason_likar_limb_shift',
+  'calibration_error_50mms',
+  'calibration_error_gain_half',
+  'calibration_error_gain_double',
 ]);
 
 const SEVERITY_RANK: Record<EqualizerSeverity, number> = {
@@ -1405,6 +1439,11 @@ const FIXED_AXIS_RHYTHMS = new Set([
   'vt_outflow_tract',
   'fascicular_vt_anterior',
   'trifascicular_complete',
+  'bifascicular_rbbb_lpfb',
+  's1s2s3_pattern',
+  'pregnancy_physiological_ecg',
+  'obesity_horizontal_axis',
+  'mason_likar_limb_shift',
 ]);
 
 /**

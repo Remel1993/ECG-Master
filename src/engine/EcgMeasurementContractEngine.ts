@@ -236,6 +236,18 @@ function getMechanismDescription(rId: RhythmId): string {
       ? 'Automatismo sinusal hiperactivo disproporcionado al esfuerzo con conducción AV 1:1 y ondas P de eje sinusal normal.'
       : 'Automatismo fisiológico del nodo sinoauricular con conducción AV 1:1 por sistema His-Purkinje.';
   }
+  if (rId === 'beta_blocker_therapeutic') {
+    return 'Efecto cronotrópico e inotrópico negativo terapéutico de betabloqueantes sobre el nodo sinusal y el nodo AV (bradicardia sinusal estable con PR límite/leve prolongación y QTc normal).';
+  }
+  if (rId === 'pediatric_sinus_baseline') {
+    return 'Fisiología electrocardiográfica pediátrica/adolescente basal: tono simpático-vagal marcado con taquicardia/arritmia sinusal fásica, predominio relativo de fuerzas derechas (eje vertical) y ondas T negativas benignas en V1–V3.';
+  }
+  if (rId === 'pregnancy_physiological_ecg') {
+    return 'Adaptación hemodinámica fisiológica del embarazo: aumento del gasto cardíaco (FC 85–105 lpm), elevación diafragmática con horizontalización del eje frontal y ondas Q/T invertida posicionales aisladas en III.';
+  }
+  if (rId === 'obesity_horizontal_axis') {
+    return 'Desplazamiento anatómico horizontal del corazón por elevación diafragmática y atenuación discreta de voltajes por panículo adiposo en paciente con sobrepeso/obesidad.';
+  }
   if (rId === 'ectopic_atrial_rhythm') {
     return 'Foco auricular automático subsidiario o ectópico lento (no sinusal) que produce ondas P de eje distinto al sinusal con conducción AV 1:1.';
   }
@@ -260,6 +272,12 @@ function getMechanismDescription(rId: RhythmId): string {
   }
   if (rId === 'pac' || rId === 'blocked_pac') {
     return 'Despolarización auricular ectópica prematura (con conducción AV normal o bloqueada en período refractario).';
+  }
+  if (rId === 'atrial_quadrigeminy') {
+    return 'Cuadrigeminismo auricular: cadencia repetitiva 3:1 de tres latidos sinusales seguidos de una extrasístole auricular prematura con onda P\' ectópica y pausa no compensatoria.';
+  }
+  if (rId === 'afib_post_conversion_pause') {
+    return 'Cese espontáneo o farmacológico de fibrilación auricular paroxística seguido de pausa sinusal transitoria (recuperación lenta del nodo sinusal / síndrome bradicardia-taquicardia) y reanudación del ritmo sinusal.';
   }
   if (rId === 'atach' || rId === 'atach_variable' || rId === 'pat_with_block' || rId === 'digitalis_toxicity') {
     return rId === 'digitalis_toxicity'
@@ -337,6 +355,12 @@ function getMechanismDescription(rId: RhythmId): string {
   if (rId === 'idioventricular' || rId === 'ventricular_escape' || rId === 'riva' || rId === 'agonal_rhythm') {
     return 'Automatismo subsidiario de la red de Purkinje/miocardio ventricular (escape lento o acelerado) habitualmente con disociación AV.';
   }
+  if (rId === 'ventricular_quadrigeminy') {
+    return 'Cuadrigeminismo ventricular: patrón repetitivo 3:1 de tres latidos sinusales estrechos seguidos de una extrasístole ventricular prematura de QRS ancho y pausa compensatoria.';
+  }
+  if (rId === 'ventricular_parasystole') {
+    return 'Parasistolia ventricular: foco ectópico ventricular autónomo protegido con bloqueo de entrada, dando intervalos de acoplamiento variables, intervalos interectópicos múltiplos comunes y latidos de fusión ocasionales.';
+  }
   if (rId === 'avb_1') {
     return 'Retraso fijo de conducción en el nodo AV (PR > 200 ms) con conducción 1:1 conservada.';
   }
@@ -368,13 +392,19 @@ function getMechanismDescription(rId: RhythmId): string {
     rId === 'lafb' ||
     rId === 'lpfb' ||
     rId === 'bifascicular_block' ||
+    rId === 'bifascicular_rbbb_lpfb' ||
     rId === 'trifascicular_block' ||
+    rId === 'rate_dependent_lbbb' ||
     rId === 'ivcd'
   ) {
     return rId === 'phase3_aberrancy'
       ? 'Aberrancia de conducción taquicardia-dependiente (fase 3): el impulso precoz alcanza una rama aún en período refractario relativo.'
       : rId === 'phase4_aberrancy'
       ? 'Aberrancia de conducción bradicardia-dependiente (fase 4): despolarización diastólica espontánea tras una pausa prolongada inactiva canales de Na+.'
+      : rId === 'bifascicular_rbbb_lpfb'
+      ? 'Bloqueo bifascicular derecho + posteroinferior izquierdo (BRDHH + HBPI): combina rSR\' en V1/S terminal en V6 con desviación extrema derecha del eje (+100° a +135°, rS en I/aVL y qR en II/III/aVF).'
+      : rId === 'rate_dependent_lbbb'
+      ? 'Bloqueo de rama izquierda frecuencia-dependiente (aberrancia en fase 3): conducción normal estrecha a FC basal que desarrolla BRIHH completo al acelerarse la frecuencia cardíaca.'
       : rId === 'cabrera_chapman_lbbb'
       ? 'BRIHH completo con signos de necrosis crónica (muesca de Cabrera en rama ascendente de S en V3–V4 y/o muesca de Chapman en rama ascendente de R en I/aVL/V6).'
       : 'Retraso o interrupción de la conducción intraventricular en ramas o fascículos del haz de His con secuencia de despolarización alterada.';
@@ -547,6 +577,39 @@ function getMechanismDescription(rId: RhythmId): string {
     return rId === 'ventricular_aneurysm_inferior'
       ? 'Aneurisma ventricular inferior post-infarto: elevación persistente del segmento ST asociada a ondas Q patológicas en derivaciones inferiores.'
       : 'Isquemia / lesión miocárdica aguda regional con corriente de lesión subepicárdica o transmural.';
+  }
+  if (rId === 'lvh_voltage_only') {
+    return 'Criterios de voltaje de hipertrofia ventricular izquierda aislada (Sokolow-Lyon/Cornell positivos) con punto J y segmento ST isoeléctricos y ondas T positivas concordantes sin patrón de sobrecarga ("strain").';
+  }
+  if (rId === 'biauricular_enlargement') {
+    return 'Sobrecarga combinada de ambas aurículas (crecimiento biauricular): onda P bimodal alta (> 0.25 mV) y ancha (> 120 ms) con componente positivo inicial picudo y deflexión negativa terminal profunda en V1.';
+  }
+  if (rId === 's1s2s3_pattern') {
+    return 'Patrón S1S2S3: ondas S terminales prominentes (R ≈ S o R < S) simultáneamente en las tres derivaciones bipolares estándar (I, II y III), produciendo un eje frontal indeterminado.';
+  }
+  if (rId === 'clockwise_rotation_isolated') {
+    return 'Rotación horaria aislada del eje cardíaco en el plano horizontal: transición tardía de R/S desplazada hacia V5–V6 manteniendo voltaje QRS conservado y repolarización normal.';
+  }
+  if (rId === 'drug_induced_mild_lqt') {
+    return 'Prolongación leve a moderada adquirida del intervalo QTc (470–500 ms) por fármacos cotidianos bloqueadores IKr (macrólidos, ondansetrón, fluoroquinolonas, citalopram, haloperidol) con morfología ST-T conservada.';
+  }
+  if (rId === 'artifact_baseline_wander') {
+    return 'Oscilación lenta sinusoidal de la línea basal (respiración profunda, diaforesis o mal contacto dérmico) que puede simular falsos desplazamientos del segmento ST sin lesión miocárdica real.';
+  }
+  if (rId === 'precordial_v1_v2_swap') {
+    return 'Error técnico frecuente por intercambio de electrodos precordiales V1 ↔ V2: altera la progresión precoz entre V1 y V2 y desplaza el patrón de transición septal sin alteración de miembros.';
+  }
+  if (rId === 'mason_likar_limb_shift') {
+    return 'Modificación técnica tipo Mason-Likar (electrodos de miembros trasladados al torso para monitorización/ergometría): desvía el eje frontal ligeramente a la derecha y aumenta la amplitud inferior frente al ECG estándar.';
+  }
+  if (rId === 'calibration_error_50mms') {
+    return 'Error técnico por registro a doble velocidad de papel (50 mm/s en lugar de 25 mm/s): duplica el ancho aparente de ondas P, PR, QRS y QT simulando bradicardia falsa y trastornos de conducción.';
+  }
+  if (rId === 'calibration_error_gain_half') {
+    return 'Error técnico por calibración a mitad de ganancia (5 mm/mV en lugar de 10 mm/mV): reduce a la mitad la amplitud aparente de todas las ondas simulando falso microvoltaje difuso.';
+  }
+  if (rId === 'calibration_error_gain_double') {
+    return 'Error técnico por calibración a doble ganancia (20 mm/mV en lugar de 10 mm/mV): duplica la amplitud aparente de P, QRS y T simulando falsa hipertrofia ventricular o falsas ondas T hiperagudas.';
   }
   return 'Conducción supraventricular basal asociada a alteración estructural, metabólica, isquémica o de artefacto.';
 }
@@ -740,6 +803,12 @@ export function measureGeneratedEcg(
     regularityLabel = `Bigeminismo (alternancia R-R corto ${Math.round(rrMinMs)} ms / largo ${Math.round(rrMaxMs)} ms)`;
   } else if (rId === 'ventricular_trigeminy' || rId === 'atrial_trigeminy' || params.variantMod === 'atrial_trigeminy') {
     regularityLabel = `Trigeminismo (latidos agrupados; R-R ${Math.round(rrMinMs)}–${Math.round(rrMaxMs)} ms)`;
+  } else if (rId === 'ventricular_quadrigeminy' || rId === 'atrial_quadrigeminy') {
+    regularityLabel = `Cuadrigeminismo (3 latidos sinusales + 1 extrasístole; R-R ${Math.round(rrMinMs)}–${Math.round(rrMaxMs)} ms)`;
+  } else if (rId === 'ventricular_parasystole') {
+    regularityLabel = `Irregular por foco ventricular parasistólico autónomo (acoplamiento variable; R-R ${Math.round(rrMinMs)}–${Math.round(rrMaxMs)} ms)`;
+  } else if (rId === 'afib_post_conversion_pause') {
+    regularityLabel = `FA irregular con pausa post-conversión prolongada seguida de ritmo sinusal (R-R ${Math.round(rrMinMs)}–${Math.round(rrMaxMs)} ms)`;
   } else if (rId === 'sinus_arrhythmia' || (rrCv >= 0.045 && rrCv < 0.16 && params.variability > 0.04)) {
     regularityLabel = `Variación fásica respiratoria (R-R ${Math.round(rrMinMs)}–${Math.round(rrMaxMs)} ms)`;
   } else if (rrCv >= 0.04) {
@@ -750,7 +819,7 @@ export function measureGeneratedEcg(
 
   // 3. Measure representative beat's P-wave, QRS net areas (I & aVF), ST-T in actual buffers
   const repBeat = findRepresentativeBeatWindow(cleanParams, windowSec);
-  const noSinusP = hasNoPrecedingSinusP(rId, repBeat.isPvc, Boolean(repBeat.isPjc));
+  const noSinusP = hasNoPrecedingSinusP(rId, repBeat.isPvc, Boolean(repBeat.isPjc), Boolean(repBeat.isAfibPhase));
   const qrsCenterTime = getBeatQrsPeakTimeSec(repBeat, cleanParams) ?? repBeat.startTimeSec + 0.18;
   const qrsWidthSec = Math.max(0.05, params.qrsDurationMs / 1000);
   const halfQrsSec = qrsWidthSec * 0.5;
@@ -914,6 +983,12 @@ export function measureGeneratedEcg(
       pWavePolaritySummary = 'Onda P mellada ancha en II (P mitral) con componente negativo terminal profundo en V1';
     } else if (rId === 'rae' || rId === 'copd_emphysema') {
       pWavePolaritySummary = 'Onda P acuminada ≥ 0.25 mV en II/aVF (P pulmonar)';
+    } else if (rId === 'biauricular_enlargement') {
+      pWavePolaritySummary = 'Onda P bimodal alta (> 0.25 mV) y ancha (≥ 120 ms) con componente negativo profundo en V1 (crecimiento biauricular)';
+    } else if (rId === 'afib_post_conversion_pause') {
+      pWavePolaritySummary = 'Ondas f iniciales seguidas de pausa y recuperación de ondas P sinusales normales';
+    } else if (rId === 'calibration_error_50mms') {
+      pWavePolaritySummary = 'Onda P aparentemente ancha (estirada 2× por velocidad 50 mm/s)';
     } else if (rId === 'lead_reversal_la_ll') {
       pWavePolaritySummary = 'Onda P más alta en I que en II (intercambio técnico LA ↔ LL; aVR normal)';
     } else if (rId === 'lead_reversal_rl_flatline') {
@@ -1072,6 +1147,24 @@ export function measureGeneratedEcg(
         : rId === 'pacemaker_runaway'
         ? 'Descarga rápida descontrolada de espículas ventriculares (emergencia runaway)'
         : 'Espiga de estimulación seguida de QRS ancho capturado (imagen tipo BRI)';
+  } else if (rId === 'bifascicular_rbbb_lpfb') {
+    qrsMorphologySummary = `Patrón rSR' en V1 (+${v1Qrs.max.toFixed(2)} mV) + S empastada en V6 + eje derecho extremo tipo HBPI (QRS ${qrsMeasuredMs} ms)`;
+  } else if (rId === 'rate_dependent_lbbb') {
+    qrsMorphologySummary = `QRS estrecho en frecuencia basal con transición abrupta a patrón BRIHH completo (QRS ≥ 140 ms) al acelerarse la FC`;
+  } else if (rId === 'lvh_voltage_only') {
+    qrsMorphologySummary = `Alto voltaje ventricular izquierdo aislado (R alta en V5–V6/aVL y S profunda en V1–V2) sin descenso ST de sobrecarga`;
+  } else if (rId === 's1s2s3_pattern') {
+    qrsMorphologySummary = `Patrón S1S2S3: ondas S terminales profundas simultáneas en I, II y III con eje frontal indeterminado`;
+  } else if (rId === 'clockwise_rotation_isolated') {
+    qrsMorphologySummary = `Rotación horaria aislada: transición tardía R/S desplazada a V5–V6 sin criterios de EPOC ni bajo voltaje`;
+  } else if (rId === 'calibration_error_50mms') {
+    qrsMorphologySummary = `Complejos aparentemente ensanchados (doble anchura horizontal por velocidad de papel 50 mm/s)`;
+  } else if (rId === 'calibration_error_gain_half') {
+    qrsMorphologySummary = `Complejos de amplitud reducida a la mitad por ganancia 5 mm/mV (falso bajo voltaje)`;
+  } else if (rId === 'calibration_error_gain_double') {
+    qrsMorphologySummary = `Complejos de amplitud duplicada por ganancia 20 mm/mV (falso alto voltaje / pseudohipertrofia)`;
+  } else if (rId === 'precordial_v1_v2_swap') {
+    qrsMorphologySummary = `Inversión aparente entre V1 y V2 por cruce de cables precordiales (QRS basal estrecho ${qrsMeasuredMs} ms)`;
   } else if (qrsMeasuredMs >= 120) {
     qrsMorphologySummary = `QRS ancho (${qrsMeasuredMs} ms) con alteración de conducción intraventricular`;
   } else {
@@ -1173,6 +1266,16 @@ export function measureGeneratedEcg(
     stTSummary = `Onda P negativa en V1, complejo rSr' estrecho e inversión T limitada a V1–V2 (Mala colocación alta V1–V2)`;
   } else if (rId === 'precordial_v2_v4_swap') {
     stTSummary = `Inversión aparente de la progresión R entre V2 y V4 por intercambio técnico de electrodos (V2 ↔ V4) sin lesión miocárdica primaria`;
+  } else if (rId === 'precordial_v1_v2_swap') {
+    stTSummary = `Alteración focal entre V1 y V2 por intercambio técnico de electrodos (V1 ↔ V2) sin lesión isquémica real`;
+  } else if (rId === 'lvh_voltage_only') {
+    stTSummary = `ST isoeléctrico (V5: ${stLeadV5 >= 0 ? '+' : ''}${stLeadV5.toFixed(2)} mV) y ondas T positivas concordantes (HVI por voltaje sin sobrecarga sistólica)`;
+  } else if (rId === 'pediatric_sinus_baseline') {
+    stTSummary = `ST isoeléctrico con ondas T negativas fisiológicas en V1–V3 (patrón juvenil pediátrico)`;
+  } else if (rId === 'artifact_baseline_wander') {
+    stTSummary = `Desplazamiento lento ondulatorio de la línea basal (artefacto respiratorio/cutáneo; no lesión ST primaria)`;
+  } else if (rId === 'calibration_error_50mms') {
+    stTSummary = `Intervalos y ondas estirados horizontalmente 2× por error de velocidad a 50 mm/s`;
   } else if (rId === 'nstemi_flat_t') {
     stTSummary = `Segmento ST recto/levemente descendido en cara lateral (V5: ${stLeadV5.toFixed(2)} mV) con ondas T aplanadas (SCASEST sutil)`;
   } else if (rId === 'nstemi_t_pseudonormalization') {

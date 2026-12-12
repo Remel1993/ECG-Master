@@ -514,15 +514,15 @@ export const VisualAtlasStage: React.FC<VisualAtlasStageProps> = ({
           role="dialog"
           aria-modal="true"
           aria-label={`Vista ampliada: ${atlas.title}`}
-          className="fixed inset-0 z-50 bg-[#060B14]/90 p-3 sm:p-6 flex flex-col items-center justify-center"
+          className="fixed inset-0 z-50 bg-[#060B14]/90 py-3 pl-[max(0.75rem,env(safe-area-inset-left))] pr-[max(0.75rem,env(safe-area-inset-right))] sm:p-6 flex flex-col items-center justify-center"
           onClick={() => setFullscreen(false)}
         >
           <div
-            className="w-full max-w-5xl border border-[#334A6D] bg-[#0F172A] overflow-hidden"
+            className="w-full max-w-5xl max-h-[calc(100dvh-1.5rem)] sm:max-h-[92dvh] border border-[#334A6D] bg-[#0F172A] flex flex-col overflow-hidden"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="px-3.5 py-2.5 border-b border-[#24344D] flex flex-wrap items-center justify-between gap-2">
-              <div className="text-xs sm:text-sm font-semibold text-[#EDF4FC] leading-snug min-w-0">
+            <div className="px-3.5 py-2.5 border-b border-[#24344D] flex flex-wrap items-center justify-between gap-2 shrink-0">
+              <div className="text-xs sm:text-sm font-semibold text-[#EDF4FC] leading-snug min-w-0 flex-1 break-words">
                 {atlas.number}. {atlas.title}
               </div>
               <div className="flex flex-wrap items-center gap-1.5 max-w-full">
@@ -563,25 +563,27 @@ export const VisualAtlasStage: React.FC<VisualAtlasStageProps> = ({
                 </button>
               </div>
             </div>
-            <DiagramAnnotatorToolbar controller={annotator} />
-            {renderStageCanvas(true)}
-            {((isPlaying && currentStep) || activeHotspot) && (
-              <div className="px-3.5 py-2.5 border-t border-[#24344D] bg-[#0B1220] text-xs text-[#CBD9EC] flex flex-wrap items-center justify-between gap-2">
-                {activeHotspot && (
-                  <span>
-                    <strong className="text-[#38BDF8] font-mono-tabular">
-                      {activeHotspot.index}. {activeHotspot.label}
-                    </strong>{' '}
-                    — {activeHotspot.structureDetail}
+            <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain">
+              <DiagramAnnotatorToolbar controller={annotator} />
+              {renderStageCanvas(true)}
+              {((isPlaying && currentStep) || activeHotspot) && (
+                <div className="px-3.5 py-2.5 border-t border-[#24344D] bg-[#0B1220] text-xs text-[#CBD9EC] flex flex-wrap items-center justify-between gap-2">
+                  {activeHotspot && (
+                    <span className="break-words min-w-0">
+                      <strong className="text-[#38BDF8] font-mono-tabular">
+                        {activeHotspot.index}. {activeHotspot.label}
+                      </strong>{' '}
+                      — {activeHotspot.structureDetail}
+                    </span>
+                  )}
+                  <span className="text-[11px] font-mono-tabular text-[#E5B85C] break-words">
+                    {isPlaying && currentStep
+                      ? `${currentStep.label} · ${currentStep.ecgPhase}`
+                      : activeHotspot?.ecgCorrelation}
                   </span>
-                )}
-                <span className="text-[11px] font-mono-tabular text-[#E5B85C]">
-                  {isPlaying && currentStep
-                    ? `${currentStep.label} · ${currentStep.ecgPhase}`
-                    : activeHotspot?.ecgCorrelation}
-                </span>
-              </div>
-            )}
+                </div>
+              )}
+            </div>
           </div>
         </div>
       )}

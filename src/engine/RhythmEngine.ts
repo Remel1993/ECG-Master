@@ -91,10 +91,18 @@ export function buildBeatDescriptor(
   const nsvtLen = 3 + epochInt(epoch10, 67, 3); // 3, 4, or 5 beats
 
   const pos7 = ((beatIdx % 7) + 7) % 7;
+  const pos4 = ((beatIdx % 4) + 4) % 4;
+  const pos8 = ((beatIdx % 8) + 8) % 8;
   const isBigeminyPvc = rId === 'ventricular_bigeminy' && ((beatIdx % 2) + 2) % 2 === 1;
   const isBigeminySinus = rId === 'ventricular_bigeminy' && ((beatIdx % 2) + 2) % 2 === 0;
   const isTrigeminyPvc = rId === 'ventricular_trigeminy' && ((beatIdx % 3) + 3) % 3 === 2;
   const isTrigeminyPre = rId === 'ventricular_trigeminy' && ((beatIdx % 3) + 3) % 3 === 1;
+  const isVentQuadrigeminyPre = rId === 'ventricular_quadrigeminy' && pos4 === 2;
+  const isVentQuadrigeminyPvc = rId === 'ventricular_quadrigeminy' && pos4 === 3;
+  const isParasystolePvc = rId === 'ventricular_parasystole' && (pos8 === 1 || pos8 === 4);
+  const isParasystoleFusion = rId === 'ventricular_parasystole' && pos8 === 7;
+  const isAfibPostConvAfibPhase = rId === 'afib_post_conversion_pause' && pos7 <= 4;
+  const isRateDependentLbbbBeat = rId === 'rate_dependent_lbbb' && pos8 >= 4;
   const isCoupletPre = rId === 'ventricular_couplet' && ((beatIdx % 6) + 6) % 6 === 1;
   const isCoupletFirst = rId === 'ventricular_couplet' && ((beatIdx % 6) + 6) % 6 === 2;
   const isCoupletSecond = rId === 'ventricular_couplet' && ((beatIdx % 6) + 6) % 6 === 3;
@@ -111,6 +119,8 @@ export function buildBeatDescriptor(
     rId === 'atrial_trigeminy' || params.variantMod === 'atrial_trigeminy';
   const isAtrialTrigeminyPre = isAtrialTrigeminyMod && ((beatIdx % 3) + 3) % 3 === 1;
   const isAtrialTrigeminyPac = isAtrialTrigeminyMod && ((beatIdx % 3) + 3) % 3 === 2;
+  const isAtrialQuadrigeminyPre = rId === 'atrial_quadrigeminy' && pos4 === 2;
+  const isAtrialQuadrigeminyPac = rId === 'atrial_quadrigeminy' && pos4 === 3;
   const isBlockedAtrialBigeminySinus =
     rId === 'blocked_atrial_bigeminy' && ((beatIdx % 2) + 2) % 2 === 0;
   const isBlockedAtrialBigeminyPac =
@@ -151,6 +161,9 @@ export function buildBeatDescriptor(
     !isTripletMod &&
     !isAtrialBigeminyMod &&
     !isAtrialTrigeminyMod &&
+    rId !== 'atrial_quadrigeminy' &&
+    rId !== 'ventricular_quadrigeminy' &&
+    rId !== 'ventricular_parasystole' &&
     rId !== 'blocked_atrial_bigeminy' &&
     Math.abs(hashNoise(epoch5 * 83 + 13)) < Math.min(0.95, params.ectopicRate * 1.9);
   const isInjectedBeat = triggerInjected && pos5 === injectedEctopicSlot;
@@ -159,10 +172,12 @@ export function buildBeatDescriptor(
   const isPreEctopicShort =
     isBigeminySinus ||
     isTrigeminyPre ||
+    isVentQuadrigeminyPre ||
     isCoupletPre ||
     isTripletPre ||
     isAtrialBigeminySinus ||
     isAtrialTrigeminyPre ||
+    isAtrialQuadrigeminyPre ||
     isBlockedAtrialBigeminySinus ||
     isPreIsoPvc ||
     isPreIsoPac ||
@@ -172,6 +187,8 @@ export function buildBeatDescriptor(
   const isEctopicPvc =
     isBigeminyPvc ||
     isTrigeminyPvc ||
+    isVentQuadrigeminyPvc ||
+    isParasystolePvc ||
     isCoupletFirst ||
     isCoupletSecond ||
     isTripletPvc1 ||
@@ -185,6 +202,7 @@ export function buildBeatDescriptor(
   const isEctopicPac =
     isAtrialBigeminyPac ||
     isAtrialTrigeminyPac ||
+    isAtrialQuadrigeminyPac ||
     isBlockedAtrialBigeminyPac ||
     isScheduledIsoPac ||
     (isInjectedBeat && params.ectopicType === 'pac');
@@ -198,20 +216,42 @@ export function buildBeatDescriptor(
         ? baseRr * (0.52 + 0.06 * Math.abs(hashNoise(epoch5 * 19)))
         : isBlockedAtrialBigeminySinus
         ? baseRr * 0.56
-        : isBigeminySinus || isTrigeminyPre || isAtrialBigeminySinus || isAtrialTrigeminyPre
+        : isBigeminySinus ||
+          isTrigeminyPre ||
+          isVentQuadrigeminyPre ||
+          isAtrialBigeminySinus ||
+          isAtrialTrigeminyPre ||
+          isAtrialQuadrigeminyPre
         ? baseRr * (0.70 + (organicMode ? 0.04 * rNoise2 : 0))
         : isCoupletPre || isTripletPre
         ? baseRr * 0.65
         : baseRr * coupling5;
   } else if (isBlockedAtrialBigeminyPac) {
     rr = baseRr * 1.44;
-  } else if (isBigeminyPvc || isTrigeminyPvc || isCoupletSecond || isTripletPvc3) {
+  } else if (isBigeminyPvc || isTrigeminyPvc || isVentQuadrigeminyPvc || isCoupletSecond || isTripletPvc3) {
     // Full compensatory pause after ventricular ectopy
     rr = baseRr * (1.28 + (organicMode ? 0.05 * rNoise2 : 0));
   } else if (isCoupletFirst || isTripletPvc1 || isTripletPvc2) {
     rr = baseRr * 0.54;
-  } else if (isAtrialBigeminyPac || isAtrialTrigeminyPac) {
+  } else if (isAtrialBigeminyPac || isAtrialTrigeminyPac || isAtrialQuadrigeminyPac) {
     rr = baseRr * (1.18 + (organicMode ? 0.04 * rNoise2 : 0));
+  } else if (rId === 'ventricular_parasystole') {
+    if (pos8 === 0) rr = baseRr * 0.62;
+    else if (pos8 === 1) rr = baseRr * 1.38;
+    else if (pos8 === 3) rr = baseRr * 0.78;
+    else if (pos8 === 4) rr = baseRr * 1.22;
+    else if (pos8 === 6) rr = baseRr * 0.94;
+    else if (pos8 === 7) rr = baseRr * 1.06;
+    else rr = baseRr;
+  } else if (rId === 'afib_post_conversion_pause') {
+    if (pos7 === 0) rr = Math.max(0.32, baseRr * 0.56);
+    else if (pos7 === 1) rr = baseRr * 0.84;
+    else if (pos7 === 2) rr = Math.max(0.32, baseRr * 0.48);
+    else if (pos7 === 3) rr = baseRr * 0.74;
+    else if (pos7 === 4) rr = baseRr * 2.28;
+    else rr = baseRr;
+  } else if (rId === 'rate_dependent_lbbb') {
+    rr = isRateDependentLbbbBeat ? Math.max(0.34, baseRr * 0.72) : baseRr * 1.16;
   } else if (isNsvtBurst) {
     rr = Math.max(0.30, baseRr * (0.42 + 0.05 * rNoise1));
   } else if (rId === 'nsvt' && pos10 === nsvtStart + nsvtLen) {
@@ -319,6 +359,8 @@ export function buildBeatDescriptor(
     prMs = Math.min(280, params.prIntervalMs + 36);
   } else if (rId === 'wpw_intermittent') {
     prMs = isWpwPreexcited ? Math.min(114, params.prIntervalMs) : Math.max(156, params.prIntervalMs + 48);
+  } else if (isParasystoleFusion) {
+    prMs = Math.max(105, params.prIntervalMs - 40);
   }
 
   let pacemakerBeatMode: BeatEvent['pacemakerBeatMode'];
@@ -367,6 +409,8 @@ export function buildBeatDescriptor(
         (rId === 'interpolated_pvc' && pos6 === 3) ||
         (rId === 'ventricular_bigeminy' && ((beatIdx % 2) + 2) % 2 === 0) ||
         (rId === 'ventricular_trigeminy' && ((beatIdx % 3) + 3) % 3 === 0) ||
+        (rId === 'ventricular_quadrigeminy' && pos4 === 0) ||
+        (rId === 'ventricular_parasystole' && (pos8 === 2 || pos8 === 5)) ||
         (rId === 'ventricular_couplet' && ((beatIdx % 6) + 6) % 6 === 4))) ||
     false;
 
@@ -390,6 +434,9 @@ export function buildBeatDescriptor(
     isPhase4Aberrant,
     isPacAberrantRbbb,
     isWpwPreexcited,
+    isRateDependentLbbb: isRateDependentLbbbBeat,
+    isFusionParasystole: isParasystoleFusion,
+    isAfibPhase: isAfibPostConvAfibPhase,
     isPostEctopic,
     ectopicFocusIndex,
     prMs,
@@ -491,9 +538,11 @@ export function getBeatAtTime(
 export function hasNoPrecedingSinusP(
   rId: RhythmId,
   isPvc: boolean,
-  isPjc = false
+  isPjc = false,
+  isAfibPhase = false
 ): boolean {
   return (
+    isAfibPhase ||
     rId === 'afib' ||
     rId === 'wpw_afib' ||
     rId === 'ashman_phenomenon' ||
@@ -541,7 +590,8 @@ export function computeBeatQrsCenterOffsetSec(beat: BeatEvent, params: EcgParame
     return beat.durationSec * (0.34 + 0.06 * hShift);
   }
   const noPrecedingSinusP =
-    hasNoPrecedingSinusP(rId, beat.isPvc, Boolean(beat.isPjc)) || Boolean(beat.isDoubleFireSecond);
+    hasNoPrecedingSinusP(rId, beat.isPvc, Boolean(beat.isPjc), Boolean(beat.isAfibPhase)) ||
+    Boolean(beat.isDoubleFireSecond);
   const pOnset = 0.045;
   const prSec = Math.min(beat.prMs / 1000, Math.max(0.085, beat.durationSec * 0.48));
   return noPrecedingSinusP ? Math.min(0.11, beat.durationSec * 0.28) : pOnset + prSec + 0.024;
@@ -871,6 +921,28 @@ export function getRhythmDisplayLabel(id: RhythmId): string {
     blocked_atrial_bigeminy: 'Bigeminismo Auricular Bloqueado (Pseudo-Bradicardia Sinusal)',
     avb1_extreme_p_on_t: 'Bloqueo AV de 1.º Grado Extremo con P Sobre T (PR > 320 ms)',
     precordial_v2_v4_swap: 'Intercambio de Electrodos Precordiales (V2 ↔ V4)',
+    // O. Ritmos y Hallazgos Cotidianos Adicionales
+    beta_blocker_therapeutic: 'Bradicardia Sinusal por Efecto Betabloqueante Terapéutico',
+    pediatric_sinus_baseline: 'ECG Pediátrico / Adolescente Basal (Arritmia Sinusal + Eje Derecho + T Juvenil)',
+    pregnancy_physiological_ecg: 'Cambios Fisiológicos del Embarazo en el ECG (Eje Horizontal + Q/T en DIII)',
+    obesity_horizontal_axis: 'Obesidad / Elevación Diafragmática (Eje Horizontal + Voltaje Atenuado)',
+    atrial_quadrigeminy: 'Cuadrigeminismo Auricular (3 Sinusales : 1 EA)',
+    afib_post_conversion_pause: 'Fibrilación Auricular con Pausa Post-Conversión a Ritmo Sinusal',
+    ventricular_quadrigeminy: 'Cuadrigeminismo Ventricular (3 Sinusales : 1 EV)',
+    ventricular_parasystole: 'Parasistolia Ventricular (Acoplamiento Variable + Latidos de Fusión)',
+    bifascicular_rbbb_lpfb: 'Bloqueo Bifascicular Posterior (BRDHH + Hemibloqueo Posterior Izquierdo)',
+    rate_dependent_lbbb: 'Bloqueo de Rama Izquierda Frecuencia-Dependiente (Taquicardia-Dependiente)',
+    lvh_voltage_only: 'Hipertrofia Ventricular Izquierda por Criterio de Voltaje Sin Sobrecarga',
+    biauricular_enlargement: 'Crecimiento Biauricular (P Alta + Mellada Ancha / Bifásica V1)',
+    s1s2s3_pattern: 'Patrón S1S2S3 (Ondas S Profundas en I, II y III)',
+    clockwise_rotation_isolated: 'Rotación Horaria Aislada en Precordiales (Transición Tardía V5–V6)',
+    drug_induced_mild_lqt: 'Prolongación Farmacológica Moderada del QTc (Fármacos Cotidianos)',
+    artifact_baseline_wander: 'Artefacto por Oscilación de Línea de Base (Respiración / Gel Seco)',
+    precordial_v1_v2_swap: 'Intercambio de Electrodos Precordiales (V1 ↔ V2)',
+    mason_likar_limb_shift: 'Desviación de Eje por Electrodos en Torso (Posición Mason-Likar)',
+    calibration_error_50mms: 'Error de Calibración: Velocidad 50 mm/s (Pseudo-Bradicardia y QRS Ancho)',
+    calibration_error_gain_half: 'Error de Calibración: Ganancia Mitad (5 mm/mV · Pseudo-Bajo Voltaje)',
+    calibration_error_gain_double: 'Error de Calibración: Doble Ganancia (20 mm/mV · Pseudo-Hipertrofia)',
   };
   return labels[id] ?? id;
 }

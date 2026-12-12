@@ -78,6 +78,8 @@ export function projectToLead(lead: LeadName, d: DipoleSample): number {
     isKatzWachtel,
     isEarlyPrecTrans,
     isPrecordialV2V4Swap,
+    isPrecordialV1V2Swap,
+    isClockwiseRot,
   } = d;
 
   // Frontal limb leads (exact Einthoven & Goldberger laws)
@@ -113,6 +115,9 @@ export function projectToLead(lead: LeadName, d: DipoleSample): number {
   } else if (isPrecordialV2V4Swap) {
     if (lead === 'V2') targetLead = 'V4';
     else if (lead === 'V4') targetLead = 'V2';
+  } else if (isPrecordialV1V2Swap) {
+    if (lead === 'V1') targetLead = 'V2';
+    else if (lead === 'V2') targetLead = 'V1';
   }
 
   const pNoise = precordialNoise[PRECORDIAL_INDEX[lead] ?? 0];
@@ -202,6 +207,8 @@ export function projectToLead(lead: LeadName, d: DipoleSample): number {
           ? 0.24 * antR + 2.2 * postS
           : isEarlyPrecTrans
           ? 1.15 * antR + 0.34 * postS
+          : isClockwiseRot
+          ? 0.30 * antR + 1.05 * postS
           : 0.42 * antR + 0.98 * postS) +
         normalJTakeoffMv * 1.15 +
         (stDiscordantV1Mv !== 0
@@ -248,6 +255,8 @@ export function projectToLead(lead: LeadName, d: DipoleSample): number {
           ? 0.20 * antR + 1.55 * qVal + 0.65 * rVal + 1.15 * sVal
           : isPoorRProg || isCopd
           ? 0.16 * rVal + 2.55 * sVal
+          : isClockwiseRot
+          ? 0.36 * rVal + 2.60 * sVal
           : isEarlyPrecTrans
           ? 1.24 * rVal + 0.28 * sVal
           : (0.72 + precordialRotationBias * 0.9) * rVal +
@@ -288,6 +297,8 @@ export function projectToLead(lead: LeadName, d: DipoleSample): number {
           ? 0.62 * antR + 0.62 * postS
           : isPoorRProg || isCopd
           ? 0.24 * qVal + 0.36 * rVal + 1.72 * sVal
+          : isClockwiseRot
+          ? 0.24 * qVal + 0.56 * rVal + 2.15 * sVal
           : (isOldQ ? 0.95 : isOldQLateral ? 0.25 : 0.48) * qVal +
             (1.14 + precordialRotationBias * 0.45) * rVal +
             (1.05 - precordialRotationBias * 0.9) * sVal) +
@@ -323,8 +334,10 @@ export function projectToLead(lead: LeadName, d: DipoleSample): number {
           ? 0.56 * rVal
           : isPoorRProg
           ? 0.92 * rVal
+          : isClockwiseRot
+          ? 0.96 * rVal
           : 1.10 * rVal) +
-        (isCopd ? 1.25 * sVal : 0.42 * sVal) +
+        (isCopd ? 1.25 * sVal : isClockwiseRot ? 0.92 * sVal : 0.42 * sVal) +
         rvhLatSMv * 0.95 +
         rbbbLatSExtraMv * 0.92 +
         0.92 * stTVal +

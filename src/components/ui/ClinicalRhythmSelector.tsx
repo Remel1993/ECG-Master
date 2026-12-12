@@ -109,7 +109,7 @@ export const ClinicalRhythmSelector: React.FC<ClinicalRhythmSelectorProps> = ({
             <div className="text-xs font-semibold text-[#38BDF8] leading-snug whitespace-normal break-words">
               {activeRhythm.name}
             </div>
-            <div className="text-[11px] font-mono-tabular text-[#889DBB] leading-snug truncate">
+            <div className="text-[11px] font-mono-tabular text-[#889DBB] leading-snug whitespace-normal break-words">
               {activeRhythm.subcategory ?? activeRhythm.category} · {activeRhythm.level} · {activeRhythm.rateRange}
             </div>
           </div>
@@ -143,7 +143,7 @@ export const ClinicalRhythmSelector: React.FC<ClinicalRhythmSelectorProps> = ({
                 type="search"
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
-                placeholder="Buscar trazo o criterio (QRS ancho irregular, Wellens, WPW, DDD...)"
+                placeholder="Buscar trazo o criterio (QRS ancho irregular, Wellens, WPW, DDD)"
                 aria-label="Filtrar trazos electrocardiográficos"
                 className="w-full min-h-[34px] pl-8 pr-2.5 py-1 bg-[#080E1A] border border-[#24344D] text-xs text-[#EDF4FC] focus:outline-none focus:border-[#BAE6FD] rounded-sm"
               />
@@ -178,7 +178,7 @@ export const ClinicalRhythmSelector: React.FC<ClinicalRhythmSelectorProps> = ({
             </div>
           </div>
 
-          <div className="max-h-[284px] overflow-y-auto divide-y divide-[#24344D]">
+          <div className="max-h-[min(284px,46dvh)] overflow-y-auto divide-y divide-[#24344D]">
             {filtered.length === 0 ? (
               <div className="p-4 text-center text-xs text-[#889DBB]">
                 No hay trazos que coincidan con &ldquo;{query}&rdquo;.

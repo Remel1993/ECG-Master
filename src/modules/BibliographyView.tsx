@@ -654,8 +654,8 @@ export const BibliographyView: React.FC = () => {
                       </div>
                     )}
                     <div className="min-w-0 flex-1 space-y-0.5">
-                      <div className="flex items-center justify-between gap-2 text-[10px] font-mono-tabular">
-                        <span className="text-[#BAE6FD] leading-snug">{src.type}</span>
+                      <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5 text-[10px] font-mono-tabular">
+                        <span className="text-[#BAE6FD] leading-snug break-words">{src.type}</span>
                         <span className="text-[#38BDF8] shrink-0">{linkedCount} ritmos</span>
                       </div>
                       <div

@@ -60,7 +60,8 @@ function accumulateBeatContribution(
 
   const rId = params.rhythmId;
   const noPrecedingSinusP =
-    hasNoPrecedingSinusP(rId, beat.isPvc, Boolean(beat.isPjc)) || Boolean(beat.isDoubleFireSecond);
+    hasNoPrecedingSinusP(rId, beat.isPvc, Boolean(beat.isPjc), Boolean(beat.isAfibPhase)) ||
+    Boolean(beat.isDoubleFireSecond);
 
   const pOnset = 0.045;
   const prSec = Math.min(beat.prMs / 1000, Math.max(0.085, beat.durationSec * 0.48));
@@ -111,6 +112,12 @@ function accumulateBeatContribution(
       ? 88
       : rId === 'wpw_intermittent' && !beat.isWpwPreexcited
       ? 86
+      : beat.isRateDependentLbbb
+      ? Math.max(142, params.qrsDurationMs)
+      : rId === 'rate_dependent_lbbb' && !beat.isRateDependentLbbb
+      ? 88
+      : beat.isFusionParasystole
+      ? 116
       : rId === 'pacemaker_fusion' && beat.pacemakerBeatMode === 'paced'
       ? Math.max(148, params.qrsDurationMs)
       : rId === 'pacemaker_fusion' && beat.pacemakerBeatMode === 'fusion'
@@ -256,6 +263,8 @@ function emptyDipoleSample(precordialNoise: [number, number, number, number, num
     isKatzWachtel: false,
     isEarlyPrecTrans: false,
     isPrecordialV2V4Swap: false,
+    isPrecordialV1V2Swap: false,
+    isClockwiseRot: false,
   };
 }
 
@@ -420,7 +429,7 @@ export function sampleDipoleAtTime(
   accumulateBeatContribution(tSec, curr, params, acc);
   accumulateBeatContribution(tSec, next, params, acc);
 
-  const atrial = synthesizeContinuousAtrialActivity(tSec, params, acc);
+  const atrial = synthesizeContinuousAtrialActivity(tSec, params, acc, curr);
   let pWaveLeadI = atrial.pWaveLeadI;
   let pWaveLeadII = atrial.pWaveLeadII;
   const pWavePrecordial = atrial.pWavePrecordial;
@@ -485,6 +494,7 @@ export function sampleDipoleAtTime(
 
   const isPureSingleVector =
     acc.isVentricularBeat ||
+    Boolean(curr.isRateDependentLbbb) ||
     rId === 'lbbb' ||
     rId === 'lbbb_incomplete' ||
     rId === 'cabrera_chapman_lbbb' ||
@@ -640,6 +650,7 @@ export function sampleDipoleAtTime(
         rId === 'riva' ||
         rId === 'agonal_rhythm'),
     isLbbbPrecordial:
+      Boolean(curr.isRateDependentLbbb) ||
       rId === 'lbbb' ||
       rId === 'lbbb_incomplete' ||
       rId === 'cabrera_chapman_lbbb' ||
@@ -670,6 +681,8 @@ export function sampleDipoleAtTime(
     isKatzWachtel: rId === 'katz_wachtel',
     isEarlyPrecTrans: rId === 'early_precordial_transition',
     isPrecordialV2V4Swap: rId === 'precordial_v2_v4_swap',
+    isPrecordialV1V2Swap: rId === 'precordial_v1_v2_swap',
+    isClockwiseRot: rId === 'clockwise_rotation_isolated',
   };
 
   if (rId === 'hyperkalemia' && params.qrsDurationMs >= 175) {

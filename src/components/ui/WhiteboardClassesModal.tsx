@@ -276,11 +276,11 @@ export const WhiteboardClassesModal: React.FC<WhiteboardClassesModalProps> = ({
       role="dialog"
       aria-modal="true"
       aria-label="Clases preparadas para pizarra interactiva"
-      className="fixed inset-0 z-[70] bg-[#060B14]/85 p-2.5 sm:p-5 flex items-center justify-center"
+      className="fixed inset-0 z-[70] bg-[#060B14]/85 py-2 pl-[max(0.625rem,env(safe-area-inset-left))] pr-[max(0.625rem,env(safe-area-inset-right))] sm:p-5 flex items-center justify-center"
       onClick={onClose}
     >
       <div
-        className="w-full max-w-5xl max-h-[90dvh] border border-[#334A6D] bg-[#131E33] flex flex-col overflow-hidden shadow-2xl"
+        className="w-full max-w-5xl max-h-[calc(100dvh-1rem)] sm:max-h-[90dvh] border border-[#334A6D] bg-[#131E33] flex flex-col [@media(max-height:540px)]:overflow-y-auto [@media(min-height:541px)]:overflow-hidden shadow-2xl"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Modal Header */}
@@ -325,10 +325,10 @@ export const WhiteboardClassesModal: React.FC<WhiteboardClassesModalProps> = ({
         </div>
 
         {/* Regrouping + Search + View Density Bar */}
-        <div className="px-4 py-2.5 border-b border-[#24344D] bg-[#0B1220] space-y-2 shrink-0">
+        <div className="px-3.5 sm:px-4 py-2.5 border-b border-[#24344D] bg-[#0B1220] space-y-2 [@media(min-height:541px)]:shrink-0">
           <div className="flex flex-wrap items-center gap-2">
             {/* Search */}
-            <div className="relative flex-1 min-w-[200px]">
+            <div className="relative flex-1 min-w-[180px]">
               <Search
                 className="w-3.5 h-3.5 text-[#889DBB] absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none"
                 aria-hidden="true"
@@ -337,7 +337,7 @@ export const WhiteboardClassesModal: React.FC<WhiteboardClassesModalProps> = ({
                 type="text"
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
-                placeholder="Buscar clase, tema o diapositiva (ej: Mobitz, HBAI, Wellens, Brugada)..."
+                placeholder="Buscar clase, tema o diapositiva (ej: Mobitz, HBAI, Wellens, Brugada)"
                 className="w-full min-h-[34px] pl-8 pr-8 bg-[#0F172A] border border-[#24344D] text-xs text-[#EDF4FC] placeholder:text-[#647A99] focus:outline-none focus:border-[#38BDF8]"
               />
               {query && (
@@ -430,9 +430,9 @@ export const WhiteboardClassesModal: React.FC<WhiteboardClassesModalProps> = ({
         </div>
 
         {/* Main Content + Optional Custom Class Builder */}
-        <div className="flex-1 min-h-0 flex flex-col md:flex-row overflow-hidden">
+        <div className="flex-1 min-h-0 flex flex-col md:flex-row [@media(min-height:541px)]:overflow-hidden">
           {/* Grouped Decks List */}
-          <div className="flex-1 overflow-y-auto p-3 sm:p-4 space-y-4">
+          <div className="flex-1 min-w-0 [@media(min-height:541px)]:overflow-y-auto p-3 sm:p-4 space-y-4">
             {groupedDecks.map(([groupName, decks]) => {
               const collapsed = !!collapsedGroups[groupName];
               const groupSlides = decks.reduce((a, d) => a + d.slides.length, 0);
@@ -477,16 +477,16 @@ export const WhiteboardClassesModal: React.FC<WhiteboardClassesModalProps> = ({
                         return (
                           <div
                             key={deck.id}
-                            className={`border bg-[#0F172A] flex flex-col justify-between transition-colors ${
+                            className={`min-w-0 overflow-hidden border bg-[#0F172A] flex flex-col justify-between transition-colors ${
                               isActive
                                 ? 'border-[#38BDF8]'
                                 : 'border-[#24344D] hover:border-[#334A6D]'
                             }`}
                           >
-                            <div className="p-3 space-y-1.5">
+                            <div className="p-3 space-y-1.5 min-w-0">
                               {/* Quiet typographic metadata (no pill clutter) */}
-                              <div className="flex items-center justify-between gap-2 text-[10px] font-mono-tabular text-[#889DBB]">
-                                <span className="leading-snug">
+                              <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 text-[10px] font-mono-tabular text-[#889DBB]">
+                                <span className="leading-snug break-words">
                                   {deck.level} · {deck.urgency} · {deck.pedagogy}
                                 </span>
                                 <span className="inline-flex items-center gap-1 shrink-0 text-[#BAE6FD]">
@@ -495,7 +495,7 @@ export const WhiteboardClassesModal: React.FC<WhiteboardClassesModalProps> = ({
                                 </span>
                               </div>
 
-                              <div className="text-sm font-semibold text-[#EDF4FC] leading-snug">
+                              <div className="text-sm font-semibold text-[#EDF4FC] leading-snug break-words">
                                 {deck.title}
                               </div>
 
@@ -621,7 +621,7 @@ export const WhiteboardClassesModal: React.FC<WhiteboardClassesModalProps> = ({
 
           {/* Custom Regrouped Class Builder Drawer */}
           {showBuilder && (
-            <div className="w-full md:w-80 border-t md:border-t-0 md:border-l border-[#24344D] bg-[#0B1220] flex flex-col shrink-0 max-h-[42dvh] md:max-h-none">
+            <div className="w-full md:w-80 border-t md:border-t-0 md:border-l border-[#24344D] bg-[#0B1220] flex flex-col shrink-0 [@media(min-height:541px)]:max-h-[42dvh] md:max-h-none">
               <div className="px-3 py-2.5 border-b border-[#24344D] bg-[#0F172A] flex items-center justify-between gap-2">
                 <div className="text-xs font-semibold text-[#EDF4FC]">
                   Reagrupar Mi clase ({customSlides.length})
@@ -642,7 +642,7 @@ export const WhiteboardClassesModal: React.FC<WhiteboardClassesModalProps> = ({
                   type="text"
                   value={customTitle}
                   onChange={(e) => setCustomTitle(e.target.value)}
-                  placeholder="Título de tu clase..."
+                  placeholder="Título de tu clase"
                   className="w-full min-h-[32px] px-2.5 bg-[#0F172A] border border-[#24344D] text-xs text-[#EDF4FC] focus:outline-none focus:border-[#38BDF8]"
                 />
               </div>

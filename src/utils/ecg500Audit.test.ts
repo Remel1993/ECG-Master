@@ -9,26 +9,26 @@ import {
   getEcg500ById,
 } from '../data/ecg500';
 
-test('1056-ECG Master Library passes full structural, clinical, bibliography, and signal synthesis audit', () => {
+test('1100-ECG Master Library passes full structural, clinical, bibliography, and signal synthesis audit', () => {
   const report = auditEcg500Catalog();
-  assert.equal(report.totalCount, 1056, `Expected 1056 ECGs, got ${report.totalCount}`);
-  assert.equal(report.uniqueParamSignatures, 1056, `Expected 1056 unique parameterized traces, got ${report.uniqueParamSignatures}`);
+  assert.equal(report.totalCount, 1100, `Expected 1100 ECGs, got ${report.totalCount}`);
+  assert.equal(report.uniqueParamSignatures, 1100, `Expected 1100 unique parameterized traces, got ${report.uniqueParamSignatures}`);
   assert.deepEqual(report.categoryCounts, {
-    sinusales: 93,
-    supraventriculares: 158,
-    ventriculares: 140,
-    conduccion: 112,
-    isquemia: 210,
-    electrolitos: 108,
-    sindromes: 135,
+    sinusales: 101,
+    supraventriculares: 163,
+    ventriculares: 145,
+    conduccion: 117,
+    isquemia: 213,
+    electrolitos: 112,
+    sindromes: 149,
     emergencias: 100,
   });
   assert.deepEqual(report.errors, [], `Audit errors: ${report.errors.slice(0, 10).join(' | ')}`);
   assert.equal(report.valid, true);
 });
 
-test('1056-ECG filtering and lookup resolve categories, difficulty levels, and clinical text accurately', () => {
-  assert.equal(filterEcg500Catalog({ categoryId: 'todas', level: 'todos', query: '' }).length, 1056);
+test('1100-ECG filtering and lookup resolve categories, difficulty levels, and clinical text accurately', () => {
+  assert.equal(filterEcg500Catalog({ categoryId: 'todas', level: 'todos', query: '' }).length, 1100);
 
   const wellens = filterEcg500Catalog({ query: 'Wellens' });
   assert.ok(wellens.length >= 4);
@@ -42,7 +42,11 @@ test('1056-ECG filtering and lookup resolve categories, difficulty levels, and c
   assert.ok(sample);
   assert.equal(sample.categoryId, 'emergencias');
 
-  assert.ok(ECG_TEMPORAL_SEQUENCES.length >= 6);
+  const everyday = getEcg500ById('ECG-1100');
+  assert.ok(everyday);
+  assert.equal(everyday.params.rhythmId, 'calibration_error_gain_double');
+
+  assert.equal(ECG_TEMPORAL_SEQUENCES.length, 30, `Expected 30 temporal progressions, got ${ECG_TEMPORAL_SEQUENCES.length}`);
   for (const seq of ECG_TEMPORAL_SEQUENCES) {
     for (const st of seq.stages) {
       assert.ok(getEcg500ById(st.ecgId), `Missing stage record ${st.ecgId}`);

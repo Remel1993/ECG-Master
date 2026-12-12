@@ -99,20 +99,20 @@ export function ClinicalSelect<T extends string | number = string>({
           role="dialog"
           aria-modal="true"
           aria-label={title}
-          className="fixed inset-0 z-[70] bg-[#060B14]/80 p-4 flex items-center justify-center"
+          className="fixed inset-0 z-[70] bg-[#060B14]/80 py-3 pl-[max(0.75rem,env(safe-area-inset-left))] pr-[max(0.75rem,env(safe-area-inset-right))] sm:p-4 flex items-center justify-center"
           onClick={() => setOpen(false)}
         >
           <div
-            className="w-full max-w-sm max-h-[80dvh] border border-[#334A6D] bg-[#131E33] flex flex-col overflow-hidden shadow-2xl"
+            className="w-full max-w-sm max-h-[calc(100dvh-1.5rem)] sm:max-h-[80dvh] border border-[#334A6D] bg-[#131E33] flex flex-col overflow-hidden shadow-2xl"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="px-3.5 py-2.5 border-b border-[#24344D] bg-[#0F172A] flex items-center justify-between gap-2">
-              <span className="text-xs font-semibold text-[#EDF4FC] leading-snug">{title}</span>
+            <div className="px-3.5 py-2.5 border-b border-[#24344D] bg-[#0F172A] flex items-center justify-between gap-2 shrink-0">
+              <span className="text-xs font-semibold text-[#EDF4FC] leading-snug min-w-0 flex-1 break-words">{title}</span>
               <button
                 type="button"
                 onClick={() => setOpen(false)}
                 aria-label="Cerrar selector"
-                className="p-1 border border-[#24344D] bg-[#0B1220] text-[#889DBB] hover:text-[#EDF4FC]"
+                className="p-1 border border-[#24344D] bg-[#0B1220] text-[#889DBB] hover:text-[#EDF4FC] shrink-0"
               >
                 <X className="w-3.5 h-3.5" aria-hidden="true" />
               </button>
@@ -122,7 +122,7 @@ export function ClinicalSelect<T extends string | number = string>({
               <div
                 role="listbox"
                 aria-label={title}
-                className="p-3 grid grid-cols-3 sm:grid-cols-4 gap-2 overflow-y-auto bg-[#131E33]"
+                className="flex-1 min-h-0 p-3 grid grid-cols-3 sm:grid-cols-4 gap-2 overflow-y-auto bg-[#131E33]"
               >
                 {options.map((opt) => {
                   const active = opt.value === value;
@@ -142,9 +142,9 @@ export function ClinicalSelect<T extends string | number = string>({
                           : 'bg-[#0B1220] border-[#24344D] text-[#EDF4FC] hover:border-[#334A6D] hover:bg-[#1B2942]'
                       }`}
                     >
-                      <span className="text-xs font-mono-tabular font-bold">{opt.label}</span>
+                      <span className="text-xs font-mono-tabular font-bold break-words">{opt.label}</span>
                       {opt.hint && (
-                        <span className="text-[9.5px] text-[#889DBB] leading-tight text-center max-w-full">
+                        <span className="text-[9.5px] text-[#889DBB] leading-tight text-center max-w-full break-words">
                           {opt.hint}
                         </span>
                       )}
@@ -156,7 +156,7 @@ export function ClinicalSelect<T extends string | number = string>({
               <div
                 role="listbox"
                 aria-label={title}
-                className="overflow-y-auto divide-y divide-[#24344D] bg-[#131E33]"
+                className="flex-1 min-h-0 overflow-y-auto divide-y divide-[#24344D] bg-[#131E33]"
               >
                 {options.map((opt) => {
                   const active = opt.value === value;
@@ -176,10 +176,10 @@ export function ClinicalSelect<T extends string | number = string>({
                           : 'text-[#EDF4FC] hover:bg-[#0F172A]'
                       }`}
                     >
-                      <div className="min-w-0">
-                        <div className="leading-snug">{opt.label}</div>
+                      <div className="min-w-0 flex-1">
+                        <div className="leading-snug break-words">{opt.label}</div>
                         {opt.hint && (
-                          <div className="text-[10px] text-[#889DBB] leading-snug">{opt.hint}</div>
+                          <div className="text-[10px] text-[#889DBB] leading-snug break-words">{opt.hint}</div>
                         )}
                       </div>
                       {active && (

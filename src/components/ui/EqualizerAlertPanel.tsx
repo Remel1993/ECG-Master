@@ -125,7 +125,7 @@ export const EqualizerAlertPanel: React.FC<EqualizerAlertPanelProps> = ({
         <div className="flex items-start gap-2 min-w-0">
           <div className="mt-0.5">{renderSeverityIcon(report.overallSeverity)}</div>
           <div className="min-w-0 space-y-0.5">
-            <div className={`font-semibold leading-snug ${meta.headerText}`}>
+            <div className={`font-semibold leading-snug break-words ${meta.headerText}`}>
               {headline}
             </div>
             {report.hasAlterations && (
@@ -206,7 +206,7 @@ export const EqualizerAlertPanel: React.FC<EqualizerAlertPanelProps> = ({
               onClick={() => setExpanded(true)}
               className="text-[11px] text-[#BAE6FD] hover:underline font-medium"
             >
-              Ver {report.alerts.length - 2} alerta(s) adicional(es)...
+              Ver {report.alerts.length - 2} alerta(s) adicionales
             </button>
           )}
         </div>
@@ -285,11 +285,11 @@ export const EqualizerStatusStrip: React.FC<EqualizerStatusStripProps> = ({
     <div
       role="status"
       aria-live="polite"
-      className={`min-h-[36px] px-2.5 py-1.5 border ${meta.container} flex items-center justify-between gap-2 select-none`}
+      className={`min-h-[36px] px-2.5 py-1.5 border ${meta.container} flex flex-wrap sm:flex-nowrap items-center justify-between gap-2 select-none`}
     >
-      <div className="flex items-center gap-1.5 min-w-0">
+      <div className="flex items-start sm:items-center gap-1.5 min-w-0 flex-1">
         {renderSeverityIcon(report.overallSeverity)}
-        <span className={`text-[11px] font-semibold leading-snug ${meta.headerText}`}>
+        <span className={`text-[11px] font-semibold leading-snug break-words ${meta.headerText}`}>
           {summaryText}
         </span>
       </div>
