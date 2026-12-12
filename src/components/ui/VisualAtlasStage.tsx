@@ -16,11 +16,11 @@ import conductionImg from '../../assets/images/cardiac_conduction_system_1796634
 import torsoElectrodesImg from '../../assets/images/ecg_torso_clean_1796634185360.jpg';
 import torsoPosteriorImg from '../../assets/images/ecg_torso_posterior_1797099720045.jpg';
 import cardiacAnatomyImg from '../../assets/images/atlas_cardiac_anatomy_valves_1796671384241.jpg';
-import coronaryArteriesImg from '../../assets/images/atlas_coronary_arteries_heart_1796671386755.jpg';
-import cardiacVectorsImg from '../../assets/images/atlas_cardiac_vectors_torso_1796671386190.jpg';
+import coronaryArteriesImg from '../../assets/images/atlas_coronary_arteries_hd_1797109527598.jpg';
+import cardiacVectorsImg from '../../assets/images/atlas_cardiac_vectors_hd_1797109526419.jpg';
 import actionPotentialImg from '../../assets/images/atlas_action_potential_membrane_1796671386842.jpg';
 import cardiacCycleImg from '../../assets/images/atlas_cardiac_cycle_systole_1796671386435.jpg';
-import hypertrophyImg from '../../assets/images/atlas_hypertrophy_chambers_1796671387349.jpg';
+import hypertrophyImg from '../../assets/images/atlas_hypertrophy_chambers_hd_1797109527236.jpg';
 import {
   AtlasDiagramKind,
   AtlasHotspot,

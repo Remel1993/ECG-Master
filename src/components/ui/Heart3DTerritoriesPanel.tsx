@@ -1,7 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import {
   Activity,
   Compass,
@@ -529,185 +528,441 @@ function detectSoftwareWebGL(): boolean {
   }
 }
 
-function hash2(x: number, y: number): number {
-  const s = Math.sin(x * 127.1 + y * 311.7) * 43758.5453123;
-  return s - Math.floor(s);
+type CardiacShaderMode =
+  | 'ventricle'
+  | 'atrium'
+  | 'adipose_bridge'
+  | 'great_artery'
+  | 'great_vein'
+  | 'coronary';
+
+function createStudioEnvMap(
+  renderer: THREE.WebGLRenderer,
+  track: <T extends { dispose: () => void }>(res: T) => T
+): THREE.Texture {
+  const w = 64;
+  const h = 32;
+  const data = new Uint8Array(w * h * 4);
+  for (let y = 0; y < h; y += 1) {
+    const v = y / (h - 1);
+    const phi = (1 - v) * Math.PI;
+    const ny = Math.cos(phi);
+    const sinPhi = Math.sin(phi);
+    for (let x = 0; x < w; x += 1) {
+      const u = x / w;
+      const theta = u * Math.PI * 2;
+      const nx = Math.cos(theta) * sinPhi;
+      const nz = Math.sin(theta) * sinPhi;
+
+      // Ambient studio gradient
+      const up = THREE.MathUtils.clamp(ny * 0.5 + 0.5, 0, 1);
+      let r = THREE.MathUtils.lerp(24, 92, up);
+      let g = THREE.MathUtils.lerp(18, 98, up);
+      let b = THREE.MathUtils.lerp(22, 114, up);
+
+      // Warm key softbox (upper-front-right)
+      const keyDot = Math.max(0, nx * 0.48 + ny * 0.68 + nz * 0.55);
+      const keyBox = Math.pow(keyDot, 6) * 210;
+      r += keyBox;
+      g += keyBox * 0.95;
+      b += keyBox * 0.88;
+
+      // Cool rim softbox (back-left)
+      const rimDot = Math.max(0, -nx * 0.72 + ny * 0.38 - nz * 0.58);
+      const rimBox = Math.pow(rimDot, 5) * 155;
+      r += rimBox * 0.82;
+      g += rimBox * 0.92;
+      b += rimBox;
+
+      // Soft lower fill
+      const fillDot = Math.max(0, -ny * 0.8 + nz * 0.45);
+      const fillBox = Math.pow(fillDot, 4) * 55;
+      r += fillBox;
+      g += fillBox * 0.62;
+      b += fillBox * 0.65;
+
+      const idx = (y * w + x) * 4;
+      data[idx] = Math.min(255, Math.round(r));
+      data[idx + 1] = Math.min(255, Math.round(g));
+      data[idx + 2] = Math.min(255, Math.round(b));
+      data[idx + 3] = 255;
+    }
+  }
+  const equirect = new THREE.DataTexture(data, w, h, THREE.RGBAFormat);
+  equirect.mapping = THREE.EquirectangularReflectionMapping;
+  equirect.colorSpace = THREE.SRGBColorSpace;
+  equirect.magFilter = THREE.LinearFilter;
+  equirect.minFilter = THREE.LinearFilter;
+  equirect.needsUpdate = true;
+
+  const pmrem = new THREE.PMREMGenerator(renderer);
+  const envTex = track(pmrem.fromEquirectangular(equirect).texture);
+  equirect.dispose();
+  pmrem.dispose();
+  return envTex;
 }
 
-function smoothNoise2(x: number, y: number): number {
-  const ix = Math.floor(x);
-  const iy = Math.floor(y);
-  const fx = x - ix;
-  const fy = y - iy;
-  const ux = fx * fx * (3 - 2 * fx);
-  const uy = fy * fy * (3 - 2 * fy);
-  const a = hash2(ix, iy);
-  const b = hash2(ix + 1, iy);
-  const c = hash2(ix, iy + 1);
-  const d = hash2(ix + 1, iy + 1);
-  return a + (b - a) * ux + (c - a) * uy + (a - b - c + d) * ux * uy;
+const CARDIAC_COMMON_GLSL = /* glsl */ `
+varying vec3 vObjPos;
+varying vec3 vObjNormal;
+
+float hash31(vec3 p) {
+  p = fract(p * 0.1031);
+  p += dot(p, p.yzx + 33.33);
+  return fract((p.x + p.y) * p.z);
 }
 
-function fbm2(x: number, y: number): number {
-  return (
-    0.55 * smoothNoise2(x, y) +
-    0.29 * smoothNoise2(x * 2.07 + 11.3, y * 2.07 + 7.1) +
-    0.16 * smoothNoise2(x * 4.19 + 23.7, y * 4.19 + 19.4)
+float vnoise3(vec3 x) {
+  vec3 i = floor(x);
+  vec3 f = fract(x);
+  f = f * f * (3.0 - 2.0 * f);
+  return mix(
+    mix(mix(hash31(i + vec3(0.0, 0.0, 0.0)), hash31(i + vec3(1.0, 0.0, 0.0)), f.x),
+        mix(hash31(i + vec3(0.0, 1.0, 0.0)), hash31(i + vec3(1.0, 1.0, 0.0)), f.x), f.y),
+    mix(mix(hash31(i + vec3(0.0, 0.0, 1.0)), hash31(i + vec3(1.0, 0.0, 1.0)), f.x),
+        mix(hash31(i + vec3(0.0, 1.0, 1.0)), hash31(i + vec3(1.0, 1.0, 1.0)), f.x), f.y),
+    f.z
   );
 }
 
-/**
- * Generates satin-matte anatomical myocardium PBR maps (256x256 for fast Whiteboard startup)
- * without harsh plastic glare.
- */
-function createSatinMyocardiumMaps(): {
-  albedo: THREE.CanvasTexture;
-  normal: THREE.DataTexture;
-  roughness: THREE.DataTexture;
-} {
-  const size = 256;
-  const albedoCanvas = document.createElement('canvas');
-  albedoCanvas.width = size;
-  albedoCanvas.height = size;
-  const ctx = albedoCanvas.getContext('2d');
-  const heightField = new Float32Array(size * size);
-
-  if (ctx) {
-    const img = ctx.createImageData(size, size);
-    const data = img.data;
-
-    for (let y = 0; y < size; y += 1) {
-      const v = y / size;
-      for (let x = 0; x < size; x += 1) {
-        const u = x / size;
-        const nMacro = fbm2(u * 5.5, v * 5.5);
-        const nMicro = fbm2(u * 20 + 3.1, v * 20 + 8.4);
-        const wrinkle = Math.sin((u * 14 + v * 9 + nMacro * 2.4) * Math.PI * 2) * 0.5 + 0.5;
-        const fineGrain = Math.sin((u * 52 + v * 28 + nMicro * 1.9) * Math.PI * 2) * 0.5 + 0.5;
-
-        const fasciaThread = Math.exp(-Math.pow((nMacro - 0.58) / 0.055, 2));
-        const capThread = Math.exp(-Math.pow((nMicro - 0.44) / 0.025, 2));
-
-        const h = 0.42 * wrinkle + 0.22 * fineGrain + 0.36 * nMicro;
-        heightField[y * size + x] = h;
-
-        const r = THREE.MathUtils.clamp(
-          164 + nMacro * 40 + fasciaThread * 46 - capThread * 34 + wrinkle * 14,
-          0,
-          255
-        );
-        const g = THREE.MathUtils.clamp(
-          52 + nMacro * 24 + fasciaThread * 40 - capThread * 18 + wrinkle * 8,
-          0,
-          255
-        );
-        const b = THREE.MathUtils.clamp(
-          56 + nMacro * 20 + fasciaThread * 34 - capThread * 14 + wrinkle * 8,
-          0,
-          255
-        );
-
-        const idx = (y * size + x) * 4;
-        data[idx] = r;
-        data[idx + 1] = g;
-        data[idx + 2] = b;
-        data[idx + 3] = 255;
-      }
-    }
-    ctx.putImageData(img, 0, 0);
+float fbm3(vec3 p) {
+  float v = 0.0;
+  float a = 0.54;
+  for (int i = 0; i < 3; i++) {
+    v += a * vnoise3(p);
+    p = p * 2.07 + vec3(13.1, 7.7, 19.3);
+    a *= 0.5;
   }
-
-  const albedo = new THREE.CanvasTexture(albedoCanvas);
-  albedo.colorSpace = THREE.SRGBColorSpace;
-  albedo.wrapS = THREE.RepeatWrapping;
-  albedo.wrapT = THREE.RepeatWrapping;
-  albedo.repeat.set(2, 2);
-
-  const normalData = new Uint8Array(size * size * 4);
-  const roughData = new Uint8Array(size * size * 4);
-  const strength = 2.35;
-
-  for (let y = 0; y < size; y += 1) {
-    const ym = (y - 1 + size) % size;
-    const yp = (y + 1) % size;
-    for (let x = 0; x < size; x += 1) {
-      const xm = (x - 1 + size) % size;
-      const xp = (x + 1) % size;
-      const dX = (heightField[y * size + xp] - heightField[y * size + xm]) * strength;
-      const dY = (heightField[yp * size + x] - heightField[ym * size + x]) * strength;
-      const nx = -dX;
-      const ny = -dY;
-      const nz = 1.0;
-      const invLen = 1 / Math.hypot(nx, ny, nz);
-
-      const idx = (y * size + x) * 4;
-      normalData[idx] = Math.round((nx * invLen * 0.5 + 0.5) * 255);
-      normalData[idx + 1] = Math.round((ny * invLen * 0.5 + 0.5) * 255);
-      normalData[idx + 2] = Math.round((nz * invLen * 0.5 + 0.5) * 255);
-      normalData[idx + 3] = 255;
-
-      // Satin-matte biological finish (no shiny plastic highlights)
-      const h = heightField[y * size + x];
-      const roughVal = Math.round(THREE.MathUtils.clamp(155 + (1 - h) * 75, 145, 240));
-      roughData[idx] = roughVal;
-      roughData[idx + 1] = roughVal;
-      roughData[idx + 2] = roughVal;
-      roughData[idx + 3] = 255;
-    }
-  }
-
-  const normal = new THREE.DataTexture(normalData, size, size, THREE.RGBAFormat);
-  normal.wrapS = THREE.RepeatWrapping;
-  normal.wrapT = THREE.RepeatWrapping;
-  normal.repeat.set(2, 2);
-  normal.needsUpdate = true;
-
-  const roughness = new THREE.DataTexture(roughData, size, size, THREE.RGBAFormat);
-  roughness.wrapS = THREE.RepeatWrapping;
-  roughness.wrapT = THREE.RepeatWrapping;
-  roughness.repeat.set(2, 2);
-  roughness.needsUpdate = true;
-
-  return { albedo, normal, roughness };
+  return v;
 }
 
-function createGreatVesselAlbedoMap(): THREE.CanvasTexture {
-  const size = 256;
-  const canvas = document.createElement('canvas');
-  canvas.width = size;
-  canvas.height = size;
-  const ctx = canvas.getContext('2d');
-  if (ctx) {
-    const img = ctx.createImageData(size, size);
-    const data = img.data;
-    for (let y = 0; y < size; y += 1) {
-      const v = y / size;
-      for (let x = 0; x < size; x += 1) {
-        const u = x / size;
-        const n1 = fbm2(u * 6.5 + 4.1, v * 6.5 + 1.9);
-        const n2 = fbm2(u * 14 + 9.7, v * 14 + 13.3);
-        const blush = THREE.MathUtils.smoothstep(n1, 0.36, 0.68);
-        const streak = Math.sin((u * 18 + n2 * 1.8) * Math.PI * 2) * 0.5 + 0.5;
+// Loop-free 3D cellular adipose noise (fast shader compilation & 60fps mobile shading)
+vec3 cellularFat3(vec3 x) {
+  float c1 = abs(vnoise3(x) * 2.0 - 1.0);
+  float c2 = abs(vnoise3(x * 1.57 + vec3(5.2, 1.7, 8.4)) * 2.0 - 1.0);
+  float edge = min(c1, c2);
+  float id = vnoise3(floor(x * 0.9) + 0.5);
+  return vec3(max(c1, c2), edge, id);
+}
+`;
 
-        const r = THREE.MathUtils.clamp(222 - blush * 38 + streak * 10, 0, 255);
-        const g = THREE.MathUtils.clamp(156 - blush * 92 + streak * 8, 0, 255);
-        const b = THREE.MathUtils.clamp(144 - blush * 88 + streak * 6, 0, 255);
+function applyCardiacTissueShader(
+  mat: THREE.MeshPhysicalMaterial,
+  mode: CardiacShaderMode
+): THREE.MeshPhysicalMaterial {
+  mat.customProgramCacheKey = () => `cardiac-tissue-${mode}-v4`;
+  mat.onBeforeCompile = (shader) => {
+    shader.vertexShader = shader.vertexShader
+      .replace(
+        '#include <common>',
+        `#include <common>
+varying vec3 vObjPos;
+varying vec3 vObjNormal;`
+      )
+      .replace(
+        '#include <begin_vertex>',
+        `#include <begin_vertex>
+vObjPos = position;
+vObjNormal = normalize( objectNormal );`
+      );
 
-        const idx = (y * size + x) * 4;
-        data[idx] = r;
-        data[idx + 1] = g;
-        data[idx + 2] = b;
-        data[idx + 3] = 255;
-      }
-    }
-    ctx.putImageData(img, 0, 0);
+    let colorChunk = '';
+    let roughChunk = '';
+
+    if (mode === 'ventricle') {
+      colorChunk = /* glsl */ `
+float procHeight = 0.5;
+float procBumpScale = 0.014;
+float procRough = roughness;
+{
+  float nMacro = fbm3( vObjPos * 3.8 );
+  float nMid = fbm3( vObjPos * 11.5 + vec3( 4.1, 2.3, 7.9 ) );
+  float nFine = vnoise3( vObjPos * 34.0 );
+
+  // Helical superficial bulbospiral myocardial fibers curving around apex
+  float theta = atan( vObjPos.z, vObjPos.x );
+  float fiberCoord = vObjPos.y * 26.0 + theta * 4.5 + nMacro * 3.4 + nMid * 1.1;
+  float fiberBundle = sin( fiberCoord ) * 0.5 + 0.5;
+  float fineStriation = sin( fiberCoord * 3.8 + nFine * 2.4 ) * 0.5 + 0.5;
+
+  // Subepicardial capillary micro-network
+  float cap1 = exp( -pow( ( nMid - 0.50 ) / 0.024, 2.0 ) );
+  float cap2 = exp( -pow( ( nFine - 0.48 ) / 0.032, 2.0 ) );
+  float capMask = clamp( cap1 * 0.85 + cap2 * 0.45, 0.0, 1.0 );
+
+  float lvTone = vColor.r;
+  float fatGuide = vColor.g;
+  float baseCollagen = vColor.b;
+
+  vec3 rvMuscle = vec3( 0.37, 0.070, 0.088 );
+  vec3 lvMuscle = vec3( 0.30, 0.048, 0.064 );
+  vec3 muscleCol = mix( rvMuscle, lvMuscle, lvTone );
+  muscleCol += vec3( 0.065, 0.022, 0.022 ) * ( fiberBundle * 0.65 + fineStriation * 0.35 );
+  muscleCol = mix( muscleCol, vec3( 0.50, 0.25, 0.23 ), baseCollagen * 0.42 * ( 0.65 + 0.35 * nMacro ) );
+  muscleCol = mix( muscleCol, vec3( 0.16, 0.022, 0.036 ), capMask * 0.58 );
+
+  // Organic feathered subepicardial adipose tissue mask in 3D space
+  float fatField = fatGuide + ( nMacro - 0.5 ) * 0.46 + ( nMid - 0.5 ) * 0.22;
+  float fatMask = smoothstep( 0.42, 0.74, fatField );
+  float transRim = smoothstep( 0.26, 0.50, fatField ) * ( 1.0 - fatMask );
+
+  float muscleH = 0.48 * fiberBundle + 0.24 * fineStriation + 0.28 * nMid - capMask * 0.10;
+  float fatH = muscleH;
+
+  vec3 finalCol = muscleCol;
+  if ( fatMask > 0.01 || transRim > 0.01 ) {
+    vec3 cell = cellularFat3( vObjPos * 14.5 + vec3( nMacro * 1.4, nMid * 0.8, nMacro * 1.1 ) );
+    float lobuleDome = smoothstep( 0.02, 0.46, cell.y );
+    float septum = 1.0 - smoothstep( 0.0, 0.14, cell.y );
+    vec3 fatGold = vec3( 0.83, 0.66, 0.37 );
+    vec3 fatButter = vec3( 0.88, 0.76, 0.51 );
+    vec3 fatCol = mix( fatGold, fatButter, 0.35 + 0.45 * cell.z + 0.20 * lobuleDome );
+    fatCol = mix( fatCol, vec3( 0.58, 0.25, 0.19 ), septum * 0.46 );
+    fatCol = mix( fatCol, vec3( 0.34, 0.08, 0.09 ), capMask * 0.28 );
+
+    // Translucent subepicardial transition over dark muscle
+    vec3 rimCol = mix( muscleCol, fatCol * 0.82 + vec3( 0.14, 0.04, 0.03 ), 0.65 );
+    finalCol = mix( muscleCol, rimCol, transRim );
+    finalCol = mix( finalCol, fatCol, fatMask );
+
+    fatH = 0.78 * pow( lobuleDome, 0.65 ) + 0.22 * nFine;
+    procBumpScale = mix( 0.013, 0.022, fatMask );
   }
-  const tex = new THREE.CanvasTexture(canvas);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  tex.wrapS = THREE.RepeatWrapping;
-  tex.wrapT = THREE.RepeatWrapping;
-  tex.repeat.set(2, 2);
-  return tex;
+
+  diffuseColor.rgb *= finalCol;
+  procHeight = mix( muscleH, fatH, fatMask );
+  procRough = mix( 0.58 - 0.11 * fiberBundle, 0.38 - 0.07 * fatH, fatMask );
+}
+`;
+    } else if (mode === 'atrium') {
+      colorChunk = /* glsl */ `
+float procHeight = 0.5;
+float procBumpScale = 0.012;
+float procRough = roughness;
+{
+  float nMacro = fbm3( vObjPos * 4.8 );
+  float nMid = fbm3( vObjPos * 14.0 + vec3( 2.2, 6.1, 1.4 ) );
+  float pectinate = sin( vObjPos.y * 34.0 + vObjPos.z * 18.0 + nMacro * 3.5 ) * 0.5 + 0.5;
+  float cap = exp( -pow( ( nMid - 0.49 ) / 0.028, 2.0 ) );
+
+  vec3 atrCol = vec3( 0.33, 0.062, 0.092 ) + vec3( 0.06, 0.020, 0.024 ) * pectinate;
+  atrCol = mix( atrCol, vec3( 0.18, 0.028, 0.048 ), cap * 0.48 );
+
+  // Subtle adipose wisps along inferior AV border of atria
+  float lowRim = smoothstep( -0.05, -0.30, vObjPos.y ) + ( nMacro - 0.5 ) * 0.45;
+  float fatRim = smoothstep( 0.46, 0.78, lowRim );
+  if ( fatRim > 0.01 ) {
+    vec3 cell = cellularFat3( vObjPos * 13.5 + vec3( nMacro * 1.1 ) );
+    float dome = smoothstep( 0.02, 0.44, cell.y );
+    vec3 fatCol = mix( vec3( 0.79, 0.62, 0.34 ), vec3( 0.86, 0.72, 0.46 ), cell.z );
+    atrCol = mix( atrCol, fatCol, fatRim * 0.82 );
+    procHeight = mix( 0.55 * pectinate + 0.45 * nMid, dome, fatRim );
+  } else {
+    procHeight = 0.55 * pectinate + 0.45 * nMid;
+  }
+
+  diffuseColor.rgb *= atrCol;
+  procRough = mix( 0.60 - 0.08 * pectinate, 0.40, fatRim );
+}
+`;
+    } else if (mode === 'adipose_bridge') {
+      colorChunk = /* glsl */ `
+float procHeight = 0.5;
+float procBumpScale = 0.022;
+float procRough = roughness;
+{
+  float nMacro = fbm3( vObjPos * 4.5 );
+  float nMid = fbm3( vObjPos * 13.0 );
+  vec3 cell = cellularFat3( vObjPos * 14.5 + vec3( nMacro * 1.3, nMid * 0.7, nMacro ) );
+  float dome = smoothstep( 0.02, 0.46, cell.y );
+  float septum = 1.0 - smoothstep( 0.0, 0.14, cell.y );
+  float cap = exp( -pow( ( nMid - 0.50 ) / 0.026, 2.0 ) );
+
+  vec3 fatCol = mix( vec3( 0.82, 0.65, 0.36 ), vec3( 0.88, 0.75, 0.50 ), 0.35 + 0.45 * cell.z + 0.20 * dome );
+  fatCol = mix( fatCol, vec3( 0.56, 0.24, 0.18 ), septum * 0.45 );
+  fatCol = mix( fatCol, vec3( 0.34, 0.08, 0.09 ), cap * 0.26 );
+
+  diffuseColor.rgb *= fatCol;
+  procHeight = 0.80 * pow( dome, 0.65 ) + 0.20 * nMid;
+  procRough = 0.39 - 0.07 * dome;
+}
+`;
+    } else if (mode === 'great_artery') {
+      colorChunk = /* glsl */ `
+float procHeight = 0.5;
+float procBumpScale = 0.008;
+float procRough = roughness;
+{
+  float nMacro = fbm3( vObjPos * 5.0 );
+  float nMid = fbm3( vObjPos * 16.0 + vec3( 1.7, 3.3, 5.1 ) );
+  float ringFibers = sin( vObjPos.y * 42.0 + nMacro * 4.0 ) * 0.5 + 0.5;
+  float vasa = exp( -pow( ( nMid - 0.50 ) / 0.022, 2.0 ) );
+
+  vec3 artCol = mix( vec3( 0.77, 0.50, 0.45 ), vec3( 0.67, 0.36, 0.33 ), nMacro );
+  artCol += vec3( 0.04, 0.03, 0.02 ) * ringFibers;
+  artCol = mix( artCol, vec3( 0.46, 0.14, 0.14 ), vasa * 0.42 );
+
+  // Subtle pericardial adipose collar near root base
+  float rootFat = smoothstep( 0.48, 0.32, vObjPos.y ) * smoothstep( 0.44, 0.68, nMacro );
+  artCol = mix( artCol, vec3( 0.82, 0.67, 0.40 ), rootFat * 0.72 );
+
+  diffuseColor.rgb *= artCol;
+  procHeight = 0.45 * ringFibers + 0.55 * nMid;
+  procRough = mix( 0.55 - 0.07 * ringFibers, 0.42, rootFat );
+}
+`;
+    } else if (mode === 'great_vein') {
+      colorChunk = /* glsl */ `
+float procHeight = 0.5;
+float procBumpScale = 0.007;
+float procRough = roughness;
+{
+  float nMacro = fbm3( vObjPos * 5.2 );
+  float nMid = fbm3( vObjPos * 15.0 );
+  float longFibers = sin( ( vObjPos.x + vObjPos.z ) * 36.0 + nMacro * 3.0 ) * 0.5 + 0.5;
+  vec3 veinCol = mix( vec3( 0.47, 0.24, 0.31 ), vec3( 0.36, 0.16, 0.24 ), nMacro );
+  veinCol += vec3( 0.03, 0.02, 0.03 ) * longFibers;
+  diffuseColor.rgb *= veinCol;
+  procHeight = 0.45 * longFibers + 0.55 * nMid;
+  procRough = 0.58 - 0.06 * nMid;
+}
+`;
+    } else {
+      // 'coronary'
+      colorChunk = /* glsl */ `
+float procHeight = 0.5;
+float procBumpScale = 0.006;
+float procRough = roughness;
+{
+  float nMid = fbm3( vObjPos * 22.0 );
+  float nFine = vnoise3( vObjPos * 48.0 );
+  diffuseColor.rgb *= ( 0.86 + 0.24 * nMid + 0.08 * nFine );
+  procHeight = 0.65 * nMid + 0.35 * nFine;
+  procRough = roughness * ( 0.90 + 0.18 * ( 1.0 - nMid ) );
+}
+`;
+    }
+
+    roughChunk = /* glsl */ `
+#include <roughnessmap_fragment>
+roughnessFactor = clamp( procRough, 0.18, 0.92 );
+`;
+
+    const bumpChunk = /* glsl */ `
+#include <normal_fragment_maps>
+{
+  vec3 dPosX = dFdx( - vViewPosition );
+  vec3 dPosY = dFdy( - vViewPosition );
+  float lenPX = length( dPosX );
+  float lenPY = length( dPosY );
+  if ( lenPX > 1e-6 && lenPY > 1e-6 ) {
+    vec3 vSigmaX = dPosX / lenPX;
+    vec3 vSigmaY = dPosY / lenPY;
+    vec3 R1 = cross( vSigmaY, normal );
+    vec3 R2 = cross( normal, vSigmaX );
+    float fDet = dot( vSigmaX, R1 );
+    if ( abs( fDet ) > 1e-6 ) {
+      vec2 dH = vec2(
+        clamp( dFdx( procHeight ) / lenPX, -30.0, 30.0 ),
+        clamp( dFdy( procHeight ) / lenPY, -30.0, 30.0 )
+      );
+      vec3 vGrad = sign( fDet ) * ( dH.x * R1 + dH.y * R2 );
+      normal = normalize( abs( fDet ) * normal - vGrad * procBumpScale );
+    }
+  }
+}
+`;
+
+    shader.fragmentShader = shader.fragmentShader
+      .replace(
+        '#include <common>',
+        `#include <common>
+${CARDIAC_COMMON_GLSL}`
+      )
+      .replace('#include <color_fragment>', colorChunk)
+      .replace('#include <roughnessmap_fragment>', roughChunk)
+      .replace('#include <normal_fragment_maps>', bumpChunk);
+  };
+  return mat;
+}
+
+/**
+ * Builds a smoothly tapered organic tubular vessel along a 3D CatmullRom curve,
+ * optionally shaped by a custom radius profile function radiusAt(u).
+ */
+function createTaperedTubeGeometry(
+  curve: THREE.Curve<THREE.Vector3>,
+  tubularSegments: number,
+  radiusStart: number,
+  radiusEnd: number,
+  radialSegments = 8,
+  radiusAt?: (u: number) => number
+): THREE.BufferGeometry {
+  const frames = curve.computeFrenetFrames(tubularSegments, false);
+  const vertexCount = (tubularSegments + 1) * (radialSegments + 1);
+  const positions = new Float32Array(vertexCount * 3);
+  const normals = new Float32Array(vertexCount * 3);
+  const uvs = new Float32Array(vertexCount * 2);
+  const indices: number[] = [];
+
+  const pt = new THREE.Vector3();
+  const nrm = new THREE.Vector3();
+  const vtx = new THREE.Vector3();
+
+  for (let i = 0; i <= tubularSegments; i += 1) {
+    const u = i / tubularSegments;
+    curve.getPointAt(u, pt);
+    const N = frames.normals[i];
+    const B = frames.binormals[i];
+    const r = radiusAt
+      ? radiusAt(u)
+      : THREE.MathUtils.lerp(radiusStart, radiusEnd, Math.pow(u, 0.85)) *
+        (1 + 0.045 * Math.sin(u * Math.PI * 5.0));
+
+    for (let j = 0; j <= radialSegments; j += 1) {
+      const v = (j / radialSegments) * Math.PI * 2;
+      const sin = Math.sin(v);
+      const cos = -Math.cos(v);
+
+      nrm.x = cos * N.x + sin * B.x;
+      nrm.y = cos * N.y + sin * B.y;
+      nrm.z = cos * N.z + sin * B.z;
+      nrm.normalize();
+
+      vtx.x = pt.x + r * nrm.x;
+      vtx.y = pt.y + r * nrm.y;
+      vtx.z = pt.z + r * nrm.z;
+
+      const idx = i * (radialSegments + 1) + j;
+      positions[idx * 3] = vtx.x;
+      positions[idx * 3 + 1] = vtx.y;
+      positions[idx * 3 + 2] = vtx.z;
+
+      normals[idx * 3] = nrm.x;
+      normals[idx * 3 + 1] = nrm.y;
+      normals[idx * 3 + 2] = nrm.z;
+
+      uvs[idx * 2] = u;
+      uvs[idx * 2 + 1] = j / radialSegments;
+    }
+  }
+
+  for (let i = 1; i <= tubularSegments; i += 1) {
+    for (let j = 1; j <= radialSegments; j += 1) {
+      const a = (radialSegments + 1) * (i - 1) + (j - 1);
+      const b = (radialSegments + 1) * i + (j - 1);
+      const c = (radialSegments + 1) * i + j;
+      const d = (radialSegments + 1) * (i - 1) + j;
+      indices.push(a, b, d, b, c, d);
+    }
+  }
+
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+  geo.setAttribute('normal', new THREE.BufferAttribute(normals, 3));
+  geo.setAttribute('uv', new THREE.BufferAttribute(uvs, 2));
+  geo.setIndex(indices);
+  return geo;
 }
 
 function createContactShadowTexture(): THREE.CanvasTexture {
@@ -774,18 +1029,18 @@ function createSquareLeadBadgeTexture(label: string, colorHex: string, active: b
 }
 
 /**
- * High-efficiency, anatomically faithful sculpted biventricular mass (76x56 segments)
+ * High-resolution sculpted biventricular mass (96x72 segments) with anatomical sulcus relief
+ * and vertex attribute masks (R = LV muscle tone, G = subepicardial adipose density, B = base collagen).
  */
-function createUnifiedVentricularMassGeometry(): THREE.BufferGeometry {
-  const geo = new THREE.SphereGeometry(1, 76, 56);
+function createUnifiedVentricularMassGeometry(
+  widthSegs = 72,
+  heightSegs = 54,
+  includeColors = true
+): THREE.BufferGeometry {
+  const geo = new THREE.SphereGeometry(1, widthSegs, heightSegs);
   const pos = geo.attributes.position;
   const count = pos.count;
-  const colors = new Float32Array(count * 3);
-
-  const cMuscleDeep = new THREE.Color(0x6d141d);
-  const cMuscleRv = new THREE.Color(0x821e28);
-  const cFasciaPink = new THREE.Color(0xdd8d82);
-  const tmpColor = new THREE.Color();
+  const colors = includeColors ? new Float32Array(count * 3) : null;
 
   for (let i = 0; i < count; i += 1) {
     const ux = pos.getX(i);
@@ -834,9 +1089,16 @@ function createUnifiedVentricularMassGeometry(): THREE.BufferGeometry {
     const antSulcusDist = Math.abs(x - antSulcusCenterX);
     const antSulcusMask =
       uz > 0.05
-        ? Math.exp(-Math.pow(antSulcusDist / 0.115, 2)) *
-          THREE.MathUtils.smoothstep(t, 0.08, 0.3) *
+        ? Math.exp(-Math.pow(antSulcusDist / 0.14, 2)) *
+          THREE.MathUtils.smoothstep(t, 0.08, 0.32) *
           THREE.MathUtils.smoothstep(1 - t, 0.04, 0.24) *
+          THREE.MathUtils.smoothstep(uz, 0.05, 0.35)
+        : 0;
+    // Soft adipose cushion shoulders flanking the narrow central groove
+    const antBank =
+      uz > 0.05
+        ? Math.exp(-Math.pow((antSulcusDist - 0.085) / 0.065, 2)) *
+          THREE.MathUtils.smoothstep(t, 0.16, 0.55) *
           THREE.MathUtils.smoothstep(uz, 0.05, 0.35)
         : 0;
 
@@ -844,56 +1106,67 @@ function createUnifiedVentricularMassGeometry(): THREE.BufferGeometry {
     const postSulcusDist = Math.abs(x - postSulcusCenterX);
     const postSulcusMask =
       uz < -0.05
-        ? Math.exp(-Math.pow(postSulcusDist / 0.115, 2)) *
+        ? Math.exp(-Math.pow(postSulcusDist / 0.14, 2)) *
           THREE.MathUtils.smoothstep(t, 0.12, 0.36) *
           THREE.MathUtils.smoothstep(1 - t, 0.14, 0.45) *
           THREE.MathUtils.smoothstep(-uz, 0.05, 0.35)
         : 0;
 
-    const avPlaneDist = Math.abs(y - (0.35 - 0.14 * x));
+    const avPlaneDist = Math.abs(y - (0.33 - 0.14 * x));
     const avSulcusMask =
-      Math.exp(-Math.pow(avPlaneDist / 0.105, 2)) * THREE.MathUtils.smoothstep(t, 0.5, 0.84);
+      Math.exp(-Math.pow(avPlaneDist / 0.135, 2)) * THREE.MathUtils.smoothstep(t, 0.46, 0.85);
 
     const foldWave =
-      0.015 * Math.sin(ux * 11 + uy * 7 + uz * 4) +
-      0.008 * Math.cos(ux * 21 - uy * 15 + uz * 13);
-    const totalSulcus = Math.min(1, antSulcusMask + postSulcusMask + avSulcusMask * 0.88);
-    const radialAdjust = 1 - 0.052 * totalSulcus + foldWave;
+      0.011 * Math.sin(ux * 10 + uy * 7 + uz * 4) +
+      0.006 * Math.cos(ux * 19 - uy * 14 + uz * 12);
+    const totalSulcus = Math.min(1, antSulcusMask + postSulcusMask + avSulcusMask * 0.86);
+    const radialAdjust = 1 - 0.044 * totalSulcus + 0.016 * antBank + foldWave;
     x *= radialAdjust;
     z *= radialAdjust;
 
     pos.setXYZ(i, x, y, z);
 
-    const lvWeight = THREE.MathUtils.smoothstep(ux, -0.25, 0.35);
-    tmpColor.copy(cMuscleRv).lerp(cMuscleDeep, lvWeight);
+    if (colors) {
+      const lvWeight = THREE.MathUtils.smoothstep(ux, -0.25, 0.35);
 
-    const upperBaseCushion =
-      THREE.MathUtils.smoothstep(t, 0.54, 0.86) *
-      THREE.MathUtils.smoothstep(uz, -0.3, 0.65);
-    const cushionNoise = 0.72 + 0.28 * Math.sin(ux * 9 + uy * 12);
-    const fasciaAmount = THREE.MathUtils.clamp(
-      Math.max(
-        upperBaseCushion * 0.76 * cushionNoise,
-        antSulcusMask * 0.86 + postSulcusMask * 0.72 + avSulcusMask * 0.82
-      ),
-      0,
-      0.92
-    );
-    tmpColor.lerp(cFasciaPink, fasciaAmount);
+      // Subtle adipose fringe along inferior acute RV margin
+      const acuteMarginMask =
+        THREE.MathUtils.smoothstep(-ux, 0.25, 0.78) *
+        THREE.MathUtils.smoothstep(y, -0.58, -0.18) *
+        THREE.MathUtils.smoothstep(0.05, -0.32, y) *
+        THREE.MathUtils.smoothstep(uz, -0.1, 0.45);
 
-    colors[i * 3] = tmpColor.r;
-    colors[i * 3 + 1] = tmpColor.g;
-    colors[i * 3 + 2] = tmpColor.b;
+      const adiposeMask = THREE.MathUtils.clamp(
+        antSulcusMask * (0.95 * THREE.MathUtils.smoothstep(t, 0.18, 0.72)) +
+          postSulcusMask * 0.92 +
+          avSulcusMask * 1.05 +
+          conusMask * 0.58 +
+          acuteMarginMask * 0.62,
+        0,
+        1
+      );
+
+      const baseCollagen = THREE.MathUtils.clamp(
+        THREE.MathUtils.smoothstep(t, 0.58, 0.88) * THREE.MathUtils.smoothstep(uz, -0.35, 0.65),
+        0,
+        1
+      );
+
+      colors[i * 3] = lvWeight;
+      colors[i * 3 + 1] = adiposeMask;
+      colors[i * 3 + 2] = baseCollagen;
+    }
   }
 
-  geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+  if (colors) {
+    geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+  }
   geo.computeVertexNormals();
-  geo.computeTangents();
   return geo;
 }
 
 function createAtriumGeometry(side: 'right' | 'left'): THREE.BufferGeometry {
-  const geo = new THREE.SphereGeometry(0.36, 32, 24);
+  const geo = new THREE.SphereGeometry(0.36, 40, 28);
   const pos = geo.attributes.position;
   for (let i = 0; i < pos.count; i += 1) {
     let x = pos.getX(i);
@@ -901,29 +1174,30 @@ function createAtriumGeometry(side: 'right' | 'left'): THREE.BufferGeometry {
     let z = pos.getZ(i);
 
     if (side === 'right') {
-      x *= 0.92;
-      y *= 1.14;
-      z *= 0.9;
+      x *= 0.94;
+      y *= 1.12;
+      z *= 0.92;
       const auricleMask =
         THREE.MathUtils.smoothstep(z, 0.0, 0.32) *
         THREE.MathUtils.smoothstep(y, -0.1, 0.28) *
         THREE.MathUtils.smoothstep(x, -0.12, 0.3);
-      x += 0.21 * auricleMask;
-      z += 0.16 * auricleMask;
+      x += 0.23 * auricleMask;
+      z += 0.18 * auricleMask;
+      y -= 0.05 * auricleMask;
       const pectinate = 0.015 * auricleMask * Math.sin(y * 42 + z * 18);
       x += pectinate;
       z += pectinate;
     } else {
-      x *= 1.24;
-      y *= 0.86;
-      z *= 0.8;
+      x *= 1.22;
+      y *= 0.84;
+      z *= 0.82;
       const laaMask =
         THREE.MathUtils.smoothstep(x, 0.12, 0.44) *
         THREE.MathUtils.smoothstep(z, -0.05, 0.28);
-      z += 0.32 * laaMask;
-      x += 0.08 * laaMask;
-      y -= 0.09 * laaMask;
-      const scallop = 0.016 * laaMask * Math.sin(z * 34 + x * 22);
+      z += 0.34 * laaMask;
+      x += 0.09 * laaMask;
+      y -= 0.11 * laaMask;
+      const scallop = 0.017 * laaMask * Math.sin(z * 34 + x * 22);
       y += scallop;
       z += scallop * 0.5;
     }
@@ -931,7 +1205,6 @@ function createAtriumGeometry(side: 'right' | 'left'): THREE.BufferGeometry {
     pos.setXYZ(i, x, y, z);
   }
   geo.computeVertexNormals();
-  geo.computeTangents();
   return geo;
 }
 
@@ -940,25 +1213,42 @@ function addVesselLumenCap(
   curve: THREE.CatmullRomCurve3,
   radius: number,
   wallMat: THREE.Material,
-  lumenMat: THREE.Material,
+  lumenWallMat: THREE.Material,
+  lumenDeepMat: THREE.Material,
   track: <T extends { dispose: () => void }>(res: T) => T
 ) {
   const endPt = curve.getPointAt(1);
   const tangent = curve.getTangentAt(1).normalize();
   const q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 0, 1), tangent);
+  const qCyl = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), tangent);
 
+  // Rounded tunica media cut rim
   const rim = new THREE.Mesh(
-    track(new THREE.TorusGeometry(radius * 0.84, radius * 0.18, 8, 16)),
+    track(new THREE.TorusGeometry(radius * 0.83, radius * 0.17, 10, 20)),
     wallMat
   );
   rim.position.copy(endPt);
   rim.quaternion.copy(q);
   parent.add(rim);
 
-  const lumen = new THREE.Mesh(track(new THREE.CircleGeometry(radius * 0.8, 16)), lumenMat);
-  lumen.position.copy(endPt).addScaledVector(tangent, -0.005);
-  lumen.quaternion.copy(q);
-  parent.add(lumen);
+  // Recessed hollow inner vessel sleeve
+  const sleeveLen = Math.max(0.06, radius * 0.95);
+  const sleeve = new THREE.Mesh(
+    track(new THREE.CylinderGeometry(radius * 0.78, radius * 0.58, sleeveLen, 18, 1, true)),
+    lumenWallMat
+  );
+  sleeve.position.copy(endPt).addScaledVector(tangent, -sleeveLen * 0.5);
+  sleeve.quaternion.copy(qCyl);
+  parent.add(sleeve);
+
+  // Deep shadow floor inside the lumen
+  const deepDisc = new THREE.Mesh(
+    track(new THREE.CircleGeometry(radius * 0.6, 16)),
+    lumenDeepMat
+  );
+  deepDisc.position.copy(endPt).addScaledVector(tangent, -sleeveLen * 0.92);
+  deepDisc.quaternion.copy(q);
+  parent.add(deepDisc);
 }
 
 interface Heart3DTerritoriesPanelProps {
@@ -991,6 +1281,7 @@ export const Heart3DTerritoriesPanel: React.FC<Heart3DTerritoriesPanelProps> = (
   });
   // In Whiteboard compact mode, start paused for 0-CPU idle smoothness (1-click Play/Latido anytime)
   const [isBeating, setIsBeating] = useState<boolean>(!compact);
+  const [isSceneReady, setIsSceneReady] = useState<boolean>(false);
 
   const selectedTerritoryRef = useRef<TerritoryId | null>(selectedTerritoryId);
   const selectedLeadRef = useRef<LeadAxisId | null>(selectedLeadId);
@@ -1027,45 +1318,47 @@ export const Heart3DTerritoriesPanel: React.FC<Heart3DTerritoriesPanelProps> = (
     const container = mountRef.current;
     if (!container) return;
 
-    const isSoftwareGl = detectSoftwareWebGL();
-    const disposables: Array<{ dispose: () => void }> = [];
-    const track = <T extends { dispose: () => void }>(res: T): T => {
-      disposables.push(res);
-      return res;
-    };
+    setIsSceneReady(false);
+    let aborted = false;
+    let cleanupScene: (() => void) | null = null;
 
-    const width = Math.max(240, container.clientWidth);
-    const height = Math.max(220, container.clientHeight);
+    const initFrameId = requestAnimationFrame(() => {
+      if (aborted) return;
 
-    const renderer = new THREE.WebGLRenderer({
-      antialias: !isSoftwareGl,
-      powerPreference: 'high-performance',
-      alpha: false,
-    });
-    renderer.outputColorSpace = THREE.SRGBColorSpace;
-    renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.02;
-    renderer.setPixelRatio(isSoftwareGl ? 1 : Math.min(window.devicePixelRatio || 1, 1.5));
-    renderer.setSize(width, height);
-    // Keep shadowMap off so Whiteboard & tablets sustain locked 60fps
-    renderer.shadowMap.enabled = false;
-    renderer.domElement.style.display = 'block';
-    renderer.domElement.style.width = '100%';
-    renderer.domElement.style.height = '100%';
-    renderer.domElement.style.touchAction = 'none';
-    container.innerHTML = '';
-    container.appendChild(renderer.domElement);
+      const isSoftwareGl = detectSoftwareWebGL();
+      const disposables: Array<{ dispose: () => void }> = [];
+      const track = <T extends { dispose: () => void }>(res: T): T => {
+        disposables.push(res);
+        return res;
+      };
 
-    const scene = new THREE.Scene();
-    scene.background = new THREE.Color(0x141518);
-    scene.fog = new THREE.Fog(0x141518, 20, 48);
+      const width = Math.max(240, container.clientWidth);
+      const height = Math.max(220, container.clientHeight);
 
-    const pmremGenerator = new THREE.PMREMGenerator(renderer);
-    const roomEnv = new RoomEnvironment();
-    const envTex = track(pmremGenerator.fromScene(roomEnv, 0.04).texture);
-    scene.environment = envTex;
-    roomEnv.dispose();
-    pmremGenerator.dispose();
+      const renderer = new THREE.WebGLRenderer({
+        antialias: !isSoftwareGl,
+        powerPreference: 'high-performance',
+        alpha: false,
+      });
+      renderer.outputColorSpace = THREE.SRGBColorSpace;
+      renderer.toneMapping = THREE.ACESFilmicToneMapping;
+      renderer.toneMappingExposure = 1.08;
+      renderer.setPixelRatio(isSoftwareGl ? 1 : Math.min(window.devicePixelRatio || 1, 1.5));
+      renderer.setSize(width, height);
+      // Keep shadowMap off so Whiteboard & tablets sustain locked 60fps
+      renderer.shadowMap.enabled = false;
+      renderer.domElement.style.display = 'block';
+      renderer.domElement.style.width = '100%';
+      renderer.domElement.style.height = '100%';
+      renderer.domElement.style.touchAction = 'none';
+      container.innerHTML = '';
+      container.appendChild(renderer.domElement);
+
+      const scene = new THREE.Scene();
+      scene.background = new THREE.Color(0x141518);
+      scene.fog = new THREE.Fog(0x141518, 20, 48);
+
+      scene.environment = createStudioEnvMap(renderer, track);
 
     const camera = new THREE.PerspectiveCamera(38, width / height, 0.05, 65);
     camera.position.copy(DEFAULT_CAM_POS);
@@ -1088,19 +1381,19 @@ export const Heart3DTerritoriesPanel: React.FC<Heart3DTerritoriesPanelProps> = (
     };
     controls.update();
 
-    // Balanced Satin-Matte Studio Lighting (soft depth without harsh wet glare)
-    const hemiLight = new THREE.HemisphereLight(0xf3f6ff, 0x1b1518, 0.84);
+    // Anatomical Studio Lighting (sculpted key + cool rim separation + soft crimson underfill)
+    const hemiLight = new THREE.HemisphereLight(0xf3f6ff, 0x1e1518, 0.68);
     scene.add(hemiLight);
 
-    const keyLight = new THREE.DirectionalLight(0xfff4ea, 1.58);
+    const keyLight = new THREE.DirectionalLight(0xfff4ea, 1.75);
     keyLight.position.set(3.4, 4.8, 4.6);
     scene.add(keyLight);
 
-    const rimLight = new THREE.DirectionalLight(0xdbeafe, 0.78);
+    const rimLight = new THREE.DirectionalLight(0xdbeafe, 0.96);
     rimLight.position.set(-4.2, 2.5, -3.5);
     scene.add(rimLight);
 
-    const underFill = new THREE.DirectionalLight(0xfca5a5, 0.42);
+    const underFill = new THREE.DirectionalLight(0xfca5a5, 0.36);
     underFill.position.set(0.8, -3.8, 2.4);
     scene.add(underFill);
 
@@ -1177,142 +1470,208 @@ export const Heart3DTerritoriesPanel: React.FC<Heart3DTerritoriesPanelProps> = (
     heartRoot.add(myocardiumGroup);
 
     const maxAniso = renderer.capabilities.getMaxAnisotropy();
-    const myoMaps = createSatinMyocardiumMaps();
-    const vesselAlbedo = createGreatVesselAlbedoMap();
-    track(myoMaps.albedo);
-    track(myoMaps.normal);
-    track(myoMaps.roughness);
-    track(vesselAlbedo);
-    myoMaps.albedo.anisotropy = maxAniso;
-    myoMaps.normal.anisotropy = maxAniso;
-    myoMaps.roughness.anisotropy = maxAniso;
-    vesselAlbedo.anisotropy = maxAniso;
 
-    const ventricularMat = track(
-      new THREE.MeshStandardMaterial({
-        map: myoMaps.albedo,
-        normalMap: myoMaps.normal,
-        normalScale: new THREE.Vector2(0.88, 0.88),
-        roughnessMap: myoMaps.roughness,
-        roughness: 0.76,
+    const ventricularMat = applyCardiacTissueShader(
+      track(
+        new THREE.MeshPhysicalMaterial({
+          roughness: 0.72,
+          metalness: 0.0,
+          clearcoat: 0.28,
+          clearcoatRoughness: 0.44,
+          sheen: 0.14,
+          sheenColor: new THREE.Color(0xffd2d2),
+          envMapIntensity: 0.36,
+          vertexColors: true,
+        })
+      ),
+      'ventricle'
+    );
+
+    const atriumMat = applyCardiacTissueShader(
+      track(
+        new THREE.MeshPhysicalMaterial({
+          roughness: 0.74,
+          metalness: 0.0,
+          clearcoat: 0.24,
+          clearcoatRoughness: 0.48,
+          envMapIntensity: 0.32,
+        })
+      ),
+      'atrium'
+    );
+
+    const adiposeBridgeMat = applyCardiacTissueShader(
+      track(
+        new THREE.MeshPhysicalMaterial({
+          roughness: 0.5,
+          metalness: 0.0,
+          clearcoat: 0.3,
+          clearcoatRoughness: 0.38,
+          sheen: 0.12,
+          sheenColor: new THREE.Color(0xfff2c2),
+          envMapIntensity: 0.36,
+        })
+      ),
+      'adipose_bridge'
+    );
+
+    const greatArteryMat = applyCardiacTissueShader(
+      track(
+        new THREE.MeshPhysicalMaterial({
+          roughness: 0.58,
+          metalness: 0.0,
+          clearcoat: 0.24,
+          clearcoatRoughness: 0.46,
+          envMapIntensity: 0.36,
+        })
+      ),
+      'great_artery'
+    );
+
+    const greatVeinMat = applyCardiacTissueShader(
+      track(
+        new THREE.MeshPhysicalMaterial({
+          roughness: 0.64,
+          metalness: 0.0,
+          clearcoat: 0.2,
+          clearcoatRoughness: 0.5,
+          envMapIntensity: 0.32,
+        })
+      ),
+      'great_vein'
+    );
+
+    const lumenWallMat = track(
+      new THREE.MeshPhysicalMaterial({
+        color: 0x22080d,
+        roughness: 0.72,
         metalness: 0.0,
-        envMapIntensity: 0.3,
-        vertexColors: true,
+        clearcoat: 0.12,
+        side: THREE.DoubleSide,
+        envMapIntensity: 0.15,
       })
     );
 
-    const atriumMat = track(
-      new THREE.MeshStandardMaterial({
-        map: myoMaps.albedo,
-        normalMap: myoMaps.normal,
-        normalScale: new THREE.Vector2(0.75, 0.75),
-        roughnessMap: myoMaps.roughness,
-        color: 0x761d26,
-        roughness: 0.8,
-        metalness: 0.0,
-        envMapIntensity: 0.28,
-      })
-    );
-
-    const greatVesselMat = track(
-      new THREE.MeshStandardMaterial({
-        map: vesselAlbedo,
-        normalMap: myoMaps.normal,
-        normalScale: new THREE.Vector2(0.32, 0.32),
-        roughness: 0.68,
-        metalness: 0.0,
-        envMapIntensity: 0.34,
-      })
-    );
-
-    const lumenDarkMat = track(
+    const lumenDeepMat = track(
       new THREE.MeshBasicMaterial({
-        color: 0x100407,
+        color: 0x070204,
         side: THREE.DoubleSide,
       })
     );
 
     const ligamentMat = track(
       new THREE.MeshStandardMaterial({
-        color: 0xd9a7a0,
-        roughness: 0.78,
+        color: 0xcfb0a8,
+        roughness: 0.74,
         metalness: 0.0,
         envMapIntensity: 0.25,
       })
     );
 
-    // 1. Unified Sculpted Biventricular Mass
+    // 1. Unified Sculpted Biventricular Mass (with 3D helical fibers & cellular epicardial fat)
     const ventriclesMesh = new THREE.Mesh(
-      track(createUnifiedVentricularMassGeometry()),
+      track(createUnifiedVentricularMassGeometry(72, 54, true)),
       ventricularMat
     );
     myocardiumGroup.add(ventriclesMesh);
 
-    // 2. Right Atrium & Pectinate Right Auricle
+    // Lightweight 32x24 raycast proxy mesh (~9x faster coronary & lead snapping, disposed right after init)
+    const raycastProxyGeo = createUnifiedVentricularMassGeometry(32, 24, false);
+    const raycastProxyMesh = new THREE.Mesh(raycastProxyGeo);
+    raycastProxyMesh.updateMatrixWorld(true);
+
+    heartRoot.updateMatrixWorld(true);
+    const surfaceRaycaster = new THREE.Raycaster();
+
+    const snapPointToEpicardium = (
+      pt: THREE.Vector3,
+      offset: number
+    ): { point: THREE.Vector3; normal: THREE.Vector3 } => {
+      const dir = pt.clone().sub(HEART_CENTER);
+      if (dir.lengthSq() < 1e-6) {
+        return { point: pt.clone(), normal: new THREE.Vector3(0, 1, 0) };
+      }
+      dir.normalize();
+      surfaceRaycaster.set(_vA.copy(HEART_CENTER).addScaledVector(dir, 2.8), _vB.copy(dir).negate());
+      const hits = surfaceRaycaster.intersectObject(raycastProxyMesh, false);
+      if (hits.length > 0) {
+        const hit = hits[0];
+        const normal = hit.face ? hit.face.normal.clone().normalize() : dir.clone();
+        return {
+          point: hit.point.clone().addScaledVector(dir, offset),
+          normal,
+        };
+      }
+      return { point: pt.clone(), normal: dir };
+    };
+
+    // 2. Right Atrium & Pectinate Right Auricle (nestled cleanly into AV groove)
     const raMesh = new THREE.Mesh(track(createAtriumGeometry('right')), atriumMat);
-    raMesh.position.set(-0.52, 0.42, 0.04);
+    raMesh.position.set(-0.46, 0.36, 0.02);
     myocardiumGroup.add(raMesh);
 
     // 3. Left Atrium & Scalloped Left Auricle
     const laMesh = new THREE.Mesh(track(createAtriumGeometry('left')), atriumMat);
-    laMesh.position.set(0.18, 0.5, -0.32);
+    laMesh.position.set(0.16, 0.42, -0.28);
     myocardiumGroup.add(laMesh);
 
-    // 4. Four Pulmonary Veins entering posterior Left Atrium
+    // 4. Four Pulmonary Veins entering posterior Left Atrium (hollow recessed lumens)
     const pvSpecs: THREE.Vector3[][] = [
-      [new THREE.Vector3(0.35, 0.6, -0.34), new THREE.Vector3(0.76, 0.7, -0.42)],
-      [new THREE.Vector3(0.35, 0.42, -0.38), new THREE.Vector3(0.74, 0.38, -0.5)],
-      [new THREE.Vector3(-0.02, 0.6, -0.4), new THREE.Vector3(-0.46, 0.68, -0.5)],
-      [new THREE.Vector3(-0.02, 0.42, -0.42), new THREE.Vector3(-0.44, 0.36, -0.54)],
+      [new THREE.Vector3(0.32, 0.52, -0.3), new THREE.Vector3(0.76, 0.66, -0.4)],
+      [new THREE.Vector3(0.32, 0.35, -0.34), new THREE.Vector3(0.74, 0.34, -0.48)],
+      [new THREE.Vector3(-0.02, 0.52, -0.35), new THREE.Vector3(-0.46, 0.64, -0.48)],
+      [new THREE.Vector3(-0.02, 0.35, -0.37), new THREE.Vector3(-0.44, 0.32, -0.52)],
     ];
     pvSpecs.forEach((pts) => {
       const pvCurve = new THREE.CatmullRomCurve3(pts);
       heartRoot.add(
         new THREE.Mesh(
-          track(new THREE.TubeGeometry(pvCurve, 12, 0.062, 10, false)),
-          greatVesselMat
+          track(createTaperedTubeGeometry(pvCurve, 14, 0.06, 0.066, 12)),
+          greatVeinMat
         )
       );
-      addVesselLumenCap(heartRoot, pvCurve, 0.062, greatVesselMat, lumenDarkMat, track);
+      addVesselLumenCap(heartRoot, pvCurve, 0.066, greatVeinMat, lumenWallMat, lumenDeepMat, track);
     });
 
-    // 5. Aortic Root + Ascending Aorta + Arch + Descending Thoracic Aorta
-    const sinusOffsets: Array<[number, number, number]> = [
-      [-0.08, 0.44, 0.08],
-      [0.06, 0.44, 0.05],
-      [-0.02, 0.44, -0.05],
-    ];
-    sinusOffsets.forEach(([sx, sy, sz]) => {
-      const sinus = new THREE.Mesh(track(new THREE.SphereGeometry(0.115, 14, 10)), greatVesselMat);
-      sinus.scale.set(0.95, 1.15, 0.95);
-      sinus.position.set(sx, sy, sz);
-      heartRoot.add(sinus);
-    });
-
+    // 5. Continuous Profiled Aortic Root (Valsalva Sinus flare) -> Arch -> Descending Aorta
     const aortaCurve = new THREE.CatmullRomCurve3([
-      new THREE.Vector3(-0.02, 0.36, 0.03),
-      new THREE.Vector3(-0.14, 0.82, 0.08),
+      new THREE.Vector3(-0.02, 0.28, 0.04),
+      new THREE.Vector3(-0.14, 0.8, 0.08),
       new THREE.Vector3(0.06, 1.18, -0.04),
       new THREE.Vector3(0.34, 1.14, -0.32),
       new THREE.Vector3(0.28, 0.56, -0.54),
       new THREE.Vector3(0.22, -0.48, -0.56),
     ]);
+    const aortaRadiusAt = (u: number): number => {
+      const base = THREE.MathUtils.lerp(0.152, 0.125, Math.pow(u, 0.85));
+      const valsalva = 0.032 * Math.exp(-Math.pow((u - 0.085) / 0.055, 2));
+      return base + valsalva;
+    };
     heartRoot.add(
       new THREE.Mesh(
-        track(new THREE.TubeGeometry(aortaCurve, 34, 0.15, 16, false)),
-        greatVesselMat
+        track(createTaperedTubeGeometry(aortaCurve, 44, 0.152, 0.125, 20, aortaRadiusAt)),
+        greatArteryMat
       )
     );
-    addVesselLumenCap(heartRoot, aortaCurve, 0.15, greatVesselMat, lumenDarkMat, track);
+    addVesselLumenCap(
+      heartRoot,
+      aortaCurve,
+      0.125,
+      greatArteryMat,
+      lumenWallMat,
+      lumenDeepMat,
+      track
+    );
 
-    const archBranches: Array<{ pts: THREE.Vector3[]; r: number }> = [
+    const archBranches: Array<{ pts: THREE.Vector3[]; rStart: number; rEnd: number }> = [
       {
         pts: [
           new THREE.Vector3(0.02, 1.14, 0.01),
           new THREE.Vector3(0.02, 1.32, 0.0),
           new THREE.Vector3(0.02, 1.48, -0.01),
         ],
-        r: 0.06,
+        rStart: 0.066,
+        rEnd: 0.054,
       },
       {
         pts: [
@@ -1320,7 +1679,8 @@ export const Heart3DTerritoriesPanel: React.FC<Heart3DTerritoriesPanelProps> = (
           new THREE.Vector3(0.17, 1.37, -0.1),
           new THREE.Vector3(0.19, 1.52, -0.12),
         ],
-        r: 0.046,
+        rStart: 0.05,
+        rEnd: 0.042,
       },
       {
         pts: [
@@ -1328,32 +1688,57 @@ export const Heart3DTerritoriesPanel: React.FC<Heart3DTerritoriesPanelProps> = (
           new THREE.Vector3(0.32, 1.32, -0.24),
           new THREE.Vector3(0.36, 1.46, -0.27),
         ],
-        r: 0.048,
+        rStart: 0.052,
+        rEnd: 0.044,
       },
     ];
-    archBranches.forEach(({ pts, r }) => {
+    archBranches.forEach(({ pts, rStart, rEnd }) => {
       const bCurve = new THREE.CatmullRomCurve3(pts);
       heartRoot.add(
-        new THREE.Mesh(track(new THREE.TubeGeometry(bCurve, 12, r, 12, false)), greatVesselMat)
+        new THREE.Mesh(
+          track(createTaperedTubeGeometry(bCurve, 14, rStart, rEnd, 14)),
+          greatArteryMat
+        )
       );
-      addVesselLumenCap(heartRoot, bCurve, r, greatVesselMat, lumenDarkMat, track);
+      addVesselLumenCap(
+        heartRoot,
+        bCurve,
+        rEnd,
+        greatArteryMat,
+        lumenWallMat,
+        lumenDeepMat,
+        track
+      );
     });
 
-    // 6. Pulmonary Trunk + Bifurcation + Ligamentum Arteriosum
+    // 6. Flared Pulmonary Trunk + Bifurcation + Ligamentum Arteriosum
     const leftPulmCurve = new THREE.CatmullRomCurve3([
-      new THREE.Vector3(-0.14, 0.34, 0.34),
-      new THREE.Vector3(-0.04, 0.66, 0.34),
+      new THREE.Vector3(-0.14, 0.28, 0.32),
+      new THREE.Vector3(-0.04, 0.65, 0.34),
       new THREE.Vector3(0.22, 0.84, 0.16),
       new THREE.Vector3(0.56, 0.82, -0.04),
       new THREE.Vector3(0.76, 0.78, -0.14),
     ]);
+    const pulmRadiusAt = (u: number): number => {
+      const base = THREE.MathUtils.lerp(0.14, 0.106, Math.pow(u, 0.85));
+      const infundibularFlare = 0.022 * Math.exp(-Math.pow(u / 0.16, 2));
+      return base + infundibularFlare;
+    };
     heartRoot.add(
       new THREE.Mesh(
-        track(new THREE.TubeGeometry(leftPulmCurve, 28, 0.135, 14, false)),
-        greatVesselMat
+        track(createTaperedTubeGeometry(leftPulmCurve, 34, 0.14, 0.106, 18, pulmRadiusAt)),
+        greatArteryMat
       )
     );
-    addVesselLumenCap(heartRoot, leftPulmCurve, 0.135, greatVesselMat, lumenDarkMat, track);
+    addVesselLumenCap(
+      heartRoot,
+      leftPulmCurve,
+      0.106,
+      greatArteryMat,
+      lumenWallMat,
+      lumenDeepMat,
+      track
+    );
 
     const leftPulmUpperBranch = new THREE.CatmullRomCurve3([
       new THREE.Vector3(0.52, 0.82, -0.02),
@@ -1361,11 +1746,19 @@ export const Heart3DTerritoriesPanel: React.FC<Heart3DTerritoriesPanelProps> = (
     ]);
     heartRoot.add(
       new THREE.Mesh(
-        track(new THREE.TubeGeometry(leftPulmUpperBranch, 10, 0.072, 10, false)),
-        greatVesselMat
+        track(createTaperedTubeGeometry(leftPulmUpperBranch, 12, 0.074, 0.06, 12)),
+        greatArteryMat
       )
     );
-    addVesselLumenCap(heartRoot, leftPulmUpperBranch, 0.072, greatVesselMat, lumenDarkMat, track);
+    addVesselLumenCap(
+      heartRoot,
+      leftPulmUpperBranch,
+      0.06,
+      greatArteryMat,
+      lumenWallMat,
+      lumenDeepMat,
+      track
+    );
 
     const rightPulmCurve = new THREE.CatmullRomCurve3([
       new THREE.Vector3(0.14, 0.82, 0.12),
@@ -1374,241 +1767,612 @@ export const Heart3DTerritoriesPanel: React.FC<Heart3DTerritoriesPanelProps> = (
     ]);
     heartRoot.add(
       new THREE.Mesh(
-        track(new THREE.TubeGeometry(rightPulmCurve, 16, 0.095, 12, false)),
-        greatVesselMat
+        track(createTaperedTubeGeometry(rightPulmCurve, 18, 0.105, 0.085, 14)),
+        greatArteryMat
       )
     );
-    addVesselLumenCap(heartRoot, rightPulmCurve, 0.095, greatVesselMat, lumenDarkMat, track);
+    addVesselLumenCap(
+      heartRoot,
+      rightPulmCurve,
+      0.085,
+      greatArteryMat,
+      lumenWallMat,
+      lumenDeepMat,
+      track
+    );
 
     const ligCurve = new THREE.CatmullRomCurve3([
       new THREE.Vector3(0.24, 0.9, 0.06),
       new THREE.Vector3(0.24, 1.04, -0.08),
     ]);
     heartRoot.add(
-      new THREE.Mesh(track(new THREE.TubeGeometry(ligCurve, 6, 0.018, 6, false)), ligamentMat)
+      new THREE.Mesh(track(new THREE.TubeGeometry(ligCurve, 6, 0.018, 8, false)), ligamentMat)
     );
 
-    // 7. Superior & Inferior Vena Cava + Posterior Coronary Sinus
+    // 7. Superior & Inferior Vena Cava
     const svcCurve = new THREE.CatmullRomCurve3([
-      new THREE.Vector3(-0.5, 0.56, 0.0),
-      new THREE.Vector3(-0.52, 1.04, -0.04),
+      new THREE.Vector3(-0.45, 0.5, 0.0),
+      new THREE.Vector3(-0.5, 1.0, -0.04),
       new THREE.Vector3(-0.54, 1.44, -0.06),
     ]);
     heartRoot.add(
-      new THREE.Mesh(track(new THREE.TubeGeometry(svcCurve, 16, 0.11, 12, false)), greatVesselMat)
+      new THREE.Mesh(
+        track(createTaperedTubeGeometry(svcCurve, 18, 0.114, 0.108, 14)),
+        greatVeinMat
+      )
     );
-    addVesselLumenCap(heartRoot, svcCurve, 0.11, greatVesselMat, lumenDarkMat, track);
+    addVesselLumenCap(
+      heartRoot,
+      svcCurve,
+      0.108,
+      greatVeinMat,
+      lumenWallMat,
+      lumenDeepMat,
+      track
+    );
 
     const ivcCurve = new THREE.CatmullRomCurve3([
-      new THREE.Vector3(-0.52, 0.18, -0.18),
-      new THREE.Vector3(-0.54, -0.44, -0.25),
+      new THREE.Vector3(-0.46, 0.14, -0.14),
+      new THREE.Vector3(-0.52, -0.44, -0.24),
     ]);
     heartRoot.add(
-      new THREE.Mesh(track(new THREE.TubeGeometry(ivcCurve, 12, 0.112, 12, false)), greatVesselMat)
+      new THREE.Mesh(
+        track(createTaperedTubeGeometry(ivcCurve, 14, 0.114, 0.114, 14)),
+        greatVeinMat
+      )
     );
-    addVesselLumenCap(heartRoot, ivcCurve, 0.112, greatVesselMat, lumenDarkMat, track);
-
-    const csCurve = new THREE.CatmullRomCurve3([
-      new THREE.Vector3(0.42, 0.24, -0.42),
-      new THREE.Vector3(0.08, 0.18, -0.54),
-      new THREE.Vector3(-0.32, 0.22, -0.34),
-    ]);
-    heartRoot.add(
-      new THREE.Mesh(track(new THREE.TubeGeometry(csCurve, 14, 0.036, 9, false)), atriumMat)
+    addVesselLumenCap(
+      heartRoot,
+      ivcCurve,
+      0.114,
+      greatVeinMat,
+      lumenWallMat,
+      lumenDeepMat,
+      track
     );
 
-    // 8. Tortuous Subepicardial Coronary Tree & Cardiac Veins
-    const coronaryMats: Record<string, THREE.MeshStandardMaterial> = {};
+    // 8. Continuous Sculpted Subepicardial AV-Sulcus Fat Cushions (tucked seamlessly into grooves)
+    const addAdiposeBridge = (
+      pts: THREE.Vector3[],
+      peakRadius: number,
+      tubularSegments = 28
+    ) => {
+      const bridgeCurve = new THREE.CatmullRomCurve3(pts);
+      const bridgeRadiusAt = (u: number): number => {
+        const taper = Math.sin(u * Math.PI);
+        const organicWave = 0.88 + 0.12 * Math.sin(u * Math.PI * 5.0 + 0.7);
+        return Math.max(0.012, peakRadius * Math.pow(taper, 0.65) * organicWave);
+      };
+      myocardiumGroup.add(
+        new THREE.Mesh(
+          track(
+            createTaperedTubeGeometry(
+              bridgeCurve,
+              tubularSegments,
+              peakRadius,
+              peakRadius,
+              12,
+              bridgeRadiusAt
+            )
+          ),
+          adiposeBridgeMat
+        )
+      );
+    };
+
+    // Right AV sulcus fat bridge cradling the RA-RV junction & RCA
+    addAdiposeBridge(
+      [
+        new THREE.Vector3(-0.18, 0.34, 0.32),
+        new THREE.Vector3(-0.46, 0.24, 0.4),
+        new THREE.Vector3(-0.62, 0.08, 0.28),
+        new THREE.Vector3(-0.62, -0.12, -0.04),
+        new THREE.Vector3(-0.4, -0.2, -0.36),
+        new THREE.Vector3(-0.08, -0.22, -0.5),
+      ],
+      0.068,
+      30
+    );
+
+    // Left AV sulcus fat bridge cradling the LA-LV junction, LCx & Coronary Sinus
+    addAdiposeBridge(
+      [
+        new THREE.Vector3(0.12, 0.34, 0.42),
+        new THREE.Vector3(0.38, 0.28, 0.34),
+        new THREE.Vector3(0.58, 0.2, 0.06),
+        new THREE.Vector3(0.56, 0.08, -0.3),
+        new THREE.Vector3(0.32, 0.0, -0.48),
+        new THREE.Vector3(0.0, -0.14, -0.52),
+      ],
+      0.062,
+      28
+    );
+
+    // Pre-aortic & infundibular conus adipose fold bridging the great vessel roots
+    addAdiposeBridge(
+      [
+        new THREE.Vector3(-0.34, 0.34, 0.34),
+        new THREE.Vector3(-0.16, 0.36, 0.36),
+        new THREE.Vector3(0.04, 0.34, 0.36),
+      ],
+      0.06,
+      14
+    );
+
+    // 9. Seamless Parent-Child Surface-Snapped Coronary Arterial Tree & Cardiac Veins
+    const coronaryMats: Record<string, THREE.MeshPhysicalMaterial> = {};
+
+    const prepareEpicardialCurve = (
+      pts: THREE.Vector3[],
+      snapFromIndex: number,
+      surfaceOffset: number
+    ): THREE.CatmullRomCurve3 => {
+      const snappedBase = pts.map((pt, idx) =>
+        idx >= snapFromIndex ? snapPointToEpicardium(pt, surfaceOffset).point : pt.clone()
+      );
+      // Subdivide snapped segments once so curved myocardium contours are hugged smoothly
+      const dense: THREE.Vector3[] = [];
+      for (let i = 0; i < snappedBase.length; i += 1) {
+        dense.push(snappedBase[i]);
+        if (i < snappedBase.length - 1 && i >= snapFromIndex) {
+          const mid = snappedBase[i].clone().lerp(snappedBase[i + 1], 0.5);
+          dense.push(snapPointToEpicardium(mid, surfaceOffset).point);
+        }
+      }
+      return new THREE.CatmullRomCurve3(dense);
+    };
+
     const makeCoronary = (
       id: string,
       pts: THREE.Vector3[],
-      radius: number,
-      territories: TerritoryId[]
-    ) => {
-      const mat = track(
-        new THREE.MeshStandardMaterial({
-          color: 0x8b1723,
-          roughness: 0.56,
-          metalness: 0.0,
-          envMapIntensity: 0.35,
-          emissive: 0x000000,
-          emissiveIntensity: 0,
-        })
+      radiusStart: number,
+      radiusEnd: number,
+      territories: TerritoryId[],
+      snapFromIndex = 0,
+      tubularSegments = 28
+    ): THREE.CatmullRomCurve3 => {
+      const mat = applyCardiacTissueShader(
+        track(
+          new THREE.MeshPhysicalMaterial({
+            color: 0x8c1822,
+            roughness: 0.5,
+            metalness: 0.0,
+            clearcoat: 0.24,
+            clearcoatRoughness: 0.4,
+            envMapIntensity: 0.36,
+            emissive: 0x000000,
+            emissiveIntensity: 0,
+          })
+        ),
+        'coronary'
       );
       mat.userData.territories = territories;
       coronaryMats[id] = mat;
 
-      const curve = new THREE.CatmullRomCurve3(pts);
+      const curve = prepareEpicardialCurve(pts, snapFromIndex, radiusStart * 0.42);
       myocardiumGroup.add(
-        new THREE.Mesh(track(new THREE.TubeGeometry(curve, 26, radius, 7, false)), mat)
+        new THREE.Mesh(
+          track(createTaperedTubeGeometry(curve, tubularSegments, radiusStart, radiusEnd, 10)),
+          mat
+        )
       );
+      return curve;
     };
 
-    const cardiacVeinMat = track(
-      new THREE.MeshStandardMaterial({
-        color: 0x5c1824,
-        roughness: 0.62,
-        metalness: 0.0,
-        envMapIntensity: 0.32,
-      })
+    const cardiacVeinMat = applyCardiacTissueShader(
+      track(
+        new THREE.MeshPhysicalMaterial({
+          color: 0x3a1c33,
+          roughness: 0.56,
+          metalness: 0.0,
+          clearcoat: 0.2,
+          clearcoatRoughness: 0.44,
+          envMapIntensity: 0.32,
+        })
+      ),
+      'coronary'
     );
-    const makeCardiacVein = (pts: THREE.Vector3[], radius: number) => {
-      const curve = new THREE.CatmullRomCurve3(pts);
+    const makeCardiacVein = (
+      pts: THREE.Vector3[],
+      radiusStart: number,
+      radiusEnd: number,
+      snapFromIndex = 0,
+      tubularSegments = 24
+    ) => {
+      const curve = prepareEpicardialCurve(
+        pts,
+        snapFromIndex,
+        Math.max(radiusStart, radiusEnd) * 0.4
+      );
       myocardiumGroup.add(
-        new THREE.Mesh(track(new THREE.TubeGeometry(curve, 20, radius, 7, false)), cardiacVeinMat)
+        new THREE.Mesh(
+          track(createTaperedTubeGeometry(curve, tubularSegments, radiusStart, radiusEnd, 8)),
+          cardiacVeinMat
+        )
       );
     };
 
-    makeCoronary(
+    // Coronary Sinus (posterior AV groove)
+    const csCurve = new THREE.CatmullRomCurve3([
+      new THREE.Vector3(0.4, 0.2, -0.44),
+      new THREE.Vector3(0.08, 0.14, -0.54),
+      new THREE.Vector3(-0.32, 0.2, -0.34),
+    ]);
+    myocardiumGroup.add(
+      new THREE.Mesh(
+        track(createTaperedTubeGeometry(csCurve, 18, 0.026, 0.042, 10)),
+        cardiacVeinMat
+      )
+    );
+
+    // Left Coronary System: LMCA -> exact LAD & LCx bifurcation -> Diagonals, Septals & OMs
+    const lmcaCurve = makeCoronary(
       'lmca',
       [
-        new THREE.Vector3(0.02, 0.42, 0.14),
-        new THREE.Vector3(0.05, 0.4, 0.36),
-        new THREE.Vector3(0.03, 0.36, 0.47),
+        new THREE.Vector3(0.02, 0.4, 0.14),
+        new THREE.Vector3(0.05, 0.38, 0.35),
+        new THREE.Vector3(0.03, 0.35, 0.46),
       ],
       0.03,
-      ['anterior', 'septal', 'lateral']
+      0.026,
+      ['anterior', 'septal', 'lateral'],
+      99,
+      14
     );
-    makeCoronary(
+    const lmcaBif = lmcaCurve.getPointAt(0.96);
+
+    const ladCurve = makeCoronary(
       'lad',
       [
-        new THREE.Vector3(0.03, 0.36, 0.47),
-        new THREE.Vector3(-0.05, 0.18, 0.61),
+        lmcaBif,
+        new THREE.Vector3(-0.04, 0.18, 0.61),
         new THREE.Vector3(0.04, -0.02, 0.65),
         new THREE.Vector3(0.09, -0.22, 0.66),
         new THREE.Vector3(0.21, -0.44, 0.61),
         new THREE.Vector3(0.32, -0.68, 0.5),
         new THREE.Vector3(0.38, -0.88, 0.36),
-        new THREE.Vector3(0.38, -0.94, 0.18),
+        new THREE.Vector3(0.38, -0.94, 0.16),
       ],
-      0.023,
-      ['anterior', 'septal']
+      0.025,
+      0.007,
+      ['anterior', 'septal'],
+      1,
+      38
     );
-    makeCoronary(
+
+    const diag1Curve = makeCoronary(
       'diag1',
       [
-        new THREE.Vector3(0.01, 0.1, 0.62),
+        ladCurve.getPointAt(0.24),
         new THREE.Vector3(0.24, 0.02, 0.61),
         new THREE.Vector3(0.46, -0.14, 0.5),
         new THREE.Vector3(0.62, -0.34, 0.33),
         new THREE.Vector3(0.67, -0.52, 0.18),
       ],
-      0.016,
-      ['anterior', 'lateral']
+      0.017,
+      0.005,
+      ['anterior', 'lateral'],
+      1,
+      24
+    );
+    makeCoronary(
+      'diag1_b',
+      [
+        diag1Curve.getPointAt(0.42),
+        new THREE.Vector3(0.46, -0.24, 0.48),
+        new THREE.Vector3(0.51, -0.44, 0.38),
+      ],
+      0.011,
+      0.004,
+      ['anterior', 'lateral'],
+      1,
+      14
     );
     makeCoronary(
       'diag2',
       [
-        new THREE.Vector3(0.11, -0.24, 0.65),
+        ladCurve.getPointAt(0.48),
         new THREE.Vector3(0.32, -0.34, 0.58),
         new THREE.Vector3(0.5, -0.5, 0.4),
         new THREE.Vector3(0.58, -0.66, 0.24),
       ],
-      0.013,
-      ['anterior', 'lateral']
+      0.014,
+      0.004,
+      ['anterior', 'lateral'],
+      1,
+      18
+    );
+    makeCoronary(
+      'diag3',
+      [
+        ladCurve.getPointAt(0.68),
+        new THREE.Vector3(0.42, -0.62, 0.46),
+        new THREE.Vector3(0.51, -0.74, 0.32),
+      ],
+      0.01,
+      0.004,
+      ['anterior'],
+      1,
+      14
+    );
+    makeCoronary(
+      'septal_perf1',
+      [
+        ladCurve.getPointAt(0.34),
+        new THREE.Vector3(-0.07, -0.06, 0.65),
+        new THREE.Vector3(-0.14, -0.18, 0.64),
+      ],
+      0.009,
+      0.004,
+      ['septal'],
+      1,
+      12
     );
     makeCoronary(
       'rv_conus_twig',
       [
-        new THREE.Vector3(-0.02, 0.12, 0.62),
-        new THREE.Vector3(-0.22, -0.04, 0.62),
-        new THREE.Vector3(-0.36, -0.24, 0.56),
+        ladCurve.getPointAt(0.18),
+        new THREE.Vector3(-0.22, -0.02, 0.62),
+        new THREE.Vector3(-0.37, -0.22, 0.56),
       ],
       0.011,
-      ['septal', 'rv']
+      0.004,
+      ['septal', 'rv'],
+      1,
+      16
     );
-    makeCoronary(
+
+    const lcxCurve = makeCoronary(
       'lcx',
       [
-        new THREE.Vector3(0.03, 0.36, 0.47),
+        lmcaBif,
         new THREE.Vector3(0.38, 0.32, 0.38),
         new THREE.Vector3(0.66, 0.22, 0.08),
         new THREE.Vector3(0.64, 0.06, -0.34),
         new THREE.Vector3(0.36, -0.08, -0.56),
+        new THREE.Vector3(0.14, -0.16, -0.56),
       ],
-      0.022,
-      ['lateral', 'posterior']
+      0.023,
+      0.007,
+      ['lateral', 'posterior'],
+      2,
+      30
     );
-    makeCoronary(
+    const om1Curve = makeCoronary(
       'om1',
       [
-        new THREE.Vector3(0.64, 0.22, 0.1),
+        lcxCurve.getPointAt(0.38),
         new THREE.Vector3(0.75, -0.02, 0.08),
         new THREE.Vector3(0.7, -0.32, 0.08),
         new THREE.Vector3(0.56, -0.62, 0.14),
       ],
-      0.015,
-      ['lateral']
+      0.016,
+      0.005,
+      ['lateral'],
+      1,
+      22
+    );
+    makeCoronary(
+      'om1_b',
+      [
+        om1Curve.getPointAt(0.42),
+        new THREE.Vector3(0.68, -0.32, -0.08),
+        new THREE.Vector3(0.58, -0.52, -0.14),
+      ],
+      0.01,
+      0.004,
+      ['lateral'],
+      1,
+      14
     );
     makeCoronary(
       'om2',
       [
-        new THREE.Vector3(0.62, 0.08, -0.3),
+        lcxCurve.getPointAt(0.62),
         new THREE.Vector3(0.58, -0.2, -0.38),
         new THREE.Vector3(0.44, -0.52, -0.32),
       ],
       0.013,
-      ['lateral', 'posterior']
+      0.004,
+      ['lateral', 'posterior'],
+      1,
+      18
     );
     makeCoronary(
+      'lcx_pl',
+      [
+        lcxCurve.getPointAt(0.84),
+        new THREE.Vector3(0.34, -0.32, -0.48),
+        new THREE.Vector3(0.24, -0.56, -0.34),
+      ],
+      0.011,
+      0.004,
+      ['posterior', 'lateral'],
+      1,
+      14
+    );
+
+    // Right Coronary System: RCA -> exact Conus, SA Nodal, Anterior RV, Acute Marginal, PDA, PLV
+    const rcaCurve = makeCoronary(
       'rca',
       [
-        new THREE.Vector3(-0.14, 0.36, 0.28),
-        new THREE.Vector3(-0.46, 0.22, 0.46),
-        new THREE.Vector3(-0.68, -0.02, 0.32),
+        new THREE.Vector3(-0.14, 0.34, 0.28),
+        new THREE.Vector3(-0.46, 0.22, 0.44),
+        new THREE.Vector3(-0.66, -0.02, 0.32),
         new THREE.Vector3(-0.66, -0.24, -0.06),
         new THREE.Vector3(-0.36, -0.28, -0.44),
         new THREE.Vector3(-0.04, -0.26, -0.54),
       ],
-      0.023,
-      ['rv', 'inferior']
+      0.025,
+      0.012,
+      ['rv', 'inferior'],
+      1,
+      36
     );
     makeCoronary(
+      'conus_artery',
+      [
+        rcaCurve.getPointAt(0.14),
+        new THREE.Vector3(-0.24, 0.36, 0.5),
+        new THREE.Vector3(-0.14, 0.4, 0.5),
+      ],
+      0.01,
+      0.004,
+      ['rv'],
+      1,
+      12
+    );
+    makeCoronary(
+      'sa_nodal',
+      [
+        rcaCurve.getPointAt(0.1),
+        new THREE.Vector3(-0.38, 0.44, 0.26),
+        new THREE.Vector3(-0.45, 0.54, 0.12),
+      ],
+      0.009,
+      0.004,
+      ['rv'],
+      99,
+      12
+    );
+    makeCoronary(
+      'rv_ant1',
+      [
+        rcaCurve.getPointAt(0.28),
+        new THREE.Vector3(-0.44, -0.06, 0.54),
+        new THREE.Vector3(-0.28, -0.28, 0.55),
+      ],
+      0.011,
+      0.004,
+      ['rv'],
+      1,
+      16
+    );
+    makeCoronary(
+      'rv_ant2',
+      [
+        rcaCurve.getPointAt(0.36),
+        new THREE.Vector3(-0.52, -0.2, 0.46),
+        new THREE.Vector3(-0.34, -0.44, 0.46),
+      ],
+      0.01,
+      0.004,
+      ['rv'],
+      1,
+      16
+    );
+    const acuteMarginalCurve = makeCoronary(
       'acute_marginal',
       [
-        new THREE.Vector3(-0.65, -0.04, 0.32),
+        rcaCurve.getPointAt(0.44),
         new THREE.Vector3(-0.56, -0.32, 0.38),
         new THREE.Vector3(-0.28, -0.56, 0.4),
+        new THREE.Vector3(-0.04, -0.68, 0.32),
       ],
       0.015,
-      ['rv']
+      0.005,
+      ['rv'],
+      1,
+      20
     );
+    makeCoronary(
+      'acute_marginal_b',
+      [
+        acuteMarginalCurve.getPointAt(0.42),
+        new THREE.Vector3(-0.46, -0.54, 0.2),
+        new THREE.Vector3(-0.3, -0.68, 0.08),
+      ],
+      0.01,
+      0.004,
+      ['rv', 'inferior'],
+      1,
+      14
+    );
+    const rcaCrux = rcaCurve.getPointAt(0.98);
     makeCoronary(
       'pda',
       [
-        new THREE.Vector3(-0.04, -0.26, -0.54),
+        rcaCrux,
         new THREE.Vector3(0.06, -0.48, -0.42),
         new THREE.Vector3(0.18, -0.68, -0.18),
         new THREE.Vector3(0.28, -0.82, 0.06),
       ],
-      0.017,
-      ['inferior', 'posterior']
+      0.018,
+      0.005,
+      ['inferior', 'posterior'],
+      1,
+      22
+    );
+    makeCoronary(
+      'plv_rca',
+      [
+        rcaCrux,
+        new THREE.Vector3(0.14, -0.32, -0.5),
+        new THREE.Vector3(0.26, -0.52, -0.36),
+      ],
+      0.011,
+      0.004,
+      ['inferior', 'posterior'],
+      1,
+      14
     );
 
+    // Cardiac Venous Drainage: Great Cardiac Vein, Left Marginal Vein, Middle & Small Cardiac Veins
     makeCardiacVein(
       [
-        new THREE.Vector3(0.28, -0.56, 0.56),
+        new THREE.Vector3(0.32, -0.74, 0.44),
+        new THREE.Vector3(0.26, -0.52, 0.58),
         new THREE.Vector3(0.14, -0.2, 0.65),
-        new THREE.Vector3(0.05, 0.16, 0.58),
+        new THREE.Vector3(0.06, 0.16, 0.59),
         new THREE.Vector3(0.42, 0.28, 0.34),
         new THREE.Vector3(0.64, 0.16, -0.14),
+        new THREE.Vector3(0.4, 0.2, -0.44),
       ],
-      0.014
+      0.005,
+      0.017,
+      0,
+      30
     );
     makeCardiacVein(
       [
-        new THREE.Vector3(0.2, -0.66, -0.2),
-        new THREE.Vector3(0.08, -0.34, -0.48),
-        new THREE.Vector3(-0.04, 0.06, -0.54),
+        new THREE.Vector3(0.6, -0.54, 0.18),
+        new THREE.Vector3(0.71, -0.24, 0.14),
+        new THREE.Vector3(0.64, 0.12, -0.14),
       ],
-      0.013
+      0.005,
+      0.012,
+      0,
+      16
+    );
+    makeCardiacVein(
+      [
+        new THREE.Vector3(0.22, -0.72, -0.12),
+        new THREE.Vector3(0.12, -0.48, -0.42),
+        new THREE.Vector3(0.02, -0.18, -0.55),
+        new THREE.Vector3(0.04, 0.16, -0.54),
+      ],
+      0.005,
+      0.015,
+      0,
+      20
+    );
+    makeCardiacVein(
+      [
+        new THREE.Vector3(-0.38, -0.46, 0.38),
+        new THREE.Vector3(-0.62, -0.26, 0.08),
+        new THREE.Vector3(-0.46, -0.12, -0.34),
+        new THREE.Vector3(-0.18, 0.08, -0.48),
+      ],
+      0.005,
+      0.013,
+      0,
+      20
     );
 
     // =========================================================================
-    // 9. ALL 17 ECG LEAD AXES WITH HIGH-CONTRAST SQUARE CLINICAL BADGES
+    // 10. ALL 17 ECG LEAD AXES WITH HIGH-CONTRAST SQUARE CLINICAL BADGES
     // =========================================================================
     heartRoot.updateMatrixWorld(true);
-    const surfaceRaycaster = new THREE.Raycaster();
     const axisClickables: THREE.Object3D[] = [];
     const leadVisuals = new Map<
       LeadAxisId,
@@ -1635,7 +2399,7 @@ export const Heart3DTerritoriesPanel: React.FC<Heart3DTerritoriesPanelProps> = (
       const rayStart = _vA.copy(HEART_CENTER).addScaledVector(dirVec, 3.0);
       const rayDir = _vB.copy(dirVec).negate();
       surfaceRaycaster.set(rayStart, rayDir);
-      const surfHits = surfaceRaycaster.intersectObject(ventriclesMesh, false);
+      const surfHits = surfaceRaycaster.intersectObject(raycastProxyMesh, false);
       const wallPos =
         surfHits.length > 0
           ? surfHits[0].point.clone()
@@ -1746,6 +2510,8 @@ export const Heart3DTerritoriesPanel: React.FC<Heart3DTerritoriesPanelProps> = (
         activeTex,
       });
     });
+
+    raycastProxyGeo.dispose();
 
     // Camera & heart orientation transition state
     let camTransitionActive = false;
@@ -1880,10 +2646,6 @@ export const Heart3DTerritoriesPanel: React.FC<Heart3DTerritoriesPanelProps> = (
     };
 
     refreshVisuals();
-
-    if (!isSoftwareGl) {
-      renderer.compile(scene, camera);
-    }
 
     const raycaster = new THREE.Raycaster();
     raycaster.layers.set(1);
@@ -2194,63 +2956,74 @@ export const Heart3DTerritoriesPanel: React.FC<Heart3DTerritoriesPanelProps> = (
         : null;
     resizeObserver?.observe(container);
 
-    if (isBeatingRef.current) {
-      frameId = requestAnimationFrame(tick);
-    } else {
-      requestRender();
-    }
+      renderer.render(scene, camera);
+      setIsSceneReady(true);
 
-    sceneControlRef.current = {
-      refreshVisuals: () => {
-        refreshVisuals();
-        if (isBeatingRef.current && isInViewport) {
-          cancelAnimationFrame(frameId);
-          clearTimeout(frameId);
-          lastTickMs = performance.now();
-          frameId = requestAnimationFrame(tick);
-        } else {
-          requestRender();
-        }
-      },
-      focusCamera: (pos, resetHeartRotation = false) => {
-        focusCamera(pos, resetHeartRotation);
-        if (!isBeatingRef.current) requestRender();
-      },
-      setHeartEulerDeg: (coronal, frontal, transversal) => {
-        setHeartEulerDeg(coronal, frontal, transversal);
-        if (!isBeatingRef.current) requestRender();
-      },
-      resetView: () => {
-        resetView();
-        if (!isBeatingRef.current) requestRender();
-      },
-      zoomBy: (factor) => {
-        zoomBy(factor);
-        if (!isBeatingRef.current) requestRender();
-      },
-    };
+      if (isBeatingRef.current) {
+        frameId = requestAnimationFrame(tick);
+      } else {
+        requestRender();
+      }
+
+      sceneControlRef.current = {
+        refreshVisuals: () => {
+          refreshVisuals();
+          if (isBeatingRef.current && isInViewport) {
+            cancelAnimationFrame(frameId);
+            clearTimeout(frameId);
+            lastTickMs = performance.now();
+            frameId = requestAnimationFrame(tick);
+          } else {
+            requestRender();
+          }
+        },
+        focusCamera: (pos, resetHeartRotation = false) => {
+          focusCamera(pos, resetHeartRotation);
+          if (!isBeatingRef.current) requestRender();
+        },
+        setHeartEulerDeg: (coronal, frontal, transversal) => {
+          setHeartEulerDeg(coronal, frontal, transversal);
+          if (!isBeatingRef.current) requestRender();
+        },
+        resetView: () => {
+          resetView();
+          if (!isBeatingRef.current) requestRender();
+        },
+        zoomBy: (factor) => {
+          zoomBy(factor);
+          if (!isBeatingRef.current) requestRender();
+        },
+      };
+
+      cleanupScene = () => {
+        disposed = true;
+        sceneControlRef.current = null;
+        cancelAnimationFrame(frameId);
+        clearTimeout(frameId);
+        visibilityObserver?.disconnect();
+        resizeObserver?.disconnect();
+        controls.removeEventListener('start', onControlsStart);
+        controls.removeEventListener('change', onControlsChange);
+        controls.dispose();
+        renderer.domElement.removeEventListener('pointerdown', onPointerDown);
+        window.removeEventListener('pointermove', onPointerMove);
+        window.removeEventListener('pointerup', onPointerUp);
+        window.removeEventListener('pointercancel', onPointerCancel);
+        disposables.forEach((d) => {
+          try {
+            d.dispose();
+          } catch {
+            // ignore
+          }
+        });
+        renderer.dispose();
+      };
+    });
 
     return () => {
-      disposed = true;
-      cancelAnimationFrame(frameId);
-      clearTimeout(frameId);
-      visibilityObserver?.disconnect();
-      resizeObserver?.disconnect();
-      controls.removeEventListener('start', onControlsStart);
-      controls.removeEventListener('change', onControlsChange);
-      controls.dispose();
-      renderer.domElement.removeEventListener('pointerdown', onPointerDown);
-      window.removeEventListener('pointermove', onPointerMove);
-      window.removeEventListener('pointerup', onPointerUp);
-      window.removeEventListener('pointercancel', onPointerCancel);
-      disposables.forEach((d) => {
-        try {
-          d.dispose();
-        } catch {
-          // ignore
-        }
-      });
-      renderer.dispose();
+      aborted = true;
+      cancelAnimationFrame(initFrameId);
+      cleanupScene?.();
     };
   }, [mirrorOnly]);
 
@@ -2377,15 +3150,25 @@ export const Heart3DTerritoriesPanel: React.FC<Heart3DTerritoriesPanelProps> = (
             Corazón anatómico 3D interactivo
           </div>
         ) : (
-          <div
-            ref={mountRef}
-            data-no-board-pan="true"
-            onWheel={(e) => e.stopPropagation()}
-            className={`flex-1 min-w-0 bg-[#141518] select-none touch-none cursor-grab active:cursor-grabbing ${
-              compact ? 'h-[320px]' : 'h-[390px] sm:h-[490px]'
-            }`}
-            aria-label="Corazón anatómico 3D interactivo atravesado por derivaciones del ECG"
-          />
+          <div className="relative flex-1 min-w-0">
+            <div
+              ref={mountRef}
+              data-no-board-pan="true"
+              onWheel={(e) => e.stopPropagation()}
+              className={`w-full bg-[#141518] select-none touch-none cursor-grab active:cursor-grabbing transition-opacity duration-200 ${
+                isSceneReady ? 'opacity-100' : 'opacity-0'
+              } ${compact ? 'h-[320px]' : 'h-[390px] sm:h-[490px]'}`}
+              aria-label="Corazón anatómico 3D interactivo atravesado por derivaciones del ECG"
+            />
+            {!isSceneReady && (
+              <div className="pointer-events-none absolute inset-0 flex items-center justify-center bg-[#141518]">
+                <div className="flex items-center gap-2 text-xs font-mono-tabular text-[#889DBB]">
+                  <span className="h-2 w-2 rounded-full bg-[#38BDF8] animate-pulse" aria-hidden="true" />
+                  <span>Preparando corazón 3D...</span>
+                </div>
+              </div>
+            )}
+          </div>
         )}
       </div>
 

@@ -1301,28 +1301,24 @@ export const AtlasProfessionalDiagram: React.FC<AtlasDiagramProps> = ({
   if (kind === 'coronary_plate') {
     const ladFlow = samplePolyline(
       [
-        { x: 232, y: 244 },
-        { x: 266, y: 318 },
-        { x: 280, y: 370 },
-        { x: 294, y: 446 },
+        { x: 224, y: 222 },
+        { x: 262, y: 248 },
+        { x: 256, y: 336 },
+        { x: 248, y: 444 },
       ],
       phaseProgress
     );
     const rcaFlow = samplePolyline(
       [
-        { x: 472, y: 248 },
-        { x: 504, y: 310 },
-        { x: 586, y: 392 },
-        { x: 684, y: 440 },
+        { x: 700, y: 386 },
+        { x: 652, y: 368 },
+        { x: 604, y: 368 },
+        { x: 564, y: 468 },
       ],
       phaseProgress
     );
     return (
       <g transform="scale(0.5)" pointerEvents="none">
-        <line x1="232" y1="244" x2="184" y2="206" stroke="#FCA5A5" strokeWidth="1.4" />
-        <text x="178" y="200" fill="#FCA5A5" fontSize="15.5" fontWeight="700" fontFamily={FONT_MONO} textAnchor="end">
-          TCI / LMCA
-        </text>
         {showAnim && (
           <>
             <ElectricSpark x={ladFlow.x} y={ladFlow.y} color="#E34F55" radius={8} />

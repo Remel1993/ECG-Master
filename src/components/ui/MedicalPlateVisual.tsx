@@ -16,8 +16,8 @@ import {
 } from '../../data/plateTeachingGuides';
 
 // 6 brand-new AI-generated HD medical pathology plates
-import platePericarditis from '../../assets/images/path_pericarditis_effusion_1796789210057.jpg';
-import platePulmonaryEmbolism from '../../assets/images/path_pulmonary_embolism_1796789211682.jpg';
+import platePericarditis from '../../assets/images/path_pericarditis_effusion_hd_1797109522840.jpg';
+import platePulmonaryEmbolism from '../../assets/images/path_pulmonary_embolism_hd_1797109524417.jpg';
 import plateWpwAccessory from '../../assets/images/path_wpw_accessory_1796789214259.jpg';
 import plateBundleBranchBlock from '../../assets/images/path_bundle_branch_block_1796789215762.jpg';
 import plateAvBlockDissociation from '../../assets/images/path_av_block_dissociation_1796789216593.jpg';
@@ -37,9 +37,9 @@ import plateEcgTorso from '../../assets/images/ecg_torso_clean_1796634185360.jpg
 import plateActionPotential from '../../assets/images/atlas_action_potential_membrane_1796671386842.jpg';
 import plateAnatomyValves from '../../assets/images/atlas_cardiac_anatomy_valves_1796671384241.jpg';
 import plateCardiacCycle from '../../assets/images/atlas_cardiac_cycle_systole_1796671386435.jpg';
-import plateCardiacVectors from '../../assets/images/atlas_cardiac_vectors_torso_1796671386190.jpg';
-import plateCoronaryArteries from '../../assets/images/atlas_coronary_arteries_heart_1796671386755.jpg';
-import plateHypertrophyChambers from '../../assets/images/atlas_hypertrophy_chambers_1796671387349.jpg';
+import plateCardiacVectors from '../../assets/images/atlas_cardiac_vectors_hd_1797109526419.jpg';
+import plateCoronaryArteries from '../../assets/images/atlas_coronary_arteries_hd_1797109527598.jpg';
+import plateHypertrophyChambers from '../../assets/images/atlas_hypertrophy_chambers_hd_1797109527236.jpg';
 
 export const RASTER_PLATE_MAP: Record<string, string> = {
   // 6 new pathology plates
