@@ -577,6 +577,8 @@ export function hasNoPrecedingSinusP(
     rId === 'pacemaker_runaway' ||
     rId === 'vt_poly' ||
     rId === 'torsades' ||
+    rId === 'hyperkalemia_sinoventricular' ||
+    rId === 'hyperkalemia_pre_sinusoidal' ||
     rId === 'hyperkalemia_sine_wave' ||
     isPvc ||
     isPjc
@@ -830,6 +832,8 @@ export function getRhythmDisplayLabel(id: RhythmId): string {
     hyperkalemia_mild: 'Hiperpotasemia Leve (Ondas T Picudas de Base Estrecha)',
     hyperkalemia_moderate: 'Hiperpotasemia Moderada (P Aplanada + PR Largo + QRS Limítrofe)',
     hyperkalemia: 'Hiperpotasemia Severa',
+    hyperkalemia_sinoventricular: 'Hiperpotasemia Grave Sinoventricular (Sin P · QRS Ancho + T Picuda)',
+    hyperkalemia_pre_sinusoidal: 'Hiperpotasemia Pre-Sinusoidal (Patrón Sinusoide Agudo)',
     hyperkalemia_sine_wave: 'Hiperpotasemia Extrema (Patrón Sinusoidal)',
     hypokalemia: 'Hipopotasemia (Onda U Prominente)',
     hypokalemia_flat_stt: 'Hipopotasemia (Línea Plana ST-T / Onda T Borrada)',

@@ -4,6 +4,7 @@ import {
   AlertTriangle,
   ArrowLeft,
   ArrowRight,
+  ArrowUp,
   BookMarked,
   ChevronLeft,
   ChevronRight,
@@ -115,6 +116,8 @@ export const Ecg500ArchivePane: React.FC<Ecg500ArchivePaneProps> = ({ subMode })
 
   const listRef = useRef<HTMLDivElement>(null);
   const detailRef = useRef<HTMLElement>(null);
+  const evoSelectorRef = useRef<HTMLElement>(null);
+  const evoDetailRef = useRef<HTMLElement>(null);
   const stripSectionRef = useRef<HTMLDivElement>(null);
   const bottomStepperRef = useRef<HTMLDivElement>(null);
   const pendingAnchorRef = useRef<{ target: 'strip' | 'bottom'; top: number } | null>(null);
@@ -278,6 +281,13 @@ export const Ecg500ArchivePane: React.FC<Ecg500ArchivePaneProps> = ({ subMode })
     []
   );
 
+  const scrollToEvoTarget = (target: HTMLElement | null) => {
+    if (typeof window === 'undefined' || !target) return;
+    window.requestAnimationFrame(() => {
+      target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    });
+  };
+
   if (subMode === 'evolutions') {
 
     return (
@@ -291,14 +301,17 @@ export const Ecg500ArchivePane: React.FC<Ecg500ArchivePaneProps> = ({ subMode })
           </span>
         </div>
 
-        <section className="border border-[#24344D] bg-[#131E33] p-3.5 sm:p-4 space-y-3">
+        <section
+          ref={evoSelectorRef}
+          className="scroll-mt-14 lg:scroll-mt-4 border border-[#24344D] bg-[#131E33] p-3.5 sm:p-4 space-y-3"
+        >
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
               <h3 className="text-sm sm:text-base font-semibold text-[#EDF4FC]">
                 Evolución Temporal Electrocardiográfica
               </h3>
               <p className="text-xs text-[#889DBB]">
-                Progresiones seriadas ordenadas por patología: observa cómo evoluciona cada entidad desde estadios iniciales hasta fases críticas o crónicas.
+                Progresiones seriadas ordenadas por patología: desplaza la caja y toca un tema para ir directo a su trazado y estadios.
               </p>
             </div>
           </div>
@@ -353,43 +366,52 @@ export const Ecg500ArchivePane: React.FC<Ecg500ArchivePaneProps> = ({ subMode })
             })}
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
-            {filteredSequences.map((seq) => {
-              const active = seq.id === activeSequence.id;
-              const catLabel = seq.category ? evoCategoryLabelMap.get(seq.category) : undefined;
-              return (
-                <button
-                  key={seq.id}
-                  type="button"
-                  onClick={() => {
-                    setSelectedSeqId(seq.id);
-                    setStageIdx(0);
-                    const rec = getEcg500ById(seq.stages[0].ecgId);
-                    if (rec) setEvoLead(rec.affectedLeads[0] ?? 'II');
-                    resetScrollToTop();
-                  }}
-                  className={`min-w-0 w-full p-3 text-left border transition-colors rounded-sm space-y-1.5 overflow-hidden ${
-                    active
-                      ? 'bg-[#1B2942] border-[#38BDF8] text-[#EDF4FC]'
-                      : 'bg-[#0B1220] border-[#24344D] text-[#889DBB] hover:border-[#BAE6FD] hover:text-[#EDF4FC]'
-                  }`}
-                >
-                  {catLabel && evoCategoryFilter === 'todas' && (
-                    <div className="text-[10px] font-mono-tabular px-1.5 py-0.5 border border-[#24344D] bg-[#131E33] text-[#889DBB] rounded-sm w-fit max-w-full leading-snug break-words">
-                      {catLabel}
+          <div
+            role="region"
+            aria-label="Lista desplazable de progresiones electrocardiográficas"
+            className="max-h-[248px] sm:max-h-[296px] overflow-y-auto overscroll-contain touch-pan-y border border-[#24344D] bg-[#080E1A]/80 p-2 rounded-sm"
+          >
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
+              {filteredSequences.map((seq) => {
+                const active = seq.id === activeSequence.id;
+                const catLabel = seq.category ? evoCategoryLabelMap.get(seq.category) : undefined;
+                return (
+                  <button
+                    key={seq.id}
+                    type="button"
+                    onClick={() => {
+                      setSelectedSeqId(seq.id);
+                      setStageIdx(0);
+                      const rec = getEcg500ById(seq.stages[0].ecgId);
+                      if (rec) setEvoLead(rec.affectedLeads[0] ?? 'II');
+                      scrollToEvoTarget(evoDetailRef.current);
+                    }}
+                    className={`min-w-0 w-full p-3 text-left border transition-colors rounded-sm space-y-1.5 overflow-hidden ${
+                      active
+                        ? 'bg-[#1B2942] border-[#38BDF8] text-[#EDF4FC]'
+                        : 'bg-[#0B1220] border-[#24344D] text-[#889DBB] hover:border-[#BAE6FD] hover:text-[#EDF4FC]'
+                    }`}
+                  >
+                    {catLabel && evoCategoryFilter === 'todas' && (
+                      <div className="text-[10px] font-mono-tabular px-1.5 py-0.5 border border-[#24344D] bg-[#131E33] text-[#889DBB] rounded-sm w-fit max-w-full leading-snug break-words">
+                        {catLabel}
+                      </div>
+                    )}
+                    <div className="text-xs font-semibold leading-snug break-words">{seq.title}</div>
+                    <div className="text-[11px] font-mono-tabular text-[#BAE6FD] leading-snug break-words">
+                      {seq.stages.length} estadios · {seq.pathology}
                     </div>
-                  )}
-                  <div className="text-xs font-semibold leading-snug break-words">{seq.title}</div>
-                  <div className="text-[11px] font-mono-tabular text-[#BAE6FD] leading-snug break-words">
-                    {seq.stages.length} estadios · {seq.pathology}
-                  </div>
-                </button>
-              );
-            })}
+                  </button>
+                );
+              })}
+            </div>
           </div>
         </section>
 
-        <section className="border border-[#24344D] bg-[#131E33] divide-y divide-[#24344D]">
+        <section
+          ref={evoDetailRef}
+          className="scroll-mt-14 lg:scroll-mt-4 border border-[#24344D] bg-[#131E33] divide-y divide-[#24344D]"
+        >
           <div className="p-4 sm:p-5 space-y-2">
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div className="min-w-0 flex-1">
@@ -409,6 +431,14 @@ export const Ecg500ArchivePane: React.FC<Ecg500ArchivePaneProps> = ({ subMode })
                 </p>
               </div>
               <div className="flex flex-wrap gap-2 w-full sm:w-auto">
+                <button
+                  type="button"
+                  onClick={() => scrollToEvoTarget(evoSelectorRef.current)}
+                  className="min-h-[38px] px-3 py-2 bg-[#1B2942] hover:bg-[#233452] border border-[#24344D] text-[#BAE6FD] text-xs font-medium inline-flex items-center justify-center gap-1.5 rounded-sm"
+                >
+                  <ArrowUp className="w-3.5 h-3.5" aria-hidden="true" />
+                  <span>Temas</span>
+                </button>
                 <button
                   type="button"
                   onClick={() =>

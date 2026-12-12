@@ -27,9 +27,9 @@ function countRPeaks(series: Float32Array, sampleRate: number, thresholdMv = 0.4
   return peaks;
 }
 
-test('Automated rhythm catalog quality audit passes with zero errors across all 257 patterns', () => {
+test('Automated rhythm catalog quality audit passes with zero errors across all 259 patterns', () => {
   const report = auditRhythmCatalog(RHYTHM_CATALOG);
-  assert.equal(report.totalCount, 257, `Expected 257 rhythms, got ${report.totalCount}`);
+  assert.equal(report.totalCount, 259, `Expected 259 rhythms, got ${report.totalCount}`);
   assert.deepEqual(report.errors, [], `Quality audit found errors: ${report.errors.join(' | ')}`);
   assert.equal(report.valid, true);
 });
@@ -206,6 +206,12 @@ test('Smart clinical search resolves natural-language morphology queries accurat
 
   const hypoNoUHits = searchRhythmsSmart('hipokalemia st plano sin onda u', RHYTHM_CATALOG);
   assert.equal(hypoNoUHits[0]?.rhythm.id, 'hypokalemia_flat_st_no_u');
+
+  const preSineHits = searchRhythmsSmart('hiperkalemia sinusoide agudo qrs ancho onda t', RHYTHM_CATALOG);
+  assert.equal(preSineHits[0]?.rhythm.id, 'hyperkalemia_pre_sinusoidal');
+
+  const sinovenHits = searchRhythmsSmart('hiperpotasemia ritmo sinoventricular sin P', RHYTHM_CATALOG);
+  assert.ok(sinovenHits.some((h) => h.rhythm.id === 'hyperkalemia_sinoventricular'));
 
   const malePatternHits = searchRhythmsSmart('patron masculino punto J V2 V3', RHYTHM_CATALOG);
   assert.ok(malePatternHits.some((h) => h.rhythm.id === 'normal_male_pattern'));

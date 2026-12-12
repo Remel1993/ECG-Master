@@ -233,10 +233,12 @@ export const CLINICAL_RHYTHM_ORDER: RhythmId[] = [
   'cardiac_memory',
   'spiked_helmet_sign',
 
-  // H. Alteraciones Electrolíticas, Metabólicas y Fármacos (24)
+  // H. Alteraciones Electrolíticas, Metabólicas y Fármacos (26)
   'hyperkalemia_mild',
   'hyperkalemia_moderate',
   'hyperkalemia',
+  'hyperkalemia_sinoventricular',
+  'hyperkalemia_pre_sinusoidal',
   'hyperkalemia_sine_wave',
   'hypokalemia_flat_st_no_u',
   'hypokalemia_flat_stt',

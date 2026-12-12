@@ -966,6 +966,16 @@ const MACHINE_RHYTHM_TEMPLATES: Record<RhythmId, MachineRhythmTemplate> = {
     status: 'CRÍTICO',
     alertFooter: '*** HIPERPOTASEMIA SEVERA — RIESGO INMINENTE DE ASISTOLIA / FV ***',
   },
+  hyperkalemia_sinoventricular: {
+    diagnosis: 'RITMO SINOVENTRICULAR POR HIPERPOTASEMIA GRAVE (SIN P · QRS > 160 ms · T GIGANTE)',
+    status: 'CRÍTICO',
+    alertFooter: '*** PARÁLISIS AURICULAR SINOVENTRICULAR — GLUCONATO CÁLCICO IV INMEDIATO ***',
+  },
+  hyperkalemia_pre_sinusoidal: {
+    diagnosis: 'HIPERPOTASEMIA PRE-SINUSOIDAL / PATRÓN SINUSOIDE AGUDO (QRS MUY ANCHO + T GIGANTE)',
+    status: 'CRÍTICO',
+    alertFooter: '*** TRANSICIÓN PRE-SINUSOIDAL CRÍTICA — CALCIO IV URGENTE ***',
+  },
   hyperkalemia_sine_wave: {
     diagnosis: 'PATRÓN SINUSOIDAL VENTRICULAR (HIPERPOTASEMIA EXTREMA)',
     status: 'CRÍTICO',

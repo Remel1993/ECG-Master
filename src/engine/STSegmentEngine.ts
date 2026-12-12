@@ -217,6 +217,12 @@ export function synthesizeBeatStSegment(
     rId === 'amyloidosis_low_voltage' ||
     rId === 'copd_emphysema';
   const isOldQuiet = rId === 'old_q_infarct' || rId === 'old_q_inferior' || rId === 'old_q_lateral';
+  const isHyperKSinoven =
+    rId === 'hyperkalemia_sinoventricular' ||
+    (rId === 'hyperkalemia' && params.qrsDurationMs >= 155 && params.qrsDurationMs < 175);
+  const isHyperKPreSine =
+    rId === 'hyperkalemia_pre_sinusoidal' ||
+    (rId === 'hyperkalemia' && params.qrsDurationMs >= 175);
 
   if (isHypothermia) {
     acc.osbornJMv +=
@@ -262,6 +268,8 @@ export function synthesizeBeatStSegment(
     !isJuvenileT &&
     !isLowVoltage &&
     !isOldQuiet &&
+    !isHyperKSinoven &&
+    !isHyperKPreSine &&
     rId !== 'high_v1_v2_misplacement' &&
     rId !== 'bifid_notched_t_wave' &&
     params.stDeviationMv >= -0.02 &&
@@ -324,6 +332,13 @@ export function synthesizeBeatStSegment(
     const scoop = skewWave(localT, jPoint + 0.068, 0.036, 0.048);
     const termHook = 0.09 * gaussian(localT, tPeakCenter + 0.015, 0.024);
     stSeg = -0.25 * respAmp * (0.45 * inBlend * outBlend + 0.82 * scoop) + termHook * respAmp;
+  } else if (isHyperKPreSine || isHyperKSinoven) {
+    // Eliminate flat ST segment: ramp continuously from widened S/J-point into the steep ascending limb of the giant peaked T wave
+    const rampAmp = isHyperKPreSine ? 0.16 : 0.12;
+    const rampIn = smoothstep(qrsCenter + halfQrs * 0.32, jPoint + 0.008, localT);
+    const rampOut = 1 - smoothstep(tPeakCenter - 0.018, tPeakCenter + 0.026, localT);
+    const jBridge = skewWave(localT, (jPoint + tPeakCenter) * 0.5, 0.036, 0.044);
+    stSeg += rampAmp * respAmp * rampIn * rampOut * (0.45 + 0.55 * jBridge);
   }
 
   const recipVariantScale = getStemiReciprocalScale(params.variantMod);

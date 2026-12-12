@@ -163,6 +163,8 @@ const AV_DISSOC_OR_VENTRICULAR_RHYTHMS = new Set<RhythmId>([
   'ventricular_escape',
   'riva',
   'agonal_rhythm',
+  'hyperkalemia_sinoventricular',
+  'hyperkalemia_pre_sinusoidal',
   'hyperkalemia_sine_wave',
 ]);
 
@@ -486,6 +488,8 @@ function getMechanismDescription(rId: RhythmId): string {
     rId === 'hyperkalemia' ||
     rId === 'hyperkalemia_mild' ||
     rId === 'hyperkalemia_moderate' ||
+    rId === 'hyperkalemia_sinoventricular' ||
+    rId === 'hyperkalemia_pre_sinusoidal' ||
     rId === 'hyperkalemia_sine_wave' ||
     rId === 'hypermagnesemia' ||
     rId === 'metabolic_acidosis'
@@ -1260,6 +1264,10 @@ export function measureGeneratedEcg(
     stTSummary = `Segmento ST plano horizontal levemente descendido (V2: ${stLeadV2.toFixed(2)} mV) con T atenuada y sin onda U visible`;
   } else if (rId === 'hypokalemia_inverted_t') {
     stTSummary = `Descenso del ST (V2: ${stLeadV2.toFixed(2)} mV) con onda T invertida (V2: ${tV2.min.toFixed(2)} mV) seguida de onda U positiva prominente (T-U bifásica)`;
+  } else if (rId === 'hyperkalemia_pre_sinusoidal') {
+    stTSummary = `Fusión continua QRS muy ancho (${qrsMeasuredMs} ms) y S profunda ascendente hacia T picuda gigante (V2: +${tV2.max.toFixed(2)} mV), patrón "sinusoide agudo" sin meseta basal`;
+  } else if (rId === 'hyperkalemia_sinoventricular') {
+    stTSummary = `Ritmo sinoventricular sin P con QRS ancho (${qrsMeasuredMs} ms) fusionado directamente con onda T picuda gigante (V2: +${tV2.max.toFixed(2)} mV)`;
   } else if (rId === 'normal_male_pattern') {
     stTSummary = `Elevación cóncava fisiológica del punto J en V2–V3 (${stLeadV2 >= 0 ? '+' : ''}${stLeadV2.toFixed(2)} mV) con derivaciones periféricas isoeléctricas (Patrón Masculino Benigno)`;
   } else if (rId === 'high_v1_v2_misplacement') {

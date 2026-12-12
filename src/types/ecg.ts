@@ -217,6 +217,8 @@ export type RhythmId =
   | 'hyperkalemia_mild'
   | 'hyperkalemia_moderate'
   | 'hyperkalemia'
+  | 'hyperkalemia_sinoventricular'
+  | 'hyperkalemia_pre_sinusoidal'
   | 'hyperkalemia_sine_wave'
   | 'hypokalemia'
   | 'hypokalemia_flat_stt'

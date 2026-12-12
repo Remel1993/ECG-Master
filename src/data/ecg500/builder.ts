@@ -57,6 +57,8 @@ function inferDefaultUrgency(
     baseRhythmId === 'bidirectional_vt' ||
     baseRhythmId === 'pea' ||
     baseRhythmId === 'agonal_rhythm' ||
+    baseRhythmId === 'hyperkalemia_sinoventricular' ||
+    baseRhythmId === 'hyperkalemia_pre_sinusoidal' ||
     baseRhythmId === 'hyperkalemia_sine_wave' ||
     baseRhythmId === 'cpvt' ||
     baseRhythmId === 'pacemaker_runaway'

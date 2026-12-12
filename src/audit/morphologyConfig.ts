@@ -748,6 +748,8 @@ export const DEFAULT_MORPHOLOGY_CONFIG: MorphologyThresholdsConfig = {
       'tca_toxicity',
       'sodium_channel_blocker_toxicity',
       'wpw_afib',
+      'hyperkalemia_sinoventricular',
+      'hyperkalemia_pre_sinusoidal',
       'hyperkalemia_sine_wave',
       'pacemaker',
       'pacemaker_ddd',

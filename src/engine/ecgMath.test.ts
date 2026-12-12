@@ -212,7 +212,7 @@ test('Pacemaker rhythms (AAI, DDD, failure to capture, undersensing) synthesize 
 });
 
 test('Expanded A-J patterns exhibit distinct textbook electrophysiological signatures', () => {
-  assert.equal(RHYTHM_CATALOG.length, 257, 'Catalog must contain all 257 rhythms across sections A-J');
+  assert.equal(RHYTHM_CATALOG.length, 259, 'Catalog must contain all 259 rhythms across sections A-J');
 
   // LA/RA lead reversal flips Lead I negative while keeping V5 upright
   const reversal = RHYTHM_CATALOG.find((r) => r.id === 'lead_reversal_la_ra')!.defaultParams;
@@ -516,8 +516,25 @@ test('Newly added clinical rhythms (sinusoidal hyperkalemia, tombstone STEMI, As
   const nearZeroFraction = sineSeries.filter((v) => Math.abs(v) < 0.03).length / sineSeries.length;
   assert.ok(nearZeroFraction < 0.08, `Expected continuous sine wave without flat baseline, nearZero=${nearZeroFraction.toFixed(3)}`);
 
-  // Dynamic morphing in standard hyperkalemia when QRS >= 200 ms produces continuous sinusoidal pattern
+  // Pre-sinusoidal & sinoventricular hyperkalemia: absent P, wide QRS, direct ST fusion, towering sharp T, and acute sine-like oscillation before smooth sine wave
+  const hkSinoven = RHYTHM_CATALOG.find((r) => r.id === 'hyperkalemia_sinoventricular')!.defaultParams;
+  const hkSinovenII = generateLeadSeries('II', { ...hkSinoven, noiseLevel: 0, baselineWander: 0 }, 3.0, 500, 0);
+  const hkSinovenV3 = Array.from(generateLeadSeries('V3', { ...hkSinoven, noiseLevel: 0, baselineWander: 0 }, 1.2, 500, 0));
+  assert.ok(Math.min(...hkSinovenV3) < -0.75 && Math.max(...hkSinovenV3) > 1.00, 'Expected deep wide S and giant peaked T in V3 for sinoventricular hyperkalemia');
+  const hkSinovenAnalyzed = analyzeSignal(hkSinovenII, 500, 'II');
+  assert.ok(hkSinovenAnalyzed.rPeaks.length >= 2 && hkSinovenAnalyzed.rPeaks.every((b) => !b.anterogradeP.present), 'Expected absent P waves in sinoventricular hyperkalemia');
+
+  const hkPreSine = RHYTHM_CATALOG.find((r) => r.id === 'hyperkalemia_pre_sinusoidal')!.defaultParams;
+  const hkPreSineII = Array.from(generateLeadSeries('II', { ...hkPreSine, noiseLevel: 0, baselineWander: 0 }, 2.4, 500, 0));
+  const hkPreSineV3 = Array.from(generateLeadSeries('V3', { ...hkPreSine, noiseLevel: 0, baselineWander: 0 }, 2.4, 500, 0));
+  assert.ok(Math.min(...hkPreSineV3) < -1.00 && Math.max(...hkPreSineV3) > 1.00, 'Expected deep S trough and sharp towering T in V3 for acute pre-sinusoidal hyperkalemia');
+  const preSineNearZero = hkPreSineII.filter((v) => Math.abs(v) < 0.03).length / hkPreSineII.length;
+  assert.ok(preSineNearZero < 0.16, `Expected continuous acute sine-like oscillation without long flat pauses, nearZero=${preSineNearZero.toFixed(3)}`);
+
+  // Dynamic morphing in standard hyperkalemia when QRS 175-183 ms (pre-sinusoidal acute phase) and QRS >= 200 ms (smooth sinusoidal)
   const hkMorph = RHYTHM_CATALOG.find((r) => r.id === 'hyperkalemia')!.defaultParams;
+  const hkPreSineDynV3 = Array.from(generateLeadSeries('V3', { ...hkMorph, qrsDurationMs: 180, noiseLevel: 0, baselineWander: 0 }, 2.4, 500, 0));
+  assert.ok(Math.min(...hkPreSineDynV3) < -1.00 && Math.max(...hkPreSineDynV3) > 0.90, 'Expected dynamic pre-sinusoidal morphology when hyperkalemia QRS=180ms');
   const hkSineSeries = Array.from(generateLeadSeries('II', { ...hkMorph, qrsDurationMs: 210, noiseLevel: 0, baselineWander: 0 }, 2.4, 500, 0));
   assert.ok(Math.min(...hkSineSeries) < -0.40 && Math.max(...hkSineSeries) > 0.40, 'Expected hyperkalemia QRS>=200ms to morph into sinusoidal wave');
 

@@ -31,6 +31,8 @@ export function synthesizeBeatTWaveAndU(
     rId === 'hyperkalemia' ||
     rId === 'hyperkalemia_mild' ||
     rId === 'hyperkalemia_moderate' ||
+    rId === 'hyperkalemia_sinoventricular' ||
+    rId === 'hyperkalemia_pre_sinusoidal' ||
     rId === 'metabolic_acidosis';
   const isHyperMg = rId === 'hypermagnesemia';
   const isHypokalemia = rId === 'hypokalemia';
@@ -135,9 +137,29 @@ export function synthesizeBeatTWaveAndU(
     tWave = -0.18 * beatTJitter * respAmp * skewWave(localT, tPeakCenter + 0.01, 0.038, 0.038);
     acc.tAnteriorInvMv += -0.42 * beatTJitter * respAmp * skewWave(localT, tPeakCenter + 0.01, 0.038, 0.038);
   } else if (isHyperK) {
-    const minFloor = rId === 'hyperkalemia' ? 0.75 : rId === 'hyperkalemia_moderate' ? 0.68 : 0.56;
-    const tPeak = Math.min(1.25, Math.max(minFloor, params.tWaveMv * 1.12)) * beatTJitter * respAmp;
-    tWave = tPeak * peakedTWave(localT, tPeakCenter, rId === 'hyperkalemia' ? 0.027 : 0.029);
+    const isPreSine =
+      rId === 'hyperkalemia_pre_sinusoidal' ||
+      (rId === 'hyperkalemia' && params.qrsDurationMs >= 175);
+    const isSinoven =
+      rId === 'hyperkalemia_sinoventricular' ||
+      (rId === 'hyperkalemia' && params.qrsDurationMs >= 155 && params.qrsDurationMs < 175);
+    if (isPreSine) {
+      const tPeak = Math.min(1.16, Math.max(0.95, params.tWaveMv * 0.98)) * beatTJitter * respAmp;
+      const sharpPeak = 0.72 * peakedTWave(localT, tPeakCenter, 0.032);
+      const tentSkirt = 0.28 * skewWave(localT, tPeakCenter + 0.008, 0.056, 0.095);
+      const diastolicTrough = -0.34 * params.amplitudeMv * beatTJitter * respAmp * gaussian(localT, tPeakCenter + 0.235, 0.115);
+      tWave = tPeak * (sharpPeak + tentSkirt) + diastolicTrough;
+    } else if (isSinoven) {
+      const tPeak = Math.min(1.12, Math.max(0.88, params.tWaveMv * 1.00)) * beatTJitter * respAmp;
+      tWave =
+        tPeak *
+        (0.78 * peakedTWave(localT, tPeakCenter, 0.029) +
+          0.22 * skewWave(localT, tPeakCenter + 0.008, 0.044, 0.062));
+    } else {
+      const minFloor = rId === 'hyperkalemia' ? 0.75 : rId === 'hyperkalemia_moderate' ? 0.68 : 0.56;
+      const tPeak = Math.min(1.25, Math.max(minFloor, params.tWaveMv * 1.12)) * beatTJitter * respAmp;
+      tWave = tPeak * peakedTWave(localT, tPeakCenter, rId === 'hyperkalemia' ? 0.027 : 0.029);
+    }
   } else if (isHyperMg) {
     const tPeak = Math.min(0.75, Math.max(0.38, params.tWaveMv * 1.05)) * beatTJitter * respAmp;
     tWave = tPeak * peakedTWave(localT, tPeakCenter, 0.033);

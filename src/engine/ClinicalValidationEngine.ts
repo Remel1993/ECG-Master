@@ -165,6 +165,8 @@ const WIDE_QRS_RHYTHMS = new Set([
   'ivcd',
   'tca_toxicity',
   'wpw_afib',
+  'hyperkalemia_sinoventricular',
+  'hyperkalemia_pre_sinusoidal',
   'hyperkalemia_sine_wave',
   'avrt_antidromic',
   'vt_fascicular_verapamil',
@@ -1758,6 +1760,8 @@ export function validateClinicalEcg(params: EcgParameters): ClinicalValidationRe
     rId === 'av_dissociation_isorhythmic' ||
     rId === 'hyperkalemia' ||
     rId === 'hyperkalemia_moderate' ||
+    rId === 'hyperkalemia_sinoventricular' ||
+    rId === 'hyperkalemia_pre_sinusoidal' ||
     rId === 'hyperkalemia_sine_wave' ||
     rId === 'ccb_bb_toxicity' ||
     rId === 'frederick_syndrome' ||

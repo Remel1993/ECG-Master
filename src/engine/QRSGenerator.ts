@@ -397,7 +397,16 @@ export function synthesizeBeatQrs(
   const sRise = Math.max(0.0095, halfQrs * 0.22);
   const sFall = Math.max(0.0115, halfQrs * 0.29);
 
-  const isHyperK = rId === 'hyperkalemia' || rId === 'hyperkalemia_moderate' || rId === 'hypermagnesemia';
+  const isHyperKSinoven =
+    rId === 'hyperkalemia_sinoventricular' || (rId === 'hyperkalemia' && params.qrsDurationMs >= 155 && params.qrsDurationMs < 175);
+  const isHyperKPreSine =
+    rId === 'hyperkalemia_pre_sinusoidal' || (rId === 'hyperkalemia' && params.qrsDurationMs >= 175);
+  const isHyperK =
+    rId === 'hyperkalemia' ||
+    rId === 'hyperkalemia_moderate' ||
+    rId === 'hyperkalemia_sinoventricular' ||
+    rId === 'hyperkalemia_pre_sinusoidal' ||
+    rId === 'hypermagnesemia';
   const isTca = rId === 'tca_toxicity' || rId === 'sodium_channel_blocker_toxicity';
   const isWpw = rId === 'wpw' || rId === 'wpw_afib' || (rId === 'wpw_intermittent' && Boolean(beat.isWpwPreexcited));
   const isOldQ =
@@ -468,7 +477,27 @@ export function synthesizeBeatQrs(
   const isLafB = rId === 'lafb';
   const isBrugada = rId === 'brugada_type1' || rId === 'brugada_type2' || rId === 'brugada_phenocopy';
 
-  if (isHyperK) {
+  if (isHyperKPreSine) {
+    // Pre-sinusoidal acute sine-like hyperkalemia: very wide slurred-yet-pointed QRS plunging into a deep broad S trough that sweeps straight into a towering sharp T wave
+    acc.qVal += -0.05 * gaussian(localT, qrsCenter - halfQrs * 0.58, halfQrs * 0.30) * ampScale;
+    acc.rVal +=
+      1.08 * crispQrsDeflection(localT, qrsCenter - halfQrs * 0.16, halfQrs * 0.42, halfQrs * 0.36) * ampScale;
+    acc.sVal +=
+      -0.62 * skewWave(localT, qrsCenter + halfQrs * 0.46, halfQrs * 0.30, halfQrs * 0.54) * ampScale;
+    acc.antR += 0.56 * gaussian(localT, qrsCenter - halfQrs * 0.34, halfQrs * 0.34) * ampScale;
+    acc.postS +=
+      -0.98 * skewWave(localT, qrsCenter + halfQrs * 0.24, halfQrs * 0.30, halfQrs * 0.52) * ampScale;
+  } else if (isHyperKSinoven) {
+    // Sinoventricular severe hyperkalemia: markedly widened QRS with broad S sweeping directly into tall peaked T
+    acc.qVal += -0.05 * gaussian(localT, qrsCenter - halfQrs * 0.54, halfQrs * 0.29) * ampScale;
+    acc.rVal +=
+      1.04 * crispQrsDeflection(localT, qrsCenter - halfQrs * 0.12, halfQrs * 0.36, halfQrs * 0.36) * ampScale;
+    acc.sVal +=
+      -0.44 * skewWave(localT, qrsCenter + halfQrs * 0.46, halfQrs * 0.28, halfQrs * 0.50) * ampScale;
+    acc.antR += 0.62 * gaussian(localT, qrsCenter - halfQrs * 0.32, halfQrs * 0.32) * ampScale;
+    acc.postS +=
+      -1.06 * skewWave(localT, qrsCenter + halfQrs * 0.20, halfQrs * 0.30, halfQrs * 0.50) * ampScale;
+  } else if (isHyperK) {
     const modFactor = rId === 'hyperkalemia' ? 1.0 : 0.72;
     acc.qVal += -0.06 * gaussian(localT, qCenter, halfQrs * 0.28) * ampScale;
     acc.rVal +=

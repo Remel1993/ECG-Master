@@ -150,12 +150,26 @@ function accumulateBeatContribution(
 
   const sCenter = qrsCenter + halfQrs * 0.46;
   const jPoint = sCenter + halfQrs * 0.34;
-  const qtSec = Math.min(params.qtIntervalMs / 1000, Math.max(0.22, beat.durationSec * 0.85));
+  const isHyperKPreSineQt =
+    rId === 'hyperkalemia_pre_sinusoidal' || (rId === 'hyperkalemia' && params.qrsDurationMs >= 175);
+  const isHyperKSinovenQt =
+    rId === 'hyperkalemia_sinoventricular' || (rId === 'hyperkalemia' && params.qrsDurationMs >= 155);
+  const rawQtSec =
+    isHyperKPreSineQt
+      ? Math.max(0.45, params.qtIntervalMs / 1000)
+      : isHyperKSinovenQt
+      ? Math.max(0.41, params.qtIntervalMs / 1000)
+      : params.qtIntervalMs / 1000;
+  const qtSec = Math.min(rawQtSec, Math.max(0.22, beat.durationSec * 0.85));
   const tFraction =
-    rId === 'hyperkalemia' ||
-    rId === 'hyperkalemia_mild' ||
-    rId === 'hyperkalemia_moderate' ||
-    rId === 'metabolic_acidosis'
+    isHyperKPreSineQt || (rId === 'hyperkalemia' && params.qrsDurationMs >= 170)
+      ? 0.44
+      : isHyperKSinovenQt
+      ? 0.49
+      : rId === 'hyperkalemia' ||
+        rId === 'hyperkalemia_mild' ||
+        rId === 'hyperkalemia_moderate' ||
+        rId === 'metabolic_acidosis'
       ? 0.56
       : rId === 'hypokalemia' || rId === 'hypokalemia_flat_stt' || rId === 'hypokalemia_flat_st_no_u'
       ? 0.56
@@ -685,8 +699,8 @@ export function sampleDipoleAtTime(
     isClockwiseRot: rId === 'clockwise_rotation_isolated',
   };
 
-  if (rId === 'hyperkalemia' && params.qrsDurationMs >= 175) {
-    const sineMix = Math.min(1, Math.max(0, (params.qrsDurationMs - 175) / 25));
+  if (rId === 'hyperkalemia' && params.qrsDurationMs >= 184) {
+    const sineMix = Math.min(1, Math.max(0, (params.qrsDurationMs - 184) / 16));
     const sine = computeSineWaveDipole();
     const blend = (a: number, b: number) => a * (1 - sineMix) + b * sineMix;
     return {

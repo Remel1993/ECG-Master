@@ -65,7 +65,165 @@ export const ELECTROLYTE_ARREST_ARTIFACT_RHYTHMS: RhythmDefinition[] = [
       severitySigns: ['Ausencia de ondas P, QRS ancho > 120 ms, patrón sinusoidal o bradicardia grave'],
       educationalManagement: 'Cuando hay cambios ECG (especialmente QRS ancho o pérdida de P): gluconato/cloruro cálcico IV inmediato para estabilizar membrana, insulina + dextrosa, salbutamol nebulizado, bicarbonato si acidosis y diuréticos/diálisis según protocolo.',
       commonPitfalls: ['Esperar la confirmación del laboratorio venoso ante un ECG típico con QRS ancho y T picudas antes de administrar calcio protector.'],
-      relatedRhythmIds: ['ivcd', 'hyperacute_t', 'idioventricular'],
+      relatedRhythmIds: ['hyperkalemia_moderate', 'hyperkalemia_sinoventricular', 'hyperkalemia_pre_sinusoidal', 'ivcd', 'hyperacute_t'],
+    }
+  ),
+
+  buildRhythmWithSheet(
+    {
+      id: 'hyperkalemia_sinoventricular',
+      name: 'Hiperpotasemia Grave Sinoventricular (Sin P · QRS Ancho + T Picuda)',
+      category: 'Otros',
+      level: 'Avanzado',
+      rateRange: '45 – 75 lpm (bradicardia sinoventricular)',
+      regularity: 'Regular o discretamente irregular por retraso sinoauricular',
+      pWaves: 'Ausentes (parálisis eléctrica auricular: conducción sinoventricular por tractos internodales)',
+      prInterval: 'No medible (sin ondas P visibles)',
+      qrsComplex: 'Bien ensanchado (155 – 172 ms) con R empastada y S ancha que asciende directamente hacia la onda T',
+      characteristics: [
+        'Desaparición completa de las ondas P por parálisis auricular (el impulso viaja del nodo sinusal al nodo AV sin despolarizar las aurículas).',
+        'Complejo QRS claramente ensanchado (> 150–165 ms) y empastado con desaparición del segmento ST isoeléctrico.',
+        'La rama terminal de la onda S se eleva de inmediato en una onda T gigante, estrecha y picuda ("en tienda de campaña", > 1.0 mV), paso previo inmediato al sinusoide agudo.',
+      ],
+      differentialDiagnosis: [
+        'Hiperpotasemia pre-sinusoidal / sinusoide agudo (QRS > 175 ms fusionado de forma continua sin pausa diastólica)',
+        'Ritmo idioventricular acelerado (RIVA) o escape ventricular (ondas T discordantes romas, no picudas en tienda)',
+        'Bloqueo AV completo con escape ancho (se ven ondas P disociadas marchando aparte)',
+      ],
+      physiologicalExplanation:
+        'Con potasio sérico de 7.5–8.1 mEq/L, el miocardio auricular queda inexcitado (ondas P ausentes) mientras las fibras especializadas internodales aún conducen al nodo AV. La marcada inactivación de canales Nav1.5 ensancha el QRS y la hiperconductancia IKr dispara ondas T gigantes muy puntiagudas que fusionan el segmento ST.',
+      clinicalRelevance:
+        'Emergencia vital inminente: sin gluconato cálcico intravenoso inmediato evoluciona en minutos a patrón pre-sinusoidal, onda sinusoidal y fibrilación ventricular o asistolia.',
+      guidelineReference: 'AHA ACLS Electrolyte Emergencies · Surawicz · Castellano · Vélez',
+      defaultParams: makeParams({
+        rhythmId: 'hyperkalemia_sinoventricular',
+        heartRate: 54,
+        pWaveMv: 0.0,
+        prIntervalMs: 230,
+        qrsDurationMs: 164,
+        stDeviationMv: 0.04,
+        tWaveMv: 0.98,
+        qtIntervalMs: 420,
+        axisDegrees: 45,
+      }),
+      exercise: {
+        question: 'Un paciente en diálisis presenta FC 54 lpm, ausencia total de ondas P, QRS muy ancho de 164 ms cuya rama ascendente se fusiona sin segmento ST plano con una onda T picuda gigante de 1.1 mV. ¿Qué estadio traduce?',
+        options: [
+          'Hiperpotasemia grave con ritmo sinoventricular previa al patrón pre-sinusoidal; administrar gluconato cálcico IV de inmediato',
+          'Bloqueo de rama derecha benigno con repolarización precoz',
+          'Ritmo de la unión AV estable que solo requiere observación ambulatoria',
+          'Hipopotasemia moderada; administrar cloruro potásico en bolo rápido',
+        ],
+        correctIndex: 0,
+        explanation: 'La ausencia de P por parálisis auricular junto a QRS > 155 ms y T gigante picuda que borra el ST define la fase sinoventricular grave de la hiperpotasemia (K+ ~7.6–8.1 mEq/L) y exige calcio IV inmediato.',
+      },
+    },
+    {
+      megaCategory: 'electrolitos_metabolicos',
+      subcategory: 'Trastornos del Potasio (K+)',
+      citations: [
+        { sourceId: 'aha_acls', chapter: 'Circunstancias especiales: Hiperpotasemia, Hipotermia, Torsades' },
+        { sourceId: 'castellano', chapter: 'Alteraciones electrolíticas: hiperpotasemia progresiva' },
+        { sourceId: 'velez', chapter: 'Isquemia, lesión, necrosis y alteraciones electrolíticas' },
+      ],
+      classification: 'Cardiotoxicidad grave por hiperpotasemia en estadio sinoventricular avanzado',
+      definition: 'Estadio avanzado de hiperpotasemia (K+ 7.6–8.1 mEq/L) previo al patrón pre-sinusoidal, caracterizado por parálisis auricular (ausencia de onda P), QRS muy ancho (155–172 ms) y fusión directa de la S terminal con una onda T picuda gigante.',
+      electrophysiologicalMechanism: 'Inexcitabilidad del miocardio auricular común con conducción preservada por tractos internodales hacia el nodo AV, sumada a depresión severa de fase 0 ventricular (QRS muy ancho) y repolarización fase 3 acelerada (T acuminada gigante).',
+      stSegment: 'Borrado y ascendente desde la rama terminal de la S hacia la onda T picuda.',
+      tWave: 'Gigante, estrecha de vértice y muy picuda (+1.0 a +1.25 mV en V2–V4 y II).',
+      qtInterval: 'Prolongado a expensas del ensanchamiento del QRS.',
+      characteristicMorphology: 'Ausencia total de ondas P, complejo QRS ancho bizarro y onda S que sube sin meseta ST directamente a una enorme onda T en tienda de campaña.',
+      bestLeads: ['V2', 'V3', 'V4', 'II'],
+      diagnosticCriteria: [
+        'Ausencia de ondas P (ritmo sinoventricular).',
+        'QRS claramente ensanchado (155–172 ms).',
+        'Onda T picuda gigante fusionada con la salida del QRS sin segmento ST isoeléctrico.',
+      ],
+      commonCauses: ['Insuficiencia renal aguda/crónica avanzada, rabdomiólisis, acidosis metabólica grave, sobredosis de antagonistas de aldosterona'],
+      clinicalManifestations: ['Debilidad muscular severa, bradicardia, presíncope o hipotensión'],
+      severitySigns: ['Transición inminente a patrón sinusoide agudo (pre-sinusoidal) y parada cardíaca'],
+      educationalManagement: 'Gluconato cálcico 10% IV inmediato (10–20 mL en 2–3 min), insulina regular + glucosa, salbutamol nebulizado, bicarbonato si acidosis y hemodiálisis urgente.',
+      commonPitfalls: ['Confundir la ausencia de P con QRS ancho con un ritmo idioventricular benigno o de escape y retrasar el calcio intravenoso.'],
+      relatedRhythmIds: ['hyperkalemia', 'hyperkalemia_pre_sinusoidal', 'hyperkalemia_sine_wave', 'riva'],
+    }
+  ),
+
+  buildRhythmWithSheet(
+    {
+      id: 'hyperkalemia_pre_sinusoidal',
+      name: 'Hiperpotasemia Pre-Sinusoidal (Patrón Sinusoide Agudo)',
+      category: 'Otros',
+      level: 'Experto',
+      rateRange: '50 – 85 lpm (oscilación continua aguda pre-sinusoidal)',
+      regularity: 'Oscilación periódica continua con vértices agudos',
+      pWaves: 'Completamente ausentes (parálisis auricular total)',
+      prInterval: 'No medible (ondas P abolidas)',
+      qrsComplex: 'Muy ensanchado (175 – 195 ms) con vértice agudo y S profunda ancha fusionada en continuidad con una onda T gigante picuda',
+      characteristics: [
+        'Estadio inmediatamente anterior a la onda sinusoidal lisa (K+ ~8.1–8.6 mEq/L): complejo QRS muy ancho fusionado sin pausa ST con una onda T enormemente aumentada y picuda.',
+        'A diferencia de la onda sinusoidal terminal redondeada y roma, conserva picos agudos y angulados ("patrón en sinusoide agudo") con senos negativos profundos entre deflexiones.',
+        'Prácticamente desaparece la línea isoeléctrica plana entre latidos por continuidad de la repolarización tardía y la siguiente despolarización ensanchada.',
+      ],
+      differentialDiagnosis: [
+        'Onda sinusoidal terminal por hiperpotasemia extrema (curva totalmente lisa y redondeada donde ya no se distingue QRS de T)',
+        'Taquicardia ventricular monomórfica lenta / RIVA (complejos regulares sin onda T picuda independiente en tienda)',
+        'Toxicidad extrema por bloqueadores de canales de Na+ (R terminal alta en aVR sin T gigante picuda)',
+      ],
+      physiologicalExplanation:
+        'En el umbral entre 8.1 y 8.6 mEq/L, la inactivación casi crítica de los canales de sodio ensancha masivamente el QRS (> 180 ms) mientras la apertura máxima de canales IKr genera ondas T gigantes puntiagudas. Ambos fenómenos se solapan formando una onda bifásica continua de picos agudos ("sinusoide agudo") justo antes de perder toda angulación hacia el sinusoide liso.',
+      clinicalRelevance:
+        'Estado premortem inmediato: la diferencia con la parada por asistolia o FV es de pocos minutos; exige calcio IV en bolo lento inmediato y preparación simultánea de desfibrilador y diálisis de emergencia.',
+      guidelineReference: 'AHA ACLS Electrolyte Emergencies · Surawicz · Chou · Castellano',
+      defaultParams: makeParams({
+        rhythmId: 'hyperkalemia_pre_sinusoidal',
+        heartRate: 74,
+        pWaveMv: 0.0,
+        prIntervalMs: 240,
+        qrsDurationMs: 186,
+        stDeviationMv: 0.06,
+        tWaveMv: 1.04,
+        qtIntervalMs: 465,
+        axisDegrees: 48,
+      }),
+      exercise: {
+        question: '¿Qué diferencia morfológica clave distingue al patrón pre-sinusoidal ("sinusoide agudo") de la onda sinusoidal clásica terminal de la hiperpotasemia?',
+        options: [
+          'En el patrón pre-sinusoidal el QRS muy ancho y la onda T gigante aumentada se fusionan formando una oscilación continua de vértices aún agudos y puntiagudos antes de redondearse por completo',
+          'El patrón pre-sinusoidal presenta ondas P hipertróficas y QRS estrecho menor de 80 ms',
+          'La onda sinusoidal clásica tiene segmentos ST isoeléctricos largos de 400 ms entre latidos',
+          'El patrón pre-sinusoidal se caracteriza por ondas U gigantes con onda T completamente plana',
+        ],
+        correctIndex: 0,
+        explanation: 'Justo antes de convertirse en una onda sinusoidal lisa y redondeada, la fusión del QRS extremadamente ancho (175–195 ms) con la T picuda gigante forma un trazado continuo con picos agudos ("sinusoide agudo").',
+      },
+    },
+    {
+      megaCategory: 'electrolitos_metabolicos',
+      subcategory: 'Discalemias Críticas',
+      citations: [
+        { sourceId: 'aha_acls', chapter: 'Circunstancias especiales: Hiperpotasemia, Hipotermia, Torsades' },
+        { sourceId: 'chou', chapter: 'Electrolyte Imbalances: Pre-Sine Wave Severe Hyperkalemia' },
+        { sourceId: 'castellano', chapter: 'Canalopatías, pericarditis, electrolitos y marcapasos' },
+      ],
+      classification: 'Cardiotoxicidad crítica pre-sinusoidal (sinusoide agudo por hiperpotasemia)',
+      definition: 'Estadio crítico inmediatamente previo al patrón sinusoidal redondeado (K+ 8.1–8.6 mEq/L), donde un QRS muy ensanchado (> 175 ms) y una onda T picuda masiva (> 1.1 mV) se fusionan continuamente generando una onda bifásica de vértices agudos.',
+      electrophysiologicalMechanism: 'Retardo extremo de la conducción intraventricular (fase 0 muy lenta y ancha) acoplado directamente a una repolarización fase 3 hiperacelerada de gran amplitud, eliminando la línea basal isoeléctrica sin haber redondeado aún los ápices.',
+      stSegment: 'Inexistente como segmento plano; rampa continua desde la S profunda hasta la cúspide aguda de T.',
+      tWave: 'Masiva, muy elevada y puntiaguda (+1.10 a +1.35 mV) fusionada con el QRS precedente.',
+      qtInterval: 'Fusionado dentro de la oscilación continua QRS-T.',
+      characteristicMorphology: 'Oscilación continua casi sin línea basal plana con QRS muy ancho, S profunda y T gigante de pico agudo ("sinusoide agudo").',
+      bestLeads: ['II', 'V2', 'V3', 'V4', 'V5'],
+      diagnosticCriteria: [
+        'Ausencia total de ondas P.',
+        'QRS muy ensanchado (175–195 ms) con vértice angulado y fusión directa ST-T.',
+        'Onda T aumentada picuda de gran amplitud creando una oscilación continua aguda previa al sinusoide liso.',
+      ],
+      commonCauses: ['Hiperpotasemia aguda/crónica reagudizada K+ 8.1–8.6 mEq/L', 'Insuficiencia renal terminal, rabdomiólisis masiva, lisis tumoral, acidosis severa'],
+      clinicalManifestations: ['Hipotensión grave, disnea, parálisis flácida ascendente, obnubilación o colapso inminente'],
+      severitySigns: ['Evolución en minutos a onda sinusoidal lisa, fibrilación ventricular o asistolia'],
+      educationalManagement: 'Estabilización inmediata de membrana con gluconato cálcico 10% IV (repetible cada 3–5 min si persiste QRS ancho), insulina + dextrosa, salbutamol, bicarbonato si acidosis y hemodiálisis emergente.',
+      commonPitfalls: ['Administrar amiodarona o lidocaína al confundir la oscilación ancha con taquicardia ventricular, precipitando parada cardíaca irreversible.'],
+      relatedRhythmIds: ['hyperkalemia_sinoventricular', 'hyperkalemia_sine_wave', 'hyperkalemia', 'vt_mono'],
     }
   ),
 
@@ -130,7 +288,7 @@ export const ELECTROLYTE_ARREST_ARTIFACT_RHYTHMS: RhythmDefinition[] = [
       severitySigns: ['Precursor inmediato de fibrilación ventricular o asistolia en cuestión de minutos'],
       educationalManagement: 'Calcio IV inmediato (gluconato cálcico 10% 10–20 mL o cloruro cálcico), insulina regular + dextrosa IV, salbutamol nebulizado, bicarbonato sódico si acidosis metabólica y hemodiálisis de emergencia.',
       commonPitfalls: ['Tratar la onda sinusoidal lenta como una simple taquicardia/ritmo ventricular con amiodarona o lidocaína, lo cual precipita asistolia refractaria al deprimir aún más los canales de sodio.'],
-      relatedRhythmIds: ['hyperkalemia', 'idioventricular', 'agonal_rhythm', 'asystole'],
+      relatedRhythmIds: ['hyperkalemia_pre_sinusoidal', 'hyperkalemia_sinoventricular', 'hyperkalemia', 'idioventricular', 'agonal_rhythm', 'asystole'],
     }
   ),
 
@@ -1757,7 +1915,7 @@ export const ELECTROLYTE_ARREST_ARTIFACT_RHYTHMS: RhythmDefinition[] = [
       severitySigns: ['Desaparición inminente de la onda P y fusión QRS-T hacia patrón sinusoidal'],
       educationalManagement: 'Estabilizar membrana miocárdica con gluconato cálcico al 10 % IV si el QRS está ensanchándose, redistribuir K+ (insulina + glucosa, salbutamol nebulizado) y eliminar K+ corporal.',
       commonPitfalls: ['Esperar al resultado del laboratorio en un paciente con QRS ensanchándose y P aplanada en vez de administrar calcio IV de inmediato.'],
-      relatedRhythmIds: ['hyperkalemia_mild', 'hyperkalemia', 'hyperkalemia_sine_wave', 'avb_1'],
+      relatedRhythmIds: ['hyperkalemia_mild', 'hyperkalemia', 'hyperkalemia_sinoventricular', 'hyperkalemia_pre_sinusoidal', 'hyperkalemia_sine_wave', 'avb_1'],
     }
   ),
 

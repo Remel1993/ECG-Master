@@ -747,7 +747,7 @@ export const BIBLIOGRAPHY_ATLAS_PLATES: BibliographyAtlasPlate[] = [
     subtitle: 'Progresión secuencial de 5.5 a > 8.5 mEq/L',
     caption: 'Esquema docente de 4 estadios mostrando la transición desde ondas T picudas simétricas ("en tienda de campaña"), aplanamiento de P y QRS ancho hasta el patrón sinusoidal pre-paro.',
     sourceId: 'chou',
-    rhythmIds: ['hyperkalemia_mild', 'hyperkalemia_moderate', 'hyperkalemia', 'hyperkalemia_sine_wave'],
+    rhythmIds: ['hyperkalemia_mild', 'hyperkalemia_moderate', 'hyperkalemia', 'hyperkalemia_sinoventricular', 'hyperkalemia_pre_sinusoidal', 'hyperkalemia_sine_wave'],
     isNewEdition: true,
     isPathology: true,
     format: 'vector',

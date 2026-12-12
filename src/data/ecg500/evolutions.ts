@@ -987,21 +987,28 @@ export const ECG_TEMPORAL_SEQUENCES: EcgTemporalSequence[] = [
           'Aplanamiento progresivo de la onda P, prolongación del intervalo PR y ensanchamiento inicial del complejo QRS.',
       },
       {
-        stageLabel: 'Estadio 3 · Hiperpotasemia Grave (K+ 7.5–8.0 mEq/L)',
+        stageLabel: 'Estadio 3 · Hiperpotasemia Grave Sinoventricular (K+ 7.5–8.0 mEq/L)',
         timeOffsetLabel: 'K+ 7.9 mEq/L',
         ecgId: 'ECG-347',
         clinicalNote:
-          'Desaparición de la onda P (ritmo sinoventricular) y ensanchamiento marcado del QRS (> 160 ms) que se fusiona con la onda T.',
+          'Desaparición de la onda P (ritmo sinoventricular) y ensanchamiento marcado del QRS (> 160 ms) que enlaza directamente con la onda T picuda gigante.',
       },
       {
-        stageLabel: 'Estadio 4 · Patrón Sinusoidal Premortem (K+ > 8.5 mEq/L)',
-        timeOffsetLabel: 'K+ 8.8 mEq/L',
+        stageLabel: 'Estadio 4 · Patrón Pre-Sinusoidal · Sinusoide Agudo (K+ 8.2–8.6 mEq/L)',
+        timeOffsetLabel: 'K+ 8.4 mEq/L',
+        ecgId: 'ECG-348',
+        clinicalNote:
+          'QRS muy ensanchado (> 180 ms) con onda S profunda y T picuda gigantesca que eliminan la línea basal plana creando una oscilación angulada tipo "sinusoide agudo".',
+      },
+      {
+        stageLabel: 'Estadio 5 · Patrón Sinusoidal Premortem (K+ > 8.8 mEq/L)',
+        timeOffsetLabel: 'K+ 9.0 mEq/L',
         ecgId: 'ECG-350',
         clinicalNote:
           'Onda continua bifásica lisa tipo sinusoidal por retraso extremo de la conducción intraventricular. Riesgo inminente de asistolia o FV.',
       },
       {
-        stageLabel: 'Estadio 5 · Desenlace en Fibrilación Ventricular',
+        stageLabel: 'Estadio 6 · Desenlace en Fibrilación Ventricular',
         timeOffsetLabel: 'Paro Cardíaco',
         ecgId: 'ECG-441',
         clinicalNote:

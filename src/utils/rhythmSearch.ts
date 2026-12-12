@@ -233,9 +233,15 @@ const CLINICAL_CRITERIA: ClinicalCriterionMatcher[] = [
   },
   {
     label: 'Trastorno electrolítico / endocrino / fármaco / tóxico',
-    patterns: [/hiperpotasemia/, /hiperkalemia/, /sinusoidal/, /hipopotasemia/, /hipercalcemia/, /hipocalcemia/, /hipomagnesemia/, /hipermagnesemia/, /acidosis/, /cetoacidosis/, /hipotermia/, /hipotiroidismo/, /mixedema/, /osborn/, /digital/, /digoxina/, /betabloqueant/, /calcioantagonista/, /triciclic/, /amitriptilina/, /bicarbonato/, /flecainida/, /cocaina/, /canales\s*de\s*sodio/],
+    patterns: [/hiperpotasemia/, /hiperkalemia/, /sinusoidal/, /sinusoide/, /sinoventricular/, /pre[\s-]*sinusoidal/, /hipopotasemia/, /hipercalcemia/, /hipocalcemia/, /hipomagnesemia/, /hipermagnesemia/, /acidosis/, /cetoacidosis/, /hipotermia/, /hipotiroidismo/, /mixedema/, /osborn/, /digital/, /digoxina/, /betabloqueant/, /calcioantagonista/, /triciclic/, /amitriptilina/, /bicarbonato/, /flecainida/, /cocaina/, /canales\s*de\s*sodio/],
     test: (r) => r.megaCategory === 'electrolitos_metabolicos' || r.id === 'bidirectional_vt' || r.id === 'cpvt',
     boost: 12,
+  },
+  {
+    label: 'Hiperpotasemia pre-sinusoidal (sinusoide agudo / ritmo sinoventricular)',
+    patterns: [/sinusoide\s*agudo/, /pre[\s-]*sinusoidal/, /presinusoidal/, /antes\s*de\s*la\s*onda\s*sinusoidal/, /sinoventricular/, /qrs\s*(?:muy\s*)?(?:ancho|ensanchado).*(?:onda\s*t|t\s*picuda)/],
+    test: (r) => r.id === 'hyperkalemia_pre_sinusoidal' || r.id === 'hyperkalemia_sinoventricular',
+    boost: 16,
   },
   {
     label: 'Aberrancia de Ashman / Fase 3 / Fase 4 / PAC aberrante / Fenómeno R-sobre-T',
