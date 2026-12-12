@@ -233,6 +233,7 @@ const ClinicalMonitorBackdrop: React.FC<{ idPrefix: string; title: string; subti
 interface AtlasDiagramProps {
   kind: AtlasDiagramKind;
   hybridView: 'diagram' | 'plate';
+  electrodeView?: 'standard' | 'right' | 'posterior';
   isPlaying: boolean;
   hasAnimated?: boolean;
   phaseProgress: number;
@@ -243,6 +244,7 @@ interface AtlasDiagramProps {
 export const AtlasProfessionalDiagram: React.FC<AtlasDiagramProps> = ({
   kind,
   hybridView,
+  electrodeView = 'standard',
   isPlaying,
   hasAnimated,
   phaseProgress,
@@ -791,8 +793,106 @@ export const AtlasProfessionalDiagram: React.FC<AtlasDiagramProps> = ({
 
   // 7. Electrodes plate overlay
   if (kind === 'electrodes_plate') {
+    if (electrodeView === 'right') {
+      return (
+        <g transform="scale(0.5)" pointerEvents="none">
+          <g stroke="#BAE6FD" strokeOpacity="0.42" strokeWidth="1.4" strokeDasharray="6 5">
+            <line x1="308" y1="108" x2="308" y2="356" />
+            <line x1="274" y1="156" x2="274" y2="356" />
+            <line x1="242" y1="180" x2="242" y2="356" />
+          </g>
+          <g fill="#BAE6FD" fillOpacity="0.88" fontSize="10.5" fontFamily={FONT_MONO} textAnchor="middle">
+            <text x="308" y="372">LMC der</text>
+            <text x="274" y="372">LAA der</text>
+            <text x="242" y="372">LAM der</text>
+          </g>
+          <g fill="#CBD9EC" fillOpacity="0.78" fontSize="12" fontFamily={FONT_MONO}>
+            <text x="28" y="36">DER. PACIENTE</text>
+            <text x="772" y="36" textAnchor="end">IZQ. PACIENTE</text>
+          </g>
+          <path
+            d="M 368 228 L 338 252 L 308 276 L 242 276"
+            fill="none"
+            stroke="#38BDF8"
+            strokeOpacity="0.7"
+            strokeWidth="2.4"
+            strokeDasharray="6 4"
+          />
+          {showAnim && (
+            <circle
+              cx={308}
+              cy={276}
+              r={22 + phaseProgress * 22}
+              fill="none"
+              stroke="#38BDF8"
+              strokeOpacity={Math.max(0.25, 1 - phaseProgress * 0.75)}
+              strokeWidth="3.5"
+            />
+          )}
+        </g>
+      );
+    }
+
+    if (electrodeView === 'posterior') {
+      return (
+        <g transform="scale(0.5)" pointerEvents="none">
+          <g stroke="#BAE6FD" strokeOpacity="0.45" strokeWidth="1.4" strokeDasharray="6 5">
+            <line x1="248" y1="176" x2="248" y2="356" />
+            <line x1="308" y1="136" x2="308" y2="356" />
+            <line x1="368" y1="116" x2="368" y2="356" />
+          </g>
+          <line x1="220" y1="276" x2="392" y2="276" stroke="#38BDF8" strokeOpacity="0.38" strokeWidth="1.4" strokeDasharray="4 4" />
+          <g fill="#BAE6FD" fillOpacity="0.88" fontSize="10.5" fontFamily={FONT_MONO} textAnchor="middle">
+            <text x="248" y="372">LAP</text>
+            <text x="308" y="372">LME</text>
+            <text x="368" y="372">LPV</text>
+          </g>
+          <text x="308" y="246" fill="#E5B85C" fillOpacity="0.85" fontSize="9.5" fontFamily={FONT_MONO} textAnchor="middle">
+            ÁNG. ESCAPULAR
+          </text>
+          <g fill="#CBD9EC" fillOpacity="0.78" fontSize="12" fontFamily={FONT_MONO}>
+            <text x="28" y="36">IZQ. PACIENTE (DORSO)</text>
+            <text x="772" y="36" textAnchor="end">DER. PACIENTE (DORSO)</text>
+          </g>
+          <path
+            d="M 248 276 L 308 276 L 368 276"
+            fill="none"
+            stroke="#E5B85C"
+            strokeOpacity="0.75"
+            strokeWidth="2.4"
+            strokeDasharray="6 4"
+          />
+          {showAnim && (
+            <circle
+              cx={308}
+              cy={276}
+              r={22 + phaseProgress * 22}
+              fill="none"
+              stroke="#E5B85C"
+              strokeOpacity={Math.max(0.25, 1 - phaseProgress * 0.75)}
+              strokeWidth="3.5"
+            />
+          )}
+        </g>
+      );
+    }
+
     return (
       <g transform="scale(0.5)" pointerEvents="none">
+        <g stroke="#BAE6FD" strokeOpacity="0.36" strokeWidth="1.3" strokeDasharray="6 5">
+          <line x1="492" y1="108" x2="492" y2="356" />
+          <line x1="526" y1="156" x2="526" y2="356" />
+          <line x1="558" y1="180" x2="558" y2="356" />
+        </g>
+        <g fill="#BAE6FD" fillOpacity="0.82" fontSize="10.5" fontFamily={FONT_MONO} textAnchor="middle">
+          <text x="492" y="372">LMC</text>
+          <text x="526" y="372">LAA</text>
+          <text x="558" y="372">LAM</text>
+        </g>
+        <g fill="#CBD9EC" fillOpacity="0.76" fontSize="12" fontFamily={FONT_MONO}>
+          <text x="28" y="36">DER. PACIENTE</text>
+          <text x="772" y="36" textAnchor="end">IZQ. PACIENTE</text>
+        </g>
         <path
           d="M 368 228 L 432 228 Q 462 252 492 276 L 558 276"
           fill="none"

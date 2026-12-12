@@ -14,6 +14,7 @@ import {
 } from 'lucide-react';
 import conductionImg from '../../assets/images/cardiac_conduction_system_1796634056969.jpg';
 import torsoElectrodesImg from '../../assets/images/ecg_torso_clean_1796634185360.jpg';
+import torsoPosteriorImg from '../../assets/images/ecg_torso_posterior_1797099720045.jpg';
 import cardiacAnatomyImg from '../../assets/images/atlas_cardiac_anatomy_valves_1796671384241.jpg';
 import coronaryArteriesImg from '../../assets/images/atlas_coronary_arteries_heart_1796671386755.jpg';
 import cardiacVectorsImg from '../../assets/images/atlas_cardiac_vectors_torso_1796671386190.jpg';
@@ -114,6 +115,7 @@ export const VisualAtlasStage: React.FC<VisualAtlasStageProps> = ({
   const [animStepIdx, setAnimStepIdx] = useState<number>(0);
   const [animTick, setAnimTick] = useState<number>(0);
   const [hybridView, setHybridView] = useState<'diagram' | 'plate'>('diagram');
+  const [electrodeView, setElectrodeView] = useState<'standard' | 'right' | 'posterior'>('standard');
   const [fullscreen, setFullscreen] = useState<boolean>(false);
   const [mirroredSnap, setMirroredSnap] = useState<AtlasSyncSnapshot | null>(() =>
     mirrorOnly && syncKey ? atlasSyncSnapshots.get(syncKey) ?? null : null
@@ -127,6 +129,7 @@ export const VisualAtlasStage: React.FC<VisualAtlasStageProps> = ({
   useEffect(() => {
     const autoPlay = AUTO_PLAY_KINDS.has(atlas.diagramKind);
     setInternalHotspotId(atlas.hotspots[0]?.id ?? '');
+    setElectrodeView('standard');
     setAnimStepIdx(0);
     setAnimTick(0);
     setIsPlaying(autoPlay);
@@ -248,9 +251,26 @@ export const VisualAtlasStage: React.FC<VisualAtlasStageProps> = ({
 
   const handleHotspotClick = (hs: AtlasHotspot) => {
     setInternalHotspotId(hs.id);
+    if (atlas.diagramKind === 'electrodes_plate') {
+      setElectrodeView(hs.electrodeView ?? 'standard');
+    }
     onSelectHotspot?.(hs);
     if (exerciseActive) {
       onExerciseHotspotPick?.(hs.id);
+    }
+  };
+
+  const handleSwitchElectrodeView = (nextView: 'standard' | 'right' | 'posterior') => {
+    setElectrodeView(nextView);
+    const currentView = activeHotspot?.electrodeView ?? 'standard';
+    if (currentView !== nextView) {
+      const target =
+        atlas.hotspots.find((h) => (h.electrodeView ?? 'standard') === nextView) ??
+        atlas.hotspots[0];
+      if (target) {
+        setInternalHotspotId(target.id);
+        onSelectHotspot?.(target);
+      }
     }
   };
 
@@ -265,13 +285,36 @@ export const VisualAtlasStage: React.FC<VisualAtlasStageProps> = ({
 
   const phaseProgress = (effectiveTick % 120) / 120;
 
+  const isElectrodesPlate = atlas.diagramKind === 'electrodes_plate';
+  const visibleHotspots = useMemo(() => {
+    if (!isElectrodesPlate) return atlas.hotspots;
+    return atlas.hotspots.filter((hs) => {
+      const view = hs.electrodeView ?? 'standard';
+      if (electrodeView === 'right') {
+        return view === 'right' || hs.id === 'V1' || hs.id === 'V2';
+      }
+      return view === electrodeView;
+    });
+  }, [atlas.hotspots, isElectrodesPlate, electrodeView]);
+
   const renderStageCanvas = (isModal: boolean) => {
+    const plateSrc =
+      isElectrodesPlate && electrodeView === 'posterior'
+        ? torsoPosteriorImg
+        : atlas.imageKey
+          ? IMAGE_MAP[atlas.imageKey]
+          : undefined;
+
     const stageArtwork = (
       <>
-        {showPhotoBackground && atlas.imageKey && (
+        {showPhotoBackground && plateSrc && (
           <img
-            src={IMAGE_MAP[atlas.imageKey]}
-            alt={atlas.title}
+            src={plateSrc}
+            alt={
+              isElectrodesPlate && electrodeView === 'posterior'
+                ? `${atlas.title} — vista dorsal posterior`
+                : atlas.title
+            }
             className="w-full h-full object-cover block"
             draggable={false}
             referrerPolicy="no-referrer"
@@ -287,6 +330,7 @@ export const VisualAtlasStage: React.FC<VisualAtlasStageProps> = ({
           <AtlasProfessionalDiagram
             kind={atlas.diagramKind}
             hybridView={hybridView}
+            electrodeView={isElectrodesPlate ? electrodeView : 'standard'}
             isPlaying={effectiveIsPlaying}
             hasAnimated={effectiveHasAnimated}
             phaseProgress={phaseProgress}
@@ -296,9 +340,13 @@ export const VisualAtlasStage: React.FC<VisualAtlasStageProps> = ({
 
           {/* Interactive Numbered Anatomical / Conceptual Hotspots */}
           {showMarkers &&
-            atlas.hotspots.map((hs) => {
+            visibleHotspots.map((hs) => {
               const active = hs.id === activeHotspot?.id;
-              const r = compact ? (active ? 10 : 8.2) : active ? 11 : 9;
+              const isSternalRef =
+                isElectrodesPlate &&
+                electrodeView === 'right' &&
+                (hs.id === 'V1' || hs.id === 'V2');
+              const r = compact ? (active ? 10 : 8.2) : active ? 11 : isSternalRef ? 7.4 : 9;
               return (
                 <g
                   key={hs.id}
@@ -307,6 +355,7 @@ export const VisualAtlasStage: React.FC<VisualAtlasStageProps> = ({
                   data-no-board-pan="true"
                   aria-label={`${hs.index}. ${hs.label}`}
                   className="cursor-pointer focus:outline-none"
+                  opacity={isSternalRef && !active ? 0.68 : 1}
                   onClick={(e) => {
                     e.stopPropagation();
                     handleHotspotClick(hs);
@@ -342,13 +391,19 @@ export const VisualAtlasStage: React.FC<VisualAtlasStageProps> = ({
                     x={hs.cx}
                     y={hs.cy + 0.5}
                     fill={active ? '#070C17' : '#FFFFFF'}
-                    fontSize="8.4"
+                    fontSize={
+                      isElectrodesPlate
+                        ? hs.shortLabel.split(' ')[0].length >= 3
+                          ? '5.4'
+                          : '6.6'
+                        : '8.4'
+                    }
                     fontWeight="700"
                     fontFamily="monospace"
                     textAnchor="middle"
                     dominantBaseline="central"
                   >
-                    {hs.index}
+                    {isElectrodesPlate ? hs.shortLabel.split(' ')[0] : hs.index}
                   </text>
                 </g>
               );
@@ -537,6 +592,41 @@ export const VisualAtlasStage: React.FC<VisualAtlasStageProps> = ({
       {/* Whiteboard Annotation & Loupe Toolbar (strictly above stage) */}
       {!compact && <DiagramAnnotatorToolbar controller={annotator} />}
 
+      {/* Anterior Standard / Right-sided / Posterior View Switch for Electrodes Atlas */}
+      {isElectrodesPlate && (
+        <div
+          role="group"
+          aria-label="Plano anatómico de electrodos"
+          className="grid grid-cols-3 border border-[#24344D] bg-[#0B1220] divide-x divide-[#24344D]"
+        >
+          {(
+            [
+              { id: 'standard' as const, label: 'Estándar (12)' },
+              { id: 'right' as const, label: 'Derechas (V3R–V6R)' },
+              { id: 'posterior' as const, label: 'Posteriores (V7–V9)' },
+            ]
+          ).map((v) => {
+            const active = electrodeView === v.id;
+            return (
+              <button
+                key={v.id}
+                type="button"
+                data-no-board-pan="true"
+                onClick={() => handleSwitchElectrodeView(v.id)}
+                aria-pressed={active}
+                className={`min-h-[34px] px-2 py-1 text-[11px] font-semibold transition-colors ${
+                  active
+                    ? 'bg-[#1B2942] text-[#38BDF8] shadow-[inset_0_-2px_0_0_#38BDF8]'
+                    : 'text-[#889DBB] hover:text-[#EDF4FC] hover:bg-[#131E33]'
+                }`}
+              >
+                {v.label}
+              </button>
+            );
+          })}
+        </div>
+      )}
+
       {/* Interactive Illustration Stage */}
       {renderStageCanvas(false)}
 
@@ -622,6 +712,30 @@ export const VisualAtlasStage: React.FC<VisualAtlasStageProps> = ({
                 {atlas.number}. {atlas.title}
               </div>
               <div className="flex flex-wrap items-center gap-1.5 max-w-full">
+                {isElectrodesPlate && (
+                  <div className="flex items-center border border-[#334A6D] bg-[#131E33] divide-x divide-[#334A6D]">
+                    {(
+                      [
+                        { id: 'standard' as const, label: 'Estándar' },
+                        { id: 'right' as const, label: 'Derechas' },
+                        { id: 'posterior' as const, label: 'Posteriores' },
+                      ]
+                    ).map((v) => (
+                      <button
+                        key={v.id}
+                        type="button"
+                        onClick={() => handleSwitchElectrodeView(v.id)}
+                        className={`min-h-[32px] px-2 py-1 text-[11px] font-semibold transition-colors ${
+                          electrodeView === v.id
+                            ? 'bg-[#1B2942] text-[#38BDF8]'
+                            : 'text-[#889DBB] hover:text-[#EDF4FC]'
+                        }`}
+                      >
+                        {v.label}
+                      </button>
+                    ))}
+                  </div>
+                )}
                 <button
                   type="button"
                   onClick={handleTogglePlay}

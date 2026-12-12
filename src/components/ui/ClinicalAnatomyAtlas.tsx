@@ -14,6 +14,7 @@ import {
   X,
 } from 'lucide-react';
 import torsoCleanImg from '../../assets/images/ecg_torso_clean_1796634185360.jpg';
+import torsoPosteriorImg from '../../assets/images/ecg_torso_posterior_1797099720045.jpg';
 import conductionSystemImg from '../../assets/images/cardiac_conduction_system_1796634056969.jpg';
 import {
   DiagramAnnotatorStage,
@@ -29,12 +30,13 @@ import { notifySubViewPushed, useBackInterceptor } from '../../utils/backNavigat
 
 type AtlasTab = 'electrodes' | 'conduction' | 'measurements' | 'hexaxial' | 'heart3d';
 type ColorStandard = 'iec' | 'aha';
+type ElectrodeView = 'standard' | 'right' | 'posterior';
 
 interface ElectrodePoint {
   id: string;
   labelIec: string;
   labelAha: string;
-  group: 'precordial' | 'limb';
+  group: 'precordial' | 'right' | 'posterior' | 'limb';
   /** Coordinates in 400x300 SVG space matching the 4:3 torso illustration */
   cx: number;
   cy: number;
@@ -249,6 +251,134 @@ const ELECTRODE_POINTS: ElectrodePoint[] = [
     tip: 'En ECG de reposo colócalo por encima del maléolo interno izquierdo; en prueba de esfuerzo o monitorización se sube a la fosa ilíaca izquierda.',
     relatedLead: 'aVF',
   },
+  // Right-sided precordial leads (V3R - V6R)
+  {
+    id: 'V3R',
+    labelIec: 'V3R',
+    labelAha: 'V3R',
+    group: 'right',
+    cx: 169,
+    cy: 126,
+    colorIec: '#20D69A',
+    colorAha: '#20D69A',
+    textIec: '#080E1A',
+    textAha: '#080E1A',
+    colorNameIec: 'Verde (C3 → Hemitórax der.)',
+    colorNameAha: 'Verde (V3 → Hemitórax der.)',
+    landmark: 'Punto medio entre V1 (4.° EIC der.) y V4R, en hemitórax derecho',
+    territory: 'Ventrículo derecho (pared anterior derecha)',
+    tip: 'Espejo exacto de V3 en el lado derecho del tórax. Se utiliza junto a V4R para confirmar extensión derecha en el IAM inferior.',
+    relatedLead: 'V1',
+  },
+  {
+    id: 'V4R',
+    labelIec: 'V4R',
+    labelAha: 'V4R',
+    group: 'right',
+    cx: 154,
+    cy: 138,
+    colorIec: '#9C5B34',
+    colorAha: '#3B82F6',
+    textIec: '#FFFFFF',
+    textAha: '#FFFFFF',
+    colorNameIec: 'Marrón (C4 → Hemitórax der.)',
+    colorNameAha: 'Azul (V4 → Hemitórax der.)',
+    landmark: '5.° espacio intercostal derecho, línea medioclavicular derecha (LMC der.)',
+    territory: 'Ventrículo derecho — derivación de referencia para IAM de VD',
+    tip: 'Elevación del ST ≥ 0,5 mm (o ≥ 1 mm en varones < 30 años) en V4R tiene alta sensibilidad y especificidad para infarto de ventrículo derecho (evitar nitratos).',
+    relatedLead: 'V1',
+  },
+  {
+    id: 'V5R',
+    labelIec: 'V5R',
+    labelAha: 'V5R',
+    group: 'right',
+    cx: 137,
+    cy: 138,
+    colorIec: '#1D2624',
+    colorAha: '#F97316',
+    textIec: '#F1F6F4',
+    textAha: '#080E1A',
+    colorNameIec: 'Negro (C5 → Hemitórax der.)',
+    colorNameAha: 'Naranja (V5 → Hemitórax der.)',
+    landmark: '5.° espacio intercostal derecho, línea axilar anterior derecha (LAA der.)',
+    territory: 'Pared lateral del ventrículo derecho',
+    tip: 'Se coloca en el mismo plano horizontal que V4R. Útil en dextrocardia o sospecha de compromiso extenso del ventrículo derecho.',
+    relatedLead: 'V1',
+  },
+  {
+    id: 'V6R',
+    labelIec: 'V6R',
+    labelAha: 'V6R',
+    group: 'right',
+    cx: 121,
+    cy: 138,
+    colorIec: '#8B5CF6',
+    colorAha: '#8B5CF6',
+    textIec: '#FFFFFF',
+    textAha: '#FFFFFF',
+    colorNameIec: 'Violeta (C6 → Hemitórax der.)',
+    colorNameAha: 'Violeta (V6 → Hemitórax der.)',
+    landmark: '5.° espacio intercostal derecho, línea axilar media derecha (LAM der.)',
+    territory: 'Cara lateral extrema derecha / Dextrocardia',
+    tip: 'Completa la serie derecha en espejo a V6. En dextrocardia verdadera muestra ondas R altas progresivas de V1 a V6R.',
+    relatedLead: 'V1',
+  },
+  // Posterior leads (V7 - V9)
+  {
+    id: 'V7',
+    labelIec: 'V7',
+    labelAha: 'V7',
+    group: 'posterior',
+    cx: 124,
+    cy: 138,
+    colorIec: '#9C5B34',
+    colorAha: '#3B82F6',
+    textIec: '#FFFFFF',
+    textAha: '#FFFFFF',
+    colorNameIec: 'Marrón (C4 → Dorso izq.)',
+    colorNameAha: 'Azul (V4 → Dorso izq.)',
+    landmark: '5.° espacio intercostal izquierdo, línea axilar posterior izquierda (LAP)',
+    territory: 'Cara posterior / inferolateral del ventrículo izquierdo',
+    tip: 'Sigue la misma línea horizontal de V4–V6 rodeando el tórax hacia la espalda. Solicitar siempre que exista descenso del ST en V1–V3.',
+    relatedLead: 'V6',
+  },
+  {
+    id: 'V8',
+    labelIec: 'V8',
+    labelAha: 'V8',
+    group: 'posterior',
+    cx: 154,
+    cy: 138,
+    colorIec: '#1D2624',
+    colorAha: '#F97316',
+    textIec: '#F1F6F4',
+    textAha: '#080E1A',
+    colorNameIec: 'Negro (C5 → Dorso izq.)',
+    colorNameAha: 'Naranja (V5 → Dorso izq.)',
+    landmark: '5.° espacio intercostal izquierdo, línea medioescapular (bajo ángulo inferior de la escápula)',
+    territory: 'Cara posterior verdadera del ventrículo izquierdo',
+    tip: 'Se alinea justo por debajo de la punta (ángulo inferior) de la escápula izquierda, al mismo nivel horizontal que V7 y V9. Elevación ST ≥ 0,5 mm confirma IAM posterior.',
+    relatedLead: 'V6',
+  },
+  {
+    id: 'V9',
+    labelIec: 'V9',
+    labelAha: 'V9',
+    group: 'posterior',
+    cx: 184,
+    cy: 138,
+    colorIec: '#8B5CF6',
+    colorAha: '#8B5CF6',
+    textIec: '#FFFFFF',
+    textAha: '#FFFFFF',
+    colorNameIec: 'Violeta (C6 → Dorso izq.)',
+    colorNameAha: 'Violeta (V6 → Dorso izq.)',
+    landmark: '5.° espacio intercostal izquierdo, línea paravertebral izquierda (LPV)',
+    territory: 'Cara posterior basal / paravertebral izquierda',
+    tip: 'Colocar pegado al borde izquierdo de la columna torácica al mismo nivel horizontal que V7–V8. Recuerda reetiquetar la tira impresa como V7–V8–V9.',
+    relatedLead: 'V6',
+  },
 ];
 
 const CONDUCTION_NODES: ConductionNode[] = [
@@ -391,6 +521,7 @@ export const ClinicalAnatomyAtlas: React.FC<ClinicalAnatomyAtlasProps> = ({
 }) => {
   const [tab, setTab] = useState<AtlasTab>(initialTab);
   const [standard, setStandard] = useState<ColorStandard>('iec');
+  const [electrodeView, setElectrodeView] = useState<ElectrodeView>('standard');
   const [showMarkers, setShowMarkers] = useState<boolean>(true);
   const [selectedElectrodeId, setSelectedElectrodeId] = useState<string>('V1');
   const [selectedNodeId, setSelectedNodeId] = useState<string>('sa');
@@ -407,6 +538,32 @@ export const ClinicalAnatomyAtlas: React.FC<ClinicalAnatomyAtlasProps> = ({
     ELECTRODE_POINTS.find((e) => e.id === selectedElectrodeId) ?? ELECTRODE_POINTS[0];
   const selectedNode =
     CONDUCTION_NODES.find((n) => n.id === selectedNodeId) ?? CONDUCTION_NODES[0];
+
+  const handleSelectElectrode = (pt: ElectrodePoint) => {
+    setSelectedElectrodeId(pt.id);
+    if (pt.group === 'right') {
+      setElectrodeView('right');
+    } else if (pt.group === 'posterior') {
+      setElectrodeView('posterior');
+    } else {
+      setElectrodeView('standard');
+    }
+  };
+
+  const handleSwitchElectrodeView = (nextView: ElectrodeView) => {
+    setElectrodeView(nextView);
+    if (nextView === 'right' && selectedElectrode.group !== 'right') {
+      setSelectedElectrodeId('V4R');
+    } else if (nextView === 'posterior' && selectedElectrode.group !== 'posterior') {
+      setSelectedElectrodeId('V8');
+    } else if (
+      nextView === 'standard' &&
+      selectedElectrode.group !== 'precordial' &&
+      selectedElectrode.group !== 'limb'
+    ) {
+      setSelectedElectrodeId('V1');
+    }
+  };
 
   useEffect(() => {
     if (fullscreen) {
@@ -433,60 +590,167 @@ export const ClinicalAnatomyAtlas: React.FC<ClinicalAnatomyAtlasProps> = ({
 
   const renderIllustrationStage = (isModal: boolean) => {
     if (tab === 'electrodes') {
+      const visibleElectrodes = ELECTRODE_POINTS.filter((pt) => {
+        if (electrodeView === 'standard') {
+          return pt.group === 'precordial' || pt.group === 'limb';
+        }
+        if (electrodeView === 'right') {
+          return pt.group === 'right' || pt.id === 'V1' || pt.id === 'V2';
+        }
+        return pt.group === 'posterior';
+      });
+
       const content = (
         <>
           <img
-            src={torsoCleanImg}
-            alt="Ilustración anatómica de tórax y extremidades para colocación de electrodos de ECG de 12 derivaciones"
+            src={electrodeView === 'posterior' ? torsoPosteriorImg : torsoCleanImg}
+            alt={
+              electrodeView === 'posterior'
+                ? 'Ilustración anatómica posterior del tórax para colocación de derivaciones V7, V8 y V9'
+                : electrodeView === 'right'
+                  ? 'Ilustración anatómica anterior del tórax para colocación de derivaciones derechas V3R a V6R'
+                  : 'Ilustración anatómica de tórax y extremidades para colocación de electrodos de ECG de 12 derivaciones'
+            }
             className="w-full h-full object-cover block"
             draggable={false}
+            referrerPolicy="no-referrer"
           />
           {showMarkers && (
             <svg
               viewBox="0 0 400 300"
               className="absolute inset-0 w-full h-full"
               role="group"
-              aria-label="Marcadores interactivos de electrodos de 12 derivaciones"
+              aria-label={
+                electrodeView === 'posterior'
+                  ? 'Marcadores interactivos de derivaciones posteriores V7, V8 y V9'
+                  : electrodeView === 'right'
+                    ? 'Marcadores interactivos de derivaciones derechas V3R a V6R'
+                    : 'Marcadores interactivos de electrodos de 12 derivaciones'
+              }
             >
-              {/* Subtle anatomical vertical reference lines (patient's left chest) */}
-              <g stroke="#BAE6FD" strokeOpacity="0.4" strokeWidth="0.7" strokeDasharray="3 2.5">
-                <line x1="246" y1="54" x2="246" y2="178" />
-                <line x1="263" y1="78" x2="263" y2="178" />
-                <line x1="279" y1="90" x2="279" y2="178" />
-              </g>
-              {/* Horizontal 4th & 5th ICS guide hints */}
-              <g stroke="#38BDF8" strokeOpacity="0.28" strokeWidth="0.6" strokeDasharray="2 2">
-                <line x1="170" y1="114" x2="229" y2="114" />
-                <line x1="234" y1="138" x2="290" y2="138" />
-              </g>
-              {/* Tiny clinical line abbreviations */}
-              <g fill="#BAE6FD" fillOpacity="0.82" fontSize="5.2" fontFamily="monospace" textAnchor="middle">
-                <text x="246" y="185">LMC</text>
-                <text x="263" y="185">LAA</text>
-                <text x="279" y="185">LAM</text>
-              </g>
-              {/* Left / Right patient orientation indicator */}
-              <g fill="#CBD9EC" fillOpacity="0.72" fontSize="6" fontFamily="monospace">
-                <text x="14" y="18">DER. PACIENTE</text>
-                <text x="386" y="18" textAnchor="end">IZQ. PACIENTE</text>
-              </g>
+              {electrodeView === 'standard' && (
+                <>
+                  {/* Subtle anatomical vertical reference lines (patient's left chest) */}
+                  <g stroke="#BAE6FD" strokeOpacity="0.4" strokeWidth="0.7" strokeDasharray="3 2.5">
+                    <line x1="246" y1="54" x2="246" y2="178" />
+                    <line x1="263" y1="78" x2="263" y2="178" />
+                    <line x1="279" y1="90" x2="279" y2="178" />
+                  </g>
+                  {/* Horizontal 4th & 5th ICS guide hints */}
+                  <g stroke="#38BDF8" strokeOpacity="0.28" strokeWidth="0.6" strokeDasharray="2 2">
+                    <line x1="170" y1="114" x2="229" y2="114" />
+                    <line x1="234" y1="138" x2="290" y2="138" />
+                  </g>
+                  {/* Tiny clinical line abbreviations */}
+                  <g fill="#BAE6FD" fillOpacity="0.82" fontSize="5.2" fontFamily="monospace" textAnchor="middle">
+                    <text x="246" y="185">LMC</text>
+                    <text x="263" y="185">LAA</text>
+                    <text x="279" y="185">LAM</text>
+                  </g>
+                  {/* Soft curved connector between V1-V6 */}
+                  <polyline
+                    points="184,114 216,114 231,126 246,138 263,138 279,138"
+                    fill="none"
+                    stroke="#FFFFFF"
+                    strokeOpacity="0.32"
+                    strokeWidth="0.9"
+                  />
+                </>
+              )}
 
-              {/* Soft curved connector between V1-V6 */}
-              <polyline
-                points="184,114 216,114 231,126 246,138 263,138 279,138"
-                fill="none"
-                stroke="#FFFFFF"
-                strokeOpacity="0.32"
-                strokeWidth="0.9"
-              />
+              {electrodeView === 'right' && (
+                <>
+                  {/* Subtle anatomical vertical reference lines (patient's right chest) */}
+                  <g stroke="#BAE6FD" strokeOpacity="0.42" strokeWidth="0.7" strokeDasharray="3 2.5">
+                    <line x1="154" y1="54" x2="154" y2="178" />
+                    <line x1="137" y1="78" x2="137" y2="178" />
+                    <line x1="121" y1="90" x2="121" y2="178" />
+                  </g>
+                  {/* Horizontal 4th & 5th ICS guide hints */}
+                  <g stroke="#38BDF8" strokeOpacity="0.28" strokeWidth="0.6" strokeDasharray="2 2">
+                    <line x1="170" y1="114" x2="229" y2="114" />
+                    <line x1="110" y1="138" x2="168" y2="138" />
+                  </g>
+                  <g fill="#BAE6FD" fillOpacity="0.85" fontSize="5.2" fontFamily="monospace" textAnchor="middle">
+                    <text x="154" y="185">LMC der</text>
+                    <text x="137" y="185">LAA der</text>
+                    <text x="121" y="185">LAM der</text>
+                  </g>
+                  {/* Curved connector from V1 through V3R-V6R */}
+                  <polyline
+                    points="184,114 169,126 154,138 137,138 121,138"
+                    fill="none"
+                    stroke="#38BDF8"
+                    strokeOpacity="0.55"
+                    strokeWidth="1.05"
+                  />
+                </>
+              )}
+
+              {electrodeView === 'posterior' && (
+                <>
+                  {/* Posterior anatomical vertical lines (LAP, LME, LPV) */}
+                  <g stroke="#BAE6FD" strokeOpacity="0.42" strokeWidth="0.7" strokeDasharray="3 2.5">
+                    <line x1="124" y1="88" x2="124" y2="178" />
+                    <line x1="154" y1="68" x2="154" y2="178" />
+                    <line x1="184" y1="58" x2="184" y2="178" />
+                  </g>
+                  {/* 5th ICS posterior horizontal continuation */}
+                  <g stroke="#38BDF8" strokeOpacity="0.35" strokeWidth="0.7" strokeDasharray="2 2">
+                    <line x1="110" y1="138" x2="196" y2="138" />
+                  </g>
+                  <g fill="#BAE6FD" fillOpacity="0.85" fontSize="5.2" fontFamily="monospace" textAnchor="middle">
+                    <text x="124" y="185">LAP</text>
+                    <text x="154" y="185">LME</text>
+                    <text x="184" y="185">LPV</text>
+                  </g>
+                  <text
+                    x="154"
+                    y="124"
+                    fill="#E5B85C"
+                    fillOpacity="0.82"
+                    fontSize="4.6"
+                    fontFamily="monospace"
+                    textAnchor="middle"
+                  >
+                    ÁNG. ESCAPULAR
+                  </text>
+                  <polyline
+                    points="124,138 154,138 184,138"
+                    fill="none"
+                    stroke="#E5B85C"
+                    strokeOpacity="0.58"
+                    strokeWidth="1.05"
+                  />
+                </>
+              )}
+
+              {/* Left / Right patient orientation indicator */}
+              <g fill="#CBD9EC" fillOpacity="0.75" fontSize="6" fontFamily="monospace">
+                <text x="14" y="18">
+                  {electrodeView === 'posterior' ? 'IZQ. PACIENTE (DORSO)' : 'DER. PACIENTE'}
+                </text>
+                <text x="386" y="18" textAnchor="end">
+                  {electrodeView === 'posterior' ? 'DER. PACIENTE (DORSO)' : 'IZQ. PACIENTE'}
+                </text>
+              </g>
 
               {/* Electrode discs */}
-              {ELECTRODE_POINTS.map((pt) => {
+              {visibleElectrodes.map((pt) => {
                 const active = pt.id === selectedElectrode.id;
+                const isSternalRef = electrodeView === 'right' && (pt.id === 'V1' || pt.id === 'V2');
                 const fill = standard === 'iec' ? pt.colorIec : pt.colorAha;
                 const textFill = standard === 'iec' ? pt.textIec : pt.textAha;
                 const label = standard === 'iec' ? pt.labelIec : pt.labelAha;
-                const r = pt.group === 'limb' ? (active ? 10.5 : 8.5) : active ? 8.2 : 6.8;
+                const baseR =
+                  pt.group === 'limb'
+                    ? 8.5
+                    : pt.group === 'right' || pt.group === 'posterior'
+                      ? 7.4
+                      : isSternalRef
+                        ? 5.8
+                        : 6.8;
+                const r = active ? baseR + 1.6 : baseR;
 
                 return (
                   <g
@@ -495,11 +759,12 @@ export const ClinicalAnatomyAtlas: React.FC<ClinicalAnatomyAtlasProps> = ({
                     tabIndex={0}
                     aria-label={`${label}: ${pt.landmark}`}
                     className="cursor-pointer focus:outline-none"
-                    onClick={() => setSelectedElectrodeId(pt.id)}
+                    opacity={isSternalRef && !active ? 0.68 : 1}
+                    onClick={() => handleSelectElectrode(pt)}
                     onKeyDown={(e) => {
                       if (e.key === 'Enter' || e.key === ' ') {
                         e.preventDefault();
-                        setSelectedElectrodeId(pt.id);
+                        handleSelectElectrode(pt);
                       }
                     }}
                   >
@@ -539,7 +804,13 @@ export const ClinicalAnatomyAtlas: React.FC<ClinicalAnatomyAtlasProps> = ({
                       x={pt.cx}
                       y={pt.cy + 0.4}
                       fill={textFill}
-                      fontSize={pt.group === 'limb' ? '6.6' : '5.4'}
+                      fontSize={
+                        pt.group === 'limb'
+                          ? '6.6'
+                          : label.length >= 3
+                            ? '4.8'
+                            : '5.4'
+                      }
                       fontWeight="700"
                       fontFamily="monospace"
                       textAnchor="middle"
@@ -818,7 +1089,7 @@ export const ClinicalAnatomyAtlas: React.FC<ClinicalAnatomyAtlasProps> = ({
           [
             {
               id: 'electrodes' as const,
-              fullLabel: 'Electrodos (12 Derivaciones)',
+              fullLabel: 'Electrodos (12+ Deriv.)',
               icon: Stethoscope,
             },
             {
@@ -881,11 +1152,47 @@ export const ClinicalAnatomyAtlas: React.FC<ClinicalAnatomyAtlasProps> = ({
       <div className="grid grid-cols-1 xl:grid-cols-12 divide-y xl:divide-y-0 xl:divide-x divide-[#24344D]">
         {/* Illustration Frame */}
         <div className="xl:col-span-7 p-3 sm:p-4 bg-[#0F172A] space-y-2.5">
+          {tab === 'electrodes' && (
+            <div
+              role="group"
+              aria-label="Vista anatómica de electrodos"
+              className="grid grid-cols-3 border border-[#24344D] bg-[#0B1220] divide-x divide-[#24344D]"
+            >
+              {(
+                [
+                  { id: 'standard' as const, label: 'Estándar (12)' },
+                  { id: 'right' as const, label: 'Derechas (V3R–V6R)' },
+                  { id: 'posterior' as const, label: 'Posteriores (V7–V9)' },
+                ]
+              ).map((v) => {
+                const active = electrodeView === v.id;
+                return (
+                  <button
+                    key={v.id}
+                    type="button"
+                    onClick={() => handleSwitchElectrodeView(v.id)}
+                    aria-pressed={active}
+                    className={`min-h-[34px] px-2 py-1 text-[11px] font-semibold transition-colors ${
+                      active
+                        ? 'bg-[#1B2942] text-[#38BDF8] shadow-[inset_0_-2px_0_0_#38BDF8]'
+                        : 'text-[#889DBB] hover:text-[#EDF4FC] hover:bg-[#131E33]'
+                    }`}
+                  >
+                    {v.label}
+                  </button>
+                );
+              })}
+            </div>
+          )}
           {!compact && <DiagramAnnotatorToolbar controller={annotator} />}
           {renderIllustrationStage(false)}
           <p className="mt-2 text-[11px] text-[#889DBB] leading-relaxed">
             {tab === 'electrodes'
-              ? `Código ${standard.toUpperCase()} (${standard === 'iec' ? 'Europa / Internacional' : 'AHA / América'}). En ECG estándar de reposo los electrodos periféricos van en muñecas y tobillos (referencia distal mostrada para visualización completa).`
+              ? electrodeView === 'right'
+                ? `Derivaciones derechas (${standard.toUpperCase()}): espejan V3–V6 sobre el hemitórax derecho (5.° EIC LMC/LAA/LAM derechas). Clave en IAM inferior para descartar infarto del VD.`
+                : electrodeView === 'posterior'
+                  ? `Derivaciones posteriores (${standard.toUpperCase()}): V7 (LAP), V8 (medioescapular bajo la punta de la escápula) y V9 (paravertebral izq.) en el 5.° EIC posterior. Clave si hay descenso del ST en V1–V3.`
+                  : `Código ${standard.toUpperCase()} (${standard === 'iec' ? 'Europa / Internacional' : 'AHA / América'}). En ECG estándar de reposo los electrodos periféricos van en muñecas y tobillos (referencia distal mostrada para visualización completa).`
               : 'Representación anatómica del impulso eléctrico: nodo SA → vías internodales → nodo AV → haz de His → ramas derecha e izquierda → red de Purkinje.'}
           </p>
         </div>
@@ -899,14 +1206,18 @@ export const ClinicalAnatomyAtlas: React.FC<ClinicalAnatomyAtlasProps> = ({
                 <div className="border border-[#24344D] bg-[#0B1220] p-3.5 space-y-2.5">
                   <div className="flex items-center justify-between gap-2">
                     <div className="flex items-center gap-2.5">
-                      <span className="inline-flex items-center justify-center w-8 h-8 border border-[#334A6D] bg-[#131E33] text-xs font-mono-tabular font-bold text-[#38BDF8]">
+                      <span className="inline-flex items-center justify-center min-w-[2rem] h-8 px-1 border border-[#334A6D] bg-[#131E33] text-xs font-mono-tabular font-bold text-[#38BDF8]">
                         {standard === 'iec' ? selectedElectrode.labelIec : selectedElectrode.labelAha}
                       </span>
                       <div>
                         <div className="text-xs font-semibold text-[#EDF4FC]">
                           {selectedElectrode.group === 'precordial'
                             ? `Derivación Precordial ${selectedElectrode.id}`
-                            : `Electrodo Periférico ${selectedElectrode.id}`}
+                            : selectedElectrode.group === 'right'
+                              ? `Derivación Derecha ${selectedElectrode.id}`
+                              : selectedElectrode.group === 'posterior'
+                                ? `Derivación Posterior ${selectedElectrode.id}`
+                                : `Electrodo Periférico ${selectedElectrode.id}`}
                         </div>
                         <div className="text-[11px] font-mono-tabular text-[#889DBB]">
                           {standard === 'iec'
@@ -916,7 +1227,13 @@ export const ClinicalAnatomyAtlas: React.FC<ClinicalAnatomyAtlasProps> = ({
                       </div>
                     </div>
                     <span className="text-[10px] font-mono-tabular px-2 py-0.5 border border-[#24344D] bg-[#0F172A] text-[#BAE6FD]">
-                      {selectedElectrode.group === 'precordial' ? 'PLANO HORIZONTAL' : 'PLANO FRONTAL'}
+                      {selectedElectrode.group === 'precordial'
+                        ? 'PLANO HORIZONTAL'
+                        : selectedElectrode.group === 'right'
+                          ? 'TÓRAX DERECHO'
+                          : selectedElectrode.group === 'posterior'
+                            ? 'CARA POSTERIOR'
+                            : 'PLANO FRONTAL'}
                     </span>
                   </div>
 
@@ -938,7 +1255,7 @@ export const ClinicalAnatomyAtlas: React.FC<ClinicalAnatomyAtlasProps> = ({
                 {/* Quick selector grids */}
                 <div className="space-y-2">
                   <div className="text-[10px] font-mono-tabular uppercase tracking-wider text-[#889DBB]">
-                    Precordiales (V1 – V6)
+                    Precordiales estándar (V1 – V6)
                   </div>
                   <div className="grid grid-cols-6 gap-1.5">
                     {ELECTRODE_POINTS.filter((e) => e.group === 'precordial').map((pt) => {
@@ -948,7 +1265,7 @@ export const ClinicalAnatomyAtlas: React.FC<ClinicalAnatomyAtlasProps> = ({
                         <button
                           key={pt.id}
                           type="button"
-                          onClick={() => setSelectedElectrodeId(pt.id)}
+                          onClick={() => handleSelectElectrode(pt)}
                           className={`min-h-[36px] text-xs font-mono-tabular font-semibold border transition-colors ${
                             active
                               ? 'bg-[#38BDF8]/15 border-[#38BDF8] text-[#38BDF8]'
@@ -959,6 +1276,58 @@ export const ClinicalAnatomyAtlas: React.FC<ClinicalAnatomyAtlasProps> = ({
                         </button>
                       );
                     })}
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                  <div className="space-y-1.5">
+                    <div className="text-[10px] font-mono-tabular uppercase tracking-wider text-[#889DBB]">
+                      Derechas (V3R – V6R)
+                    </div>
+                    <div className="grid grid-cols-4 gap-1.5">
+                      {ELECTRODE_POINTS.filter((e) => e.group === 'right').map((pt) => {
+                        const active = pt.id === selectedElectrode.id;
+                        return (
+                          <button
+                            key={pt.id}
+                            type="button"
+                            onClick={() => handleSelectElectrode(pt)}
+                            className={`min-h-[34px] text-[11px] font-mono-tabular font-semibold border transition-colors ${
+                              active
+                                ? 'bg-[#38BDF8]/15 border-[#38BDF8] text-[#38BDF8]'
+                                : 'bg-[#0B1220] border-[#24344D] text-[#CBD9EC] hover:bg-[#1B2942]'
+                            }`}
+                          >
+                            {pt.id}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <div className="text-[10px] font-mono-tabular uppercase tracking-wider text-[#889DBB]">
+                      Posteriores (V7 – V9)
+                    </div>
+                    <div className="grid grid-cols-3 gap-1.5">
+                      {ELECTRODE_POINTS.filter((e) => e.group === 'posterior').map((pt) => {
+                        const active = pt.id === selectedElectrode.id;
+                        return (
+                          <button
+                            key={pt.id}
+                            type="button"
+                            onClick={() => handleSelectElectrode(pt)}
+                            className={`min-h-[34px] text-[11px] font-mono-tabular font-semibold border transition-colors ${
+                              active
+                                ? 'bg-[#E5B85C]/15 border-[#E5B85C] text-[#E5B85C]'
+                                : 'bg-[#0B1220] border-[#24344D] text-[#CBD9EC] hover:bg-[#1B2942]'
+                            }`}
+                          >
+                            {pt.id}
+                          </button>
+                        );
+                      })}
+                    </div>
                   </div>
                 </div>
 
@@ -974,7 +1343,7 @@ export const ClinicalAnatomyAtlas: React.FC<ClinicalAnatomyAtlasProps> = ({
                         <button
                           key={pt.id}
                           type="button"
-                          onClick={() => setSelectedElectrodeId(pt.id)}
+                          onClick={() => handleSelectElectrode(pt)}
                           className={`min-h-[36px] px-2 text-xs font-mono-tabular font-semibold border transition-colors ${
                             active
                               ? 'bg-[#38BDF8]/15 border-[#38BDF8] text-[#38BDF8]'
@@ -992,7 +1361,7 @@ export const ClinicalAnatomyAtlas: React.FC<ClinicalAnatomyAtlasProps> = ({
               {/* Quick reference cheat row */}
               <div className="border-t border-[#24344D] pt-3 flex flex-wrap items-center justify-between gap-2 text-[11px] text-[#889DBB]">
                 <span>
-                  LMC: Medioclavicular · LAA: Axilar anterior · LAM: Axilar media
+                  LMC: Medioclavicular · LAA/LAP: Axilar ant./post. · LME: Medioescapular · LPV: Paravertebral
                 </span>
               </div>
             </>
@@ -1099,10 +1468,40 @@ export const ClinicalAnatomyAtlas: React.FC<ClinicalAnatomyAtlasProps> = ({
             <div className="px-3.5 py-2.5 border-b border-[#24344D] flex flex-wrap items-center justify-between gap-2 shrink-0">
               <div className="text-xs sm:text-sm font-semibold text-[#EDF4FC] leading-snug min-w-0 flex-1 break-words">
                 {tab === 'electrodes'
-                  ? `Colocación de Electrodos (12 Derivaciones · ${standard.toUpperCase()})`
+                  ? `Colocación de Electrodos (${
+                      electrodeView === 'right'
+                        ? 'Derechas V3R–V6R'
+                        : electrodeView === 'posterior'
+                          ? 'Posteriores V7–V9'
+                          : '12 Derivaciones'
+                    } · ${standard.toUpperCase()})`
                   : 'Sistema de Conducción Eléctrico Cardíaco'}
               </div>
               <div className="flex flex-wrap items-center gap-2 max-w-full">
+                {tab === 'electrodes' && (
+                  <div className="flex items-center border border-[#24344D] bg-[#0B1220] divide-x divide-[#24344D]">
+                    {(
+                      [
+                        { id: 'standard' as const, label: 'Estándar' },
+                        { id: 'right' as const, label: 'Derechas' },
+                        { id: 'posterior' as const, label: 'Posteriores' },
+                      ]
+                    ).map((v) => (
+                      <button
+                        key={v.id}
+                        type="button"
+                        onClick={() => handleSwitchElectrodeView(v.id)}
+                        className={`min-h-[32px] px-2 py-1 text-[11px] font-semibold transition-colors ${
+                          electrodeView === v.id
+                            ? 'bg-[#1B2942] text-[#38BDF8]'
+                            : 'text-[#889DBB] hover:text-[#EDF4FC]'
+                        }`}
+                      >
+                        {v.label}
+                      </button>
+                    ))}
+                  </div>
+                )}
                 {!compact && (
                   <>
                     <button

@@ -4,9 +4,12 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import {
   Activity,
+  Compass,
+  Layers,
   Pause,
   Play,
   RotateCcw,
+  SlidersHorizontal,
   ZoomIn,
   ZoomOut,
 } from 'lucide-react';
@@ -457,6 +460,45 @@ const FILTER_OPTIONS: Array<{
   { id: 'all', label: 'Todas', camPos: [2.85, 1.05, 6.75] },
 ];
 
+type AnatomicalPlaneId = 'coronal_frontal' | 'transversal' | 'sagital' | 'posterior';
+
+const ANATOMICAL_PLANE_PRESETS: Array<{
+  id: AnatomicalPlaneId;
+  label: string;
+  shortDesc: string;
+  camPos: [number, number, number];
+  accent: string;
+}> = [
+  {
+    id: 'coronal_frontal',
+    label: 'Coronal / Frontal',
+    shortDesc: 'Plano AP (I–III, aVR–aVF)',
+    camPos: [0.0, 0.15, 7.2],
+    accent: '#38BDF8',
+  },
+  {
+    id: 'transversal',
+    label: 'Transversal (Axial)',
+    shortDesc: 'Plano horizontal (V1–V9)',
+    camPos: [0.0, 7.2, 0.35],
+    accent: '#E5B85C',
+  },
+  {
+    id: 'sagital',
+    label: 'Sagital (Lateral)',
+    shortDesc: 'Eje anteroposterior',
+    camPos: [7.2, 0.2, 0.15],
+    accent: '#20D69A',
+  },
+  {
+    id: 'posterior',
+    label: 'Coronal Posterior',
+    shortDesc: 'Cara dorsal (V7–V9)',
+    camPos: [0.0, 0.15, -7.2],
+    accent: '#F472B6',
+  },
+];
+
 const HEART_CENTER = new THREE.Vector3(0.03, -0.04, 0.04);
 const DEFAULT_CAM_POS = new THREE.Vector3(2.85, 1.05, 6.75);
 const MIN_ZOOM_DIST = 1.35;
@@ -466,7 +508,10 @@ const MAX_ZOOM_DIST = 18.0;
 const _vA = new THREE.Vector3();
 const _vB = new THREE.Vector3();
 const _vC = new THREE.Vector3();
+const _camFwd = new THREE.Vector3();
 const _quat = new THREE.Quaternion();
+const _twistQuat = new THREE.Quaternion();
+const _tmpEuler = new THREE.Euler(0, 0, 0, 'YXZ');
 const _upVec = new THREE.Vector3(0, 1, 0);
 
 function detectSoftwareWebGL(): boolean {
@@ -936,21 +981,32 @@ export const Heart3DTerritoriesPanel: React.FC<Heart3DTerritoriesPanelProps> = (
   );
   const [selectedLeadId, setSelectedLeadId] = useState<LeadAxisId | null>(null);
   const [leadFilter, setLeadFilter] = useState<LeadFilterMode>('all');
+  const [activePlanePreset, setActivePlanePreset] = useState<AnatomicalPlaneId | null>(null);
+  const [showPlanes, setShowPlanes] = useState<boolean>(false);
+  const [showAxisControls, setShowAxisControls] = useState<boolean>(!compact);
+  const [heartRotDeg, setHeartRotDeg] = useState<{ coronal: number; frontal: number; transversal: number }>({
+    coronal: 0,
+    frontal: 0,
+    transversal: 0,
+  });
   // In Whiteboard compact mode, start paused for 0-CPU idle smoothness (1-click Play/Latido anytime)
   const [isBeating, setIsBeating] = useState<boolean>(!compact);
 
   const selectedTerritoryRef = useRef<TerritoryId | null>(selectedTerritoryId);
   const selectedLeadRef = useRef<LeadAxisId | null>(selectedLeadId);
   const leadFilterRef = useRef<LeadFilterMode>(leadFilter);
+  const showPlanesRef = useRef<boolean>(showPlanes);
   const isBeatingRef = useRef<boolean>(isBeating);
 
   selectedTerritoryRef.current = selectedTerritoryId;
   selectedLeadRef.current = selectedLeadId;
   leadFilterRef.current = leadFilter;
+  showPlanesRef.current = showPlanes;
   isBeatingRef.current = isBeating;
 
   const sceneControlRef = useRef<{
-    focusCamera: (pos: THREE.Vector3) => void;
+    focusCamera: (pos: THREE.Vector3, resetHeartRotation?: boolean) => void;
+    setHeartEulerDeg: (coronal: number, frontal: number, transversal: number) => void;
     resetView: () => void;
     zoomBy: (factor: number) => void;
     refreshVisuals: () => void;
@@ -1026,6 +1082,10 @@ export const Heart3DTerritoriesPanel: React.FC<Heart3DTerritoriesPanelProps> = (
     controls.minDistance = MIN_ZOOM_DIST;
     controls.maxDistance = MAX_ZOOM_DIST;
     controls.rotateSpeed = 0.85;
+    controls.touches = {
+      ONE: THREE.TOUCH.ROTATE,
+      TWO: THREE.TOUCH.DOLLY_ROTATE,
+    };
     controls.update();
 
     // Balanced Satin-Matte Studio Lighting (soft depth without harsh wet glare)
@@ -1065,7 +1125,53 @@ export const Heart3DTerritoriesPanel: React.FC<Heart3DTerritoriesPanelProps> = (
     // SATIN-MATTE ANATOMICAL 3D HEART SPECIMEN (FAST MeshStandardMaterial)
     // =========================================================================
     const heartRoot = new THREE.Group();
+    heartRoot.rotation.order = 'YXZ';
     scene.add(heartRoot);
+
+    // Anatomical Orthogonal Reference Planes (Coronal/Frontal XY, Transversal XZ, Sagital YZ)
+    const planesGroup = new THREE.Group();
+    planesGroup.visible = showPlanesRef.current;
+    heartRoot.add(planesGroup);
+
+    const addAnatomicalPlane = (colorHex: number, rotX: number, rotY: number) => {
+      const planeSub = new THREE.Group();
+      planeSub.rotation.set(rotX, rotY, 0);
+
+      const disc = new THREE.Mesh(
+        track(new THREE.CircleGeometry(1.94, 48)),
+        track(
+          new THREE.MeshBasicMaterial({
+            color: colorHex,
+            transparent: true,
+            opacity: 0.045,
+            side: THREE.DoubleSide,
+            depthWrite: false,
+          })
+        )
+      );
+      planeSub.add(disc);
+
+      const ring = new THREE.Mesh(
+        track(new THREE.TorusGeometry(1.95, 0.011, 8, 64)),
+        track(
+          new THREE.MeshBasicMaterial({
+            color: colorHex,
+            transparent: true,
+            opacity: 0.42,
+          })
+        )
+      );
+      planeSub.add(ring);
+
+      planesGroup.add(planeSub);
+    };
+
+    // Coronal / Frontal (XY) -> Cyan
+    addAnatomicalPlane(0x38bdf8, 0, 0);
+    // Transversal / Horizontal (XZ) -> Amber
+    addAnatomicalPlane(0xe5b85c, Math.PI / 2, 0);
+    // Sagital (YZ) -> Emerald
+    addAnatomicalPlane(0x20d69a, 0, Math.PI / 2);
 
     const myocardiumGroup = new THREE.Group();
     heartRoot.add(myocardiumGroup);
@@ -1641,12 +1747,31 @@ export const Heart3DTerritoriesPanel: React.FC<Heart3DTerritoriesPanelProps> = (
       });
     });
 
-    // Camera transition state
+    // Camera & heart orientation transition state
     let camTransitionActive = false;
+    let heartRotTransitionActive = false;
     const desiredCamPos = new THREE.Vector3().copy(DEFAULT_CAM_POS);
     const desiredTarget = new THREE.Vector3().copy(HEART_CENTER);
+    const desiredHeartQuat = new THREE.Quaternion();
+
+    const syncEulerStateFromQuat = (q: THREE.Quaternion) => {
+      _tmpEuler.setFromQuaternion(q, 'YXZ');
+      const wrapDeg = (rad: number) => {
+        const deg = Math.round(THREE.MathUtils.radToDeg(rad));
+        if (deg > 180) return deg - 360;
+        if (deg < -180) return deg + 360;
+        return deg;
+      };
+      setHeartRotDeg({
+        coronal: wrapDeg(_tmpEuler.z),
+        frontal: wrapDeg(_tmpEuler.x),
+        transversal: wrapDeg(_tmpEuler.y),
+      });
+    };
 
     const refreshVisuals = () => {
+      planesGroup.visible = showPlanesRef.current;
+
       const selTer = selectedTerritoryRef.current;
       const selLead = selectedLeadRef.current;
       const filter = leadFilterRef.current;
@@ -1695,9 +1820,31 @@ export const Heart3DTerritoriesPanel: React.FC<Heart3DTerritoriesPanelProps> = (
       });
     };
 
-    const focusCamera = (pos: THREE.Vector3) => {
+    const setHeartEulerDeg = (coronal: number, frontal: number, transversal: number) => {
+      _tmpEuler.set(
+        THREE.MathUtils.degToRad(frontal),
+        THREE.MathUtils.degToRad(transversal),
+        THREE.MathUtils.degToRad(coronal),
+        'YXZ'
+      );
+      desiredHeartQuat.setFromEuler(_tmpEuler);
+      heartRotTransitionActive = true;
+      requestRender();
+    };
+
+    const focusCamera = (pos: THREE.Vector3, resetHeartRotation = false) => {
       desiredTarget.copy(HEART_CENTER);
-      desiredCamPos.copy(pos);
+      if (resetHeartRotation) {
+        desiredHeartQuat.identity();
+        heartRotTransitionActive = true;
+        desiredCamPos.copy(pos);
+      } else {
+        desiredCamPos
+          .copy(pos)
+          .sub(HEART_CENTER)
+          .applyQuaternion(desiredHeartQuat)
+          .add(HEART_CENTER);
+      }
       camTransitionActive = true;
       refreshVisuals();
       requestRender();
@@ -1708,6 +1855,10 @@ export const Heart3DTerritoriesPanel: React.FC<Heart3DTerritoriesPanelProps> = (
       selectedLeadRef.current = null;
       setSelectedTerritoryId(null);
       setSelectedLeadId(null);
+      setActivePlanePreset(null);
+      desiredHeartQuat.identity();
+      heartRotTransitionActive = true;
+      setHeartRotDeg({ coronal: 0, frontal: 0, transversal: 0 });
       desiredTarget.copy(HEART_CENTER);
       desiredCamPos.copy(DEFAULT_CAM_POS);
       camTransitionActive = true;
@@ -1737,16 +1888,85 @@ export const Heart3DTerritoriesPanel: React.FC<Heart3DTerritoriesPanelProps> = (
     const raycaster = new THREE.Raycaster();
     raycaster.layers.set(1);
     const pointerNdc = new THREE.Vector2();
+    const activePointers = new Map<number, { x: number; y: number }>();
     let downX = 0;
     let downY = 0;
+    let wasMultiTouch = false;
+    let prevTwistAngle: number | null = null;
+
+    const getTwoPointerMetrics = (): { angle: number; dist: number } | null => {
+      if (activePointers.size !== 2) return null;
+      const pts = Array.from(activePointers.values());
+      const dx = pts[1].x - pts[0].x;
+      const dy = pts[1].y - pts[0].y;
+      return {
+        angle: Math.atan2(dy, dx),
+        dist: Math.hypot(dx, dy),
+      };
+    };
 
     const onPointerDown = (e: PointerEvent) => {
-      downX = e.clientX;
-      downY = e.clientY;
+      activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (activePointers.size === 1) {
+        downX = e.clientX;
+        downY = e.clientY;
+        wasMultiTouch = false;
+        prevTwistAngle = null;
+      } else {
+        wasMultiTouch = true;
+        const m = getTwoPointerMetrics();
+        prevTwistAngle = m && m.dist >= 16 ? m.angle : null;
+      }
+    };
+
+    const onPointerMove = (e: PointerEvent) => {
+      if (!activePointers.has(e.pointerId)) return;
+      activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (activePointers.size === 2) {
+        const m = getTwoPointerMetrics();
+        if (!m || m.dist < 16) {
+          prevTwistAngle = null;
+          return;
+        }
+        if (prevTwistAngle === null) {
+          prevTwistAngle = m.angle;
+          return;
+        }
+        let dTheta = m.angle - prevTwistAngle;
+        if (dTheta > Math.PI) dTheta -= Math.PI * 2;
+        if (dTheta < -Math.PI) dTheta += Math.PI * 2;
+
+        if (Math.abs(dTheta) >= 0.65) {
+          prevTwistAngle = m.angle;
+          return;
+        }
+        if (Math.abs(dTheta) > 0.0004) {
+          camera.getWorldDirection(_camFwd);
+          _twistQuat.setFromAxisAngle(_camFwd, dTheta);
+          desiredHeartQuat.premultiply(_twistQuat).normalize();
+          heartRoot.quaternion.copy(desiredHeartQuat);
+          heartRotTransitionActive = false;
+          prevTwistAngle = m.angle;
+          syncEulerStateFromQuat(desiredHeartQuat);
+          setActivePlanePreset(null);
+          requestRender();
+        }
+      }
     };
 
     const onPointerUp = (e: PointerEvent) => {
+      if (!activePointers.has(e.pointerId)) return;
+      const wasSingle = activePointers.size === 1 && !wasMultiTouch;
+      activePointers.delete(e.pointerId);
+      if (activePointers.size === 2) {
+        const m = getTwoPointerMetrics();
+        prevTwistAngle = m && m.dist >= 16 ? m.angle : null;
+      } else if (activePointers.size < 2) {
+        prevTwistAngle = null;
+      }
+      if (!wasSingle) return;
       if (Math.hypot(e.clientX - downX, e.clientY - downY) > 6) return;
+      heartRoot.updateMatrixWorld(true);
       const rect = renderer.domElement.getBoundingClientRect();
       pointerNdc.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
       pointerNdc.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
@@ -1763,6 +1983,7 @@ export const Heart3DTerritoriesPanel: React.FC<Heart3DTerritoriesPanelProps> = (
           selectedTerritoryRef.current = nextTer;
           setSelectedLeadId(nextLead);
           setSelectedTerritoryId(nextTer);
+          setActivePlanePreset(null);
           if (nextLead && spec) {
             focusCamera(_vA.set(...spec.camPos));
           } else {
@@ -1772,8 +1993,21 @@ export const Heart3DTerritoriesPanel: React.FC<Heart3DTerritoriesPanelProps> = (
       }
     };
 
+    const onPointerCancel = (e: PointerEvent) => {
+      if (!activePointers.has(e.pointerId)) return;
+      activePointers.delete(e.pointerId);
+      if (activePointers.size === 2) {
+        const m = getTwoPointerMetrics();
+        prevTwistAngle = m && m.dist >= 16 ? m.angle : null;
+      } else if (activePointers.size < 2) {
+        prevTwistAngle = null;
+      }
+    };
+
     renderer.domElement.addEventListener('pointerdown', onPointerDown);
-    renderer.domElement.addEventListener('pointerup', onPointerUp);
+    window.addEventListener('pointermove', onPointerMove);
+    window.addEventListener('pointerup', onPointerUp);
+    window.addEventListener('pointercancel', onPointerCancel);
 
     // =========================================================================
     // RENDER & ANIMATION LOOP (Visibility-Aware + Software-WebGL Safe + Smooth)
@@ -1832,6 +2066,15 @@ export const Heart3DTerritoriesPanel: React.FC<Heart3DTerritoriesPanelProps> = (
         }
       }
 
+      if (heartRotTransitionActive) {
+        const alpha = 1 - Math.exp(-9 * delta);
+        heartRoot.quaternion.slerp(desiredHeartQuat, alpha);
+        if (heartRoot.quaternion.angleTo(desiredHeartQuat) < 0.002) {
+          heartRoot.quaternion.copy(desiredHeartQuat);
+          heartRotTransitionActive = false;
+        }
+      }
+
       if (isBeatingRef.current) {
         beatPhase = (beatPhase + delta * 1.05) % 1;
         const sys1 = Math.exp(-Math.pow((beatPhase - 0.16) / 0.055, 2));
@@ -1875,6 +2118,7 @@ export const Heart3DTerritoriesPanel: React.FC<Heart3DTerritoriesPanelProps> = (
             isInViewport &&
             (renderDirty ||
               camTransitionActive ||
+              heartRotTransitionActive ||
               (controls.enableDamping && _vA.copy(camera.position).sub(_vB).lengthSq() > 1e-6))
           ) {
             _vB.copy(camera.position);
@@ -1968,8 +2212,12 @@ export const Heart3DTerritoriesPanel: React.FC<Heart3DTerritoriesPanelProps> = (
           requestRender();
         }
       },
-      focusCamera: (pos) => {
-        focusCamera(pos);
+      focusCamera: (pos, resetHeartRotation = false) => {
+        focusCamera(pos, resetHeartRotation);
+        if (!isBeatingRef.current) requestRender();
+      },
+      setHeartEulerDeg: (coronal, frontal, transversal) => {
+        setHeartEulerDeg(coronal, frontal, transversal);
         if (!isBeatingRef.current) requestRender();
       },
       resetView: () => {
@@ -1992,7 +2240,9 @@ export const Heart3DTerritoriesPanel: React.FC<Heart3DTerritoriesPanelProps> = (
       controls.removeEventListener('change', onControlsChange);
       controls.dispose();
       renderer.domElement.removeEventListener('pointerdown', onPointerDown);
-      renderer.domElement.removeEventListener('pointerup', onPointerUp);
+      window.removeEventListener('pointermove', onPointerMove);
+      window.removeEventListener('pointerup', onPointerUp);
+      window.removeEventListener('pointercancel', onPointerCancel);
       disposables.forEach((d) => {
         try {
           d.dispose();
@@ -2006,7 +2256,7 @@ export const Heart3DTerritoriesPanel: React.FC<Heart3DTerritoriesPanelProps> = (
 
   useEffect(() => {
     sceneControlRef.current?.refreshVisuals();
-  }, [selectedTerritoryId, selectedLeadId, leadFilter, isBeating]);
+  }, [selectedTerritoryId, selectedLeadId, leadFilter, showPlanes, isBeating]);
 
   const handleSelectTerritory = (id: TerritoryId) => {
     const next = selectedTerritoryId === id && !selectedLeadId ? null : id;
@@ -2069,12 +2319,35 @@ export const Heart3DTerritoriesPanel: React.FC<Heart3DTerritoriesPanelProps> = (
     sceneControlRef.current?.focusCamera(new THREE.Vector3(...camPos));
   };
 
+  const handleSelectPlanePreset = (presetId: AnatomicalPlaneId) => {
+    const preset = ANATOMICAL_PLANE_PRESETS.find((p) => p.id === presetId);
+    if (!preset) return;
+    setActivePlanePreset(presetId);
+    setShowPlanes(true);
+    setHeartRotDeg({ coronal: 0, frontal: 0, transversal: 0 });
+    sceneControlRef.current?.focusCamera(new THREE.Vector3(...preset.camPos), true);
+  };
+
+  const handleChangeAxisDeg = (axis: 'coronal' | 'frontal' | 'transversal', value: number) => {
+    const clamped = Math.max(-180, Math.min(180, Math.round(value)));
+    const next = { ...heartRotDeg, [axis]: clamped };
+    setHeartRotDeg(next);
+    setActivePlanePreset(null);
+    sceneControlRef.current?.setHeartEulerDeg(next.coronal, next.frontal, next.transversal);
+  };
+
+  const handleResetHeartAxes = () => {
+    setHeartRotDeg({ coronal: 0, frontal: 0, transversal: 0 });
+    setActivePlanePreset(null);
+    sceneControlRef.current?.setHeartEulerDeg(0, 0, 0);
+  };
+
   return (
     <div className="border border-[#24344D] bg-[#0F172A] divide-y divide-[#24344D]">
       {/* Top Hint & Active Lead Strip (above viewport, never overlapping heart) */}
       <div className="px-3 py-2 bg-[#0F172A] flex flex-wrap items-center justify-between gap-2">
         <div className="text-[11px] font-medium text-[#CBD9EC]">
-          Corazón anatómico 3D · Arrastra para girar · Rueda o +/− para zoom · Toca una derivación
+          Corazón anatómico 3D · Gira con 1 o 2 dedos (torsión coronal y órbita) · Pellizca para zoom · Toca una derivación
         </div>
         {(activeLead || activeTerritory) && (
           <div
@@ -2108,7 +2381,7 @@ export const Heart3DTerritoriesPanel: React.FC<Heart3DTerritoriesPanelProps> = (
             ref={mountRef}
             data-no-board-pan="true"
             onWheel={(e) => e.stopPropagation()}
-            className={`flex-1 min-w-0 bg-[#141518] select-none cursor-grab active:cursor-grabbing ${
+            className={`flex-1 min-w-0 bg-[#141518] select-none touch-none cursor-grab active:cursor-grabbing ${
               compact ? 'h-[320px]' : 'h-[390px] sm:h-[490px]'
             }`}
             aria-label="Corazón anatómico 3D interactivo atravesado por derivaciones del ECG"
@@ -2117,7 +2390,42 @@ export const Heart3DTerritoriesPanel: React.FC<Heart3DTerritoriesPanelProps> = (
       </div>
 
       {/* Bottom Control Bar (below viewport, never covering heart or inferior leads) */}
-      <div className="px-2.5 py-2 bg-[#0B1220] flex flex-col items-center gap-1.5">
+      <div className="px-2.5 py-2 bg-[#0B1220] flex flex-col items-center gap-2">
+        {/* Anatomical Plane Views (Coronal / Frontal / Transversal / Sagital) */}
+        <div
+          className="w-full flex flex-wrap items-center justify-center gap-1"
+          role="group"
+          aria-label="Vistas por plano anatómico"
+        >
+          {ANATOMICAL_PLANE_PRESETS.map((preset) => {
+            const active = activePlanePreset === preset.id;
+            return (
+              <button
+                key={preset.id}
+                type="button"
+                onClick={() => handleSelectPlanePreset(preset.id)}
+                title={preset.shortDesc}
+                aria-pressed={active}
+                className={`min-h-[30px] px-2.5 py-1 border text-[11px] font-semibold inline-flex items-center gap-1.5 transition-colors ${
+                  active
+                    ? 'bg-[#1B2942] text-[#EDF4FC]'
+                    : 'border-[#24344D] bg-[#131E33] text-[#CBD9EC] hover:border-[#38BDF8]'
+                }`}
+                style={{
+                  borderColor: active ? preset.accent : undefined,
+                }}
+              >
+                <span
+                  className="w-2 h-2 rounded-full shrink-0"
+                  style={{ backgroundColor: preset.accent }}
+                  aria-hidden="true"
+                />
+                <span>{preset.label}</span>
+              </button>
+            );
+          })}
+        </div>
+
         {/* Explicit Lead-Group Selector Buttons */}
         <div
           className="flex flex-wrap items-center justify-center gap-1"
@@ -2144,7 +2452,7 @@ export const Heart3DTerritoriesPanel: React.FC<Heart3DTerritoriesPanelProps> = (
           })}
         </div>
 
-        {/* Navigation & Playback Controls */}
+        {/* Navigation, Planes & Playback Controls */}
         <div className="flex flex-wrap items-center justify-center gap-1.5">
           <button
             type="button"
@@ -2166,6 +2474,36 @@ export const Heart3DTerritoriesPanel: React.FC<Heart3DTerritoriesPanelProps> = (
           >
             <ZoomOut className="w-3.5 h-3.5 text-[#38BDF8]" aria-hidden="true" />
             Alejar
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setShowPlanes((v) => !v)}
+            aria-pressed={showPlanes}
+            title="Mostrar anillos de referencia Coronal, Transversal y Sagital"
+            className={`min-h-[30px] px-2.5 py-1 border text-[11px] font-semibold inline-flex items-center gap-1 transition-colors ${
+              showPlanes
+                ? 'border-[#E5B85C] bg-[#E5B85C]/15 text-[#E5B85C]'
+                : 'border-[#24344D] bg-[#131E33] text-[#CBD9EC] hover:border-[#38BDF8]'
+            }`}
+          >
+            <Layers className="w-3.5 h-3.5" aria-hidden="true" />
+            Planos 3D
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setShowAxisControls((v) => !v)}
+            aria-pressed={showAxisControls}
+            title="Controles de giro por plano Coronal, Frontal y Transversal"
+            className={`min-h-[30px] px-2.5 py-1 border text-[11px] font-semibold inline-flex items-center gap-1 transition-colors ${
+              showAxisControls
+                ? 'border-[#38BDF8] bg-[#38BDF8]/15 text-[#38BDF8]'
+                : 'border-[#24344D] bg-[#131E33] text-[#CBD9EC] hover:border-[#38BDF8]'
+            }`}
+          >
+            <SlidersHorizontal className="w-3.5 h-3.5" aria-hidden="true" />
+            Giros
           </button>
 
           <button
@@ -2200,6 +2538,101 @@ export const Heart3DTerritoriesPanel: React.FC<Heart3DTerritoriesPanelProps> = (
             )}
           </button>
         </div>
+
+        {/* 3-Axis Anatomical Rotation Sliders (Coronal, Frontal/Sagital, Transversal) */}
+        {showAxisControls && (
+          <div className="w-full border border-[#24344D] bg-[#0F172A] p-2.5 space-y-2">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-1.5 text-[11px] font-semibold text-[#EDF4FC]">
+                <Compass className="w-3.5 h-3.5 text-[#38BDF8]" aria-hidden="true" />
+                <span>Giros de proporción anatómica (Coronal · Frontal · Transversal)</span>
+              </div>
+              {(heartRotDeg.coronal !== 0 ||
+                heartRotDeg.frontal !== 0 ||
+                heartRotDeg.transversal !== 0) && (
+                <button
+                  type="button"
+                  onClick={handleResetHeartAxes}
+                  className="min-h-[24px] px-2 border border-[#24344D] bg-[#131E33] hover:border-[#38BDF8] text-[10px] font-mono-tabular text-[#BAE6FD]"
+                >
+                  Centrar 0°
+                </button>
+              )}
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+              {(
+                [
+                  {
+                    key: 'coronal' as const,
+                    label: 'Coronal (Eje Z · Roll)',
+                    color: '#38BDF8',
+                    val: heartRotDeg.coronal,
+                  },
+                  {
+                    key: 'frontal' as const,
+                    label: 'Frontal / Sagital (Eje X)',
+                    color: '#20D69A',
+                    val: heartRotDeg.frontal,
+                  },
+                  {
+                    key: 'transversal' as const,
+                    label: 'Transversal (Eje Y · Axial)',
+                    color: '#E5B85C',
+                    val: heartRotDeg.transversal,
+                  },
+                ]
+              ).map((item) => (
+                <div
+                  key={item.key}
+                  className="border border-[#24344D] bg-[#0B1220] px-2.5 py-1.5 space-y-1"
+                >
+                  <div className="flex items-center justify-between gap-1 text-[10px] font-mono-tabular">
+                    <span className="font-semibold text-[#CBD9EC] flex items-center gap-1.5">
+                      <span
+                        className="w-2 h-2 rounded-full shrink-0"
+                        style={{ backgroundColor: item.color }}
+                        aria-hidden="true"
+                      />
+                      {item.label}
+                    </span>
+                    <span style={{ color: item.color }} className="font-bold">
+                      {item.val > 0 ? `+${item.val}°` : `${item.val}°`}
+                    </span>
+                  </div>
+                  <div className="flex items-center gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => handleChangeAxisDeg(item.key, item.val - 45)}
+                      aria-label={`Girar ${item.label} -45 grados`}
+                      className="min-h-[24px] px-1.5 border border-[#24344D] bg-[#131E33] hover:border-[#38BDF8] text-[10px] font-mono-tabular text-[#CBD9EC]"
+                    >
+                      −45°
+                    </button>
+                    <input
+                      type="range"
+                      min={-180}
+                      max={180}
+                      step={1}
+                      value={item.val}
+                      aria-label={item.label}
+                      onChange={(e) => handleChangeAxisDeg(item.key, Number(e.target.value))}
+                      className="flex-1 min-w-0 accent-[#38BDF8] cursor-pointer"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => handleChangeAxisDeg(item.key, item.val + 45)}
+                      aria-label={`Girar ${item.label} +45 grados`}
+                      className="min-h-[24px] px-1.5 border border-[#24344D] bg-[#131E33] hover:border-[#38BDF8] text-[10px] font-mono-tabular text-[#CBD9EC]"
+                    >
+                      +45°
+                    </button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
       </div>
 
       {/* Bottom Clinical Section Explicitly Titled "Territorios" */}
