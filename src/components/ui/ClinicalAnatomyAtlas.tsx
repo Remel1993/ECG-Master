@@ -22,7 +22,7 @@ import {
   useDiagramAnnotator,
 } from './DiagramAnnotator';
 import { EcgWaveMeasurementsCard } from './EcgWaveMeasurementsCard';
-import { Heart3DTerritoriesPanel } from './Heart3DTerritoriesPanel';
+import { LazyHeart3DPanel, preloadHeart3D } from './LazyHeart3DPanel';
 import { HexaxialAxisCard } from './HexaxialAxisCard';
 import { useAppStore } from '../../store/useAppStore';
 import { LeadName, RhythmId } from '../../types/ecg';
@@ -1178,6 +1178,9 @@ export const ClinicalAnatomyAtlas: React.FC<ClinicalAnatomyAtlasProps> = ({
               type="button"
               role="tab"
               aria-selected={active}
+              onPointerDown={item.id === 'heart3d' ? preloadHeart3D : undefined}
+              onTouchStart={item.id === 'heart3d' ? preloadHeart3D : undefined}
+              onMouseEnter={item.id === 'heart3d' ? preloadHeart3D : undefined}
               onClick={() => setTab(item.id)}
               className={`min-h-[44px] px-2 sm:px-2.5 py-2 text-xs font-semibold flex items-center justify-center gap-1.5 text-center touch-manipulation transition-colors min-w-0 ${borderClasses} ${
                 active
@@ -1193,7 +1196,7 @@ export const ClinicalAnatomyAtlas: React.FC<ClinicalAnatomyAtlasProps> = ({
       </div>
 
       {tab === 'heart3d' ? (
-        <Heart3DTerritoriesPanel compact={compact} />
+        <LazyHeart3DPanel compact={compact} />
       ) : tab === 'measurements' ? (
         <EcgWaveMeasurementsCard compact={compact} />
       ) : tab === 'hexaxial' ? (

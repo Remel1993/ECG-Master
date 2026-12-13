@@ -65,7 +65,7 @@ import conductionSystemImg from '../assets/images/cardiac_conduction_system_1796
 import { ClinicalAnatomyAtlas } from '../components/ui/ClinicalAnatomyAtlas';
 import { ClinicalSelect } from '../components/ui/ClinicalSelect';
 import { EcgWaveMeasurementsCard } from '../components/ui/EcgWaveMeasurementsCard';
-import { Heart3DTerritoriesPanel } from '../components/ui/Heart3DTerritoriesPanel';
+import { LazyHeart3DPanel } from '../components/ui/LazyHeart3DPanel';
 import { HexaxialAxisCard } from '../components/ui/HexaxialAxisCard';
 import {
   PinnedMedicalPlateWidget,
@@ -9224,7 +9224,7 @@ export const WhiteboardView: React.FC = () => {
                             {w.kind === 'conduction' && (
                               <ClinicalAnatomyAtlas initialTab="conduction" compact />
                             )}
-                            {w.kind === 'heart3d' && <Heart3DTerritoriesPanel compact />}
+                            {w.kind === 'heart3d' && <LazyHeart3DPanel compact />}
                             {w.kind === 'measures' && <EcgWaveMeasurementsCard compact />}
                             {w.kind === 'rhythm_guide' && <RhythmReadingCard compact />}
                             {w.kind === 'criteria_card' && w.criteriaId && (
@@ -9434,7 +9434,7 @@ export const WhiteboardView: React.FC = () => {
                               <ClinicalAnatomyAtlas initialTab="conduction" compact />
                             )}
                             {w.kind === 'heart3d' && (
-                              <Heart3DTerritoriesPanel compact mirrorOnly />
+                              <LazyHeart3DPanel compact mirrorOnly />
                             )}
                             {w.kind === 'measures' && <EcgWaveMeasurementsCard compact />}
                             {w.kind === 'rhythm_guide' && <RhythmReadingCard compact />}

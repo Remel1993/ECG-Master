@@ -15,6 +15,7 @@ import {
   savePersistedData,
 } from '../persistence/db';
 import { advanceStreakForToday, getLocalDateKey } from '../utils/streak';
+import { preloadModule } from '../utils/moduleLoader';
 import {
   AppSettings,
   EcgParameters,
@@ -261,6 +262,7 @@ export const useAppStore = create<AppState>((set, get) => ({
   },
 
   setActiveModule: (module) => {
+    preloadModule(module);
     set((state) => {
       const nextHistory = pushNavHistory(state, {
         module,
@@ -289,6 +291,7 @@ export const useAppStore = create<AppState>((set, get) => ({
     if (state.navigationHistory.length > 0) {
       const nextHistory = state.navigationHistory.slice(0, -1);
       const prev = state.navigationHistory[state.navigationHistory.length - 1];
+      preloadModule(prev.module);
       const nextPersisted: PersistedUserData = {
         ...state.persisted,
         lastModule: prev.module,
@@ -336,6 +339,7 @@ export const useAppStore = create<AppState>((set, get) => ({
   },
 
   openTwelveLeadViewer: () => {
+    preloadModule('simulador');
     set((state) => {
       const nextHistory = pushNavHistory(state, {
         module: 'simulador',
@@ -361,6 +365,7 @@ export const useAppStore = create<AppState>((set, get) => ({
   },
 
   openClinicalCases: () => {
+    preloadModule('evaluaciones');
     set((state) => {
       const nextHistory = pushNavHistory(state, { module: 'evaluaciones' });
       const nextPersisted: PersistedUserData = {
@@ -381,6 +386,7 @@ export const useAppStore = create<AppState>((set, get) => ({
   },
 
   openLevelAssessment: () => {
+    preloadModule('evaluaciones');
     set((state) => {
       const nextHistory = pushNavHistory(state, { module: 'evaluaciones' });
       const nextPersisted: PersistedUserData = {
@@ -405,6 +411,7 @@ export const useAppStore = create<AppState>((set, get) => ({
   },
 
   openExamFromHistory: (exam) => {
+    preloadModule('evaluaciones');
     const isLevelExam =
       exam.mode === 'level_assessment' || exam.modeKey === 'level_assessment:30';
     set((state) => {
@@ -436,6 +443,7 @@ export const useAppStore = create<AppState>((set, get) => ({
   },
 
   openEvaluationsTab: (tab) => {
+    preloadModule('evaluaciones');
     set((state) => {
       const nextHistory = pushNavHistory(state, { module: 'evaluaciones' });
       const nextPersisted: PersistedUserData = {
@@ -461,6 +469,7 @@ export const useAppStore = create<AppState>((set, get) => ({
   clearPendingTraining500Mode: () => set({ pendingTraining500Mode: null }),
 
   startFocusedPractice: (req) => {
+    preloadModule('evaluaciones');
     set((state) => {
       const nextHistory = pushNavHistory(state, { module: 'evaluaciones' });
       const nextPersisted: PersistedUserData = {
@@ -488,6 +497,7 @@ export const useAppStore = create<AppState>((set, get) => ({
   clearPendingFocusedPractice: () => set({ pendingFocusedPractice: null }),
 
   openAtlasInWhiteboard: (atlasId) => {
+    preloadModule('pizarra');
     set((state) => {
       const nextHistory = pushNavHistory(state, { module: 'pizarra' });
       const nextPersisted: PersistedUserData = {
@@ -509,6 +519,7 @@ export const useAppStore = create<AppState>((set, get) => ({
   clearPendingWhiteboardAtlasId: () => set({ pendingWhiteboardAtlasId: null }),
 
   openPlateInWhiteboard: (plateKey, mode = 'widget') => {
+    preloadModule('pizarra');
     set((state) => {
       const nextHistory = pushNavHistory(state, { module: 'pizarra' });
       const nextPersisted: PersistedUserData = {
@@ -533,6 +544,7 @@ export const useAppStore = create<AppState>((set, get) => ({
   clearPendingWhiteboardPlate: () => set({ pendingWhiteboardPlate: null }),
 
   openRhythmInLibrary: (rhythmId) => {
+    preloadModule('biblioteca');
     const def = getRhythmById(rhythmId);
     set((state) => {
       const nextHistory = pushNavHistory(state, {
@@ -563,6 +575,7 @@ export const useAppStore = create<AppState>((set, get) => ({
   },
 
   openEcg500InLibrary: (ecg500Id) => {
+    preloadModule('biblioteca');
     set((state) => {
       const nextHistory = pushNavHistory(state, { module: 'biblioteca' });
       const nextPersisted: PersistedUserData = {
@@ -587,6 +600,7 @@ export const useAppStore = create<AppState>((set, get) => ({
   },
 
   openMegaCategoryInLibrary: (megaCategory) => {
+    preloadModule('biblioteca');
     const firstMatch =
       megaCategory === 'all'
         ? getRhythmById('nsr')
@@ -624,6 +638,7 @@ export const useAppStore = create<AppState>((set, get) => ({
   },
 
   openBibliographySource: (sourceId, tab = 'fuentes') => {
+    preloadModule('bibliografia');
     set((state) => {
       const nextHistory = pushNavHistory(state, { module: 'bibliografia' });
       const nextPersisted: PersistedUserData = {
@@ -648,6 +663,7 @@ export const useAppStore = create<AppState>((set, get) => ({
   },
 
   openAcademyLesson: (lessonId, level) => {
+    preloadModule('academia');
     set((state) => {
       const nextHistory = pushNavHistory(state, { module: 'academia' });
       const nextPersisted: PersistedUserData = {
@@ -710,6 +726,7 @@ export const useAppStore = create<AppState>((set, get) => ({
     })),
 
   loadRhythmInSimulator: (rhythmId, navigateToSim = true) => {
+    if (navigateToSim) preloadModule('simulador');
     const def = getRhythmById(rhythmId);
     set((state) => {
       const nextHistory = navigateToSim
@@ -739,6 +756,7 @@ export const useAppStore = create<AppState>((set, get) => ({
   },
 
   loadEcgParamsInSimulator: (params, label, navigateToSim = true) => {
+    if (navigateToSim) preloadModule('simulador');
     set((state) => {
       const nextHistory = navigateToSim
         ? pushNavHistory(state, { module: 'simulador' })

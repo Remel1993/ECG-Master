@@ -24,6 +24,7 @@ import { computeUserAnalytics } from '../utils/analytics';
 import { StreakFireIcon } from '../components/ui/StreakFireIcon';
 import { SlidingDrawerBox } from '../components/ui/SlidingDrawerBox';
 import { getStreakStatus } from '../utils/streak';
+import { preloadModule } from '../utils/moduleLoader';
 
 const ECG_CATALOG_TOTAL = ECG_500_CATEGORIES.reduce((acc, c) => acc + c.targetCount, 0);
 
@@ -145,24 +146,33 @@ export const DashboardView: React.FC = () => {
           <div className="flex flex-wrap items-center gap-2.5 pt-1">
             <button
               type="button"
+              onPointerDown={() => preloadModule('simulador')}
+              onTouchStart={() => preloadModule('simulador')}
+              onMouseEnter={() => preloadModule('simulador')}
               onClick={handleOpenSimulator}
-              className="w-full sm:w-auto min-h-[42px] px-4 py-2 bg-[#20D69A] text-[#061221] hover:bg-[#34E5AA] text-xs font-semibold transition-colors inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-md shadow-sm"
+              className="w-full sm:w-auto min-h-[42px] px-4 py-2 bg-[#20D69A] text-[#061221] hover:bg-[#34E5AA] text-xs font-semibold transition-colors inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-md shadow-sm touch-manipulation"
             >
               <Activity className="w-4 h-4" aria-hidden="true" />
               <span>Abrir Simulador ECG</span>
             </button>
             <button
               type="button"
+              onPointerDown={() => preloadModule('biblioteca')}
+              onTouchStart={() => preloadModule('biblioteca')}
+              onMouseEnter={() => preloadModule('biblioteca')}
               onClick={() => setActiveModule('biblioteca')}
-              className="w-full sm:w-auto min-h-[42px] px-4 py-2 bg-[#1B2942] hover:bg-[#233452] border border-[#24344D] hover:border-[#38BDF8]/70 text-xs font-medium text-[#EDF4FC] transition-colors inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-md"
+              className="w-full sm:w-auto min-h-[42px] px-4 py-2 bg-[#1B2942] hover:bg-[#233452] border border-[#24344D] hover:border-[#38BDF8]/70 text-xs font-medium text-[#EDF4FC] transition-colors inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-md touch-manipulation"
             >
               <Library className="w-4 h-4 text-[#38BDF8]" aria-hidden="true" />
               <span>Biblioteca {ECG_CATALOG_TOTAL} ECG</span>
             </button>
             <button
               type="button"
+              onPointerDown={() => preloadModule('academia')}
+              onTouchStart={() => preloadModule('academia')}
+              onMouseEnter={() => preloadModule('academia')}
               onClick={() => setActiveModule('academia')}
-              className="w-full sm:w-auto min-h-[42px] px-4 py-2 bg-[#1B2942] hover:bg-[#233452] border border-[#24344D] hover:border-[#E5B85C] text-xs font-medium text-[#EDF4FC] transition-colors inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-md"
+              className="w-full sm:w-auto min-h-[42px] px-4 py-2 bg-[#1B2942] hover:bg-[#233452] border border-[#24344D] hover:border-[#E5B85C] text-xs font-medium text-[#EDF4FC] transition-colors inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-md touch-manipulation"
             >
               <BookOpen className="w-4 h-4 text-[#E5B85C]" aria-hidden="true" />
               <span>Continuar Academia</span>
@@ -172,9 +182,12 @@ export const DashboardView: React.FC = () => {
 
         <button
           type="button"
+          onPointerDown={() => preloadModule('simulador')}
+          onTouchStart={() => preloadModule('simulador')}
+          onMouseEnter={() => preloadModule('simulador')}
           onClick={handleOpenSimulator}
           aria-label="Abrir monitor ECG en tiempo real"
-          className="xl:col-span-5 border-t xl:border-t-0 xl:border-l border-[#24344D] bg-[#080E1A] hover:bg-[#0F172A] p-4 sm:p-5 flex flex-col justify-between gap-2.5 text-left group transition-colors cursor-pointer"
+          className="xl:col-span-5 border-t xl:border-t-0 xl:border-l border-[#24344D] bg-[#080E1A] hover:bg-[#0F172A] p-4 sm:p-5 flex flex-col justify-between gap-2.5 text-left group transition-colors cursor-pointer touch-manipulation"
         >
           <div className="w-full flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono-tabular">
             <div className="flex items-center gap-2 text-[#889DBB]">
@@ -456,8 +469,11 @@ export const DashboardView: React.FC = () => {
             <div className="p-3.5 bg-[#0F172A] grid grid-cols-2 gap-2.5">
               <button
                 type="button"
+                onPointerDown={() => preloadModule('simulador')}
+                onTouchStart={() => preloadModule('simulador')}
+                onMouseEnter={() => preloadModule('simulador')}
                 onClick={openTwelveLeadViewer}
-                className="min-h-[46px] px-3 py-2 rounded-md border border-[#24344D] bg-[#131E33] hover:border-[#20D69A] text-left text-xs font-medium text-[#EDF4FC] hover:text-[#20D69A] inline-flex items-center gap-2.5 transition-colors"
+                className="min-h-[46px] px-3 py-2 rounded-md border border-[#24344D] bg-[#131E33] hover:border-[#20D69A] text-left text-xs font-medium text-[#EDF4FC] hover:text-[#20D69A] inline-flex items-center gap-2.5 transition-colors touch-manipulation"
               >
                 <span className="w-7 h-7 rounded bg-[#20D69A]/15 border border-[#20D69A]/35 text-[#20D69A] flex items-center justify-center shrink-0">
                   <Layers className="w-3.5 h-3.5" aria-hidden="true" />
@@ -466,8 +482,11 @@ export const DashboardView: React.FC = () => {
               </button>
               <button
                 type="button"
+                onPointerDown={() => preloadModule('evaluaciones')}
+                onTouchStart={() => preloadModule('evaluaciones')}
+                onMouseEnter={() => preloadModule('evaluaciones')}
                 onClick={openClinicalCases}
-                className="min-h-[46px] px-3 py-2 rounded-md border border-[#24344D] bg-[#131E33] hover:border-[#818CF8] text-left text-xs font-medium text-[#EDF4FC] hover:text-[#818CF8] inline-flex items-center gap-2.5 transition-colors"
+                className="min-h-[46px] px-3 py-2 rounded-md border border-[#24344D] bg-[#131E33] hover:border-[#818CF8] text-left text-xs font-medium text-[#EDF4FC] hover:text-[#818CF8] inline-flex items-center gap-2.5 transition-colors touch-manipulation"
               >
                 <span className="w-7 h-7 rounded bg-[#818CF8]/15 border border-[#818CF8]/35 text-[#818CF8] flex items-center justify-center shrink-0">
                   <Stethoscope className="w-3.5 h-3.5" aria-hidden="true" />
@@ -476,8 +495,11 @@ export const DashboardView: React.FC = () => {
               </button>
               <button
                 type="button"
+                onPointerDown={() => preloadModule('emergencias')}
+                onTouchStart={() => preloadModule('emergencias')}
+                onMouseEnter={() => preloadModule('emergencias')}
                 onClick={() => setActiveModule('emergencias')}
-                className="min-h-[46px] px-3 py-2 rounded-md border border-[#24344D] bg-[#131E33] hover:border-[#E34F55] text-left text-xs font-medium text-[#EDF4FC] hover:text-[#FF858A] inline-flex items-center gap-2.5 transition-colors"
+                className="min-h-[46px] px-3 py-2 rounded-md border border-[#24344D] bg-[#131E33] hover:border-[#E34F55] text-left text-xs font-medium text-[#EDF4FC] hover:text-[#FF858A] inline-flex items-center gap-2.5 transition-colors touch-manipulation"
               >
                 <span className="w-7 h-7 rounded bg-[#E34F55]/15 border border-[#E34F55]/40 text-[#E34F55] flex items-center justify-center shrink-0">
                   <AlertTriangle className="w-3.5 h-3.5" aria-hidden="true" />
@@ -486,8 +508,11 @@ export const DashboardView: React.FC = () => {
               </button>
               <button
                 type="button"
+                onPointerDown={() => preloadModule('pizarra')}
+                onTouchStart={() => preloadModule('pizarra')}
+                onMouseEnter={() => preloadModule('pizarra')}
                 onClick={() => setActiveModule('pizarra')}
-                className="min-h-[46px] px-3 py-2 rounded-md border border-[#24344D] bg-[#131E33] hover:border-[#2DD4BF] text-left text-xs font-medium text-[#EDF4FC] hover:text-[#2DD4BF] inline-flex items-center gap-2.5 transition-colors"
+                className="min-h-[46px] px-3 py-2 rounded-md border border-[#24344D] bg-[#131E33] hover:border-[#2DD4BF] text-left text-xs font-medium text-[#EDF4FC] hover:text-[#2DD4BF] inline-flex items-center gap-2.5 transition-colors touch-manipulation"
               >
                 <span className="w-7 h-7 rounded bg-[#2DD4BF]/15 border border-[#2DD4BF]/35 text-[#2DD4BF] flex items-center justify-center shrink-0">
                   <PenTool className="w-3.5 h-3.5" aria-hidden="true" />

@@ -1,72 +1,22 @@
-import { Component, type ComponentType, type ErrorInfo, type ReactNode, lazy, Suspense, useEffect, useState } from 'react';
+import {
+  Component,
+  type ErrorInfo,
+  type ReactNode,
+  Suspense,
+  useDeferredValue,
+  useEffect,
+  useLayoutEffect,
+  useState,
+} from 'react';
 import { AppShell } from './components/layout/AppShell';
 import { DashboardView } from './modules/DashboardView';
 import { useAppStore } from './store/useAppStore';
-
-function isChunkLoadError(error: unknown): boolean {
-  const message = error instanceof Error ? error.message : String(error ?? '');
-  return (
-    message.includes('Failed to fetch dynamically imported module') ||
-    message.includes('Importing a module script failed') ||
-    message.includes('Loading chunk') ||
-    message.includes('ChunkLoadError')
-  );
-}
-
-function lazyWithRetry<T extends ComponentType<Record<string, never>>>(
-  importer: () => Promise<{ default: T }>,
-  retries = 2
-) {
-  return lazy(async () => {
-    let lastError: unknown;
-    for (let attempt = 0; attempt <= retries; attempt++) {
-      try {
-        return await importer();
-      } catch (err) {
-        lastError = err;
-        if (!isChunkLoadError(err) || attempt === retries) {
-          throw err;
-        }
-        await new Promise((resolve) => setTimeout(resolve, 350 * (attempt + 1)));
-      }
-    }
-    throw lastError;
-  });
-}
-
-const VisualFundamentalsView = lazyWithRetry(() =>
-  import('./modules/VisualFundamentalsView').then((m) => ({ default: m.VisualFundamentalsView }))
-);
-const AcademyView = lazyWithRetry(() =>
-  import('./modules/AcademyView').then((m) => ({ default: m.AcademyView }))
-);
-const SimulatorView = lazyWithRetry(() =>
-  import('./modules/SimulatorView').then((m) => ({ default: m.SimulatorView }))
-);
-const LibraryView = lazyWithRetry(() =>
-  import('./modules/LibraryView').then((m) => ({ default: m.LibraryView }))
-);
-const WhiteboardView = lazyWithRetry(() =>
-  import('./modules/WhiteboardView').then((m) => ({ default: m.WhiteboardView }))
-);
-const BibliographyView = lazyWithRetry(() =>
-  import('./modules/BibliographyView').then((m) => ({ default: m.BibliographyView }))
-);
-const EmergenciesView = lazyWithRetry(() =>
-  import('./modules/EmergenciesView').then((m) => ({ default: m.EmergenciesView }))
-);
-const EvaluationsView = lazyWithRetry(() =>
-  import('./modules/EvaluationsView').then((m) => ({ default: m.EvaluationsView }))
-);
-const ProgressView = lazyWithRetry(() =>
-  import('./modules/ProgressView').then((m) => ({ default: m.ProgressView }))
-);
-const ProfileView = lazyWithRetry(() =>
-  import('./modules/ProfileView').then((m) => ({ default: m.ProfileView }))
-);
-const SettingsView = lazyWithRetry(() =>
-  import('./modules/SettingsView').then((m) => ({ default: m.SettingsView }))
-);
+import {
+  LazyModules,
+  isChunkLoadError,
+  scheduleBackgroundModulePreload,
+} from './utils/moduleLoader';
+import { resetScrollToTop } from './utils/scrollUtils';
 
 interface ModuleErrorBoundaryProps {
   resetKey: string;
@@ -149,12 +99,25 @@ function ModuleLoadingFallback() {
 
 export default function App() {
   const activeModule = useAppStore((s) => s.activeModule);
+  const navTransitionToken = useAppStore((s) => s.navTransitionToken);
   const initPersistence = useAppStore((s) => s.initPersistence);
   const [retryNonce, setRetryNonce] = useState(0);
+
+  // Keep the current view interactive and painted during async module loading instead of flashing a loading screen
+  const deferredModule = useDeferredValue(activeModule);
+  const isTransitioning = deferredModule !== activeModule;
 
   useEffect(() => {
     void initPersistence();
   }, [initPersistence]);
+
+  useEffect(() => {
+    return scheduleBackgroundModulePreload();
+  }, []);
+
+  useLayoutEffect(() => {
+    resetScrollToTop();
+  }, [deferredModule, navTransitionToken]);
 
   useEffect(() => {
     if (typeof window === 'undefined') return;
@@ -194,38 +157,46 @@ export default function App() {
   }, []);
 
   const renderModule = () => {
-    switch (activeModule) {
+    switch (deferredModule) {
       case 'inicio':
         return <DashboardView />;
       case 'fundamentos':
-        return <VisualFundamentalsView />;
+        return <LazyModules.fundamentos />;
       case 'academia':
-        return <AcademyView />;
+        return <LazyModules.academia />;
       case 'simulador':
-        return <SimulatorView />;
+        return <LazyModules.simulador />;
       case 'biblioteca':
-        return <LibraryView />;
+        return <LazyModules.biblioteca />;
       case 'pizarra':
-        return <WhiteboardView />;
+        return <LazyModules.pizarra />;
       case 'bibliografia':
-        return <BibliographyView />;
+        return <LazyModules.bibliografia />;
       case 'emergencias':
-        return <EmergenciesView />;
+        return <LazyModules.emergencias />;
       case 'evaluaciones':
-        return <EvaluationsView />;
+        return <LazyModules.evaluaciones />;
       case 'progreso':
-        return <ProgressView />;
+        return <LazyModules.progreso />;
       case 'perfil':
-        return <ProfileView />;
+        return <LazyModules.perfil />;
       case 'configuracion':
-        return <SettingsView />;
+        return <LazyModules.configuracion />;
     }
   };
 
   return (
     <AppShell>
+      {isTransitioning && (
+        <div
+          aria-hidden="true"
+          className="fixed top-0 inset-x-0 z-50 h-[2.5px] bg-[#38BDF8]/25 overflow-hidden pointer-events-none"
+        >
+          <div className="h-full w-1/2 bg-[#38BDF8] animate-pulse" />
+        </div>
+      )}
       <ModuleErrorBoundary
-        resetKey={`${activeModule}:${retryNonce}`}
+        resetKey={`${deferredModule}:${retryNonce}`}
         onRetry={() => setRetryNonce((n) => n + 1)}
       >
         <Suspense fallback={<ModuleLoadingFallback />}>{renderModule()}</Suspense>

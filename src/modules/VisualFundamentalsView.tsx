@@ -17,7 +17,7 @@ import {
 } from 'lucide-react';
 import { MiniEcgStrip } from '../components/canvas/MiniEcgStrip';
 import { EcgWaveMeasurementsCard } from '../components/ui/EcgWaveMeasurementsCard';
-import { Heart3DTerritoriesPanel } from '../components/ui/Heart3DTerritoriesPanel';
+import { LazyHeart3DPanel } from '../components/ui/LazyHeart3DPanel';
 import { HexaxialAxisCard } from '../components/ui/HexaxialAxisCard';
 import { VisualAtlasStage } from '../components/ui/VisualAtlasStage';
 import {
@@ -434,7 +434,7 @@ export const VisualFundamentalsView: React.FC = () => {
             {detailTab === 'visual' && (
               <div className="p-1.5 sm:p-3.5 space-y-3">
                 {activeAtlas.id === 'atlas-09-derivaciones-territorios' && (
-                  <Heart3DTerritoriesPanel />
+                  <LazyHeart3DPanel />
                 )}
 
                 <VisualAtlasStage
@@ -449,7 +449,7 @@ export const VisualFundamentalsView: React.FC = () => {
                 {/* Embedded Special Interactive Tools for Hexaxial, Waves & 3D Heart */}
                 {activeAtlas.embedWidget === 'heart3d' &&
                   activeAtlas.id !== 'atlas-09-derivaciones-territorios' && (
-                    <Heart3DTerritoriesPanel />
+                    <LazyHeart3DPanel />
                   )}
 
                 {activeAtlas.embedWidget === 'hexaxial' && (

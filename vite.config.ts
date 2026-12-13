@@ -153,6 +153,7 @@ export default defineConfig(() => {
             const normalized = id.replace(/\\/g, '/');
             if (normalized.includes('/node_modules/')) {
               if (normalized.includes('/pdfjs-dist/')) return 'vendor-pdf';
+              if (normalized.includes('/three/')) return 'vendor-three';
               if (
                 normalized.includes('/react-dom/') ||
                 normalized.includes('/react/') ||

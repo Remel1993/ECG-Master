@@ -28,6 +28,7 @@ import { PWAInstallButton } from '../pwa/PWAInstallButton';
 import { resetScrollToTop } from '../../utils/scrollUtils';
 import { runBackInterceptors, setBrowserBackGuardArmer } from '../../utils/backNavigation';
 import { getStreakStatus } from '../../utils/streak';
+import { preloadModule } from '../../utils/moduleLoader';
 import { StreakFireIcon } from '../ui/StreakFireIcon';
 import { ECG_500_CATEGORIES } from '../../data/ecg500/categories';
 
@@ -487,9 +488,22 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
   })();
 
   const handleSelect = (id: ModuleId) => {
+    preloadModule(id);
     setActiveModule(id);
     setMobileMenuOpen(false);
     resetScrollToTop([mainRef.current]);
+  };
+
+  const handleIntentPrefetch = (id: ModuleId) => {
+    preloadModule(id);
+  };
+
+  const handleMenuIntentPrefetch = () => {
+    preloadModule('fundamentos');
+    preloadModule('academia');
+    preloadModule('evaluaciones');
+    preloadModule('emergencias');
+    preloadModule('pizarra');
   };
 
   const renderDesktopGroup = (title: string, group: NavItem['group']) => {
@@ -509,13 +523,16 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
             <button
               key={item.id}
               type="button"
+              onPointerDown={() => handleIntentPrefetch(item.id)}
+              onMouseEnter={() => handleIntentPrefetch(item.id)}
+              onFocus={() => handleIntentPrefetch(item.id)}
               onClick={() => handleSelect(item.id)}
               title={sidebarCollapsed ? item.label : undefined}
               aria-label={item.label}
               aria-current={isActive ? 'page' : undefined}
               className={`w-full flex items-center ${
                 sidebarCollapsed ? 'justify-center px-0' : 'gap-2.5 px-2.5'
-              } min-h-[38px] py-1.5 text-[13px] font-medium transition-colors text-left rounded-md border ${
+              } min-h-[38px] py-1.5 text-[13px] font-medium transition-colors text-left rounded-md border touch-manipulation ${
                 isActive
                   ? accent.activeNav
                   : 'text-[#889DBB] hover:text-[#EDF4FC] hover:bg-[#131E33] border-transparent'
@@ -551,8 +568,10 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
             <button
               key={item.id}
               type="button"
+              onPointerDown={() => handleIntentPrefetch(item.id)}
+              onTouchStart={() => handleIntentPrefetch(item.id)}
               onClick={() => handleSelect(item.id)}
-              className={`w-full min-h-[46px] flex items-center justify-between px-4 py-2.5 text-sm font-medium text-left transition-colors ${
+              className={`w-full min-h-[46px] flex items-center justify-between px-4 py-2.5 text-sm font-medium text-left transition-colors touch-manipulation ${
                 isActive
                   ? 'bg-[#1B2942] text-[#EDF4FC]'
                   : 'bg-[#0F172A] text-[#EDF4FC] active:bg-[#131E33]'
@@ -653,8 +672,10 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
             <div className="space-y-1.5">
               <button
                 type="button"
+                onPointerDown={() => handleIntentPrefetch('perfil')}
+                onMouseEnter={() => handleIntentPrefetch('perfil')}
                 onClick={() => handleSelect('perfil')}
-                className="w-full text-left px-2 py-1.5 hover:bg-[#131E33] rounded-md transition-colors space-y-0.5"
+                className="w-full text-left px-2 py-1.5 hover:bg-[#131E33] rounded-md transition-colors space-y-0.5 touch-manipulation"
               >
                 <div className="text-xs font-semibold text-[#EDF4FC] leading-snug break-words">
                   {profile.name}
@@ -725,10 +746,12 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
           </button>
           <button
             type="button"
+            onPointerDown={handleMenuIntentPrefetch}
+            onTouchStart={handleMenuIntentPrefetch}
             onClick={() => setMobileMenuOpen((v) => !v)}
             aria-label={mobileMenuOpen ? 'Cerrar menú de módulos' : 'Abrir menú de módulos'}
             aria-expanded={mobileMenuOpen}
-            className="min-h-[32px] sm:min-h-[36px] px-2 sm:px-2.5 py-1 border border-[#24344D] bg-[#131E33] text-[11px] sm:text-xs font-medium text-[#EDF4FC] flex items-center gap-1 sm:gap-1.5 whitespace-nowrap rounded-md transition-colors shrink-0"
+            className="min-h-[32px] sm:min-h-[36px] px-2 sm:px-2.5 py-1 border border-[#24344D] bg-[#131E33] text-[11px] sm:text-xs font-medium text-[#EDF4FC] flex items-center gap-1 sm:gap-1.5 whitespace-nowrap rounded-md transition-colors shrink-0 touch-manipulation"
           >
             {mobileMenuOpen ? <X className="w-3.5 h-3.5 sm:w-4 sm:h-4" /> : <Menu className="w-3.5 h-3.5 sm:w-4 sm:h-4" />}
             <span>Menú</span>
@@ -830,8 +853,10 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
             {activeModule !== 'simulador' && (
               <button
                 type="button"
+                onPointerDown={() => handleIntentPrefetch('simulador')}
+                onMouseEnter={() => handleIntentPrefetch('simulador')}
                 onClick={() => handleSelect('simulador')}
-                className="px-3.5 py-1.5 bg-[#20D69A] text-[#061221] hover:bg-[#34E5AA] text-xs font-semibold inline-flex items-center gap-1.5 transition-colors whitespace-nowrap rounded-md shadow-sm"
+                className="px-3.5 py-1.5 bg-[#20D69A] text-[#061221] hover:bg-[#34E5AA] text-xs font-semibold inline-flex items-center gap-1.5 transition-colors whitespace-nowrap rounded-md shadow-sm touch-manipulation"
               >
                 <Activity className="w-3.5 h-3.5" aria-hidden="true" />
                 <span>Abrir Simulador</span>
@@ -862,9 +887,11 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
             <button
               key={id}
               type="button"
+              onPointerDown={() => handleIntentPrefetch(id)}
+              onTouchStart={() => handleIntentPrefetch(id)}
               onClick={() => handleSelect(id)}
               aria-current={isActive ? 'page' : undefined}
-              className={`min-w-0 px-0.5 py-1 [@media(max-height:500px)]:py-0.5 flex flex-col [@media(max-height:500px)]:flex-row items-center justify-center gap-0.5 [@media(max-height:500px)]:gap-1 font-medium transition-colors border-t-2 ${
+              className={`min-w-0 px-0.5 py-1 [@media(max-height:500px)]:py-0.5 flex flex-col [@media(max-height:500px)]:flex-row items-center justify-center gap-0.5 [@media(max-height:500px)]:gap-1 font-medium transition-colors border-t-2 touch-manipulation ${
                 isActive
                   ? accent.bottomActive
                   : 'text-[#889DBB] border-t-transparent active:bg-[#131E33]'
@@ -884,9 +911,11 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
         })}
         <button
           type="button"
+          onPointerDown={handleMenuIntentPrefetch}
+          onTouchStart={handleMenuIntentPrefetch}
           onClick={() => setMobileMenuOpen(true)}
           aria-label="Más módulos"
-          className={`min-w-0 px-0.5 py-1 [@media(max-height:500px)]:py-0.5 flex flex-col [@media(max-height:500px)]:flex-row items-center justify-center gap-0.5 [@media(max-height:500px)]:gap-1 font-medium transition-colors border-t-2 ${
+          className={`min-w-0 px-0.5 py-1 [@media(max-height:500px)]:py-0.5 flex flex-col [@media(max-height:500px)]:flex-row items-center justify-center gap-0.5 [@media(max-height:500px)]:gap-1 font-medium transition-colors border-t-2 touch-manipulation ${
             !MOBILE_PRIMARY_IDS.includes(activeModule)
               ? MODULE_ACCENTS[activeModule].bottomActive
               : 'text-[#889DBB] border-t-transparent active:bg-[#131E33]'
