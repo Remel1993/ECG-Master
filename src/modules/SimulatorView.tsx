@@ -30,6 +30,7 @@ import {
 } from 'lucide-react';
 import { Ecg12LeadView } from '../components/canvas/Ecg12LeadView';
 import { Ecg6LeadView } from '../components/canvas/Ecg6LeadView';
+import { EcgExtendedLeadsView } from '../components/canvas/EcgExtendedLeadsView';
 import { EcgMonitorCanvas } from '../components/canvas/EcgMonitorCanvas';
 import { ClinicalLeadSelector } from '../components/ui/ClinicalLeadSelector';
 import { ClinicalRhythmSelector } from '../components/ui/ClinicalRhythmSelector';
@@ -54,7 +55,12 @@ import {
 } from '../engine/ecgMath';
 import { useIsMobile } from '../hooks/useIsMobile';
 import { useAppStore } from '../store/useAppStore';
-import { ALL_LEADS, RhythmId } from '../types/ecg';
+import {
+  ALL_LEADS,
+  POSTERIOR_EXTENDED_LEADS,
+  RIGHT_EXTENDED_LEADS,
+  RhythmId,
+} from '../types/ecg';
 import { savePngDataUrl, sharePngDataUrl } from '../utils/ecgCanvasTheme';
 import { exportEcgPaperPng } from '../utils/ecgPaperExport';
 import { notifySubViewPushed, useBackInterceptor } from '../utils/backNavigation';
@@ -600,6 +606,17 @@ export const SimulatorView: React.FC = () => {
                       >
                         12 Derivaciones
                       </button>
+                      <button
+                        type="button"
+                        onClick={() => updateMonitorSettings({ viewMode: 'extended' })}
+                        className={`px-2.5 min-h-[36px] py-1.5 text-xs font-medium leading-tight transition-colors ${
+                          monitorSettings.viewMode === 'extended'
+                            ? 'bg-[#1B2942] text-[#20D69A]'
+                            : 'bg-[#0B1220] text-[#889DBB] hover:text-[#EDF4FC]'
+                        }`}
+                      >
+                        V3R–V6R · V7–V9
+                      </button>
                     </div>
                   </div>
 
@@ -943,37 +960,80 @@ export const SimulatorView: React.FC = () => {
                   </div>
 
                   {/* Lead Strip Bar */}
-                  <div className="px-3 py-2 border-t border-[#24344D] bg-[#131E33] flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-                    <div className="w-full sm:w-auto flex flex-col sm:flex-row sm:items-center gap-1.5 sm:gap-1 min-w-0">
-                      <span className="text-[10px] font-mono-tabular text-[#889DBB] sm:mr-1 shrink-0">
-                        DERIV.
-                      </span>
-                      <div className="grid grid-cols-6 sm:flex sm:flex-wrap items-center gap-1 w-full sm:w-auto">
-                        {ALL_LEADS.map((lead) => (
+                  <div className="px-3 py-2 border-t border-[#24344D] bg-[#131E33] flex flex-col gap-2">
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                      <div className="w-full sm:w-auto flex flex-col sm:flex-row sm:items-center gap-1.5 sm:gap-1 min-w-0">
+                        <span className="text-[10px] font-mono-tabular text-[#889DBB] sm:mr-1 shrink-0">
+                          DERIV.
+                        </span>
+                        <div className="grid grid-cols-6 sm:flex sm:flex-wrap items-center gap-1 w-full sm:w-auto">
+                          {ALL_LEADS.map((lead) => (
+                            <button
+                              key={lead}
+                              type="button"
+                              onClick={() => updateMonitorSettings({ activeLead: lead })}
+                              className={`w-full sm:w-auto sm:min-w-[38px] h-9 sm:h-auto sm:px-2 sm:py-1 text-xs font-mono-tabular font-medium border transition-colors rounded-md ${
+                                monitorSettings.activeLead === lead
+                                  ? 'bg-[#38BDF8]/15 border-[#38BDF8] text-[#38BDF8]'
+                                  : 'bg-[#0B1220] border-[#24344D] text-[#EDF4FC] hover:border-[#BAE6FD]'
+                              }`}
+                            >
+                              {lead}
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+
+                      <div className="w-full sm:w-auto">
+                        <ClinicalLeadSelector
+                          label="Comparar:"
+                          value={monitorSettings.compareLead}
+                          allowNone
+                          excludedLead={monitorSettings.activeLead}
+                          onChange={(lead) => updateMonitorSettings({ compareLead: lead })}
+                        />
+                      </div>
+                    </div>
+
+                    <div className="pt-1.5 border-t border-[#24344D]/70 flex flex-wrap items-center gap-3">
+                      <div className="flex flex-wrap items-center gap-1">
+                        <span className="text-[10px] font-mono-tabular text-[#889DBB] mr-0.5">
+                          DERECHAS (VD):
+                        </span>
+                        {RIGHT_EXTENDED_LEADS.map((lead) => (
                           <button
                             key={lead}
                             type="button"
                             onClick={() => updateMonitorSettings({ activeLead: lead })}
-                            className={`w-full sm:w-auto sm:min-w-[38px] h-9 sm:h-auto sm:px-2 sm:py-1 text-xs font-mono-tabular font-medium border transition-colors rounded-md ${
+                            className={`px-2 py-1 text-[11px] font-mono-tabular font-medium border transition-colors rounded-md ${
                               monitorSettings.activeLead === lead
                                 ? 'bg-[#38BDF8]/15 border-[#38BDF8] text-[#38BDF8]'
-                                : 'bg-[#0B1220] border-[#24344D] text-[#EDF4FC] hover:border-[#BAE6FD]'
+                                : 'bg-[#0B1220] border-[#24344D] text-[#CBD9EC] hover:border-[#BAE6FD]'
                             }`}
                           >
                             {lead}
                           </button>
                         ))}
                       </div>
-                    </div>
-
-                    <div className="w-full sm:w-auto">
-                      <ClinicalLeadSelector
-                        label="Comparar:"
-                        value={monitorSettings.compareLead}
-                        allowNone
-                        excludedLead={monitorSettings.activeLead}
-                        onChange={(lead) => updateMonitorSettings({ compareLead: lead })}
-                      />
+                      <div className="flex flex-wrap items-center gap-1">
+                        <span className="text-[10px] font-mono-tabular text-[#889DBB] mr-0.5">
+                          POSTERIORES:
+                        </span>
+                        {POSTERIOR_EXTENDED_LEADS.map((lead) => (
+                          <button
+                            key={lead}
+                            type="button"
+                            onClick={() => updateMonitorSettings({ activeLead: lead })}
+                            className={`px-2 py-1 text-[11px] font-mono-tabular font-medium border transition-colors rounded-md ${
+                              monitorSettings.activeLead === lead
+                                ? 'bg-[#20D69A]/15 border-[#20D69A] text-[#20D69A]'
+                                : 'bg-[#0B1220] border-[#24344D] text-[#CBD9EC] hover:border-[#20D69A]'
+                            }`}
+                          >
+                            {lead}
+                          </button>
+                        ))}
+                      </div>
                     </div>
                   </div>
                 </>
@@ -989,6 +1049,29 @@ export const SimulatorView: React.FC = () => {
                     </div>
                   )}
                   <Ecg6LeadView
+                    params={ecgParams}
+                    settings={monitorSettings}
+                    running={simRunning}
+                    resetToken={simResetToken}
+                    sweepEffect={sweepEffect}
+                    audioEnabled={audioBeepEnabled}
+                    onSelectLead={(lead) =>
+                      updateMonitorSettings({ activeLead: lead, viewMode: 'single' })
+                    }
+                  />
+                </div>
+              ) : monitorSettings.viewMode === 'extended' ? (
+                <div className="p-2.5 sm:p-3 space-y-2.5 bg-[#0B1220]">
+                  {!blindMode && (
+                    <div className="hidden md:flex flex-wrap items-center justify-end gap-3 px-1 text-xs font-mono-tabular text-[#889DBB]">
+                      <span>{conductionBadge.label}: <strong className="text-[#EDF4FC]">{conductionBadge.value}</strong></span>
+                      <span>QRS: <strong className="text-[#EDF4FC]">{ecgParams.qrsDurationMs} ms</strong></span>
+                      <span>QTcF: <strong className="text-[#BAE6FD]">{coherence.qtcFridericiaMs || '—'} ms</strong></span>
+                      <span>QTcB: <strong className="text-[#889DBB]">{coherence.qtcBazettMs || '—'} ms</strong></span>
+                      <span>Eje: <strong className="text-[#EDF4FC]">{contract.measurements.measuredAxisDeg ?? ecgParams.axisDegrees}°</strong></span>
+                    </div>
+                  )}
+                  <EcgExtendedLeadsView
                     params={ecgParams}
                     settings={monitorSettings}
                     running={simRunning}

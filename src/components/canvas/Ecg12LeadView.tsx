@@ -1,12 +1,19 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowLeft } from 'lucide-react';
 import {
+  generateLeadSeries,
   generateTwelveLeadChunk,
   getConductionSummaryBadge,
   getDisplayedHeartRate,
   validateEcgCoherence,
 } from '../../engine/ecgMath';
-import { EcgParameters, LeadName, MonitorSettings } from '../../types/ecg';
+import {
+  EXTENDED_LEADS,
+  EcgParameters,
+  LeadName,
+  MonitorSettings,
+  StandardLeadName,
+} from '../../types/ecg';
 import { EcgCanvasPalette, getEcgPalette } from '../../utils/ecgCanvasTheme';
 import { processMonitorAudioSweep } from '../../utils/monitorAudio';
 import { ClinicalLeadSelector } from '../ui/ClinicalLeadSelector';
@@ -24,7 +31,7 @@ interface Ecg12LeadViewProps {
   spo2?: number;
 }
 
-const LEAD_COLUMNS: LeadName[][] = [
+const LEAD_COLUMNS: StandardLeadName[][] = [
   ['I', 'II', 'III'],
   ['aVR', 'aVL', 'aVF'],
   ['V1', 'V2', 'V3'],
@@ -118,7 +125,7 @@ interface CycleCache {
   cycleIndex: number;
   durationSec: number;
   paramsKey: string;
-  buffers: Record<LeadName, Float32Array>;
+  buffers: Record<StandardLeadName, Float32Array>;
 }
 
 function sampleBufferLinear(buf: Float32Array, normRatio: number): number {
@@ -413,7 +420,7 @@ export const Ecg12LeadView: React.FC<Ecg12LeadViewProps> = ({
       }
 
       // Highlight active lead frame subtly
-      const orderedGrid: LeadName[] = isPortrait
+      const orderedGrid: StandardLeadName[] = isPortrait
         ? ['I', 'V1', 'II', 'V2', 'III', 'V3', 'aVR', 'V4', 'aVL', 'V5', 'aVF', 'V6']
         : ['I', 'aVR', 'V1', 'V4', 'II', 'aVL', 'V2', 'V5', 'III', 'aVF', 'V3', 'V6'];
       if (palette.activeBorder !== 'transparent') {
@@ -589,7 +596,7 @@ export const Ecg12LeadView: React.FC<Ecg12LeadViewProps> = ({
       const colSweepRatio = (simT % colSec) / colSec;
       const colSweepPx = colSweepRatio * colSpanW;
 
-      const orderedGrid: LeadName[] = isPortrait
+      const orderedGrid: StandardLeadName[] = isPortrait
         ? ['I', 'V1', 'II', 'V2', 'III', 'V3', 'aVR', 'V4', 'aVL', 'V5', 'aVF', 'V6']
         : ['I', 'aVR', 'V1', 'V4', 'II', 'aVL', 'V2', 'V5', 'III', 'aVF', 'V3', 'V6'];
 
@@ -910,7 +917,10 @@ export const Ecg12LeadView: React.FC<Ecg12LeadViewProps> = ({
     const buffers = generateTwelveLeadChunk(params, 0, sampleCount, hz);
 
     const drawCompare = (lead: LeadName, color: string) => {
-      const arr = buffers[lead];
+      const arr =
+        lead in buffers
+          ? buffers[lead as StandardLeadName]
+          : generateLeadSeries(lead, params, dur, hz, 0);
       const denom = Math.max(1, arr.length - 1);
       ctx.beginPath();
       ctx.strokeStyle = color;
@@ -1083,6 +1093,26 @@ export const Ecg12LeadView: React.FC<Ecg12LeadViewProps> = ({
                   highlightedLead === lead
                     ? 'bg-[#38BDF8]/15 border-[#38BDF8] text-[#38BDF8] font-semibold'
                     : 'bg-[#1B2942] border-[#24344D] text-[#EDF4FC] hover:border-[#BAE6FD]'
+                }`}
+              >
+                {lead}
+              </button>
+            ))}
+          </div>
+          <div className="mt-2 pt-2 border-t border-[#24344D]/70 flex flex-wrap items-center gap-1">
+            <span className="text-[10px] font-mono-tabular text-[#889DBB] mr-1">
+              Der./Post.:
+            </span>
+            {EXTENDED_LEADS.map((lead) => (
+              <button
+                key={lead}
+                type="button"
+                onClick={() => selectOrIsolateLead(lead)}
+                aria-pressed={highlightedLead === lead}
+                className={`px-2 py-1 text-[11px] font-mono-tabular font-medium border transition-colors ${
+                  highlightedLead === lead
+                    ? 'bg-[#20D69A]/15 border-[#20D69A] text-[#20D69A] font-semibold'
+                    : 'bg-[#0F172A] border-[#24344D] text-[#CBD9EC] hover:border-[#20D69A]/70'
                 }`}
               >
                 {lead}

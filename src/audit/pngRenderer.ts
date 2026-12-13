@@ -1,5 +1,5 @@
 import zlib from 'zlib';
-import { ALL_LEADS, LeadName } from '../types/ecg';
+import { ALL_LEADS, LeadName, StandardLeadName } from '../types/ecg';
 import { MorphologyEvaluationResult } from './morphologyEvaluator';
 import { SignalAnalysisResult } from './signalAnalyzer';
 
@@ -355,7 +355,7 @@ export interface RenderAuditPngInput {
   id: string;
   diagnosis: string;
   evaluation: MorphologyEvaluationResult;
-  signals: Record<LeadName, Float32Array>;
+  signals: Record<StandardLeadName, Float32Array>;
 }
 
 /**

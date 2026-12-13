@@ -87,6 +87,7 @@ import { getVisualAtlasById } from '../data/visualAtlases';
 import {
   WhiteboardClassDeck,
   WhiteboardClassSlide,
+  getWhiteboardBasicRhythmIds,
 } from '../data/whiteboardClasses';
 import { ECG_500_CATALOG, ECG_500_CATALOG_ORDERED } from '../data/ecg500';
 import { RHYTHM_CATALOG, getRhythmById } from '../data/rhythms';
@@ -99,7 +100,15 @@ import {
   sampleLeadAtTime,
 } from '../engine/ecgMath';
 import { useAppStore } from '../store/useAppStore';
-import { ALL_LEADS, DisplayTheme, EcgParameters, LeadName, NoisePreset } from '../types/ecg';
+import {
+  ALL_19_LEADS,
+  ALL_LEADS,
+  DisplayTheme,
+  EcgParameters,
+  LeadName,
+  NoisePreset,
+  StandardLeadName,
+} from '../types/ecg';
 import { notifySubViewPushed, useBackInterceptor } from '../utils/backNavigation';
 import { getEcgPalette, savePngDataUrl } from '../utils/ecgCanvasTheme';
 import { MachineEcgReport, buildMachineEcgReport } from '../utils/ecgMachineReport';
@@ -240,7 +249,7 @@ const ERASER_SIZES = [
   { id: 'xl', value: 76, label: '76' },
 ];
 
-const TWELVE_LEAD_GRID: LeadName[][] = [
+const TWELVE_LEAD_GRID: StandardLeadName[][] = [
   ['I', 'aVR', 'V1', 'V4'],
   ['II', 'aVL', 'V2', 'V5'],
   ['III', 'aVF', 'V3', 'V6'],
@@ -1429,7 +1438,7 @@ interface LiveEcgChunkCache {
   hz: number;
   sampleCount: number;
   singleSamples?: Float32Array;
-  twelveBuffers?: Record<LeadName, Float32Array>;
+  twelveBuffers?: Record<StandardLeadName, Float32Array>;
 }
 
 const LIVE_SIM_HZ = 500;
@@ -3597,7 +3606,12 @@ export const WhiteboardView: React.FC = () => {
       const lookupChunk = (chunk: LiveEcgChunkCache | null): number | null => {
         if (!chunk || chunk.mode !== mode || chunk.paramsKey !== pKey) return null;
         if (mode === 'single' && chunk.lead !== lead) return null;
-        const arr = mode === 'single' ? chunk.singleSamples : chunk.twelveBuffers?.[lead];
+        const arr =
+          mode === 'single'
+            ? chunk.singleSamples
+            : chunk.twelveBuffers && ALL_LEADS.includes(lead as StandardLeadName)
+              ? chunk.twelveBuffers[lead as StandardLeadName]
+              : undefined;
         if (!arr) return null;
         const exactIdx = (t - chunk.startSec) * chunk.hz;
         const i0 = Math.floor(exactIdx);
@@ -6510,32 +6524,52 @@ export const WhiteboardView: React.FC = () => {
 
   const isEcgBg = bgKind === 'ecg_strip' || bgKind === 'ecg_12lead';
 
-  const basicEcgPool = useMemo(
-    () => ECG_500_CATALOG.filter((r) => r.level === 'Básico'),
-    []
-  );
+  const loadRandomBasicClassroomRhythm = (statusText: string) => {
+    const targetIs12Lead = bgKind === 'ecg_12lead';
+    const poolIds = getWhiteboardBasicRhythmIds(targetIs12Lead);
+    if (poolIds.length === 0) return;
 
-  const loadRandomFromPool = (pool: typeof ECG_500_CATALOG, statusText: string) => {
-    if (pool.length === 0) return;
-    let pick = pool[Math.floor(Math.random() * pool.length)];
-    for (let tries = 0; tries < 6 && pick.diagnosisName === ecgSource.title; tries++) {
-      pick = pool[Math.floor(Math.random() * pool.length)];
+    let pickedId = poolIds[Math.floor(Math.random() * poolIds.length)];
+    let pick = getRhythmById(pickedId);
+    for (let tries = 0; tries < 8 && pick.name === ecgSource.title; tries++) {
+      pickedId = poolIds[Math.floor(Math.random() * poolIds.length)];
+      pick = getRhythmById(pickedId);
     }
+
+    const params: EcgParameters = {
+      ...DEFAULT_ECG_PARAMS,
+      ...pick.defaultParams,
+      rhythmId: pick.id,
+    };
+    const isArrestFlatOrChaotic = pick.id === 'vfib' || pick.id === 'asystole' || params.heartRate === 0;
+    const displayedHr = getDisplayedHeartRate(params) ?? params.heartRate;
+    const hr = Math.max(25, displayedHr);
+    const rrSec = 60 / hr;
+    const qtc = Math.round(params.qtIntervalMs / Math.sqrt(rrSec));
+
     setEcgSource({
-      title: pick.diagnosisName,
-      subtitle: `${pick.id} · ${pick.categoryLabel}`,
-      params: { ...DEFAULT_ECG_PARAMS, ...pick.params },
-      findings: pick.characteristicFindings?.slice(0, 3) ?? [],
-      prLabel: pick.measurements.prDisplay,
-      qrsLabel: pick.measurements.qrsDisplay,
-      qtcLabel: pick.measurements.qtcBazettMs
-        ? `${pick.measurements.qtcBazettMs} ms`
-        : pick.measurements.qtDisplay,
-      sourceKind: 'archive500',
+      title: pick.name,
+      subtitle: `${pick.category} · Ritmo básico de clase`,
+      params,
+      findings: pick.characteristics.slice(0, 3),
+      prLabel:
+        isArrestFlatOrChaotic || params.pWaveMv <= 0.01
+          ? 'No medible'
+          : pick.id === 'avb_3'
+            ? 'Variable (Disociación AV)'
+            : `${Math.round(params.prIntervalMs)} ms`,
+      qrsLabel: isArrestFlatOrChaotic ? 'Ausente' : `${Math.round(params.qrsDurationMs)} ms`,
+      qtcLabel: isArrestFlatOrChaotic ? 'No medible' : `${qtc} ms`,
+      sourceKind: 'base',
     });
     if (!isEcgBg) setBgKind('ecg_strip');
-    setLiveSimActive(false);
-    setLiveSimRunning(false);
+    if (liveSimActive) {
+      liveSimTimeRef.current = targetIs12Lead ? 10.3 : 6.2;
+      setLiveSimRunning(true);
+    } else {
+      setLiveSimActive(false);
+      setLiveSimRunning(false);
+    }
     setBlindMode(true);
     setRevealed(false);
     pinnedCaliperRef.current = null;
@@ -6558,15 +6592,13 @@ export const WhiteboardView: React.FC = () => {
   };
 
   const handleLoadRandomCase = () => {
-    loadRandomFromPool(
-      ECG_500_CATALOG,
-      'Caso aleatorio cargado en modo ciego. Toca "Revelar" para mostrar el diagnóstico.'
+    loadRandomBasicClassroomRhythm(
+      'Ritmo básico aleatorio cargado en modo ciego. Toca "Revelar" para mostrar el diagnóstico.'
     );
   };
 
   const handleLoadRandomBasicCase = () => {
-    loadRandomFromPool(
-      basicEcgPool.length > 0 ? basicEcgPool : ECG_500_CATALOG,
+    loadRandomBasicClassroomRhythm(
       'Ritmo básico aleatorio cargado en modo ciego. Toca "Revelar" para mostrar el diagnóstico.'
     );
   };
@@ -7144,7 +7176,7 @@ export const WhiteboardView: React.FC = () => {
               <button
                 type="button"
                 onClick={handleLoadRandomCase}
-                title="Cargar un ECG aleatorio en modo ciego para preguntar"
+                title="Cargar un ritmo básico aleatorio en modo ciego para clase en vivo"
                 className="min-h-[28px] px-2.5 rounded-md border border-transparent hover:bg-[#131E33] text-[#E5B85C] text-xs font-semibold inline-flex items-center gap-1.5 shrink-0 whitespace-nowrap transition-colors"
               >
                 <Shuffle className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
@@ -7201,7 +7233,7 @@ export const WhiteboardView: React.FC = () => {
                     layout="grid"
                     compact
                     className="shrink-0 whitespace-nowrap"
-                    options={ALL_LEADS.map((l) => {
+                    options={ALL_19_LEADS.map((l) => {
                       const hintMap: Record<LeadName, string> = {
                         I: 'Lat. alta',
                         II: 'Inferior',
@@ -7215,6 +7247,13 @@ export const WhiteboardView: React.FC = () => {
                         V4: 'Anterior',
                         V5: 'Lat. baja',
                         V6: 'Lat. baja',
+                        V3R: 'VD derecha',
+                        V4R: 'VD derecha',
+                        V5R: 'VD derecha',
+                        V6R: 'VD derecha',
+                        V7: 'Posterior',
+                        V8: 'Posterior',
+                        V9: 'Posterior',
                       };
                       return { value: l, label: l, hint: hintMap[l] };
                     })}

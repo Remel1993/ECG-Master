@@ -1282,6 +1282,7 @@ export const Heart3DTerritoriesPanel: React.FC<Heart3DTerritoriesPanelProps> = (
   // In Whiteboard compact mode, start paused for 0-CPU idle smoothness (1-click Play/Latido anytime)
   const [isBeating, setIsBeating] = useState<boolean>(!compact);
   const [isSceneReady, setIsSceneReady] = useState<boolean>(false);
+  const [webglError, setWebglError] = useState<boolean>(false);
 
   const selectedTerritoryRef = useRef<TerritoryId | null>(selectedTerritoryId);
   const selectedLeadRef = useRef<LeadAxisId | null>(selectedLeadId);
@@ -1335,11 +1336,18 @@ export const Heart3DTerritoriesPanel: React.FC<Heart3DTerritoriesPanelProps> = (
       const width = Math.max(240, container.clientWidth);
       const height = Math.max(220, container.clientHeight);
 
-      const renderer = new THREE.WebGLRenderer({
-        antialias: !isSoftwareGl,
-        powerPreference: 'high-performance',
-        alpha: false,
-      });
+      setWebglError(false);
+      let renderer: THREE.WebGLRenderer;
+      try {
+        renderer = new THREE.WebGLRenderer({
+          antialias: !isSoftwareGl,
+          powerPreference: 'high-performance',
+          alpha: false,
+        });
+      } catch {
+        setWebglError(true);
+        return;
+      }
       renderer.outputColorSpace = THREE.SRGBColorSpace;
       renderer.toneMapping = THREE.ACESFilmicToneMapping;
       renderer.toneMappingExposure = 1.08;
@@ -3161,11 +3169,17 @@ export const Heart3DTerritoriesPanel: React.FC<Heart3DTerritoriesPanelProps> = (
               aria-label="Corazón anatómico 3D interactivo atravesado por derivaciones del ECG"
             />
             {!isSceneReady && (
-              <div className="pointer-events-none absolute inset-0 flex items-center justify-center bg-[#141518]">
-                <div className="flex items-center gap-2 text-xs font-mono-tabular text-[#889DBB]">
-                  <span className="h-2 w-2 rounded-full bg-[#38BDF8] animate-pulse" aria-hidden="true" />
-                  <span>Preparando corazón 3D...</span>
-                </div>
+              <div className="pointer-events-none absolute inset-0 flex items-center justify-center bg-[#141518] px-4 text-center">
+                {webglError ? (
+                  <span className="text-xs text-[#889DBB]">
+                    El visor 3D requiere aceleración WebGL disponible en este dispositivo.
+                  </span>
+                ) : (
+                  <div className="flex items-center gap-2 text-xs font-mono-tabular text-[#889DBB]">
+                    <span className="h-2 w-2 rounded-full bg-[#38BDF8] animate-pulse" aria-hidden="true" />
+                    <span>Preparando corazón 3D...</span>
+                  </div>
+                )}
               </div>
             )}
           </div>

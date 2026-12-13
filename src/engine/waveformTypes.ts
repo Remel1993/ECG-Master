@@ -53,6 +53,8 @@ export interface BeatContribution {
   stDiscordantV1Mv: number;
   stReciprocalMv: number;
   stPosteriorMirrorMv: number;
+  stPosteriorDirectMv: number;
+  qPosteriorMv: number;
   stDeWinterMv: number;
   stRvV1Mv: number;
   tAnteriorInvMv: number;
@@ -112,6 +114,8 @@ export interface DipoleSample {
   stStrainLatMv: number;
   stDiscordantV1Mv: number;
   stPosteriorMirrorMv: number;
+  stPosteriorDirectMv: number;
+  qPosteriorMv: number;
   stDeWinterMv: number;
   stRvV1Mv: number;
   tAnteriorInvMv: number;

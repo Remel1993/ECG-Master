@@ -12,6 +12,10 @@ import { UploadedBibliographyDoc } from '../types/ecg';
 import { ACADEMY_LESSONS } from '../data/academy';
 import { BIBLIOGRAPHY_CLINICAL_RULES, getBibliographySourceById } from '../data/bibliography';
 import { EXAM_QUESTION_BANK } from '../data/evaluations';
+import {
+  WHITEBOARD_BASIC_STRIP_RHYTHM_IDS,
+  getWhiteboardBasicRhythmIds,
+} from '../data/whiteboardClasses';
 import { DEFAULT_ECG_PARAMS, generateLeadSeries } from '../engine/ecgMath';
 
 function countRPeaks(series: Float32Array, sampleRate: number, thresholdMv = 0.45): number[] {
@@ -138,12 +142,19 @@ test('Square-counting heart rate exercises enforce static strip, hidden FC, and 
   }
 });
 
-test('Bibliography clinical rules include the countdown HR calculation rule with valid source citation', () => {
+test('Bibliography clinical rules include the countdown HR rule, expanded rules, and valid source/rhythm citations', () => {
+  assert.ok(BIBLIOGRAPHY_CLINICAL_RULES.length >= 18, `Expected >= 18 clinical rules, got ${BIBLIOGRAPHY_CLINICAL_RULES.length}`);
   const countdownRule = BIBLIOGRAPHY_CLINICAL_RULES.find((r) => r.id === 'rule_hr_countdown');
   assert.ok(countdownRule, 'Expected rule_hr_countdown in BIBLIOGRAPHY_CLINICAL_RULES');
   assert.ok(countdownRule.table.length >= 6);
+  const rightPostRule = BIBLIOGRAPHY_CLINICAL_RULES.find((r) => r.id === 'rule_right_posterior_leads');
+  assert.ok(rightPostRule, 'Expected rule_right_posterior_leads in BIBLIOGRAPHY_CLINICAL_RULES');
+  const validRhythmIds = new Set(RHYTHM_CATALOG.map((r) => r.id));
   for (const rule of BIBLIOGRAPHY_CLINICAL_RULES) {
     assert.ok(getBibliographySourceById(rule.sourceId), `Invalid sourceId ${rule.sourceId} in ${rule.id}`);
+    if (rule.practiceRhythmId) {
+      assert.ok(validRhythmIds.has(rule.practiceRhythmId), `Invalid practiceRhythmId ${rule.practiceRhythmId} in ${rule.id}`);
+    }
   }
 });
 
@@ -297,4 +308,38 @@ test('Document extractor parses chapters, classifies ECG topics, and returns cit
   assert.equal(hits[0].pageNumber, 1);
   assert.equal(hits[0].title, 'Manual de Prueba ECG');
   assert.ok(hits[0].snippet.includes('De Winter'));
+});
+
+test('Whiteboard classroom randomizer pool contains only valid core basic rhythms and excludes advanced/trap variants', () => {
+  const validRhythmIds = new Set(RHYTHM_CATALOG.map((r) => r.id));
+  const stripPool = getWhiteboardBasicRhythmIds(false);
+  const full12LeadPool = getWhiteboardBasicRhythmIds(true);
+
+  assert.equal(stripPool.length, WHITEBOARD_BASIC_STRIP_RHYTHM_IDS.length);
+  assert.ok(stripPool.length >= 15);
+  assert.ok(full12LeadPool.length > stripPool.length);
+
+  for (const id of full12LeadPool) {
+    assert.ok(validRhythmIds.has(id), `Invalid rhythmId ${id} in whiteboard basic pool`);
+  }
+
+  const excludedComplexOrTrapIds = [
+    'brugada_type1',
+    'wellens_type_a',
+    'de_winter',
+    'torsades',
+    'trifascicular_block',
+    'ashman_phenomenon',
+    'calibration_error_50mms',
+    'lead_reversal_la_ra',
+    'hyperkalemia_sine_wave',
+    'dual_av_nodal_double_fire',
+  ];
+  for (const excluded of excludedComplexOrTrapIds) {
+    assert.equal(
+      full12LeadPool.includes(excluded as never),
+      false,
+      `Complex/trap rhythm ${excluded} must not appear in whiteboard basic randomizer`
+    );
+  }
 });

@@ -1,4 +1,11 @@
-import { ALL_LEADS, EcgParameters, LeadName } from '../types/ecg';
+import {
+  ALL_LEADS,
+  EXTENDED_LEADS,
+  EcgParameters,
+  ExtendedLeadName,
+  LeadName,
+  StandardLeadName,
+} from '../types/ecg';
 import { PRECORDIAL_INDEX, projectToLead } from './LeadProjectionEngine';
 import {
   buildPrecordialNoiseTuple,
@@ -252,6 +259,8 @@ function emptyDipoleSample(precordialNoise: [number, number, number, number, num
     stStrainLatMv: 0,
     stDiscordantV1Mv: 0,
     stPosteriorMirrorMv: 0,
+    stPosteriorDirectMv: 0,
+    qPosteriorMv: 0,
     stDeWinterMv: 0,
     stRvV1Mv: 0,
     tAnteriorInvMv: 0,
@@ -413,6 +422,8 @@ export function sampleDipoleAtTime(
     stDiscordantV1Mv: 0,
     stReciprocalMv: 0,
     stPosteriorMirrorMv: 0,
+    stPosteriorDirectMv: 0,
+    qPosteriorMv: 0,
     stDeWinterMv: 0,
     stRvV1Mv: 0,
     tAnteriorInvMv: 0,
@@ -638,6 +649,8 @@ export function sampleDipoleAtTime(
     stStrainLatMv: acc.stStrainLatMv,
     stDiscordantV1Mv: acc.stDiscordantV1Mv,
     stPosteriorMirrorMv: acc.stPosteriorMirrorMv,
+    stPosteriorDirectMv: acc.stPosteriorDirectMv,
+    qPosteriorMv: acc.qPosteriorMv,
     stDeWinterMv: acc.stDeWinterMv,
     stRvV1Mv: acc.stRvV1Mv,
     tAnteriorInvMv: acc.tAnteriorInvMv,
@@ -728,12 +741,25 @@ export function sampleLeadAtTime(tSec: number, lead: LeadName, params: EcgParame
   return projectToLead(lead, d);
 }
 
-export function sampleAllLeadsAtTime(tSec: number, params: EcgParameters): Record<LeadName, number> {
+export function sampleAllLeadsAtTime(tSec: number, params: EcgParameters): Record<StandardLeadName, number> {
   const d = sampleDipoleAtTime(tSec, params);
-  const result = {} as Record<LeadName, number>;
+  const result = {} as Record<StandardLeadName, number>;
   for (const lead of ALL_LEADS) {
     result[lead] = projectToLead(lead, d);
   }
+  return result;
+}
+
+export function sampleExtendedLeadsAtTime(
+  tSec: number,
+  params: EcgParameters
+): Record<ExtendedLeadName | 'II', number> {
+  const d = sampleDipoleAtTime(tSec, params);
+  const result = {} as Record<ExtendedLeadName | 'II', number>;
+  for (const lead of EXTENDED_LEADS) {
+    result[lead] = projectToLead(lead, d);
+  }
+  result.II = projectToLead('II', d);
   return result;
 }
 
@@ -772,8 +798,8 @@ export function generateTwelveLeadChunk(
   startTimeSec: number,
   sampleCount: number,
   samplingRateHz: number
-): Record<LeadName, Float32Array> {
-  const buffers = {} as Record<LeadName, Float32Array>;
+): Record<StandardLeadName, Float32Array> {
+  const buffers = {} as Record<StandardLeadName, Float32Array>;
   for (const lead of ALL_LEADS) {
     buffers[lead] = new Float32Array(sampleCount);
   }
@@ -783,6 +809,28 @@ export function generateTwelveLeadChunk(
     for (const lead of ALL_LEADS) {
       buffers[lead][i] = sample[lead];
     }
+  }
+  return buffers;
+}
+
+export function generateExtendedLeadChunk(
+  params: EcgParameters,
+  startTimeSec: number,
+  sampleCount: number,
+  samplingRateHz: number
+): Record<ExtendedLeadName | 'II', Float32Array> {
+  const buffers = {} as Record<ExtendedLeadName | 'II', Float32Array>;
+  for (const lead of EXTENDED_LEADS) {
+    buffers[lead] = new Float32Array(sampleCount);
+  }
+  buffers.II = new Float32Array(sampleCount);
+  const dt = 1 / samplingRateHz;
+  for (let i = 0; i < sampleCount; i++) {
+    const sample = sampleExtendedLeadsAtTime(startTimeSec + i * dt, params);
+    for (const lead of EXTENDED_LEADS) {
+      buffers[lead][i] = sample[lead];
+    }
+    buffers.II[i] = sample.II;
   }
   return buffers;
 }

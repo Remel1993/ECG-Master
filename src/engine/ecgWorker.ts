@@ -1,4 +1,4 @@
-import { EcgParameters, LeadName } from '../types/ecg';
+import { EcgParameters, LeadName, StandardLeadName } from '../types/ecg';
 import { generateTwelveLeadChunk, sampleLeadAtTime } from './ecgMath';
 
 export interface WorkerGenerateRequest {
@@ -22,7 +22,7 @@ export interface WorkerTwelveResponse {
   type: 'twelve_chunk';
   requestId: number;
   startTimeSec: number;
-  buffers: Record<LeadName, Float32Array>;
+  buffers: Record<StandardLeadName, Float32Array>;
 }
 
 self.onmessage = (event: MessageEvent<WorkerGenerateRequest>) => {

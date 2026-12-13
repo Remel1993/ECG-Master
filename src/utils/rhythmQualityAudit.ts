@@ -1,5 +1,5 @@
 import { BIBLIOGRAPHY_SOURCES } from '../data/bibliography';
-import { ALL_LEADS, RhythmDefinition, RhythmId } from '../types/ecg';
+import { ALL_19_LEADS, RhythmDefinition, RhythmId } from '../types/ecg';
 
 export const EXPECTED_RHYTHM_IDS: RhythmId[] = [
   // A. Sinusales (8)
@@ -44,7 +44,7 @@ export function auditRhythmCatalog(catalog: RhythmDefinition[]): RhythmAuditRepo
   const warnings: string[] = [];
 
   const validSourceIds = new Set(BIBLIOGRAPHY_SOURCES.map((s) => s.id));
-  const validLeads = new Set(ALL_LEADS);
+  const validLeads = new Set<string>(ALL_19_LEADS);
   const seenIds = new Set<string>();
   const seenNames = new Set<string>();
 

@@ -6,7 +6,7 @@ import {
   getEcg500ById,
 } from '../data/ecg500';
 import { generateTwelveLeadChunk } from '../engine/ecgMath';
-import { ALL_LEADS, Ecg500CategoryId, EcgParameters } from '../types/ecg';
+import { ALL_19_LEADS, ALL_LEADS, Ecg500CategoryId, EcgParameters } from '../types/ecg';
 
 export interface Ecg500AuditReport {
   valid: boolean;
@@ -43,7 +43,7 @@ export function auditEcg500Catalog(): Ecg500AuditReport {
   const errors: string[] = [];
   const warnings: string[] = [];
   const validSourceIds = new Set(BIBLIOGRAPHY_SOURCES.map((s) => s.id));
-  const validLeads = new Set(ALL_LEADS);
+  const validLeads = new Set<string>(ALL_19_LEADS);
 
   const categoryCounts: Record<Ecg500CategoryId, number> = {
     sinusales: 0,

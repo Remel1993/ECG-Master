@@ -1727,3 +1727,45 @@ test('21 new everyday clinical rhythms pass clinical validation, 1000 Hz continu
   assert.ok(doubleMax > halfMax * 3.2, `Expected ~4x ratio between 20 mm/mV (${doubleMax.toFixed(2)}) and 5 mm/mV (${halfMax.toFixed(2)})`);
 });
 
+test('Right-sided chest leads V3R-V6R and posterior leads V7-V9 exhibit physiological and pathological specificity', () => {
+  const clean = (rhythmId: typeof DEFAULT_ECG_PARAMS.rhythmId) => ({
+    ...RHYTHM_CATALOG.find((r) => r.id === rhythmId)!.defaultParams,
+    noiseLevel: 0,
+    baselineWander: 0,
+    variability: 0,
+  });
+
+  // 1. RV infarction: V4R shows direct ST elevation >= 0.08 mV compared to normal sinus baseline
+  const nsrV4r = generateLeadSeries('V4R', clean('nsr'), 1.0, 500, 0);
+  const rvV4r = generateLeadSeries('V4R', clean('rv_infarction'), 1.0, 500, 0);
+  const rvV4rMax = Math.max(...Array.from(rvV4r));
+  const nsrV4rMax = Math.max(...Array.from(nsrV4r));
+  assert.ok(rvV4rMax > nsrV4rMax + 0.08, `Expected RV infarction ST elevation in V4R (${rvV4rMax.toFixed(3)} vs NSR ${nsrV4rMax.toFixed(3)})`);
+
+  // 2. Dextrocardia: right precordial leads V3R-V6R recover positive R progression vs negative V4-V6
+  const dexParams = clean('dextrocardia');
+  const dexV5rMax = Math.max(...Array.from(generateLeadSeries('V5R', dexParams, 1.0, 500, 0)));
+  const dexV5Max = Math.max(...Array.from(generateLeadSeries('V5', dexParams, 1.0, 500, 0)));
+  assert.ok(dexV5rMax > 0.35 && dexV5rMax > dexV5Max + 0.15, `Expected positive R progression in V5R for dextrocardia (${dexV5rMax.toFixed(3)} vs V5 ${dexV5Max.toFixed(3)})`);
+
+  // 3. Posterior STEMI: V7-V9 show direct ST elevation & Q wave while V1-V3 retain reciprocal ST depression
+  const postParams = clean('stemi_posterior');
+  const postV8 = generateLeadSeries('V8', postParams, 1.0, 500, 0);
+  const nsrV8 = generateLeadSeries('V8', clean('nsr'), 1.0, 500, 0);
+  const postV2 = generateLeadSeries('V2', postParams, 1.0, 500, 0);
+  assert.ok(Math.max(...Array.from(postV8)) > Math.max(...Array.from(nsrV8)) * 0.8 + 0.05 || Math.min(...Array.from(postV8)) < Math.min(...Array.from(nsrV8)) - 0.05);
+  // Specifically compare J+60ms ST segment level between stemi_posterior and nsr in V8
+  const qrsTimesPost = getQrsPeakTimesInRange(0, 1.0, postParams);
+  const qrsTimesNsr = getQrsPeakTimesInRange(0, 1.0, clean('nsr'));
+  assert.ok(qrsTimesPost.length > 0 && qrsTimesNsr.length > 0);
+  const stIdxPost = Math.min(postV8.length - 1, Math.round((qrsTimesPost[0] + 0.08) * 500));
+  const stIdxNsr = Math.min(nsrV8.length - 1, Math.round((qrsTimesNsr[0] + 0.08) * 500));
+  assert.ok(
+    postV8[stIdxPost] - nsrV8[stIdxNsr] >= 0.07,
+    `Expected direct ST elevation in V8 for posterior STEMI (delta=${(postV8[stIdxPost] - nsrV8[stIdxNsr]).toFixed(3)} mV)`
+  );
+  const stIdxV2 = Math.min(postV2.length - 1, Math.round((qrsTimesPost[0] + 0.08) * 500));
+  assert.ok(postV2[stIdxV2] <= -0.08, `Expected reciprocal ST depression in V2 (${postV2[stIdxV2].toFixed(3)} mV)`);
+});
+
+

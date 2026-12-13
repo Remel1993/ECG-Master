@@ -1,4 +1,4 @@
-import { ALL_LEADS, LeadName, RhythmId } from '../types/ecg';
+import { ALL_LEADS, RhythmId, StandardLeadName } from '../types/ecg';
 import {
   DEFAULT_MORPHOLOGY_CONFIG,
   MorphologyThresholdsConfig,
@@ -61,7 +61,7 @@ export interface Expectation {
   id: string;
   category: ExpectationCategory;
   leadGroupLabel: string;
-  leads: LeadName[];
+  leads: StandardLeadName[];
   measure: ExpectationMeasure;
   condition: ExpectationCondition;
   severity: ExpectationSeverity;
@@ -361,8 +361,8 @@ export const ALL_RHYTHM_IDS: readonly RhythmId[] = [
   'calibration_error_gain_double',
 ];
 
-const FRONTAL_LEADS: LeadName[] = ['I', 'II', 'III', 'aVR', 'aVL', 'aVF'];
-const INFERIOR_LEADS: LeadName[] = ['II', 'III', 'aVF'];
+const FRONTAL_LEADS: StandardLeadName[] = ['I', 'II', 'III', 'aVR', 'aVL', 'aVF'];
+const INFERIOR_LEADS: StandardLeadName[] = ['II', 'III', 'aVF'];
 
 export function buildCommonExpectationsForRhythm(
   rhythmId: RhythmId,

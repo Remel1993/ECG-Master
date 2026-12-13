@@ -1823,3 +1823,46 @@ export const WHITEBOARD_CLASS_DECKS: WhiteboardClassDeck[] = [
     ],
   },
 ];
+
+/**
+ * Curated core basic ECG rhythms for live classroom whiteboard practice ("Al azar" / "Azar Básico").
+ * Intentionally excludes advanced syndromes, subtle OMI variants, calibration traps, and rare edge cases.
+ */
+export const WHITEBOARD_BASIC_STRIP_RHYTHM_IDS: readonly RhythmId[] = [
+  'nsr',
+  'sinus_brady',
+  'sinus_tachy',
+  'sinus_arrhythmia',
+  'pac',
+  'afib',
+  'aflutter',
+  'svt',
+  'junctional_escape',
+  'pvc',
+  'ventricular_bigeminy',
+  'vt_mono',
+  'vfib',
+  'asystole',
+  'avb_1',
+  'avb_2_mobitz1',
+  'avb_2_mobitz2',
+  'avb_3',
+  'pacemaker',
+];
+
+/**
+ * Classic 12-lead basic rhythms added when the clinical whiteboard is displaying 12 leads.
+ */
+export const WHITEBOARD_BASIC_12LEAD_EXTRA_IDS: readonly RhythmId[] = [
+  'rbbb',
+  'lbbb',
+  'stemi_anterior',
+  'stemi_inferior',
+];
+
+export function getWhiteboardBasicRhythmIds(isTwelveLead: boolean): RhythmId[] {
+  return isTwelveLead
+    ? [...WHITEBOARD_BASIC_STRIP_RHYTHM_IDS, ...WHITEBOARD_BASIC_12LEAD_EXTRA_IDS]
+    : [...WHITEBOARD_BASIC_STRIP_RHYTHM_IDS];
+}
+

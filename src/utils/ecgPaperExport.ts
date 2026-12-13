@@ -1,8 +1,15 @@
 import {
+  generateExtendedLeadChunk,
   generateLeadSeries,
   generateTwelveLeadChunk,
 } from '../engine/ecgMath';
-import { EcgParameters, LeadName, MonitorSettings } from '../types/ecg';
+import {
+  EcgParameters,
+  ExtendedLeadName,
+  LeadName,
+  MonitorSettings,
+  StandardLeadName,
+} from '../types/ecg';
 import { ExportFileResult, PAPER_PALETTE, saveCanvasAsPng } from './ecgCanvasTheme';
 import { buildMachineEcgReport } from './ecgMachineReport';
 
@@ -149,7 +156,8 @@ export function renderEcgPaperCanvas(options: Omit<EcgPaperExportOptions, 'filen
 
   // Pre-synthesize waveforms to determine exact 5mm-aligned headroom without ever clipping tall R/S voltages
   const sampleCount = Math.max(2, Math.round(totalDurationSec * hz) + 1);
-  let twelveChunk: Record<LeadName, Float32Array> | null = null;
+  let twelveChunk: Record<StandardLeadName, Float32Array> | null = null;
+  let extendedChunk: Record<ExtendedLeadName | 'II', Float32Array> | null = null;
   let mainSeries: Float32Array | null = null;
   let secondarySeries: Float32Array | null = null;
   let compareSeries: Float32Array | null = null;
@@ -167,25 +175,45 @@ export function renderEcgPaperCanvas(options: Omit<EcgPaperExportOptions, 'filen
     return { minV, maxV };
   };
 
-  let rowH = viewMode === 'twelve' ? 200 : viewMode === 'six' ? 240 : 400;
+  let rowH =
+    viewMode === 'twelve'
+      ? 200
+      : viewMode === 'six' || viewMode === 'extended'
+      ? 240
+      : 400;
   let topGridPad = 0;
   let bottomGridPad = 0;
   let singleUpPx = 240;
 
-  if (viewMode === 'twelve' || viewMode === 'six') {
-    twelveChunk = generateTwelveLeadChunk(params, 0, sampleCount, hz);
-    const cols = viewMode === 'twelve' ? 4 : 3;
+  if (viewMode === 'twelve' || viewMode === 'six' || viewMode === 'extended') {
+    if (viewMode === 'extended') {
+      extendedChunk = generateExtendedLeadChunk(params, 0, sampleCount, hz);
+    } else {
+      twelveChunk = generateTwelveLeadChunk(params, 0, sampleCount, hz);
+    }
+    const activeMultiChunk = viewMode === 'extended' ? extendedChunk! : twelveChunk!;
+    const cols = viewMode === 'six' ? 3 : 4;
     const colDurationSec = totalDurationSec / cols;
-    const colEndIdx = Math.min(twelveChunk.II.length - 1, Math.max(1, Math.round(colDurationSec * hz)));
+    const colEndIdx = Math.min(
+      activeMultiChunk.II.length - 1,
+      Math.max(1, Math.round(colDurationSec * hz))
+    );
     const baselineOffsetInRow = 120; // exact multiple of 40 px (5 mm)
     const rowCountGrid = viewMode === 'twelve' ? 3 : 2;
-    const colLeads: LeadName[][] =
+    const colLeads: Array<Array<LeadName | null>> =
       viewMode === 'twelve'
         ? [
             ['I', 'II', 'III'],
             ['aVR', 'aVL', 'aVF'],
             ['V1', 'V2', 'V3'],
             ['V4', 'V5', 'V6'],
+          ]
+        : viewMode === 'extended'
+        ? [
+            ['V3R', 'V7'],
+            ['V4R', 'V8'],
+            ['V5R', 'V9'],
+            ['V6R', null],
           ]
         : [
             ['I', 'aVR'],
@@ -201,7 +229,9 @@ export function renderEcgPaperCanvas(options: Omit<EcgPaperExportOptions, 'filen
     for (let r = 0; r < rowCountGrid; r++) {
       for (let c = 0; c < cols; c++) {
         const lead = colLeads[c][r];
-        const { minV, maxV } = getMinMax(twelveChunk[lead], colEndIdx);
+        if (!lead) continue;
+        const arr = (activeMultiChunk as Record<string, Float32Array>)[lead];
+        const { minV, maxV } = getMinMax(arr, colEndIdx);
         const upFromHeaderNeeded = maxV * pxPerMv + 18 - r * rowH;
         if (upFromHeaderNeeded > neededAboveRow0) {
           neededAboveRow0 = upFromHeaderNeeded;
@@ -213,7 +243,7 @@ export function renderEcgPaperCanvas(options: Omit<EcgPaperExportOptions, 'filen
       }
     }
 
-    const { minV: rMinV, maxV: rMaxV } = getMinMax(twelveChunk.II);
+    const { minV: rMinV, maxV: rMaxV } = getMinMax(activeMultiChunk.II);
     const upFromRhythmNeeded = rMaxV * pxPerMv + 18 - rhythmRowIndex * rowH;
     if (upFromRhythmNeeded > neededAboveRow0) {
       neededAboveRow0 = upFromRhythmNeeded;
@@ -248,7 +278,8 @@ export function renderEcgPaperCanvas(options: Omit<EcgPaperExportOptions, 'filen
     rowH = singleUpPx + singleDownPx;
   }
 
-  const numRows = viewMode === 'twelve' ? 4 : viewMode === 'six' ? 3 : 1;
+  const numRows =
+    viewMode === 'twelve' ? 4 : viewMode === 'six' || viewMode === 'extended' ? 3 : 1;
   const gridHeight = topGridPad + numRows * rowH + bottomGridPad;
   const gridStartY = headerH + topGridPad;
   const height = headerH + gridHeight + footerH;
@@ -299,6 +330,8 @@ export function renderEcgPaperCanvas(options: Omit<EcgPaperExportOptions, 'filen
   const modeHeaderTitle =
     viewMode === 'twelve'
       ? 'REPORTE ELECTROCARDIOGRÁFICO  ·  ECG DE 12 DERIVACIONES (3×4 + TIRA II)'
+      : viewMode === 'extended'
+      ? 'REPORTE ELECTROCARDIOGRÁFICO  ·  DERIVACIONES DERECHAS (V3R–V6R) Y POSTERIORES (V7–V9)'
       : viewMode === 'six'
       ? 'REPORTE ELECTROCARDIOGRÁFICO  ·  6 DERIVACIONES FRONTALES + TIRA II'
       : `REPORTE ELECTROCARDIOGRÁFICO  ·  TIRA DE RITMO (DERIVACIÓN ${settings.activeLead})`;
@@ -358,6 +391,8 @@ export function renderEcgPaperCanvas(options: Omit<EcgPaperExportOptions, 'filen
   const viewLabel =
     viewMode === 'twelve'
       ? '12 Derivaciones simultáneas (3×4) + Tira II'
+      : viewMode === 'extended'
+      ? 'Derechas V3R–V6R y Posteriores V7–V9 + Tira II'
       : viewMode === 'six'
       ? '6 Derivaciones Frontales + Tira II'
       : `Derivación ${settings.activeLead}`;
@@ -534,14 +569,14 @@ export function renderEcgPaperCanvas(options: Omit<EcgPaperExportOptions, 'filen
     const colW = traceWidthPx / cols;
     const colDurationSec = totalDurationSec / cols;
     const colEndIdx = Math.min(totalSamples - 1, Math.max(1, Math.round(colDurationSec * hz)));
-    const colLeads: LeadName[][] = [
+    const colLeads: StandardLeadName[][] = [
       ['I', 'II', 'III'],
       ['aVR', 'aVL', 'aVF'],
       ['V1', 'V2', 'V3'],
       ['V4', 'V5', 'V6'],
     ];
 
-    const labelStamps: Array<{ lead: LeadName; x: number; y: number }> = [];
+    const labelStamps: Array<{ lead: StandardLeadName; x: number; y: number }> = [];
 
     for (let r = 0; r < 3; r++) {
       const y0 = gridStartY + r * rowH;
@@ -659,13 +694,13 @@ export function renderEcgPaperCanvas(options: Omit<EcgPaperExportOptions, 'filen
     const colW = traceWidthPx / cols;
     const colDurationSec = totalDurationSec / cols;
     const colEndIdx = Math.min(totalSamples - 1, Math.max(1, Math.round(colDurationSec * hz)));
-    const colLeads: LeadName[][] = [
+    const colLeads: StandardLeadName[][] = [
       ['I', 'aVR'],
       ['II', 'aVL'],
       ['III', 'aVF'],
     ];
 
-    const labelStamps: Array<{ lead: LeadName; x: number; y: number }> = [];
+    const labelStamps: Array<{ lead: StandardLeadName; x: number; y: number }> = [];
 
     for (let r = 0; r < 2; r++) {
       const y0 = gridStartY + r * rowH;
@@ -764,6 +799,138 @@ export function renderEcgPaperCanvas(options: Omit<EcgPaperExportOptions, 'filen
     for (const stamp of labelStamps) {
       ctx.fillStyle = PAPER_PALETTE.stampBg;
       ctx.fillRect(stamp.x, stamp.y, stamp.lead.length > 2 ? 42 : 30, 22);
+      ctx.fillStyle = PAPER_PALETTE.textPrimary;
+      ctx.font = '700 15px "IBM Plex Mono", monospace';
+      ctx.fillText(stamp.lead, stamp.x + 4, stamp.y + 16);
+    }
+
+    ctx.fillStyle = PAPER_PALETTE.stampBg;
+    ctx.fillRect(calMargin + 8, ry0 + 8, 290, 22);
+    ctx.fillStyle = PAPER_PALETTE.textAccent;
+    ctx.font = '700 15px "IBM Plex Mono", monospace';
+    ctx.fillText(`II · TIRA CONTINUA GENERAL (${totalDurationSec.toFixed(1)} s)`, calMargin + 12, ry0 + 24);
+  } else if (viewMode === 'extended' && extendedChunk) {
+    const totalSamples = extendedChunk.II.length;
+    const cols = 4;
+    const colW = traceWidthPx / cols;
+    const colDurationSec = totalDurationSec / cols;
+    const colEndIdx = Math.min(totalSamples - 1, Math.max(1, Math.round(colDurationSec * hz)));
+    const colLeads: Array<Array<ExtendedLeadName | null>> = [
+      ['V3R', 'V7'],
+      ['V4R', 'V8'],
+      ['V5R', 'V9'],
+      ['V6R', null],
+    ];
+
+    const labelStamps: Array<{ lead: ExtendedLeadName; x: number; y: number }> = [];
+
+    for (let r = 0; r < 2; r++) {
+      const y0 = gridStartY + r * rowH;
+      const baselineY = y0 + 120;
+      drawCalibrationPulse(
+        ctx,
+        pulseStartX,
+        calMargin,
+        baselineY,
+        pxPerMm,
+        pxPerMv,
+        PAPER_PALETTE.tracePrimary
+      );
+
+      for (let c = 0; c < cols; c++) {
+        const lead = colLeads[c][r];
+        const colX = calMargin + c * colW;
+        if (lead) {
+          const colSamples = extendedChunk[lead].subarray(0, colEndIdx + 1);
+          ctx.save();
+          ctx.beginPath();
+          ctx.rect(colX + 0.5, headerH, colW - 1, gridHeight);
+          ctx.clip();
+          strokeContinuousTrace(
+            ctx,
+            colSamples,
+            0,
+            colSamples.length - 1,
+            colX,
+            colW,
+            baselineY,
+            pxPerMv,
+            PAPER_PALETTE.tracePrimary,
+            2.05
+          );
+          ctx.restore();
+          labelStamps.push({ lead, x: colX + 8, y: y0 + 8 });
+        } else {
+          ctx.fillStyle = PAPER_PALETTE.stampBg;
+          ctx.fillRect(colX + 16, y0 + 40, colW - 32, rowH - 80);
+          ctx.fillStyle = PAPER_PALETTE.textAccent;
+          ctx.font = '700 14px "IBM Plex Mono", monospace';
+          ctx.fillText('UMBRAL ↑ST EXTENDIDO', colX + 28, y0 + 72);
+          ctx.fillStyle = PAPER_PALETTE.textPrimary;
+          ctx.font = '600 13px "IBM Plex Mono", monospace';
+          ctx.fillText('V3R–V6R: ≥ 0.5 mm (VD)', colX + 28, y0 + 102);
+          ctx.fillText('V7–V9:   ≥ 0.5 mm (Posterior)', colX + 28, y0 + 126);
+        }
+
+        if (c > 0) {
+          ctx.strokeStyle = 'rgba(17, 24, 39, 0.22)';
+          ctx.lineWidth = 1.0;
+          ctx.beginPath();
+          ctx.moveTo(colX, y0);
+          ctx.lineTo(colX, y0 + rowH);
+          ctx.stroke();
+
+          ctx.strokeStyle = 'rgba(17, 24, 39, 0.55)';
+          ctx.lineWidth = 1.5;
+          ctx.beginPath();
+          ctx.moveTo(colX, y0 + 10);
+          ctx.lineTo(colX, y0 + 28);
+          ctx.moveTo(colX, y0 + rowH - 28);
+          ctx.lineTo(colX, y0 + rowH - 10);
+          ctx.stroke();
+        }
+      }
+    }
+
+    const ry0 = gridStartY + 2 * rowH;
+    const rBaselineY = ry0 + 120;
+    ctx.strokeStyle = PAPER_PALETTE.divider;
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.moveTo(0, ry0);
+    ctx.lineTo(width, ry0);
+    ctx.stroke();
+
+    drawCalibrationPulse(
+      ctx,
+      pulseStartX,
+      calMargin,
+      rBaselineY,
+      pxPerMm,
+      pxPerMv,
+      PAPER_PALETTE.tracePrimary
+    );
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(calMargin, headerH, traceWidthPx, gridHeight);
+    ctx.clip();
+    strokeContinuousTrace(
+      ctx,
+      extendedChunk.II,
+      0,
+      totalSamples - 1,
+      calMargin,
+      traceWidthPx,
+      rBaselineY,
+      pxPerMv,
+      PAPER_PALETTE.tracePrimary,
+      2.15
+    );
+    ctx.restore();
+
+    for (const stamp of labelStamps) {
+      ctx.fillStyle = PAPER_PALETTE.stampBg;
+      ctx.fillRect(stamp.x, stamp.y, 44, 22);
       ctx.fillStyle = PAPER_PALETTE.textPrimary;
       ctx.font = '700 15px "IBM Plex Mono", monospace';
       ctx.fillText(stamp.lead, stamp.x + 4, stamp.y + 16);

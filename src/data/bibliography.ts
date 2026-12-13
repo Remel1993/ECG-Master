@@ -1142,4 +1142,258 @@ export const BIBLIOGRAPHY_CLINICAL_RULES: BibliographyRule[] = [
       'En pacientes con cardiopatía estructural o infarto previo, > 90% de las taquicardias de complejo ancho son TV. Ante inestabilidad o duda clínica, trata siempre como TV.',
     practiceRhythmId: 'vt_mono',
   },
+  {
+    id: 'rule_right_posterior_leads',
+    title: 'Derivaciones Derechas (V3R–V6R) y Posteriores (V7–V9)',
+    category: 'Isquemia y Equivalentes OMI',
+    sourceId: 'esc_acs_2023',
+    chapterRef: 'Infarto de ventrículo derecho y cara posterior (ESC SCA 2023)',
+    summary:
+      'Extiende la exploración más allá de las 12 derivaciones estándar para confirmar compromiso del ventrículo derecho en todo IAM inferior y desenmascarar infartos posteriores ocultos detrás de un descenso ST en V1–V3.',
+    steps: [
+      '1. En todo IAM inferior (↑ST en II, III, aVF), especialmente si ST III > ST II o hay hipotensión/ingurgitación yugular, registra de inmediato V3R–V6R en el hemitórax derecho (V4R en 5.° EIC línea medioclavicular derecha).',
+      '2. Ante descenso horizontal del ST en V1–V3 con onda R alta y T positiva (imagen en espejo), coloca V7 (línea axilar posterior), V8 (línea escapular media) y V9 (borde paraespinal izquierdo) en el mismo plano horizontal de V4–V6.',
+      '3. Aplica el umbral diagnóstico reducido ≥ 0.5 mm (0.05 mV) en V3R–V4R y V7–V9 (≥ 1.0 mm en varones < 30 años en V3R–V4R).',
+    ],
+    table: [
+      { marker: 'V4R (5.° EIC LMC der.)', value: '↑ST ≥ 0.5 mm', detail: 'Mayor sensibilidad/especificidad para IAM de VD' },
+      { marker: 'V3R–V6R en IAM inferior', value: 'CD proximal', detail: 'Evitar nitroglicerina y diuréticos (precarga-dependiente)' },
+      { marker: 'V7–V9 (plano posterior)', value: '↑ST ≥ 0.5 mm', detail: 'Confirma IAM posterior (Circunfleja o CD dominante)' },
+      { marker: 'Espejo V1–V3', value: '↓ST + R/S > 1', detail: 'Equivalente IAMCEST que indica reperfusión urgente' },
+    ],
+    clinicalCaveat:
+      'La elevación del ST en V4R puede ser fugaz y resolverse en las primeras 10–12 horas. En el IAM de VD la precarga es crítica: evita nitratos hasta descartar compromiso derecho.',
+    practiceRhythmId: 'rv_infarction',
+  },
+  {
+    id: 'rule_stemi_territories_reciprocal',
+    title: 'Territorios Coronarios, Umbrales del Punto J y Cambios Recíprocos',
+    category: 'Isquemia y Equivalentes OMI',
+    sourceId: 'fourth_udmi',
+    chapterRef: '4.ª Definición Universal de Infarto (Criterios ST por sexo/edad)',
+    summary:
+      'Localiza la arteria culpable y distingue una oclusión transmural aguda de simuladores benignos integrando umbrales cuantitativos del punto J en derivaciones contiguas junto al descenso recíproco especular.',
+    steps: [
+      '1. Mide la desviación del punto J respecto a la línea isoeléctrica del segmento TP (o inicio del QRS/PR si hay taquicardia) en ≥ 2 derivaciones anatómicamente contiguas.',
+      '2. Aplica umbrales por derivación: ≥ 2.0 mm en V2–V3 en hombres ≥ 40 años (≥ 2.5 mm si < 40 años), ≥ 1.5 mm en mujeres, y ≥ 1.0 mm en el resto de derivaciones estándar.',
+      '3. Verifica cambios recíprocos opuestos (ej. ↓ST en aVL durante IAM inferior o ↓ST en II/III/aVF durante IAM anterior/lateral alto) para elevar la especificidad casi al 100%.',
+    ],
+    table: [
+      { marker: 'Septal / Anterior (V1–V4)', value: 'DA proximal/media', detail: 'Recíproco ↓ST en II, III, aVF si DA proximal' },
+      { marker: 'Lateral alta (I, aVL)', value: '1.ª Diagonal / Cx', detail: 'Recíproco ↓ST en III y aVF ("Bandera Sudafricana")' },
+      { marker: 'Inferior (II, III, aVF)', value: 'CD (80%) o Cx (20%)', detail: 'ST III > II + ↓ST I/aVL orienta a CD; II ≥ III a Cx' },
+      { marker: 'Posterior (V7–V9)', value: 'Cx / RDP', detail: 'Umbral ↑ST ≥ 0.5 mm; ↓ST especular en V1–V3' },
+    ],
+    clinicalCaveat:
+      'La ausencia de elevación ST clásica no descarta oclusión coronaria aguda (OMI): busca ondas T hiperagudas, descenso aislado en aVL o patrones equivalentes de alto riesgo.',
+    practiceRhythmId: 'stemi_inferior',
+  },
+  {
+    id: 'rule_omi_equivalents',
+    title: 'Equivalentes de Oclusión Coronaria Aguda (de Winter, Wellens, aVR y Aslanger)',
+    category: 'Isquemia y Equivalentes OMI',
+    sourceId: 'smith_ecg',
+    chapterRef: 'Paradigma OMI/NOMI y patrones de alto riesgo sin supra-ST clásico',
+    summary:
+      'Reúne los patrones electrocardiográficos de oclusión coronaria crítica que exigen estrategia invasiva inmediata aunque no presenten elevación del ST clásica en dos derivaciones contiguas.',
+    steps: [
+      '1. Patrón de de Winter: busca descenso ascendente del punto J (1–3 mm) en V1–V6 continuado con ondas T altas, picudas y simétricas (oclusión de DA proximal).',
+      '2. Síndrome de Wellens (sin dolor activo): identifica ondas T bifásicas (+/-) en V2–V3 (Tipo A) o invertidas profundas simétricas (Tipo B) sin ondas Q patológicas.',
+      '3. Patrón de Aslanger o tronco común: detecta ↑ST aislado en III + ↓ST V4–V6 con T positiva terminal, o ↑ST ≥ 1 mm en aVR/V1 con ↓ST difuso en ≥ 6 derivaciones.',
+    ],
+    table: [
+      { marker: 'de Winter (V1–V6)', value: '↓J ascendente + T alta', detail: 'Equivalente directo de oclusión proximal de DA' },
+      { marker: 'Wellens Tipo A / B', value: 'T +/- o T (-) profunda', detail: 'Estenosis crítica DA proximal; NO hacer ergometría' },
+      { marker: 'Patrón de Aslanger', value: '↑ST solo III + ↓ST V4–V6', detail: 'IAM inferior con enfermedad multivaso severa' },
+      { marker: 'Tronco / 3 vasos', value: '↑ST aVR + ↓ST ≥ 6 deriv.', detail: 'Isquemia subendocárdica circunferencial grave' },
+    ],
+    clinicalCaveat:
+      'En el síndrome de Wellens el paciente suele estar ya asintomático cuando se toma el ECG y las troponinas pueden ser normales o mínimas: una prueba de esfuerzo puede desencadenar un IAM anterior masivo o FV.',
+    practiceRhythmId: 'de_winter',
+  },
+  {
+    id: 'rule_pericarditis_vs_stemi',
+    title: 'Diferenciación entre Pericarditis Aguda, IAMCEST y Repolarización Precoz',
+    category: 'Intervalos y Repolarización',
+    sourceId: 'castellano',
+    chapterRef: 'Pericardiopatías y diagnóstico diferencial de la elevación del ST',
+    summary:
+      'Criterios morfológicos y de distribución espacial para evitar trombólisis o cateterismo innecesarios en pericarditis aguda o variante benigna sin pasar por alto un IAMCEST.',
+    steps: [
+      '1. Evalúa la distribución: la pericarditis es difusa y no respeta un territorio arterial (afecta I, II, aVL, aVF y V2–V6 a la vez), mientras el IAMCEST respeta un territorio y muestra descenso especular.',
+      '2. Inspecciona el segmento PR y TP: busca descenso del PR en derivaciones inferolaterales (con ↑PR en aVR) y pendiente descendente del TP (signo de Spodick).',
+      '3. Calcula la relación ST / amplitud T en V6: > 0.25 apoya pericarditis aguda; < 0.25 (con muesca en el punto J y T alta) apoya repolarización precoz benigna.',
+    ],
+    table: [
+      { marker: 'Morfología del ST', value: 'Cóncavo ("silla")', detail: 'Convexo o recto en IAMCEST; cóncavo en pericarditis' },
+      { marker: 'Descenso del PR', value: 'Presente (↑PR en aVR)', detail: 'Altamente específico de lesión auricular pericárdica' },
+      { marker: 'Índice ST / T en V6', value: '> 0.25', detail: 'Distingue pericarditis (> 0.25) de repol. precoz (< 0.25)' },
+      { marker: 'Descenso recíproco', value: 'Ausente (salvo aVR/V1)', detail: 'Si ↓ST en aVL o ST III > II, sospechar IAMCEST' },
+    ],
+    clinicalCaveat:
+      'Ante duda clínica, elevación de troponina significativa (miopericarditis) o anomalías regionales en ecocardiograma, prioriza descartar oclusión coronaria antes de asumir pericarditis.',
+    practiceRhythmId: 'pericarditis',
+  },
+  {
+    id: 'rule_hyperkalemia_stages',
+    title: 'Progresión Electrocardiográfica de la Hiperkalemia (K⁺ 5.5 a > 8.5 mEq/L)',
+    category: 'Electrolitos y Fármacos',
+    sourceId: 'chou',
+    chapterRef: 'Desequilibrios electrolíticos y urgencias metabólicas',
+    summary:
+      'Correlaciona la secuencia evolutiva de despolarización y repolarización con el nivel de potasio sérico para identificar riesgo inminente de asistolia o fibrilación ventricular.',
+    steps: [
+      '1. Estadio inicial (5.5–6.5 mEq/L): busca ondas T altas, estrechas, simétricas y picudas ("en tienda de campaña") con base angosta y QT normal o ligeramente acortado.',
+      '2. Estadio moderado (6.5–7.5 mEq/L): observa prolongación del PR, aplanamiento progresivo hasta desaparición de la onda P (ritmo sinoventricular) y ensanchamiento inicial del QRS.',
+      '3. Estadio severo (> 7.5–8.5 mEq/L): QRS ancho bizarramente empastado que se fusiona con la onda T generando un patrón en onda sinusoidal pre-paro.',
+    ],
+    table: [
+      { marker: 'K⁺ 5.5–6.5 mEq/L', value: 'T picudas simétricas', detail: 'Base estrecha en precordiales V2–V4' },
+      { marker: 'K⁺ 6.5–7.5 mEq/L', value: 'PR largo · P plana/ausente', detail: 'Conducción sinoventricular + QRS > 120 ms' },
+      { marker: 'K⁺ 7.5–8.5 mEq/L', value: 'QRS muy ancho + eje raro', detail: 'Bloqueos fasciculares/de rama o Brugada fenocopia' },
+      { marker: 'K⁺ > 8.5 mEq/L', value: 'Onda sinusoidal', detail: 'Emergencia vital: calcio IV inmediato' },
+    ],
+    clinicalCaveat:
+      'El ECG puede pasar de ondas T picudas a onda sinusoidal o asistolia en minutos sin guardar correlación lineal estricta con la cifra de laboratorio. Administra gluconato cálcico ante cualquier ensanchamiento del QRS o pérdida de onda P.',
+    practiceRhythmId: 'hyperkalemia',
+  },
+  {
+    id: 'rule_av_blocks_systematic',
+    title: 'Clasificación Sistemática de los Bloqueos Auriculoventriculares (1.° a 3.er Grado)',
+    category: 'Conducción y Bloqueos AV',
+    sourceId: 'esc_pacing_2021',
+    chapterRef: 'Trastornos de conducción AV e indicaciones de marcapasos',
+    summary:
+      'Método deductivo basado en la relación P:QRS, la estabilidad del intervalo PR y la regularidad P-P/R-R para localizar el nivel anatómico del bloqueo (nodal vs His-Purkinje) y su riesgo clínico.',
+    steps: [
+      '1. Evalúa si todas las ondas P conducen: si cada P va seguida de un QRS con PR > 200 ms constante → BAV 1.er grado.',
+      '2. Si algunas P se bloquean pero otras conducen (BAV 2.° grado): compara al menos dos PR consecutivos antes de la pausa. Si el PR crece progresivamente y el R-R se acorta → Mobitz I (Wenckebach); si el PR es fijo → Mobitz II.',
+      '3. Si dos ondas P alternan con un QRS (2:1) no puede distinguirse solo por PR: QRS estrecho + PR largo sugiere nivel nodal; QRS ancho sugiere nivel infrahisiano. Si ninguna P conduce y P-P / R-R marchan independientes → BAV 3.er grado.',
+    ],
+    table: [
+      { marker: 'BAV 1.er grado', value: 'PR > 200 ms (1:1)', detail: 'Conducción conservada; usualmente benigno' },
+      { marker: 'Mobitz I (Wenckebach)', value: 'PR creciente + pausa', detail: 'Nivel nodal AV; PR post-pausa más corto' },
+      { marker: 'Mobitz II', value: 'PR fijo + fallo súbito', detail: 'Nivel His-Purkinje; alto riesgo de síncope/BAV 3.°' },
+      { marker: 'BAV 3.er grado', value: 'Disociación AV total', detail: 'FC auricular > ventricular; escape nodal o ventricular' },
+    ],
+    clinicalCaveat:
+      'Descarta siempre una extrasístole auricular bloqueada antes de diagnosticar Mobitz II: en la extrasístole bloqueada la onda P aparece adelantada (P-P corto) y suele caer sobre la onda T previa.',
+    practiceRhythmId: 'avb_3',
+  },
+  {
+    id: 'rule_vereckei_pava_vt',
+    title: 'Criterios de Vereckei (aVR) y Signo de Pava (DII) en Taquicardia de QRS Ancho',
+    category: 'Arritmias Ventriculares',
+    sourceId: 'esc_va_2022',
+    chapterRef: 'Algoritmos rápidos de derivación única para TV vs TSV con aberrancia',
+    summary:
+      'Alternativa rápida de alta sensibilidad al algoritmo de Brugada cuando solo se dispone de derivaciones frontales claras, analizando la activación inicial ventricular en aVR o el tiempo al pico de R en DII.',
+    steps: [
+      '1. Algoritmo de Vereckei en aVR (4 pasos): (1) ¿Onda R inicial dominante en aVR? (2) ¿Onda r o q inicial > 40 ms? (3) ¿Muesca en la rama descendente de un QRS predominantemente negativo? (4) ¿Cociente Vi/Vt ≤ 1?',
+      '2. Si cualquiera de los 4 pasos en aVR es afirmativo → diagnóstico de taquicardia ventricular (TV).',
+      '3. Criterio de Pava en derivación II: mide el tiempo desde el inicio del QRS hasta el primer pico (R o nadir de S) en DII; un tiempo RWPT ≥ 50 ms sugiere fuertemente TV.',
+    ],
+    table: [
+      { marker: 'Vereckei Paso 1 (aVR)', value: 'R inicial dominante', detail: 'Activación apunta hacia hombro derecho (TV)' },
+      { marker: 'Vereckei Paso 2 (aVR)', value: 'r o q > 40 ms', detail: 'Conducción inicial lenta miocárdica' },
+      { marker: 'Vereckei Paso 3 (aVR)', value: 'Muesca descendente', detail: 'En complejo predominantemente negativo' },
+      { marker: 'Vereckei Paso 4 (aVR)', value: 'Vi / Vt ≤ 1', detail: 'Voltaje primeros 40 ms ≤ últimos 40 ms' },
+      { marker: 'Signo de Pava (DII)', value: 'RWPT ≥ 50 ms', detail: 'Inicio QRS a primer pico R/S en DII' },
+    ],
+    clinicalCaveat:
+      'Las taquicardias antidrómicas por vía accesoria (WPW) y la toxicidad severa por bloqueadores de canales de sodio pueden imitar TV en Vi/Vt y morfología. No administres verapamilo ni adenosina sin diagnóstico claro.',
+    practiceRhythmId: 'vt_mono',
+  },
+  {
+    id: 'rule_hypertrophies_sokolow_morris',
+    title: 'Criterios Cuantitativos de Hipertrofias Ventriculares y Crecimiento Auricular',
+    category: 'Crecimiento de Cavidades',
+    sourceId: 'esc_cardiomyopathies_2023',
+    chapterRef: 'Criterios de voltaje, sobrecarga sistólica e índice de Morris',
+    summary:
+      'Combina índices de voltaje específicos por sexo y derivación con signos de sobrecarga auricular y ventricular para detectar remodelado miocárdico sin falsos positivos en pacientes jóvenes.',
+    steps: [
+      '1. Hipertrofia Ventricular Izquierda (HVI): aplica Sokolow-Lyon (S V1 + R V5/V6 ≥ 35 mm) y criterios de Cornell (R aVL + S V3 > 28 mm en hombres o > 20 mm en mujeres).',
+      '2. Verifica patrón de sobrecarga sistólica ("strain"): descenso del ST con onda T asimétrica invertida en I, aVL, V5–V6.',
+      '3. Hipertrofia Derecha y Aurículas: busca R/S > 1 en V1 con eje > +100° (HVD); en aurículas evalúa P ≥ 120 ms mellada en II + índice de Morris en V1 (CAI) o P ≥ 2.5 mm picuda en II (CAD).',
+    ],
+    table: [
+      { marker: 'Sokolow-Lyon (HVI)', value: 'S V1 + R V5/V6 ≥ 35 mm', detail: 'Onda R en aVL ≥ 11 mm también positiva' },
+      { marker: 'Cornell (HVI)', value: '> 28 mm (H) / > 20 mm (M)', detail: 'R en aVL + S en V3 (mayor sensibilidad)' },
+      { marker: 'HVD (V1 + eje)', value: 'R/S V1 > 1 + Eje > +100°', detail: 'Sokolow derecho R V1 + S V5/V6 > 10.5 mm' },
+      { marker: 'Índice de Morris (CAI)', value: 'Fase (-) P V1 ≥ 1×40 ms', detail: 'Onda P mellada ≥ 120 ms en II (P mitrale)' },
+    ],
+    clinicalCaveat:
+      'En adultos jóvenes y deportistas delgados el voltaje aislado de Sokolow puede ser fisiológico; la presencia de sobrecarga ST-T o crecimiento auricular izquierdo confirma cardiopatía estructural. En HVI extrema con ondas Q "en daga" o bajo voltaje discordante sospecha MCH o amiloidosis.',
+    practiceRhythmId: 'lvh_strain',
+  },
+  {
+    id: 'rule_svt_rp_classification',
+    title: 'Clasificación de Taquicardias Supraventriculares según Intervalo RP',
+    category: 'Arritmias Supraventriculares',
+    sourceId: 'esc_svt_2019',
+    chapterRef: 'Diagnóstico diferencial de taquicardias regulares de QRS estrecho',
+    summary:
+      'Utiliza la posición de la onda P retrógrada respecto al complejo QRS precedente (intervalo RP vs PR) y su eje eléctrico para diferenciar TRNAV, TRAV y taquicardia auricular.',
+    steps: [
+      '1. Confirma QRS estrecho (< 120 ms) y regularidad R-R. Descarta primero flúter auricular 2:1 buscando ondas F en dientes de sierra (~300 lpm) en II, III, aVF y V1.',
+      '2. Busca deflexiones P\' retrógradas entre los QRS y mide la distancia R–P\' comparándola con P\'–R.',
+      '3. RP muy corto (< 70–90 ms): orienta a TRNAV típica (pseudo-r\' en V1 y pseudo-S inferior). RP corto pero > 70 ms (RP < PR): orienta a TRAV ortodrómica. RP largo (RP > PR): orienta a taquicardia auricular focal, TRNAV atípica o PJRT de Coumel.',
+    ],
+    table: [
+      { marker: 'Flúter auricular 2:1', value: 'FC ~150 lpm · Ondas F', detail: 'Actividad auricular continua a ~300 lpm' },
+      { marker: 'TRNAV típica (RP < 70 ms)', value: 'Pseudo-r\' V1 / Pseudo-S II', detail: 'P\' oculta o pegada al final del QRS' },
+      { marker: 'TRAV ortodrómica (RP > 70 ms)', value: 'RP < PR · P\' en ST', detail: 'Vía accesoria; descenso ST frecuente' },
+      { marker: 'TA / PJRT (RP largo)', value: 'RP > PR · P\' precede QRS', detail: 'P\' negativa inferior en PJRT / TRNAV atípica' },
+    ],
+    clinicalCaveat:
+      'Nunca asumas que toda taquicardia de QRS ancho irregular en paciente joven es benigna: si corresponde a FA preexcitada por WPW están contraindicados adenosina, verapamilo, diltiazem, digoxina y betabloqueadores.',
+    practiceRhythmId: 'avnrt',
+  },
+  {
+    id: 'rule_pacemaker_malfunction',
+    title: 'Lectura Sistemática de Marcapasos: Código NBG y Fallos de Captura / Sensado',
+    category: 'Marcapasos y Dispositivos',
+    sourceId: 'esc_pacing_2021',
+    chapterRef: 'Evaluación electrocardiográfica de estimulación permanente',
+    summary:
+      'Identifica rápidamente la cámara estimulada y sensada (código NBG) y distingue los tres errores fundamentales de funcionamiento: fallo de captura, fallo de sensado y sobresensado.',
+    steps: [
+      '1. Identifica la espícula de estimulación: solo ante onda P (AAI), solo ante QRS (VVI) o doble espícula auricular y ventricular separadas por un intervalo AV fijo (DDD).',
+      '2. Evalúa la captura: cada espícula debe ir seguida inmediatamente de despolarización (P o QRS). Una espícula seguida de línea plana indica fallo de captura.',
+      '3. Evalúa el sensado: las espículas deben inhibirse cuando aparece un latido propio. Una espícula que cae sobre un QRS/T propio (en período vulnerable) indica infrasensado; pausas mayores al intervalo básico sin espícula indican sobresensado.',
+    ],
+    table: [
+      { marker: 'Código NBG (ej. DDD)', value: '1:Estim · 2:Sens · 3:Resp', detail: 'AAI (aurícula), VVI (ventrículo), DDD (bicameral)' },
+      { marker: 'Fallo de captura', value: 'Espícula sin QRS/P', detail: 'Desplazamiento de electrodo, umbral alto o K⁺↑' },
+      { marker: 'Fallo de sensado (Infra)', value: 'Espícula inapropiada', detail: 'Cae sobre latido propio o onda T (riesgo R sobre T)' },
+      { marker: 'Sobresensado', value: 'Pausas sin espícula', detail: 'Mioptenciales/ruido inhiben indebidamente al MCP' },
+    ],
+    clinicalCaveat:
+      'La estimulación bipolar moderna genera espículas muy pequeñas difíciles de ver en pantalla si no se activa el filtro adecuado. La estimulación desde el ápex del VD produce morfología de BRIHH en precordiales; si aparece patrón de BRDHH en V1 sospecha estimulación biventricular (TRC) o perforación septal.',
+    practiceRhythmId: 'pacemaker_failure_capture',
+  },
+  {
+    id: 'rule_lead_reversals',
+    title: 'Reconocimiento de Inversión de Electrodos (LA/RA, LA/LL) vs Dextrocardia Verdadera',
+    category: 'Artefactos y Técnica',
+    sourceId: 'aha_acCF_hrs_std',
+    chapterRef: 'Parte I: Estandarización técnica e intercambio de cables',
+    summary:
+      'Evita diagnósticos falsos de isquemia o eje patológico detectando de inmediato intercambios frecuentes de cables de extremidades mediante el análisis conjunto de DI, aVR y la progresión precordial.',
+    steps: [
+      '1. Revisa primero DI y aVR: en ritmo sinusal normal la onda P y el QRS en DI deben ser positivos, y en aVR negativos.',
+      '2. Si P, QRS y T están completamente invertidos en DI (negativos) con complejo positivo en aVR: verifica las precordiales V1–V6. Progresión normal de R (V1→V6) = inversión brazo izquierdo/brazo derecho (LA/RA); pérdida o inversión progresiva de R hacia V6 = dextrocardia verdadera.',
+      '3. Si P en DI es mayor que en DII (o hay onda Q en III sin explicación): sospecha intercambio brazo izquierdo/pierna izquierda (LA/LL) o pierna derecha (línea casi plana en II si RA↔RL).',
+    ],
+    table: [
+      { marker: 'Inversión LA ↔ RA', value: 'P-QRS-T (-) en I; (+) aVR', detail: 'Precordiales V1–V6 completamente normales' },
+      { marker: 'Dextrocardia (Situs Inv.)', value: 'P-QRS-T (-) en I; (+) aVR', detail: 'V1→V6 decrecen en R; V3R–V6R progresan normal' },
+      { marker: 'Inversión LA ↔ LL', value: 'DI y DII intercambiadas', detail: 'P más alta en I que en II; III se invierte' },
+      { marker: 'Intercambio RA ↔ RL', value: 'Derivación II casi plana', detail: 'II ≈ línea isoeléctrica mientras precordiales activas' },
+    ],
+    clinicalCaveat:
+      'Antes de interpretar un eje indeterminado, ondas Q inferiores aisladas o inversión global en DI, comprueba siempre la colocación física de las pinzas de extremidades y la calibración estándar (25 mm/s, 10 mm/mV).',
+    practiceRhythmId: 'lead_reversal_la_ra',
+  },
 ];

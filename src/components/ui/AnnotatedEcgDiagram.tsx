@@ -23,6 +23,8 @@ export type CriteriaDiagramId =
   | 'hvd'
   | 'auriculas'
   | 'st_territories'
+  | 'rv_infarction'
+  | 'posterior_stemi'
   | 'omi_equiv'
   | 'aslanger'
   | 'pericarditis'
@@ -1199,6 +1201,78 @@ function getDiagramSpec(id: CriteriaDiagramId): DiagramSpec {
             label: '↓ST especular',
             detail: 'Descenso recíproco en territorio opuesto (confirma OMI)',
             color: 'amber',
+            labelPlacement: 'bottom',
+          },
+        ],
+      };
+
+    case 'rv_infarction':
+      return {
+        leadHeader: 'DERIVACIÓN V4R (VD)',
+        splitDividerX: 184,
+        splitRightLabel: 'DIII vs DII (INFERIOR)',
+        beats: [
+          { xCenter: 90, pOffset: -20, rAmp: 6, sAmp: -12, stMv: 8.5, stShape: 'convex', tAmp: 7 },
+          { xCenter: 262, pOffset: -22, qAmp: -4, rAmp: 18, stMv: 10.5, stShape: 'convex', tAmp: 9 },
+        ],
+        callouts: [
+          {
+            id: 'v4r_st',
+            kind: 'point',
+            x: 97,
+            y: 55,
+            label: '↑ST V4R ≥ 0.5mm',
+            detail: 'Elevación directa en V3R–V4R confirma compromiso del ventrículo derecho',
+            color: 'coral',
+            lx: 112,
+            ly: 18,
+          },
+          {
+            id: 'diii_gt_dii',
+            kind: 'zone',
+            x1: 268,
+            x2: 296,
+            yTop: 46,
+            yBottom: 66,
+            label: '↑ST III > II',
+            detail: 'Supra-ST mayor en DIII que en DII + ↓ST I/aVL orienta a CD proximal',
+            color: 'amber',
+            labelPlacement: 'bottom',
+          },
+        ],
+      };
+
+    case 'posterior_stemi':
+      return {
+        leadHeader: 'POSTERIORES V7–V9',
+        splitDividerX: 184,
+        splitRightLabel: 'ESPEJO EN V1–V3',
+        beats: [
+          { xCenter: 90, pOffset: -20, qAmp: -7, rAmp: 14, stMv: 7.5, stShape: 'convex', tAmp: 7 },
+          { xCenter: 262, pOffset: -20, rAmp: 17, sAmp: -3, stMv: -8.5, stShape: 'flat', tAmp: 8.5 },
+        ],
+        callouts: [
+          {
+            id: 'v79_st',
+            kind: 'point',
+            x: 97,
+            y: 56,
+            label: '↑ST V7–V9 ≥ 0.5mm',
+            detail: 'Elevación directa + onda Q posterior en derivaciones dorsales V7–V9',
+            color: 'coral',
+            lx: 114,
+            ly: 18,
+          },
+          {
+            id: 'v13_mirror',
+            kind: 'zone',
+            x1: 268,
+            x2: 296,
+            yTop: 62,
+            yBottom: 80,
+            label: '↓ST V1–V3 + R↑',
+            detail: 'Imagen en espejo: descenso ST horizontal, R alta y T positiva en V1–V3',
+            color: 'sky',
             labelPlacement: 'bottom',
           },
         ],

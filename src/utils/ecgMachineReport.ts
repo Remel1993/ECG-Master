@@ -1389,7 +1389,7 @@ export function buildMachineEcgReport(
     sex?: 'male' | 'female';
     speedMmPerSec?: 25 | 50;
     gainMmPerMv?: 5 | 10 | 20;
-    viewMode?: 'single' | 'six' | 'twelve';
+    viewMode?: 'single' | 'six' | 'twelve' | 'extended';
     activeLead?: LeadName;
     timestamp?: Date;
   }
@@ -1650,6 +1650,8 @@ export function buildMachineEcgReport(
   const viewSummary =
     options?.viewMode === 'twelve'
       ? '12 Derivaciones (3×4 + II)'
+      : options?.viewMode === 'extended'
+      ? 'Derechas V3R–V6R + Post. V7–V9 + II'
       : options?.viewMode === 'six'
       ? '6 Frontales + Tira II'
       : `Derivación ${options?.activeLead ?? 'II'}`;

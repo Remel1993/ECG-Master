@@ -1,5 +1,5 @@
 import { generateSignal, generateTwelveLeadChunk } from '../engine/WaveformEngine';
-import { ALL_LEADS, EcgParameters, LeadName, RhythmId } from '../types/ecg';
+import { ALL_LEADS, EcgParameters, LeadName, RhythmId, StandardLeadName } from '../types/ecg';
 import {
   DEFAULT_MORPHOLOGY_CONFIG,
   MorphologyThresholdsConfig,
@@ -53,7 +53,7 @@ export interface MorphologyEvaluationResult {
   warningCount: number;
   expectations: ExpectationEvaluation[];
   axisMeasurement: FrontalAxisMeasurement;
-  analysesByLead: Record<LeadName, SignalAnalysisResult>;
+  analysesByLead: Record<StandardLeadName, SignalAnalysisResult>;
 }
 
 const FRONTAL_LEAD_ANGLES_DEG: Record<'I' | 'II' | 'III' | 'aVR' | 'aVL' | 'aVF', number> = {
@@ -132,8 +132,8 @@ function computeNetQrsAmplitudeMv(
 }
 
 function computeFrontalAxisMeasurement(
-  signals: Record<LeadName, Float32Array>,
-  analyses: Record<LeadName, SignalAnalysisResult>,
+  signals: Record<StandardLeadName, Float32Array>,
+  analyses: Record<StandardLeadName, SignalAnalysisResult>,
   params: EcgParameters
 ): FrontalAxisMeasurement {
   const frontal: Array<'I' | 'II' | 'III' | 'aVR' | 'aVL' | 'aVF'> = [
@@ -231,9 +231,9 @@ function buildMedianAlignedTerminalCurve(
 
 function evaluateAvnrtTerminalDiffVsNsr(
   params: EcgParameters,
-  avnrtSignals: Record<LeadName, Float32Array>,
-  avnrtAnalyses: Record<LeadName, SignalAnalysisResult>,
-  lead: LeadName,
+  avnrtSignals: Record<StandardLeadName, Float32Array>,
+  avnrtAnalyses: Record<StandardLeadName, SignalAnalysisResult>,
+  lead: StandardLeadName,
   direction: 'positive' | 'negative',
   durationSec: number,
   fs: number,
@@ -293,8 +293,8 @@ function evaluateAvnrtTerminalDiffVsNsr(
 function evaluateExpectation(
   exp: Expectation,
   params: EcgParameters,
-  signals: Record<LeadName, Float32Array>,
-  analyses: Record<LeadName, SignalAnalysisResult>,
+  signals: Record<StandardLeadName, Float32Array>,
+  analyses: Record<StandardLeadName, SignalAnalysisResult>,
   axis: FrontalAxisMeasurement,
   durationSec: number,
   fs: number,
@@ -1027,14 +1027,14 @@ export interface EvaluateMorphologyOptions {
 export function evaluateMorphologyWithSignals(
   params: EcgParameters,
   options: EvaluateMorphologyOptions = {}
-): { evaluation: MorphologyEvaluationResult; signals: Record<LeadName, Float32Array> } {
+): { evaluation: MorphologyEvaluationResult; signals: Record<StandardLeadName, Float32Array> } {
   const config = options.config ?? DEFAULT_MORPHOLOGY_CONFIG;
   const durationSec = options.durationSec ?? config.spec.defaultDurationSec;
   const fs = options.fs ?? config.spec.defaultFs;
 
   const sampleCount = Math.max(1, Math.floor(durationSec * fs));
   const signals = generateTwelveLeadChunk(params, 0, sampleCount, fs);
-  const analyses = {} as Record<LeadName, SignalAnalysisResult>;
+  const analyses = {} as Record<StandardLeadName, SignalAnalysisResult>;
 
   for (const lead of ALL_LEADS) {
     analyses[lead] = analyzeSignal(signals[lead], fs, lead, config);

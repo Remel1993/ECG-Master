@@ -14,7 +14,7 @@ export type ModuleId =
 
 export type DisplayTheme = 'monitor' | 'paper';
 
-export type LeadName =
+export type StandardLeadName =
   | 'I'
   | 'II'
   | 'III'
@@ -28,12 +28,25 @@ export type LeadName =
   | 'V5'
   | 'V6';
 
-export const ALL_LEADS: LeadName[] = [
+export type ExtendedRightLeadName = 'V3R' | 'V4R' | 'V5R' | 'V6R';
+export type ExtendedPosteriorLeadName = 'V7' | 'V8' | 'V9';
+export type ExtendedLeadName = ExtendedRightLeadName | ExtendedPosteriorLeadName;
+export type LeadName = StandardLeadName | ExtendedLeadName;
+
+export const ALL_LEADS: StandardLeadName[] = [
   'I', 'II', 'III',
   'aVR', 'aVL', 'aVF',
   'V1', 'V2', 'V3',
   'V4', 'V5', 'V6',
 ];
+
+export const RIGHT_EXTENDED_LEADS: ExtendedRightLeadName[] = ['V3R', 'V4R', 'V5R', 'V6R'];
+export const POSTERIOR_EXTENDED_LEADS: ExtendedPosteriorLeadName[] = ['V7', 'V8', 'V9'];
+export const EXTENDED_LEADS: ExtendedLeadName[] = [
+  ...RIGHT_EXTENDED_LEADS,
+  ...POSTERIOR_EXTENDED_LEADS,
+];
+export const ALL_19_LEADS: LeadName[] = [...ALL_LEADS, ...EXTENDED_LEADS];
 
 export type RhythmCategory =
   | 'Sinusales'
@@ -384,7 +397,7 @@ export interface MonitorSettings {
   samplingRateHz: 500 | 750 | 1000;
   activeLead: LeadName;
   compareLead: LeadName | null;
-  viewMode: 'single' | 'six' | 'twelve';
+  viewMode: 'single' | 'six' | 'twelve' | 'extended';
   zoom: number; // 0.75 - 2.0
   showGrid: boolean;
   showCalibration: boolean;

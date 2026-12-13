@@ -1,6 +1,11 @@
 import React, { useState } from 'react';
 import { ChevronDown, ChevronUp } from 'lucide-react';
-import { ALL_LEADS, LeadName } from '../../types/ecg';
+import {
+  ALL_LEADS,
+  LeadName,
+  POSTERIOR_EXTENDED_LEADS,
+  RIGHT_EXTENDED_LEADS,
+} from '../../types/ecg';
 
 interface ClinicalLeadSelectorProps {
   label?: string;
@@ -21,7 +26,9 @@ export const ClinicalLeadSelector: React.FC<ClinicalLeadSelectorProps> = ({
 }) => {
   const [open, setOpen] = useState(false);
 
-  const leads = ALL_LEADS.filter((l) => l !== excludedLead);
+  const standardLeads = ALL_LEADS.filter((l) => l !== excludedLead);
+  const rightLeads = RIGHT_EXTENDED_LEADS.filter((l) => l !== excludedLead);
+  const posteriorLeads = POSTERIOR_EXTENDED_LEADS.filter((l) => l !== excludedLead);
   const activeText = accentColor === 'green' ? 'text-[#20D69A]' : 'text-[#38BDF8]';
   const activeBg =
     accentColor === 'green'
@@ -52,40 +59,67 @@ export const ClinicalLeadSelector: React.FC<ClinicalLeadSelectorProps> = ({
       </div>
 
       {open && (
-        <div className="mt-1.5 p-2 border border-[#24344D] bg-[#0B1220] grid grid-cols-4 sm:grid-cols-6 gap-1">
-          {allowNone && (
-            <button
-              type="button"
-              onClick={() => {
-                onChange(null);
-                setOpen(false);
-              }}
-              className={`col-span-2 px-2 py-1.5 text-[11px] font-mono-tabular border transition-colors rounded-sm ${
-                value === null
-                  ? activeBg
-                  : 'bg-[#0F172A] border-[#24344D] text-[#889DBB] hover:text-[#EDF4FC]'
-              }`}
-            >
-              Ninguna
-            </button>
-          )}
-          {leads.map((lead) => (
-            <button
-              key={lead}
-              type="button"
-              onClick={() => {
-                onChange(lead);
-                setOpen(false);
-              }}
-              className={`px-2 py-1.5 text-[11px] font-mono-tabular border transition-colors rounded-sm ${
-                value === lead
-                  ? activeBg
-                  : 'bg-[#0F172A] border-[#24344D] text-[#EDF4FC] hover:border-[#BAE6FD]'
-              }`}
-            >
-              {lead}
-            </button>
-          ))}
+        <div className="mt-1.5 p-2 border border-[#24344D] bg-[#0B1220] space-y-2">
+          <div className="grid grid-cols-4 sm:grid-cols-6 gap-1">
+            {allowNone && (
+              <button
+                type="button"
+                onClick={() => {
+                  onChange(null);
+                  setOpen(false);
+                }}
+                className={`col-span-2 px-2 py-1.5 text-[11px] font-mono-tabular border transition-colors rounded-sm ${
+                  value === null
+                    ? activeBg
+                    : 'bg-[#0F172A] border-[#24344D] text-[#889DBB] hover:text-[#EDF4FC]'
+                }`}
+              >
+                Ninguna
+              </button>
+            )}
+            {standardLeads.map((lead) => (
+              <button
+                key={lead}
+                type="button"
+                onClick={() => {
+                  onChange(lead);
+                  setOpen(false);
+                }}
+                className={`px-2 py-1.5 text-[11px] font-mono-tabular border transition-colors rounded-sm ${
+                  value === lead
+                    ? activeBg
+                    : 'bg-[#0F172A] border-[#24344D] text-[#EDF4FC] hover:border-[#BAE6FD]'
+                }`}
+              >
+                {lead}
+              </button>
+            ))}
+          </div>
+
+          <div className="pt-1.5 border-t border-[#24344D]/80 space-y-1">
+            <div className="text-[10px] font-mono-tabular text-[#889DBB]">
+              Derechas (VD) y Posteriores
+            </div>
+            <div className="grid grid-cols-4 sm:grid-cols-7 gap-1">
+              {[...rightLeads, ...posteriorLeads].map((lead) => (
+                <button
+                  key={lead}
+                  type="button"
+                  onClick={() => {
+                    onChange(lead);
+                    setOpen(false);
+                  }}
+                  className={`px-2 py-1.5 text-[11px] font-mono-tabular border transition-colors rounded-sm ${
+                    value === lead
+                      ? activeBg
+                      : 'bg-[#0F172A] border-[#24344D] text-[#CBD9EC] hover:border-[#BAE6FD]'
+                  }`}
+                >
+                  {lead}
+                </button>
+              ))}
+            </div>
+          </div>
         </div>
       )}
     </div>

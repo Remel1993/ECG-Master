@@ -19,6 +19,13 @@ export const PRECORDIAL_INDEX: Partial<Record<LeadName, number>> = {
   V4: 3,
   V5: 4,
   V6: 5,
+  V3R: 0,
+  V4R: 1,
+  V5R: 2,
+  V6R: 3,
+  V7: 4,
+  V8: 5,
+  V9: 5,
 };
 
 export function projectToLead(lead: LeadName, d: DipoleSample): number {
@@ -54,6 +61,8 @@ export function projectToLead(lead: LeadName, d: DipoleSample): number {
     stStrainLatMv,
     stDiscordantV1Mv,
     stPosteriorMirrorMv,
+    stPosteriorDirectMv,
+    qPosteriorMv,
     stDeWinterMv,
     stRvV1Mv,
     tAnteriorInvMv,
@@ -100,10 +109,116 @@ export function projectToLead(lead: LeadName, d: DipoleSample): number {
       break;
   }
 
-  type PrecordialLead = 'V1' | 'V2' | 'V3' | 'V4' | 'V5' | 'V6';
-  let targetLead: PrecordialLead = lead;
+  type StandardPrecordialLead = 'V1' | 'V2' | 'V3' | 'V4' | 'V5' | 'V6';
+  const pNoise = precordialNoise[PRECORDIAL_INDEX[lead] ?? 0];
+
+  // Right-sided chest leads (V3R - V6R)
+  if (lead === 'V3R' || lead === 'V4R' || lead === 'V5R' || lead === 'V6R') {
+    if (isDextrocardia) {
+      // In true dextrocardia, right-sided leads mirror normal left precordial R progression
+      const dexMap: Record<'V3R' | 'V4R' | 'V5R' | 'V6R', StandardPrecordialLead> = {
+        V3R: 'V3',
+        V4R: 'V4',
+        V5R: 'V5',
+        V6R: 'V6',
+      };
+      return projectToLead(dexMap[lead], { ...d, isDextrocardia: false });
+    }
+
+    if (isChaoticOrFlat) {
+      const rightChaoticScale = lead === 'V3R' ? -0.62 : lead === 'V4R' ? -0.52 : lead === 'V5R' ? -0.42 : -0.34;
+      return rightChaoticScale * leadII + precordialBias * 0.65 + pNoise * 0.45;
+    }
+
+    if (isConcordantVentricular) {
+      const vcScale = lead === 'V3R' ? 0.56 : lead === 'V4R' ? 0.46 : lead === 'V5R' ? 0.36 : 0.28;
+      return vcScale * qrsTotal + vcScale * 0.92 * stTVal + precordialBias * 0.65 + pNoise;
+    }
+
+    const rScale = lead === 'V3R' ? 0.17 : lead === 'V4R' ? 0.13 : lead === 'V5R' ? 0.10 : 0.08;
+    const sScale = lead === 'V3R' ? 0.78 : lead === 'V4R' ? 0.64 : lead === 'V5R' ? 0.50 : 0.40;
+    const rbbbRightScale = lead === 'V3R' ? 0.62 : lead === 'V4R' ? 0.40 : lead === 'V5R' ? 0.24 : 0.15;
+    const rvStGain = lead === 'V3R' ? 0.92 : lead === 'V4R' ? 1.18 : lead === 'V5R' ? 0.92 : 0.72;
+    const pScale = lead === 'V3R' ? 0.28 : lead === 'V4R' ? -0.05 : lead === 'V5R' ? -0.14 : -0.18;
+    const tScale = lead === 'V3R' ? 0.08 : lead === 'V4R' ? 0.04 : -0.04;
+    const rvhBoost = isRvh ? (lead === 'V3R' ? 1.45 : lead === 'V4R' ? 1.35 : 1.15) : 1.0;
+
+    return (
+      pWaveV1Val * pScale -
+      0.18 * prSegShiftMv -
+      0.55 * prAtrialInfMv +
+      (rbbbV1ExtraMv !== 0
+        ? rbbbV1ExtraMv * rbbbRightScale + 0.10 * postS
+        : rScale * rvhBoost * antR + sScale * postS) +
+      (stDiscordantV1Mv !== 0
+        ? stDiscordantV1Mv * rbbbRightScale
+        : stBrugadaV1Mv !== 0
+        ? stBrugadaV1Mv * (lead === 'V3R' ? 0.42 : 0.22)
+        : stPosteriorMirrorMv !== 0
+        ? stPosteriorMirrorMv * 0.25
+        : tAnteriorInvMv !== 0
+        ? tAnteriorInvMv * 0.35
+        : tScale * stTVal) +
+      epsilonNotchMv * rbbbRightScale +
+      0.22 * uWaveVal +
+      0.58 * spikeVal +
+      precordialBias * 0.72 +
+      stRvV1Mv * rvStGain +
+      stAslangerV1Mv * 0.60 +
+      stPericarditisMv * 0.45 +
+      osbornJMv * 0.18 -
+      stStrainLatMv * 0.20 +
+      pNoise
+    );
+  }
+
+  // Posterior chest leads (V7 - V9)
+  if (lead === 'V7' || lead === 'V8' || lead === 'V9') {
+    if (isChaoticOrFlat) {
+      const kI = lead === 'V7' ? 0.70 : lead === 'V8' ? 0.56 : 0.44;
+      const kII = lead === 'V7' ? 0.22 : lead === 'V8' ? 0.26 : 0.28;
+      return kI * leadI + kII * leadII + pNoise * 0.45;
+    }
+
+    if (isConcordantVentricular) {
+      const vcScale = lead === 'V7' ? 0.70 : lead === 'V8' ? 0.58 : 0.46;
+      return vcScale * qrsTotal + vcScale * 0.92 * stTVal - precordialBias * 0.40 + pNoise;
+    }
+
+    const pAmp = lead === 'V7' ? 0.62 : lead === 'V8' ? 0.48 : 0.36;
+    const rAmp = lead === 'V7' ? 0.74 : lead === 'V8' ? 0.58 : 0.45;
+    const sAmp = lead === 'V7' ? 0.16 : lead === 'V8' ? 0.12 : 0.09;
+    const postGain = lead === 'V7' ? 0.96 : lead === 'V8' ? 1.12 : 1.02;
+    const latGain = lead === 'V7' ? 0.74 : lead === 'V8' ? 0.46 : 0.26;
+    const qBase = (isOldQLateral ? 1.15 : 0.75) * qVal + qPosteriorMv * postGain;
+
+    return (
+      pAmp * pWaveVal +
+      0.70 * prSegShiftMv +
+      0.72 * prAtrialInfMv +
+      qBase +
+      (rvhLatSMv !== 0 ? 0.44 * rVal : isCopd ? 0.42 * rVal : rAmp * rVal) +
+      sAmp * sVal +
+      rvhLatSMv * (lead === 'V7' ? 0.75 : 0.48) +
+      rbbbLatSExtraMv * (lead === 'V7' ? 0.68 : 0.45) +
+      (lead === 'V7' ? 0.66 : lead === 'V8' ? 0.54 : 0.42) * stTVal +
+      0.45 * uWaveVal +
+      0.62 * spikeVal -
+      precordialBias * 0.35 +
+      stPosteriorDirectMv * postGain +
+      stPrecordialLatMv * latGain +
+      stLateralMv * latGain +
+      stApicalMv * (lead === 'V7' ? 0.52 : 0.25) +
+      stPericarditisMv * (lead === 'V7' ? 0.72 : lead === 'V8' ? 0.58 : 0.46) +
+      stStrainLatMv * latGain +
+      osbornJMv * (lead === 'V7' ? 0.62 : 0.45) +
+      pNoise
+    );
+  }
+
+  let targetLead: StandardPrecordialLead = lead;
   if (isDextrocardia) {
-    const mirrorMap: Record<PrecordialLead, PrecordialLead> = {
+    const mirrorMap: Record<StandardPrecordialLead, StandardPrecordialLead> = {
       V1: 'V5',
       V2: 'V4',
       V3: 'V3',
@@ -119,8 +234,6 @@ export function projectToLead(lead: LeadName, d: DipoleSample): number {
     if (lead === 'V1') targetLead = 'V2';
     else if (lead === 'V2') targetLead = 'V1';
   }
-
-  const pNoise = precordialNoise[PRECORDIAL_INDEX[lead] ?? 0];
 
   if (isChaoticOrFlat) {
     switch (targetLead) {

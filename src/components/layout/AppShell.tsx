@@ -478,7 +478,10 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
   const backTargetLabel = (() => {
     if (!previousEntry) return 'Inicio';
     if (previousEntry.module === 'simulador' && activeModule === 'simulador') {
-      return previousEntry.viewMode === 'twelve' ? '12 Deriv.' : 'Simulador';
+      if (previousEntry.viewMode === 'twelve') return '12 Deriv.';
+      if (previousEntry.viewMode === 'extended') return 'V3R–V9';
+      if (previousEntry.viewMode === 'six') return '6 Deriv.';
+      return 'Simulador';
     }
     return NAV_ITEMS.find((i) => i.id === previousEntry.module)?.shortLabel ?? 'Atrás';
   })();

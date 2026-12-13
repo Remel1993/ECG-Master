@@ -4,7 +4,7 @@ import {
   getDisplayedHeartRate,
   validateEcgCoherence,
 } from '../../engine/ecgMath';
-import { EcgParameters, LeadName, MonitorSettings } from '../../types/ecg';
+import { EcgParameters, LeadName, MonitorSettings, StandardLeadName } from '../../types/ecg';
 import { EcgCanvasPalette, getEcgPalette } from '../../utils/ecgCanvasTheme';
 import { processMonitorAudioSweep } from '../../utils/monitorAudio';
 
@@ -19,7 +19,7 @@ interface Ecg6LeadViewProps {
   spo2?: number;
 }
 
-const FRONTAL_LEADS: LeadName[] = ['I', 'II', 'III', 'aVR', 'aVL', 'aVF'];
+const FRONTAL_LEADS: StandardLeadName[] = ['I', 'II', 'III', 'aVR', 'aVL', 'aVF'];
 const SAMPLE_HZ = 500;
 
 function get6LeadGeometry(
@@ -107,7 +107,7 @@ interface CycleCache {
   cycleIndex: number;
   durationSec: number;
   paramsKey: string;
-  buffers: Record<LeadName, Float32Array>;
+  buffers: Record<StandardLeadName, Float32Array>;
 }
 
 function sampleBufferLinear(buf: Float32Array, normRatio: number): number {
@@ -552,7 +552,7 @@ export const Ecg6LeadView: React.FC<Ecg6LeadViewProps> = ({
       const colSweepRatio = (simT % colSec) / colSec;
       const colSweepPx = colSweepRatio * colSpanW;
 
-      const orderedLeads: LeadName[] = isPortrait
+      const orderedLeads: StandardLeadName[] = isPortrait
         ? ['I', 'aVR', 'II', 'aVL', 'III', 'aVF']
         : ['I', 'II', 'III', 'aVR', 'aVL', 'aVF'];
 

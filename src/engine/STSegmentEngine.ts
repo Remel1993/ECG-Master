@@ -626,6 +626,20 @@ export function synthesizeBeatStSegment(
     acc.stPosteriorMirrorMv +=
       -0.25 * respAmp * inBlend * outBlend +
       0.32 * respAmp * skewWave(localT, tPeakCenter, 0.036, 0.030);
+    const postScale = Math.max(0.45, (params.stDeviationMv || 0.24) / 0.24) * respAmp;
+    const postDome = computeStemiStShape(
+      localT,
+      qrsCenter,
+      jPoint,
+      tPeakCenter,
+      params.variantMod,
+      qrsCenter - 0.002,
+      0.062,
+      0.056,
+      0.066
+    );
+    acc.stPosteriorDirectMv += 0.22 * postScale * postDome;
+    acc.qPosteriorMv += -0.18 * respAmp * gaussian(localT, qrsCenter - halfQrs * 0.56, 0.011);
   }
 
   if (params.variantMod === 'stemi_resolving') {
