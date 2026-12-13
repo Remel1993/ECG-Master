@@ -28,7 +28,6 @@ import plateArrhythmiaReentry from '../../assets/images/bib_arrhythmia_reentry_1
 import plateIschemiaCoronary from '../../assets/images/bib_ischemia_coronary_occl_1796787749027.jpg';
 import platePacemakerLeads from '../../assets/images/bib_pacemaker_leads_heart_1796787750032.jpg';
 import plateChannelopathiesIon from '../../assets/images/bib_channelopathies_ion_1796787751845.jpg';
-import plateAclsDefib from '../../assets/images/bib_acls_defibrillation_1796787753005.jpg';
 import plateEpAtlas from '../../assets/images/bib_electrophysiology_atlas_1796787754592.jpg';
 
 // 8 high-resolution clinical anatomy & electrophysiology atlas plates
@@ -54,7 +53,6 @@ export const RASTER_PLATE_MAP: Record<string, string> = {
   ischemia_coronary_occl: plateIschemiaCoronary,
   pacemaker_leads: platePacemakerLeads,
   channelopathies_ion: plateChannelopathiesIon,
-  acls_defibrillation: plateAclsDefib,
   electrophysiology_atlas: plateEpAtlas,
   // 8 core anatomy & physiology atlas plates
   conduction_system: plateConductionSystem,
@@ -403,6 +401,67 @@ const VECTOR_PLATE_SVG_MAP: Record<string, string> = {
     <text x="68" y="632" fill="#E34F55" font-family="ui-monospace, monospace" font-size="14" font-weight="700">REGLA DE ORO CLÍNICA:</text>
     <text x="272" y="632" fill="#EDF4FC" font-family="system-ui, sans-serif" font-size="16" font-weight="600">Toda taquicardia regular de QRS ancho con cardiopatía estructural es TV en &gt; 90% de los casos.</text>
     <text x="68" y="660" fill="#889DBB" font-family="ui-monospace, monospace" font-size="12.5">Ante duda diagnóstica o inestabilidad hemodinámica, trátala SIEMPRE como TV. Evita verapamilo/diltiazem empíricos.</text>
+  </svg>`,
+
+  acls_defibrillation: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 720" width="1280" height="720">
+    ${SVG_GRID_DEFS}
+    <rect width="1280" height="720" fill="#070C17"/>
+    <rect width="1280" height="720" fill="url(#ecgBig)" opacity="0.65"/>
+    <rect x="40" y="34" width="1200" height="78" fill="#0C172B" stroke="#24344D" stroke-width="1.5"/>
+    <text x="68" y="66" fill="#E34F55" font-family="ui-monospace, monospace" font-size="14" font-weight="700" letter-spacing="2">LÁMINA DOCENTE · EMERGENCIAS ACLS</text>
+    <text x="68" y="96" fill="#EDF4FC" font-family="system-ui, sans-serif" font-size="28" font-weight="700">Desfibrilación Bifásica y Soporte Vital Avanzado</text>
+    <text x="1212" y="84" text-anchor="end" fill="#889DBB" font-family="ui-monospace, monospace" font-size="15">120–200 J Bifásico · Vector Apex–Esternón</text>
+
+    <!-- Panel 1: Desfibrilables -->
+    <rect x="40" y="142" width="380" height="440" fill="#0C172B" stroke="#E34F55" stroke-width="2"/>
+    <rect x="40" y="142" width="380" height="44" fill="#321518"/>
+    <text x="60" y="170" fill="#E34F55" font-family="ui-monospace, monospace" font-size="15" font-weight="700">DESFIBRILABLES · FV / TVsp</text>
+    <line x1="60" y1="274" x2="400" y2="274" stroke="#24344D" stroke-dasharray="4 4"/>
+    <path d="M 64 274 Q 76 232 88 286 Q 100 322 114 246 Q 128 214 142 292 Q 156 328 170 250 Q 186 226 202 294 Q 218 318 232 248 Q 248 228 264 290 Q 280 322 296 254 Q 312 224 328 296 Q 344 314 360 256 Q 376 238 396 274" fill="none" stroke="#E34F55" stroke-width="4" filter="url(#glow)"/>
+    <text x="60" y="218" fill="#E34F55" font-family="ui-monospace, monospace" font-size="12" font-weight="700">FIBRILACIÓN VENTRICULAR (FV)</text>
+    <line x1="60" y1="398" x2="400" y2="398" stroke="#24344D" stroke-dasharray="4 4"/>
+    <path d="M 64 398 L 80 342 L 98 442 L 116 342 L 134 442 L 152 342 L 170 442 L 188 342 L 206 442 L 224 342 L 242 442 L 260 342 L 278 442 L 296 342 L 314 442 L 332 342 L 350 442 L 368 342 L 386 442 L 396 398" fill="none" stroke="#E5B85C" stroke-width="4" filter="url(#glow)"/>
+    <text x="60" y="336" fill="#E5B85C" font-family="ui-monospace, monospace" font-size="12" font-weight="700">TV MONOMÓRFICA SIN PULSO</text>
+    <text x="60" y="486" fill="#EDF4FC" font-family="system-ui, sans-serif" font-size="15" font-weight="700">Conducta inmediata:</text>
+    <text x="60" y="514" fill="#CBD9EC" font-family="system-ui, sans-serif" font-size="13.5">• Descarga bifásica inmediata (120–200 J)</text>
+    <text x="60" y="540" fill="#CBD9EC" font-family="system-ui, sans-serif" font-size="13.5">• Reanudar RCP 2 min sin comprobar pulso</text>
+    <text x="60" y="566" fill="#E34F55" font-family="ui-monospace, monospace" font-size="12">Adrenalina 1 mg c/3–5 min · Amiodarona</text>
+
+    <!-- Panel 2: Vector Torácico -->
+    <rect x="450" y="142" width="380" height="440" fill="#0C172B" stroke="#38BDF8" stroke-width="1.8"/>
+    <rect x="450" y="142" width="380" height="44" fill="#142642"/>
+    <text x="470" y="170" fill="#38BDF8" font-family="ui-monospace, monospace" font-size="15" font-weight="700">VECTOR DE DESFIBRILACIÓN</text>
+    <rect x="520" y="216" width="240" height="230" rx="28" fill="#132238" stroke="#284B78" stroke-width="2"/>
+    <rect x="550" y="242" width="56" height="44" rx="6" fill="#E34F55" stroke="#FCA5A5" stroke-width="1.5"/>
+    <text x="578" y="269" text-anchor="middle" fill="#FFF" font-family="ui-monospace, monospace" font-size="11" font-weight="700">ESTERNÓN</text>
+    <rect x="678" y="362" width="56" height="44" rx="6" fill="#38BDF8" stroke="#BAE6FD" stroke-width="1.5"/>
+    <text x="706" y="389" text-anchor="middle" fill="#061221" font-family="ui-monospace, monospace" font-size="11" font-weight="700">ÁPEX</text>
+    <line x1="606" y1="286" x2="678" y2="362" stroke="#E5B85C" stroke-width="4" stroke-dasharray="7 5"/>
+    <circle cx="642" cy="324" r="24" fill="#E34F55" opacity="0.25" stroke="#E34F55" stroke-width="1.5"/>
+    <text x="642" y="328" text-anchor="middle" fill="#E5B85C" font-family="ui-monospace, monospace" font-size="11" font-weight="700">MIOCARDIO</text>
+    <text x="470" y="486" fill="#EDF4FC" font-family="system-ui, sans-serif" font-size="15" font-weight="700">Colocación estándar antero-lateral:</text>
+    <text x="470" y="514" fill="#CBD9EC" font-family="system-ui, sans-serif" font-size="13.5">• Parche derecho: infraclavicular derecho</text>
+    <text x="470" y="540" fill="#CBD9EC" font-family="system-ui, sans-serif" font-size="13.5">• Parche izquierdo: V5–V6 línea axilar media</text>
+    <text x="470" y="566" fill="#38BDF8" font-family="ui-monospace, monospace" font-size="12">Despolarización simultánea ≥ 75% masa VI</text>
+
+    <!-- Panel 3: No Desfibrilables -->
+    <rect x="860" y="142" width="380" height="440" fill="#0C172B" stroke="#E5B85C" stroke-width="1.6"/>
+    <rect x="860" y="142" width="380" height="44" fill="#2A2415"/>
+    <text x="880" y="170" fill="#E5B85C" font-family="ui-monospace, monospace" font-size="15" font-weight="700">NO DESFIBRILABLES · ASISTOLIA</text>
+    <text x="880" y="218" fill="#889DBB" font-family="ui-monospace, monospace" font-size="12" font-weight="700">ASISTOLIA (LÍNEA ISOELÉCTRICA)</text>
+    <line x1="880" y1="274" x2="1220" y2="274" stroke="#94A3B8" stroke-width="3.5"/>
+    <text x="880" y="336" fill="#38BDF8" font-family="ui-monospace, monospace" font-size="12" font-weight="700">AESP (RITMO ORGANIZADO SIN PULSO)</text>
+    <line x1="880" y1="398" x2="1220" y2="398" stroke="#24344D" stroke-dasharray="4 4"/>
+    <path d="M 884 398 L 914 398 L 924 352 L 936 418 L 948 398 L 1030 398 L 1040 352 L 1052 418 L 1064 398 L 1146 398 L 1156 352 L 1168 418 L 1180 398 L 1216 398" fill="none" stroke="#38BDF8" stroke-width="3.5"/>
+    <text x="880" y="486" fill="#EDF4FC" font-family="system-ui, sans-serif" font-size="15" font-weight="700">NO aplicar descarga:</text>
+    <text x="880" y="514" fill="#CBD9EC" font-family="system-ui, sans-serif" font-size="13.5">• RCP de alta calidad + Adrenalina precoz</text>
+    <text x="880" y="540" fill="#CBD9EC" font-family="system-ui, sans-serif" font-size="13.5">• Confirmar asistolia en 2 derivaciones</text>
+    <text x="880" y="566" fill="#E5B85C" font-family="ui-monospace, monospace" font-size="12">Tratar 5 H y 5 T reversibles</text>
+
+    <rect x="40" y="604" width="1200" height="78" fill="#13221E" stroke="#24344D" stroke-width="1.5"/>
+    <text x="68" y="636" fill="#E5B85C" font-family="ui-monospace, monospace" font-size="13" font-weight="700">PERLA ACLS:</text>
+    <text x="184" y="636" fill="#EDF4FC" font-family="system-ui, sans-serif" font-size="15">Minimizar las pausas pre-descarga y post-descarga (&lt; 10 s) aumenta drásticamente la supervivencia neurológica.</text>
+    <text x="68" y="662" fill="#889DBB" font-family="ui-monospace, monospace" font-size="12">5 H: Hipovolemia, Hipoxia, Hidrogeniones (acidosis), Hipo/Hiperkalemia, Hipotermia  ·  5 T: Neumotórax a Tensión, Taponamiento, Toxinas, Trombosis pulmonar, Trombosis coronaria</text>
   </svg>`,
 };
 
