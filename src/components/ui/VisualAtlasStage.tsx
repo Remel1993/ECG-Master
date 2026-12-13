@@ -34,6 +34,11 @@ import {
   DiagramAnnotatorToolbar,
   useDiagramAnnotator,
 } from './DiagramAnnotator';
+import {
+  ensureImageDecoded,
+  isImageDecoded,
+  markImageElementDecoded,
+} from '../../utils/imagePreload';
 
 const IMAGE_MAP: Record<AtlasImageKey, string> = {
   conduction: conductionImg,
@@ -117,6 +122,9 @@ export const VisualAtlasStage: React.FC<VisualAtlasStageProps> = ({
   const [hybridView, setHybridView] = useState<'diagram' | 'plate'>('diagram');
   const [electrodeView, setElectrodeView] = useState<'standard' | 'right' | 'posterior'>('standard');
   const [fullscreen, setFullscreen] = useState<boolean>(false);
+  const [posteriorReady, setPosteriorReady] = useState<boolean>(() =>
+    isImageDecoded(torsoPosteriorImg)
+  );
   const [mirroredSnap, setMirroredSnap] = useState<AtlasSyncSnapshot | null>(() =>
     mirrorOnly && syncKey ? atlasSyncSnapshots.get(syncKey) ?? null : null
   );
@@ -286,6 +294,23 @@ export const VisualAtlasStage: React.FC<VisualAtlasStageProps> = ({
   const phaseProgress = (effectiveTick % 120) / 120;
 
   const isElectrodesPlate = atlas.diagramKind === 'electrodes_plate';
+
+  useEffect(() => {
+    if (!isElectrodesPlate) return;
+    ensureImageDecoded(torsoElectrodesImg);
+    if (isImageDecoded(torsoPosteriorImg)) {
+      setPosteriorReady(true);
+      return;
+    }
+    let active = true;
+    ensureImageDecoded(torsoPosteriorImg).then((ok) => {
+      if (active && ok) setPosteriorReady(true);
+    });
+    return () => {
+      active = false;
+    };
+  }, [isElectrodesPlate]);
+
   const visibleHotspots = useMemo(() => {
     if (!isElectrodesPlate) return atlas.hotspots;
     return atlas.hotspots.filter((hs) => {
@@ -298,29 +323,61 @@ export const VisualAtlasStage: React.FC<VisualAtlasStageProps> = ({
   }, [atlas.hotspots, isElectrodesPlate, electrodeView]);
 
   const renderStageCanvas = (isModal: boolean) => {
-    const plateSrc =
-      isElectrodesPlate && electrodeView === 'posterior'
-        ? torsoPosteriorImg
-        : atlas.imageKey
-          ? IMAGE_MAP[atlas.imageKey]
-          : undefined;
+    const plateSrc = atlas.imageKey ? IMAGE_MAP[atlas.imageKey] : undefined;
+    const isPosteriorView = isElectrodesPlate && electrodeView === 'posterior';
+    const markersSyncedReady = !isPosteriorView || posteriorReady;
 
     const stageArtwork = (
       <>
         {showPhotoBackground && plateSrc && (
-          <img
-            src={plateSrc}
-            alt={
-              isElectrodesPlate && electrodeView === 'posterior'
-                ? `${atlas.title} — vista dorsal posterior`
-                : atlas.title
-            }
-            className="w-full h-full object-cover block"
-            draggable={false}
-            referrerPolicy="no-referrer"
-          />
+          isElectrodesPlate ? (
+            <>
+              <img
+                src={torsoElectrodesImg}
+                alt={atlas.title}
+                decoding="sync"
+                loading="eager"
+                aria-hidden={isPosteriorView}
+                className={`w-full h-full object-cover block ${
+                  isPosteriorView ? 'opacity-0 pointer-events-none' : 'opacity-100'
+                }`}
+                draggable={false}
+                referrerPolicy="no-referrer"
+              />
+              <img
+                src={torsoPosteriorImg}
+                alt={`${atlas.title} — vista dorsal posterior`}
+                decoding="sync"
+                loading="eager"
+                aria-hidden={!isPosteriorView}
+                onLoad={(e) => {
+                  if (!posteriorReady) {
+                    markImageElementDecoded(torsoPosteriorImg, e.currentTarget).then((ok) => {
+                      if (ok) setPosteriorReady(true);
+                    });
+                  }
+                }}
+                className={`absolute inset-0 w-full h-full object-cover block ${
+                  isPosteriorView && posteriorReady
+                    ? 'opacity-100'
+                    : 'opacity-0 pointer-events-none'
+                }`}
+                draggable={false}
+                referrerPolicy="no-referrer"
+              />
+            </>
+          ) : (
+            <img
+              src={plateSrc}
+              alt={atlas.title}
+              className="w-full h-full object-cover block"
+              draggable={false}
+              referrerPolicy="no-referrer"
+            />
+          )
         )}
 
+        {markersSyncedReady && (
         <svg
           viewBox="0 0 400 300"
           className={`${showPhotoBackground ? 'absolute inset-0' : ''} w-full h-full`}
@@ -409,6 +466,7 @@ export const VisualAtlasStage: React.FC<VisualAtlasStageProps> = ({
               );
             })}
         </svg>
+        )}
       </>
     );
 
@@ -614,7 +672,7 @@ export const VisualAtlasStage: React.FC<VisualAtlasStageProps> = ({
                 data-no-board-pan="true"
                 onClick={() => handleSwitchElectrodeView(v.id)}
                 aria-pressed={active}
-                className={`min-h-[34px] px-2 py-1 text-[11px] font-semibold transition-colors ${
+                className={`min-h-[34px] px-2 py-1 text-[11px] font-semibold touch-manipulation transition-colors ${
                   active
                     ? 'bg-[#1B2942] text-[#38BDF8] shadow-[inset_0_-2px_0_0_#38BDF8]'
                     : 'text-[#889DBB] hover:text-[#EDF4FC] hover:bg-[#131E33]'

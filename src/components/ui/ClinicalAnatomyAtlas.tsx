@@ -27,6 +27,11 @@ import { HexaxialAxisCard } from './HexaxialAxisCard';
 import { useAppStore } from '../../store/useAppStore';
 import { LeadName, RhythmId } from '../../types/ecg';
 import { notifySubViewPushed, useBackInterceptor } from '../../utils/backNavigation';
+import {
+  ensureImageDecoded,
+  isImageDecoded,
+  markImageElementDecoded,
+} from '../../utils/imagePreload';
 
 type AtlasTab = 'electrodes' | 'conduction' | 'measurements' | 'hexaxial' | 'heart3d';
 type ColorStandard = 'iec' | 'aha';
@@ -526,6 +531,9 @@ export const ClinicalAnatomyAtlas: React.FC<ClinicalAnatomyAtlasProps> = ({
   const [selectedElectrodeId, setSelectedElectrodeId] = useState<string>('V1');
   const [selectedNodeId, setSelectedNodeId] = useState<string>('sa');
   const [fullscreen, setFullscreen] = useState<boolean>(false);
+  const [posteriorReady, setPosteriorReady] = useState<boolean>(() =>
+    isImageDecoded(torsoPosteriorImg)
+  );
 
   const annotator = useDiagramAnnotator({
     persistKey: compact ? undefined : `clinical-atlas-${tab}`,
@@ -566,6 +574,22 @@ export const ClinicalAnatomyAtlas: React.FC<ClinicalAnatomyAtlasProps> = ({
   };
 
   useEffect(() => {
+    if (tab !== 'electrodes') return;
+    ensureImageDecoded(torsoCleanImg);
+    if (isImageDecoded(torsoPosteriorImg)) {
+      setPosteriorReady(true);
+      return;
+    }
+    let active = true;
+    ensureImageDecoded(torsoPosteriorImg).then((ok) => {
+      if (active && ok) setPosteriorReady(true);
+    });
+    return () => {
+      active = false;
+    };
+  }, [tab]);
+
+  useEffect(() => {
     if (fullscreen) {
       notifySubViewPushed();
     }
@@ -600,22 +624,49 @@ export const ClinicalAnatomyAtlas: React.FC<ClinicalAnatomyAtlasProps> = ({
         return pt.group === 'posterior';
       });
 
+      const isPosteriorView = electrodeView === 'posterior';
+      const markersSyncedReady = !isPosteriorView || posteriorReady;
+
       const content = (
         <>
           <img
-            src={electrodeView === 'posterior' ? torsoPosteriorImg : torsoCleanImg}
+            src={torsoCleanImg}
             alt={
-              electrodeView === 'posterior'
-                ? 'Ilustración anatómica posterior del tórax para colocación de derivaciones V7, V8 y V9'
-                : electrodeView === 'right'
-                  ? 'Ilustración anatómica anterior del tórax para colocación de derivaciones derechas V3R a V6R'
-                  : 'Ilustración anatómica de tórax y extremidades para colocación de electrodos de ECG de 12 derivaciones'
+              electrodeView === 'right'
+                ? 'Ilustración anatómica anterior del tórax para colocación de derivaciones derechas V3R a V6R'
+                : 'Ilustración anatómica de tórax y extremidades para colocación de electrodos de ECG de 12 derivaciones'
             }
-            className="w-full h-full object-cover block"
+            decoding="sync"
+            loading="eager"
+            aria-hidden={isPosteriorView}
+            className={`w-full h-full object-cover block ${
+              isPosteriorView ? 'opacity-0 pointer-events-none' : 'opacity-100'
+            }`}
             draggable={false}
             referrerPolicy="no-referrer"
           />
-          {showMarkers && (
+          <img
+            src={torsoPosteriorImg}
+            alt="Ilustración anatómica posterior del tórax para colocación de derivaciones V7, V8 y V9"
+            decoding="sync"
+            loading="eager"
+            aria-hidden={!isPosteriorView}
+            onLoad={(e) => {
+              if (!posteriorReady) {
+                markImageElementDecoded(torsoPosteriorImg, e.currentTarget).then((ok) => {
+                  if (ok) setPosteriorReady(true);
+                });
+              }
+            }}
+            className={`absolute inset-0 w-full h-full object-cover block ${
+              isPosteriorView && posteriorReady
+                ? 'opacity-100'
+                : 'opacity-0 pointer-events-none'
+            }`}
+            draggable={false}
+            referrerPolicy="no-referrer"
+          />
+          {showMarkers && markersSyncedReady && (
             <svg
               viewBox="0 0 400 300"
               className="absolute inset-0 w-full h-full"
@@ -1128,7 +1179,7 @@ export const ClinicalAnatomyAtlas: React.FC<ClinicalAnatomyAtlasProps> = ({
               role="tab"
               aria-selected={active}
               onClick={() => setTab(item.id)}
-              className={`min-h-[44px] px-2 sm:px-2.5 py-2 text-xs font-semibold flex items-center justify-center gap-1.5 text-center transition-colors min-w-0 ${borderClasses} ${
+              className={`min-h-[44px] px-2 sm:px-2.5 py-2 text-xs font-semibold flex items-center justify-center gap-1.5 text-center touch-manipulation transition-colors min-w-0 ${borderClasses} ${
                 active
                   ? 'bg-[#1B2942] text-[#38BDF8] shadow-[inset_0_-2px_0_0_#38BDF8]'
                   : 'text-[#889DBB] hover:text-[#EDF4FC] hover:bg-[#131E33]'
@@ -1172,7 +1223,7 @@ export const ClinicalAnatomyAtlas: React.FC<ClinicalAnatomyAtlasProps> = ({
                     type="button"
                     onClick={() => handleSwitchElectrodeView(v.id)}
                     aria-pressed={active}
-                    className={`min-h-[34px] px-2 py-1 text-[11px] font-semibold transition-colors ${
+                    className={`min-h-[34px] px-2 py-1 text-[11px] font-semibold touch-manipulation transition-colors ${
                       active
                         ? 'bg-[#1B2942] text-[#38BDF8] shadow-[inset_0_-2px_0_0_#38BDF8]'
                         : 'text-[#889DBB] hover:text-[#EDF4FC] hover:bg-[#131E33]'

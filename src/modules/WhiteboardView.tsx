@@ -112,6 +112,7 @@ import {
 import { notifySubViewPushed, useBackInterceptor } from '../utils/backNavigation';
 import { getEcgPalette, savePngDataUrl } from '../utils/ecgCanvasTheme';
 import { MachineEcgReport, buildMachineEcgReport } from '../utils/ecgMachineReport';
+import { computeLoupeLensPosition } from '../utils/loupeMath';
 import { playCaptureShutterSound } from '../utils/monitorAudio';
 
 const cachedMachineReportMap = new Map<string, MachineEcgReport>();
@@ -4197,31 +4198,44 @@ export const WhiteboardView: React.FC = () => {
 
     // Draw Floating Magnifier Loupe in screen-space using native HD bgCanvas + crisp vector annotations
     if (lp && (tool === 'loupe' || loupePinned)) {
-      const radius = cw < 520 ? 68 : 88;
-      // Offset upward on touch so the user's finger never hides the magnified wave
-      const rawLensX = lp.screenX;
-      const rawLensY = lp.isTouch ? lp.screenY - radius - 28 : lp.screenY;
-      const lensX = Math.max(radius + 10, Math.min(cw - radius - 10, rawLensX));
-      const lensY = Math.max(radius + 10, Math.min(ch - radius - 10, rawLensY));
+      const radius = cw < 520 ? 64 : 86;
+      const { lensX, lensY } = computeLoupeLensPosition(
+        lp.screenX,
+        lp.screenY,
+        lp.isTouch,
+        cw,
+        ch,
+        radius
+      );
       const magScale = scale * loupeZoom;
 
       ctx.save();
       ctx.scale(dpr, dpr);
 
-      // On touch offset, draw subtle leader line & target ring at exact finger point
-      if (lp.isTouch && Math.hypot(lensX - lp.screenX, lensY - lp.screenY) > radius * 0.6) {
-        ctx.strokeStyle = 'rgba(32, 214, 154, 0.85)';
-        ctx.lineWidth = 1.5;
+      // On touch offset, draw target reticle + rim-aligned leader line at exact sampled point
+      const linkDx = lensX - lp.screenX;
+      const linkDy = lensY - lp.screenY;
+      const linkDist = Math.hypot(linkDx, linkDy);
+      if (lp.isTouch && linkDist > radius + 12) {
+        const ux = linkDx / linkDist;
+        const uy = linkDy / linkDist;
+        ctx.strokeStyle = 'rgba(32, 214, 154, 0.88)';
+        ctx.lineWidth = 1.6;
         ctx.beginPath();
-        ctx.moveTo(lp.screenX, lp.screenY);
-        ctx.lineTo(lensX, lensY + radius);
+        ctx.moveTo(lp.screenX + ux * 8, lp.screenY + uy * 8);
+        ctx.lineTo(lensX - ux * radius, lensY - uy * radius);
         ctx.stroke();
 
         ctx.beginPath();
-        ctx.arc(lp.screenX, lp.screenY, 6, 0, Math.PI * 2);
+        ctx.arc(lp.screenX, lp.screenY, 7, 0, Math.PI * 2);
         ctx.strokeStyle = '#38BDF8';
         ctx.lineWidth = 2;
         ctx.stroke();
+
+        ctx.beginPath();
+        ctx.arc(lp.screenX, lp.screenY, 2.2, 0, Math.PI * 2);
+        ctx.fillStyle = '#20D69A';
+        ctx.fill();
       }
 
       // Fast crisp elevation ring behind circular lens (avoid heavy per-frame shadowBlur)
@@ -6013,14 +6027,10 @@ export const WhiteboardView: React.FC = () => {
       setMarching({ ...marchingRef.current });
       return;
     }
-    if (tool === 'loupe' && e.pointerType === 'touch' && !loupePinned) {
-      loupePosRef.current = null;
-      setLoupePos(null);
-      scheduleOverlayRedraw();
-      return;
-    }
     if (tool === 'loupe' && loupePosRef.current) {
       setLoupePos(loupePosRef.current);
+      scheduleOverlayRedraw();
+      return;
     }
     if (draggingCaliperHandleRef.current && e.pointerId === draggingCaliperHandleRef.current.pointerId) {
       const drag = draggingCaliperHandleRef.current;
@@ -7398,7 +7408,7 @@ export const WhiteboardView: React.FC = () => {
                     ? 'Quitar lámina interactiva del Corazón 3D de la pizarra'
                     : 'Sacar lámina interactiva del Corazón 3D (17 derivaciones y territorios) a la pizarra'
                 }
-                className={`min-h-[30px] px-2.5 rounded-md text-[11px] font-semibold inline-flex items-center gap-1 shrink-0 whitespace-nowrap transition-colors ${
+                className={`min-h-[30px] px-2.5 rounded-md text-[11px] font-semibold inline-flex items-center gap-1 shrink-0 whitespace-nowrap touch-manipulation transition-colors ${
                   hasHeart3dWidget
                     ? 'bg-[#20D69A]/18 border border-[#20D69A] text-[#20D69A]'
                     : 'border border-transparent text-[#CBD9EC] hover:bg-[#131E33] hover:text-[#20D69A]'
@@ -8048,8 +8058,8 @@ export const WhiteboardView: React.FC = () => {
             onPointerMove={handlePointerMove}
             onPointerUp={handlePointerUpOrCancel}
             onPointerCancel={handlePointerUpOrCancel}
-            onPointerLeave={() => {
-              if (tool === 'loupe' && !loupePinned) {
+            onPointerLeave={(e) => {
+              if (e.pointerType !== 'touch' && tool === 'loupe' && !loupePinned) {
                 loupePosRef.current = null;
                 setLoupePos(null);
                 scheduleOverlayRedraw();
@@ -8181,7 +8191,7 @@ export const WhiteboardView: React.FC = () => {
                         ? 'Quitar Corazón 3D interactivo de la pizarra'
                         : 'Sacar Corazón 3D interactivo a la pizarra en vivo'
                     }
-                    className={`h-6 px-2 rounded-md border text-[10.5px] font-semibold inline-flex items-center gap-1 shrink-0 whitespace-nowrap transition-colors ${
+                    className={`h-6 px-2 rounded-md border text-[10.5px] font-semibold inline-flex items-center gap-1 shrink-0 whitespace-nowrap touch-manipulation transition-colors ${
                       hasHeart3dWidget
                         ? 'bg-[#20D69A]/20 border-[#20D69A] text-[#20D69A]'
                         : 'border-[#20D69A]/50 bg-[#152238] hover:border-[#20D69A] text-[#20D69A]'
@@ -8581,17 +8591,17 @@ export const WhiteboardView: React.FC = () => {
                 )}
                 <span className="hidden sm:inline">{loupePinned ? 'Soltar' : 'Fijar'}</span>
               </button>
-              {loupePinned && (
+              {(loupePinned || loupePos) && (
                 <button
                   type="button"
                   onClick={() => {
                     setLoupePinned(false);
-                    if (tool !== 'loupe') {
-                      loupePosRef.current = null;
-                      setLoupePos(null);
-                    }
+                    loupePosRef.current = null;
+                    setLoupePos(null);
+                    scheduleOverlayRedraw();
                   }}
-                  aria-label="Ocultar lupa fijada"
+                  aria-label="Ocultar lupa"
+                  title="Ocultar lupa"
                   className="min-h-[26px] px-1.5 rounded-md border border-[#24344D] bg-[#131E33] text-[#889DBB] hover:text-[#E34F55]"
                 >
                   <X className="w-3 h-3" aria-hidden="true" />
@@ -9343,10 +9353,15 @@ export const WhiteboardView: React.FC = () => {
           {pinnedWidgets.length > 0 && (tool === 'loupe' || loupePinned) && loupePos && (() => {
             const cw = Math.max(200, stageSize.w);
             const ch = Math.max(200, stageSize.h);
-            const radius = cw < 520 ? 68 : 88;
-            const lensX = Math.max(radius + 10, Math.min(cw - radius - 10, loupePos.screenX));
-            const rawLensY = loupePos.isTouch ? loupePos.screenY - radius - 28 : loupePos.screenY;
-            const lensY = Math.max(radius + 10, Math.min(ch - radius - 10, rawLensY));
+            const radius = cw < 520 ? 64 : 86;
+            const { lensX, lensY } = computeLoupeLensPosition(
+              loupePos.screenX,
+              loupePos.screenY,
+              loupePos.isTouch,
+              cw,
+              ch,
+              radius
+            );
             const baseScale = Math.min(cw / WORLD_W, ch / WORLD_H);
             const curScale = Math.max(0.05, baseScale * zoom);
             const ox = (cw - WORLD_W * curScale) / 2 + pan.x;
@@ -10207,7 +10222,7 @@ export const WhiteboardView: React.FC = () => {
               } max-w-[calc(100%-16px)] leading-snug px-2.5 py-1 rounded-lg bg-[#060B14]/82 border border-[#24344D] text-[10px] font-mono-tabular text-[#CBD9EC] pointer-events-none`}
             >
               {tool === 'loupe'
-                ? 'Mantén y desliza para ampliar en alta definición · Usa Fijar para dejar el lente quieto'
+                ? 'Toca y desliza para ampliar sin que tape tu pulgar · Al soltar se mantiene visible · Fijar la conserva al cambiar de herramienta'
                 : tool === 'march'
                   ? 'Arrastra A o B para medir · Arrastra la barra para deslizar · Sigue visible al usar Lápiz o Láser'
                   : tool === 'caliper'
